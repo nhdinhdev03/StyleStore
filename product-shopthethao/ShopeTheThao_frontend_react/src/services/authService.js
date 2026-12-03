@@ -1,53 +1,43 @@
-import { loginApi } from 'api/Admin';
+import authApi from "api/Admin/Auth/auth";
 
 class AuthService {
   static async login(credentials) {
     try {
-      const response = await loginApi.getLogin(credentials);
-      
-      if (response?.data) {
-        const { token, user, roles } = response.data;
-        this.setUserData({ token, user, roles });
-        return response.data;
-      }
-      throw new Error('Invalid response format');
+      return await authApi.getLogin(credentials);
     } catch (error) {
-      this.clearUserData();
-      throw new Error(error.response?.data?.message || 'Đăng nhập thất bại');
+      throw new Error(error.response?.data?.message || "Đăng nhập thất bại");
     }
   }
 
   static setUserData(data) {
-    if (data.token) localStorage.setItem('token', data.token);
-    if (data.user) localStorage.setItem('user', JSON.stringify(data.user));
-    if (data.roles) localStorage.setItem('roles', JSON.stringify(data.roles));
+    if (data?.token) localStorage.setItem("token", data.token);
+    if (data?.user) localStorage.setItem("user", JSON.stringify(data.user));
+    if (data?.roles) localStorage.setItem("roles", JSON.stringify(data.roles));
+    window.dispatchEvent(new Event("auth-change"));
   }
 
   static clearUserData() {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('roles');
+    localStorage.removeItem("token");
+    localStorage.removeItem("refreshToken");
+    localStorage.removeItem("user");
+    localStorage.removeItem("roles");
+    window.dispatchEvent(new Event("auth-change"));
   }
 
   static getUserData() {
-    return {
-      token: localStorage.getItem('token'),
-      user: JSON.parse(localStorage.getItem('user') || 'null'),
-      roles: JSON.parse(localStorage.getItem('roles') || '[]')
-    };
+    return authApi.getUserData();
   }
 
   static isAuthenticated() {
-    return !!localStorage.getItem('token');
+    return authApi.isAuthenticated();
   }
 
   static hasRole(role) {
-    const roles = JSON.parse(localStorage.getItem('roles') || '[]');
-    return roles.includes(role);
+    return authApi.hasRole(role);
   }
 
   static logout() {
-    this.clearUserData();
+    return authApi.logout();
   }
 }
 

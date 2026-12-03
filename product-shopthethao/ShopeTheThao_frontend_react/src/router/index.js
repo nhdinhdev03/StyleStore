@@ -1,64 +1,158 @@
+import React, { lazy } from "react";
 import {
   AdminLayout,
   LayoutPageDefault,
   LayoutPageDefaultUser,
   UserLayout,
 } from "layouts";
-import * as PageAdmin from "../pages/Admin";
-import * as PageUser from "../pages/User";
+import HomeIndex from "../pages/User/Home";
 import NotFound from "../pages/NotFound/notFound";
-import { ROUTES, ADMIN_ROUTES } from '../constants/routeConstants';
-import OAuth2RedirectHandler from 'components/User/Auth/OAuth2/OAuth2RedirectHandler';
+import { ROUTES, ADMIN_ROUTES } from "../constants/routeConstants";
+
+// Code-split Storefront secondary routes
+const Products = lazy(() => import("../pages/User/Products"));
+const Seefulldetails = lazy(() => import("../pages/User/Seefulldetails"));
+const Wishlist = lazy(() => import("../pages/User/wishlist"));
+const Checkout = lazy(() => import("../pages/User/Checkout"));
+const Ordershistory = lazy(() => import("../pages/User/Ordershistory"));
+const Cart = lazy(() => import("../pages/User/Cart"));
+const UserProfile = lazy(() => import("../pages/User/UserProfile"));
+const Checkorders = lazy(() => import("../pages/User/Checkorders"));
+const LoginForm = lazy(() => import("components/User/Auth/Login/LoginForm"));
+const OtpForm = lazy(() => import("components/User/Auth/Otp/OtpForm"));
+const OAuth2RedirectHandler = lazy(() =>
+  import("components/User/Auth/OAuth2/OAuth2RedirectHandler")
+);
+
+// Code-split heavy Admin Portal routes so Storefront stays fast & lightweight
+const AdminIndex = lazy(() => import("../pages/Admin/Home"));
+const AdminProducts = lazy(() => import("../pages/Admin/Products"));
+const AdminCategories = lazy(() => import("../pages/Admin/Categories"));
+const AdminSizes = lazy(() => import("../pages/Admin/Sizes"));
+const AdminBrands = lazy(() => import("../pages/Admin/Brands"));
+const AdminAccounts = lazy(() => import("../pages/Admin/Accounts"));
+const AdminComments = lazy(() => import("../pages/Admin/Comments"));
+const AdminDetailedInvoices = lazy(() =>
+  import("../pages/Admin/Detailed_Invoices")
+);
+const AdminProductAttributes = lazy(() =>
+  import("../pages/Admin/Product_Attributes")
+);
+const AdminProductSizes = lazy(() => import("../pages/Admin/ProductSizes"));
+const AdminInvoices = lazy(() => import("../pages/Admin/Invoices"));
+const AdminRoles = lazy(() => import("../pages/Admin/Roles"));
+const AdminAccountStaff = lazy(() => import("../pages/Admin/AccountStaff"));
+const AdminAccountsLock = lazy(() => import("../pages/Admin/Accounts_Lock"));
+const AdminStockReceipts = lazy(() => import("../pages/Admin/Stock_Receipts"));
+const AdminSuppliers = lazy(() => import("../pages/Admin/Suppliers"));
+const AdminVerification = lazy(() => import("../pages/Admin/Verification"));
+const AdminCharts = lazy(() => import("../pages/Admin/Charts/charts"));
+const AdminUserHistory = lazy(() => import("../pages/Admin/UserHistory"));
 
 export const publicRoutes = [
-  { path: ROUTES.HOME, component: PageUser.HomeIndex, layout: UserLayout },
-  { path: ROUTES.SHOP.PRODUCTS, component: PageUser.Products, layout: LayoutPageDefaultUser },
+  { path: ROUTES.HOME, component: HomeIndex, layout: UserLayout },
+  {
+    path: ROUTES.SHOP.PRODUCTS,
+    component: Products,
+    layout: LayoutPageDefaultUser,
+  },
+  // Clean friendly aliases so every category, brand, search, and legacy link works seamlessly
+  { path: "/products", component: Products, layout: LayoutPageDefaultUser },
+  { path: "/products/*", component: Products, layout: LayoutPageDefaultUser },
+  { path: "/search", component: Products, layout: LayoutPageDefaultUser },
+  { path: "/categories", component: Products, layout: LayoutPageDefaultUser },
+  {
+    path: "/category/:categorySlug",
+    component: Products,
+    layout: LayoutPageDefaultUser,
+  },
+  {
+    path: "/category/:categorySlug/*",
+    component: Products,
+    layout: LayoutPageDefaultUser,
+  },
+  { path: "/brands", component: Products, layout: LayoutPageDefaultUser },
+  {
+    path: "/brands/:brandSlug",
+    component: Products,
+    layout: LayoutPageDefaultUser,
+  },
+  { path: "/sports/*", component: Products, layout: LayoutPageDefaultUser },
+  { path: "/collections/*", component: Products, layout: LayoutPageDefaultUser },
+  { path: "/outlet", component: Products, layout: LayoutPageDefaultUser },
+  { path: "/new-arrivals", component: Products, layout: LayoutPageDefaultUser },
+  { path: "/special-offers", component: Products, layout: LayoutPageDefaultUser },
   {
     path: ROUTES.SHOP.DETAILS(":productId"),
-    component: PageUser.Seefulldetails,
+    component: Seefulldetails,
+    layout: LayoutPageDefaultUser,
+  },
+  {
+    path: "/product/:productId",
+    component: Seefulldetails,
     layout: LayoutPageDefaultUser,
   },
   {
     path: ROUTES.USER.WISHLIST,
-    component: PageUser.Wishlist,
+    component: Wishlist,
+    layout: LayoutPageDefaultUser,
+  },
+  {
+    path: "/wishlist",
+    component: Wishlist,
     layout: LayoutPageDefaultUser,
   },
   {
     path: ROUTES.USER.CHECKOUT,
-    component: PageUser.Checkout,
+    component: Checkout,
+    layout: LayoutPageDefaultUser,
+  },
+  {
+    path: "/checkout",
+    component: Checkout,
     layout: LayoutPageDefaultUser,
   },
   {
     path: ROUTES.USER.ORDERHISTORY,
-    component: PageUser.Ordershistory,
+    component: Ordershistory,
     layout: LayoutPageDefaultUser,
   },
   {
     path: ROUTES.USER.CART,
-    component: PageUser.Cart,
+    component: Cart,
+    layout: LayoutPageDefaultUser,
+  },
+  {
+    path: "/cart",
+    component: Cart,
     layout: LayoutPageDefaultUser,
   },
   {
     path: ROUTES.USER.PROFILE,
-    component: PageUser.UserProfile,
+    component: UserProfile,
     layout: LayoutPageDefaultUser,
-    requiresAuth: true
+    requiresAuth: true,
   },
   {
     path: ROUTES.AUTH.LOGIN,
-    component: PageUser.LoginForm,
+    component: LoginForm,
+    layout: LayoutPageDefault,
+  },
+  {
+    path: "/login",
+    component: LoginForm,
     layout: LayoutPageDefault,
   },
   {
     path: ROUTES.USER.ORDERS,
-    component: PageUser.Checkorders,
+    component: Checkorders,
     layout: LayoutPageDefaultUser,
   },
   {
     path: ROUTES.AUTH.OTP,
-    component: PageUser.OtpForm,
+    component: OtpForm,
     layout: LayoutPageDefault,
-    requiresUnverified: true, // Add this flag to check auth status
+    requiresUnverified: true,
   },
   {
     path: ROUTES.AUTH.OAUTH2_REDIRECT,
@@ -68,93 +162,102 @@ export const publicRoutes = [
   {
     path: ROUTES.ERROR.NOT_FOUND,
     component: NotFound,
-    layout: LayoutPageDefault,
+    layout: UserLayout,
   },
 ];
 
 export const privateRoutes = [
-  { path: ADMIN_ROUTES.PORTAL, component: PageAdmin.AdminIndex, layout: AdminLayout },
-  { path: ADMIN_ROUTES.CATALOG.PRODUCTS, component: PageAdmin.Products, layout: AdminLayout },
+  { path: ADMIN_ROUTES.PORTAL, component: AdminIndex, layout: AdminLayout },
+  {
+    path: ADMIN_ROUTES.CATALOG.PRODUCTS,
+    component: AdminProducts,
+    layout: AdminLayout,
+  },
   {
     path: ADMIN_ROUTES.CATALOG.CATEGORIES,
-    component: PageAdmin.Categories,
+    component: AdminCategories,
+    layout: AdminLayout,
+  },
+  {
+    path: ADMIN_ROUTES.CATALOG.PRODUCT_SIZES,
+    component: AdminProductSizes,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.INVENTORY.SIZES,
-    component: PageAdmin.Sizes,
+    component: AdminSizes,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.INVENTORY.BRANDS,
-    component: PageAdmin.Brands,
+    component: AdminBrands,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.USERS.ACCOUNTS,
-    component: PageAdmin.Accounts,
+    component: AdminAccounts,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.USERS.COMMENTS,
-    component: PageAdmin.Comments,
+    component: AdminComments,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.INVOICES.DETAILS,
-    component: PageAdmin.Detailed_Invoices,
+    component: AdminDetailedInvoices,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.CATALOG.ATTRIBUTES,
-    component: PageAdmin.ProductAttributes,
+    component: AdminProductAttributes,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.INVOICES.LIST,
-    component: PageAdmin.Invoices,
+    component: AdminInvoices,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.USERS.ROLES,
-    component: PageAdmin.Roles,
+    component: AdminRoles,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.USERS.STAFF,
-    component: PageAdmin.AccountStaff,
+    component: AdminAccountStaff,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.USERS.ACCOUNTSLOCK,
-    component: PageAdmin.AccountsLock,
+    component: AdminAccountsLock,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS,
-    component: PageAdmin.Stock_Receipts,
+    component: AdminStockReceipts,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.INVENTORY.SUPPLIERS,
-    component: PageAdmin.Suppliers,
+    component: AdminSuppliers,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.ANALYTICS.VERIFICATION,
-    component: PageAdmin.Verification,
+    component: AdminVerification,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.ANALYTICS.CHARTS,
-    component: PageAdmin.Charts,
+    component: AdminCharts,
     layout: AdminLayout,
   },
   {
     path: ADMIN_ROUTES.USERS.HISTORY,
-    component: PageAdmin.UserHistory,
+    component: AdminUserHistory,
     layout: AdminLayout,
   },
 ];
-// Export routes first
-export { ROUTES, ADMIN_ROUTES } from '../constants/routeConstants';
+
+export { ROUTES, ADMIN_ROUTES } from "../constants/routeConstants";

@@ -11,14 +11,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -56,10 +55,10 @@ import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
 import com.shopethethao.modules.refreshToken.RefreshToken;
+import com.shopethethao.modules.role.ERole;
 import com.shopethethao.modules.role.Role;
 import com.shopethethao.modules.role.RoleDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
-import com.shopethethao.modules.role.ERole;
 import com.shopethethao.modules.verification.Verifications;
 import com.shopethethao.modules.verification.VerificationsDAO;
 import com.shopethethao.service.UserHistorySSEService;
@@ -126,7 +125,7 @@ public class AuthController {
 
             // Authenticate
             Authentication authentication = AccountValidationUtil.authenticateUser(
-                account, loginRequest.getPassword(), authenticationManager);
+                    account, loginRequest.getPassword(), authenticationManager);
 
             UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
 
@@ -143,9 +142,7 @@ public class AuthController {
                     .map(GrantedAuthority::getAuthority)
                     .collect(Collectors.toList());
 
-            String gender = (userDetails.getGender() != null) ? 
-                           userDetails.getGender().toString() : 
-                           "Không xác định";
+            String gender = (userDetails.getGender() != null) ? userDetails.getGender().toString() : "Không xác định";
 
             // Log successful login
             logSuccessfulLogin(userDetails, roles, request);
@@ -212,8 +209,8 @@ public class AuthController {
                     request.getRemoteAddr(),
                     request.getHeader("User-Agent"));
         } catch (Exception e) {
-            logger.error("Không ghi được log đăng nhập cho người dùng {}: {}", 
-                        userDetails.getId(), e.getMessage());
+            logger.error("Không ghi được log đăng nhập cho người dùng {}: {}",
+                    userDetails.getId(), e.getMessage());
         }
     }
 
@@ -281,8 +278,12 @@ public class AuthController {
             Set<Role> roles = new HashSet<>();
             if (strRoles == null) {
                 Role userRole = roleRepository.findByName(ERole.USER)
-                        .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy vai trò"));
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Không tìm thấy vai trò USER trong bảng Roles"));
+
                 roles.add(userRole);
+                account.setRoles(roles);
+
             } else {
                 strRoles.forEach(role -> {
                     ERole roleEnum = ERole.fromString(role);
@@ -351,64 +352,72 @@ public class AuthController {
     public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequest changePasswordRequest) {
         try {
             logger.info("Change password request received: {}", changePasswordRequest.getId());
-            logger.debug("Request details - oldPassword length: {}, newPassword length: {}, confirmNewPassword length: {}", 
-                    changePasswordRequest.getOldPassword() != null ? changePasswordRequest.getOldPassword().length() : 0,
-                    changePasswordRequest.getNewPassword() != null ? changePasswordRequest.getNewPassword().length() : 0,
-                    changePasswordRequest.getConfirmNewPassword() != null ? changePasswordRequest.getConfirmNewPassword().length() : 0);
-            
+            logger.debug(
+                    "Request details - oldPassword length: {}, newPassword length: {}, confirmNewPassword length: {}",
+                    changePasswordRequest.getOldPassword() != null ? changePasswordRequest.getOldPassword().length()
+                            : 0,
+                    changePasswordRequest.getNewPassword() != null ? changePasswordRequest.getNewPassword().length()
+                            : 0,
+                    changePasswordRequest.getConfirmNewPassword() != null
+                            ? changePasswordRequest.getConfirmNewPassword().length()
+                            : 0);
+
             if (changePasswordRequest.getId() == null || changePasswordRequest.getId().trim().isEmpty()) {
                 logger.error("User ID is missing or empty");
                 return ResponseEntity
                         .badRequest()
                         .body(new MessageResponse("ID người dùng không được để trống"));
             }
-            
+
             Account securityAccount = accountDAO.findById(changePasswordRequest.getId())
                     .orElseThrow(() -> {
                         logger.error("User not found with ID: {}", changePasswordRequest.getId());
-                        return new UsernameNotFoundException("Không tìm thấy người dùng " + changePasswordRequest.getId());
+                        return new UsernameNotFoundException(
+                                "Không tìm thấy người dùng " + changePasswordRequest.getId());
                     });
-            
+
             logger.info("User found: {}", securityAccount.getId());
-            
-            if (changePasswordRequest.getOldPassword() == null || changePasswordRequest.getOldPassword().trim().isEmpty()) {
+
+            if (changePasswordRequest.getOldPassword() == null
+                    || changePasswordRequest.getOldPassword().trim().isEmpty()) {
                 logger.error("Old password is missing or empty for user: {}", securityAccount.getId());
                 return ResponseEntity
                         .badRequest()
                         .body(new MessageResponse("Mật khẩu cũ không được để trống"));
             }
-            
+
             if (!encoder.matches(changePasswordRequest.getOldPassword(), securityAccount.getPassword())) {
                 logger.warn("Invalid old password for user ID: {}", changePasswordRequest.getId());
                 return ResponseEntity
                         .badRequest()
                         .body(new MessageResponse("Mật khẩu cũ không đúng"));
             }
-            
-            if (changePasswordRequest.getNewPassword() == null || changePasswordRequest.getNewPassword().trim().isEmpty()) {
+
+            if (changePasswordRequest.getNewPassword() == null
+                    || changePasswordRequest.getNewPassword().trim().isEmpty()) {
                 logger.error("New password is missing or empty for user: {}", securityAccount.getId());
                 return ResponseEntity
                         .badRequest()
                         .body(new MessageResponse("Mật khẩu mới không được để trống"));
             }
-            
+
             if (changePasswordRequest.getNewPassword().length() < 8) {
                 logger.error("New password too short for user: {}", securityAccount.getId());
                 return ResponseEntity
                         .badRequest()
                         .body(new MessageResponse("Mật khẩu mới phải có ít nhất 8 ký tự"));
             }
-            
+
             if (!changePasswordRequest.getNewPassword().equals(changePasswordRequest.getConfirmNewPassword())) {
                 logger.warn("New password and confirmation don't match for user ID: {}", changePasswordRequest.getId());
                 return ResponseEntity
                         .badRequest()
                         .body(new MessageResponse("Mật khẩu mới và mật khẩu xác nhận không khớp"));
             }
-            
+
             securityAccount.setPassword(encoder.encode(changePasswordRequest.getNewPassword()));
             accountDAO.save(securityAccount);
-            
+
             logger.info("Password successfully changed for user ID: {}", changePasswordRequest.getId());
             return ResponseEntity
                     .ok()
@@ -547,23 +556,23 @@ public class AuthController {
         if (newOtp.getEmail() == null || newOtp.getEmail().isEmpty()) {
             return ResponseEntity.badRequest().body(new MessageResponse("Email không được để trống"));
         }
-        
+
         // Check if email exists
         Optional<Account> userOpt = accountDAO.findByEmail(newOtp.getEmail());
         if (!userOpt.isPresent()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                   .body(new MessageResponse("Email không tồn tại trong hệ thống"));
+                    .body(new MessageResponse("Email không tồn tại trong hệ thống"));
         }
-        
+
         Account user = userOpt.get();
         String code = otpUtil.generateOtp(); // Tạo OTP mới
-        
+
         // Find existing verification or create new one
         Verifications verification = verificationDAO.findByAccountId(user.getId())
                 .stream()
                 .findFirst()
                 .orElse(new Verifications());
-                
+
         verification.setAccountId(user.getId());
         verification.setCode(code);
         verification.setCreatedAt(LocalDateTime.now());
@@ -578,7 +587,8 @@ public class AuthController {
                     .body(new MessageResponse("Không thể gửi email. Vui lòng thử lại sau."));
         }
 
-        return ResponseEntity.ok(new MessageResponse("Mã OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư."));
+        return ResponseEntity
+                .ok(new MessageResponse("Mã OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư."));
     }
 
     @PutMapping("/reset-password")
@@ -619,30 +629,30 @@ public class AuthController {
                 String jwt = token.substring(7);
                 try {
                     userId = jwtUtils.getUserNameFromJwtToken(jwt);
-                    
+
                     // 1. First get account info
                     Account account = accountDAO.findById(userId)
                             .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
                     String rolesStr = getRolesAsString(account);
-                    
+
                     // 2. Log the logout action
                     try {
                         userHistoryService.logUserAction(
-                            userId,
-                            UserActionType.LOGOUT,
-                            String.format("""
-                                    Đăng xuất thành công
-                                    Chi tiết:
-                                    - ID: %s
-                                    - Họ tên: %s
-                                    - Vai trò: %s
-                                    - Thời gian: %s""",
-                                    account.getId(),
-                                    account.getFullname(),
-                                    rolesStr,
-                                    LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))),
-                            request.getRemoteAddr(),
-                            request.getHeader("User-Agent"));
+                                userId,
+                                UserActionType.LOGOUT,
+                                String.format("""
+                                        Đăng xuất thành công
+                                        Chi tiết:
+                                        - ID: %s
+                                        - Họ tên: %s
+                                        - Vai trò: %s
+                                        - Thời gian: %s""",
+                                        account.getId(),
+                                        account.getFullname(),
+                                        rolesStr,
+                                        LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))),
+                                request.getRemoteAddr(),
+                                request.getHeader("User-Agent"));
                     } catch (Exception e) {
                         logger.warn("Error logging logout action: {}", e.getMessage());
                     }

@@ -1,58 +1,43 @@
-import axios from 'axios';
-import authApi from 'api/Admin/Auth/auth';
-
-
-const baseUrl = process.env.REACT_APP_ShopeTheThao_PRODUCTION_REST_API;
-// setup axios client
+import axios from "axios";
+import { API_BASE_URL } from "config/env";
 
 const axiosClient = axios.create({
-    baseURL: baseUrl,
-    headers: {
-        'Content-type': 'application/json',
-    },
-    // withCredentials: true,
+  baseURL: API_BASE_URL,
+  timeout: 15000,
+  headers: {
+    "Content-Type": "application/json",
+  },
 });
 
-// axiosClient.interceptors.response.use(
-//     (response) => {
-//         if (response && response.data) {
-//             return response;
-//         }
-//         return response;
-//     },
-//     (error) => {
-//         if (error.response) {
-//             switch (error.response.status) {
-//                 case httpStatus.INTERNAL_SERVER_ERROR:
-//                     funcUtils.notify('Lỗi kết nối server', 'error');
-//                     break;
-//                 // case 401:
-//                 //     funcUtils.notify(error.response.data.message, 'error');
-//                 //     break;
-//                 // case httpStatus.CONFLICT:
-//                 //     funcUtils.notify(error.response.data, 'error');
-//                 //     break;
-//                 default:
-//                     console.log(error);
-//                     break;
-//             }
-//         }
-//         return Promise.reject(error);
-//     },
-// );
-
 axiosClient.interceptors.request.use(
-    (config) => {
-        try {
-            const token = authApi.getToken();
-            if (token && token !== 'undefined') {
-                config.headers['Authorization'] = token;
-            }
-        } catch (error) {
-            console.error('Thiết lập header xác thực không thành công:', error);
-        }
-        return config;
-    },
-    (error) => Promise.reject(error)
+  (config) => {
+    try {
+      const token = localStorage.getItem("token");
+      if (token && token !== "undefined" && token !== "null") {
+        config.headers.Authorization = token.startsWith("Bearer ")
+          ? token
+          : `Bearer ${token}`;
+      }
+    } catch (error) {
+      console.error("Không thể thiết lập header xác thực:", error);
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
 );
+
+axiosClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("refreshToken");
+      localStorage.removeItem("user");
+      localStorage.removeItem("roles");
+      window.dispatchEvent(new Event("auth-change"));
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default axiosClient;

@@ -1,4 +1,13 @@
-import { ROLES, ROLE_ROUTES, ROLE_MESSAGES, ROLE_PERMISSIONS } from '../hooks/roles';
+import { ROLES, ROLE_ROUTES, ROLE_MESSAGES, ROLE_PERMISSIONS } from "../hooks/roles";
+
+export const normalizeRoleName = (rawRole) => {
+  if (!rawRole) return "";
+  const str =
+    typeof rawRole === "string"
+      ? rawRole
+      : rawRole.name || rawRole.authority || "";
+  return String(str).trim().replace(/^ROLE_/i, "").toUpperCase();
+};
 
 export const getHighestRole = (userRoles) => {
   const roleHierarchy = [
@@ -6,26 +15,30 @@ export const getHighestRole = (userRoles) => {
     ROLES.MANAGER,
     ROLES.SUPPLIER,
     ROLES.STAFF,
-    ROLES.USER
+    ROLES.USER,
   ];
 
-  if (!userRoles || userRoles.length === 0) return ROLES.USER;
-  
+  if (!Array.isArray(userRoles) || userRoles.length === 0) {
+    return ROLES.USER;
+  }
+
   return userRoles.reduce((highest, current) => {
-    const currentIndex = roleHierarchy.indexOf(current);
+    const normalized = normalizeRoleName(current);
+    const currentIndex = roleHierarchy.indexOf(normalized);
     const highestIndex = roleHierarchy.indexOf(highest);
-    return currentIndex < highestIndex ? current : highest;
+    if (currentIndex === -1) return highest;
+    return currentIndex < highestIndex ? normalized : highest;
   }, ROLES.USER);
 };
 
 export const getRedirectPath = (roles) => {
   const highestRole = getHighestRole(roles);
-  return ROLE_ROUTES[highestRole] || '/';
+  return ROLE_ROUTES[highestRole] || "/";
 };
 
 export const getLoginMessage = (roles) => {
   const highestRole = getHighestRole(roles);
-  return ROLE_MESSAGES[highestRole] || 'Đăng nhập thành công!';
+  return ROLE_MESSAGES[highestRole] || "Đăng nhập thành công!";
 };
 
 export const isAdminRole = (userRoles) => {
@@ -35,9 +48,8 @@ export const isAdminRole = (userRoles) => {
 };
 
 export const hasPermission = (userRoles, requiredPermission) => {
-  if (!userRoles || userRoles.length === 0) return false;
-  
+  if (!Array.isArray(userRoles) || userRoles.length === 0) return false;
   const highestRole = getHighestRole(userRoles);
   const permissions = ROLE_PERMISSIONS[highestRole] || [];
-  return permissions.includes('all') || permissions.includes(requiredPermission);
+  return permissions.includes("all") || permissions.includes(requiredPermission);
 };

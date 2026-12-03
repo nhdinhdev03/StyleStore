@@ -1,15 +1,29 @@
-import authApi from 'api/Admin/Auth/auth';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from "react";
+import authApi from "api/Admin/Auth/auth";
 
 export const useAuth = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [authenticated, setAuthenticated] = useState(() =>
+    authApi.isAuthenticated()
+  );
+
+  useEffect(() => {
+    const syncAuth = () => setAuthenticated(authApi.isAuthenticated());
+    window.addEventListener("auth-change", syncAuth);
+    window.addEventListener("storage", syncAuth);
+    return () => {
+      window.removeEventListener("auth-change", syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, []);
 
   const login = useCallback(async (credentials) => {
     try {
       setLoading(true);
       setError(null);
       const result = await authApi.login(credentials);
+      setAuthenticated(authApi.isAuthenticated());
       return result;
     } catch (err) {
       setError(err.message);
@@ -19,36 +33,22 @@ export const useAuth = () => {
     }
   }, []);
 
-  const logout = useCallback(() => {
-    authApi.logout();
+  const logout = useCallback(async () => {
+    await authApi.logout();
+    setAuthenticated(false);
   }, []);
 
-  // Check if the methods exist before using them
-  const isAuthenticated = useCallback(() => {
-    return typeof authApi.isAuthenticated === 'function' 
-      ? authApi.isAuthenticated() 
-      : false;
-  }, []);
+  const hasRole = useCallback((role) => authApi.hasRole(role), []);
 
-  const hasRole = useCallback((role) => {
-    return typeof authApi.hasRole === 'function'
-      ? authApi.hasRole(role)
-      : false;
-  }, []);
-
-  const getUserData = useCallback(() => {
-    return typeof authApi.getUserData === 'function'
-      ? authApi.getUserData()
-      : null;
-  }, []);
+  const getUserData = useCallback(() => authApi.getUserData(), []);
 
   return {
     login,
     logout,
     loading,
     error,
-    isAuthenticated: isAuthenticated(),
+    isAuthenticated: authenticated,
     hasRole,
-    getUserData
+    getUserData,
   };
 };

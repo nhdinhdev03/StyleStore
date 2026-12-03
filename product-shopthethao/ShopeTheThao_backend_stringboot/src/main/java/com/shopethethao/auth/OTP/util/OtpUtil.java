@@ -1,5 +1,7 @@
 package com.shopethethao.auth.otp.util;
+
 import java.util.Random;
+
 import org.springframework.stereotype.Component;
 
 @Component

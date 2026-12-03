@@ -1,45 +1,37 @@
-import UserNotFound from 'pages/NotFound/UserNotFound';
-import React, { useState, useEffect } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { hasPermission, isAdminRole } from 'utils/roleManager';
-import { Spin } from 'antd';
-import { ROUTES } from 'router';
+import React from "react";
+import { Navigate, useLocation } from "react-router-dom";
+import UserNotFound from "pages/NotFound/UserNotFound";
+import { hasPermission, isAdminRole } from "utils/roleManager";
+import { ADMIN_PREFIX, ROUTES } from "constants/routeConstants";
+
+const safeGetRoles = () => {
+  try {
+    const raw = localStorage.getItem("roles");
+    if (!raw || raw === "undefined" || raw === "null") return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
 
 const PrivateRoute = ({ children, requiredPermission }) => {
-  const [isLoading, setIsLoading] = useState(true);
-  const userRoles = JSON.parse(localStorage.getItem('roles') || '[]');
-  const isAuthenticated = localStorage.getItem('token');
   const location = useLocation();
-  const isAdminPath = location.pathname.startsWith('/dashboard-management-sys');
+  const token = localStorage.getItem("token");
+  const isAuthenticated = Boolean(token && token !== "undefined");
+  const userRoles = safeGetRoles();
+  const isAdminPath = location.pathname.startsWith(`/${ADMIN_PREFIX}`);
 
-  useEffect(() => {
-    // Simulate checking authentication status
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 300);
-    
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (isLoading) {
+  if (!isAuthenticated) {
     return (
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        height: '100vh',
-        background: '#f0f2f5'
-      }}>
-        <Spin size="large" tip="Đang kiểm tra quyền truy cập..." />
-      </div>
+      <Navigate
+        to={ROUTES.AUTH.LOGIN}
+        replace
+        state={{ from: location.pathname }}
+      />
     );
   }
 
-  if (!isAuthenticated) {
-    return <Navigate to={ROUTES.AUTH.LOGIN} />;
-  }
-
-  // Kiểm tra quyền truy cập đường dẫn admin
   if (isAdminPath && !isAdminRole(userRoles)) {
     return <UserNotFound />;
   }

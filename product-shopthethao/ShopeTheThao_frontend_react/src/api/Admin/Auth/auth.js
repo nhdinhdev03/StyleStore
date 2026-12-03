@@ -1,4 +1,21 @@
 import axiosClient from "api/global/axiosClient";
+import { normalizeRoleName } from "utils/roleManager";
+
+const AUTH_STORAGE_KEYS = ["token", "refreshToken", "user", "roles"];
+
+const clearAuthStorageOnly = () => {
+  AUTH_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+  window.dispatchEvent(new Event("auth-change"));
+};
+
+const safeParseJSON = (raw, fallback) => {
+  try {
+    if (!raw || raw === "undefined" || raw === "null") return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+};
 
 const endpoints = {
   auth: "auth/signin",
@@ -12,7 +29,7 @@ const endpoints = {
 };
 
 const authApi = {
-  login: function(credentials) {
+  login: function (credentials) {
     return this.getLogin(credentials);
   },
 
@@ -21,14 +38,14 @@ const authApi = {
       const response = await axiosClient.post(endpoints.auth, values);
       const data = response?.data;
 
-      if (!data || !data.token || !data.type || !data.roles) {
-        throw new Error("Invalid response format");
+      if (!data || !data.token || !data.roles) {
+        throw new Error("Định dạng phản hồi đăng nhập không hợp lệ");
       }
 
-      localStorage.clear();
-
-      const token = `${data.type} ${data.token}`;
-      localStorage.setItem("token", token);
+      const tokenPrefix = data.type || "Bearer";
+      const token = data.token.startsWith("Bearer ")
+        ? data.token
+        : `${tokenPrefix} ${data.token}`;
 
       const userData = {
         id: data.id,
@@ -42,220 +59,178 @@ const authApi = {
         roles: data.roles,
       };
 
+      localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(userData));
       localStorage.setItem("roles", JSON.stringify(data.roles));
+      window.dispatchEvent(new Event("auth-change"));
 
       return {
         success: true,
+        token,
         data: userData,
+        user: userData,
         roles: data.roles,
       };
     } catch (error) {
-      // Ensure cleanup on error
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-      localStorage.removeItem("roles");
+      clearAuthStorageOnly();
       throw error;
     }
   },
 
-  // Add method to handle OAuth2 login data
-  processOAuth2Login: function(token, refreshToken, userData) {
+  processOAuth2Login: function (token, refreshToken, userData) {
     try {
       if (!token || !userData) {
-        throw new Error("Invalid OAuth2 data");
+        throw new Error("Dữ liệu đăng nhập OAuth2 không hợp lệ");
       }
 
-      localStorage.setItem("token", token);
-      
+      const formattedToken = token.startsWith("Bearer ")
+        ? token
+        : `Bearer ${token}`;
+      localStorage.setItem("token", formattedToken);
+
       if (refreshToken) {
         localStorage.setItem("refreshToken", refreshToken);
       }
-      
+
       localStorage.setItem("user", JSON.stringify(userData));
-      
+
       if (userData.roles) {
         localStorage.setItem("roles", JSON.stringify(userData.roles));
       }
 
+      window.dispatchEvent(new Event("auth-change"));
+
       return {
         success: true,
+        token: formattedToken,
         data: userData,
-        roles: userData.roles || []
+        roles: userData.roles || [],
       };
     } catch (error) {
       console.error("OAuth2 login processing error:", error);
-      // Ensure cleanup on error
-      localStorage.removeItem("token");
-      localStorage.removeItem("refreshToken");
-      localStorage.removeItem("user");
-      localStorage.removeItem("roles");
+      clearAuthStorageOnly();
       throw error;
     }
   },
 
   signup: async (values) => {
-    try {
-      const response = await axiosClient.post(endpoints.signup, values);
-      const { data } = response;
-
-      if (data.user) {
-        localStorage.setItem("user", JSON.stringify(data.user));
-      }
-
-      return data;
-    } catch (error) {
-      console.error("lỗi", error);
-      throw error;
+    const response = await axiosClient.post(endpoints.signup, values);
+    const { data } = response;
+    if (data?.user) {
+      localStorage.setItem("user", JSON.stringify(data.user));
     }
+    if (values?.id || values?.email) {
+      localStorage.setItem(
+        "pendingVerification",
+        JSON.stringify({ id: values.id, email: values.email })
+      );
+    }
+    return data;
   },
 
   getVerifyAccount: async (values) => {
-    try {
-      const response = await axiosClient.post(endpoints.verifyAccount, values);
-
-      return response;
-    } catch (error) {
-      console.error("Lỗi đăng nhập:", error);
-      throw error;
-    }
+    const response = await axiosClient.post(endpoints.verifyAccount, values);
+    localStorage.removeItem("pendingVerification");
+    return response;
   },
 
   changePassword: async (values) => {
-    try {
-      console.log("Sending password change request with payload:", JSON.stringify(values));
-      const response = await axiosClient.put(endpoints.changePassword, {
-        id: values.id,
-        oldPassword: values.oldPassword,
-        newPassword: values.newPassword,
-        confirmNewPassword: values.confirmNewPassword
-      });
-      return response.data;
-    } catch (error) {
-      console.error("Password change API error:", error);
-      if (error.response) {
-        console.error("Response status:", error.response.status);
-        console.error("Response data:", error.response.data);
-      }
-      throw error;
-    }
+    const response = await axiosClient.put(endpoints.changePassword, {
+      id: values.id,
+      oldPassword: values.oldPassword,
+      newPassword: values.newPassword,
+      confirmNewPassword: values.confirmNewPassword || values.newPassword,
+    });
+    return response.data;
   },
 
   regenerateOtp: async (email) => {
-    try {
-      // Handle both direct email input and object format
-      const emailValue = typeof email === 'object' ? email.email : email;
-      const payload = { email: emailValue };
-      
-      const response = await axiosClient.put(endpoints.regenerateOtp, payload);
-      return response.data;
-    } catch (error) {
-      console.error("Lỗi trong quá trình tái tạo OTP:", error);
-      throw error;
-    }
+    const emailValue = typeof email === "object" ? email.email : email;
+    const response = await axiosClient.put(endpoints.regenerateOtp, {
+      email: emailValue,
+    });
+    return response.data;
   },
 
   sendOtpEmail: async (values) => {
-    try {
-      const response = await axiosClient.put(endpoints.forgotPassword, values);
-      return response.data;
-    } catch (error) {
-      console.error("Lỗi gửi email:", error);
-      throw error;
-    }
+    const response = await axiosClient.put(endpoints.forgotPassword, values);
+    return response.data;
   },
 
   resetPassword: async (values) => {
-    try {
-      const response = await axiosClient.put(endpoints.resetPassword, values);
-      return response.data;
-    } catch (error) {
-      console.error("Lỗi đặt lại mật khẩu:", error);
-      throw error;
-    }
+    const response = await axiosClient.put(endpoints.resetPassword, values);
+    return response.data;
   },
 
   getToken() {
     try {
       const token = localStorage.getItem("token");
-      // Clean up invalid tokens
-      if (!token || token === "undefined") {
+      if (!token || token === "undefined" || token === "null") {
         localStorage.removeItem("token");
         return null;
       }
       return token;
-    } catch (error) {
-      console.error("Token retrieval error:", error);
-      localStorage.removeItem("token");
+    } catch {
       return null;
     }
   },
 
   getUserData() {
     return {
-      token: localStorage.getItem('token'),
-      user: JSON.parse(localStorage.getItem('user') || 'null'),
-      roles: JSON.parse(localStorage.getItem('roles') || '[]')
+      token: this.getToken(),
+      user: safeParseJSON(localStorage.getItem("user"), null),
+      roles: safeParseJSON(localStorage.getItem("roles"), []),
     };
   },
 
   getUser() {
-    const user = localStorage.getItem("user");
-    if (user) {
-      try {
-        return JSON.parse(user);
-      } catch (e) {
-        console.error("Lỗi khi phân tích user:", e);
-        return null;
-      }
-    }
-    return null;
+    return safeParseJSON(localStorage.getItem("user"), null);
+  },
+
+  updateStoredUser(partialUser) {
+    const current = this.getUser() || {};
+    const merged = { ...current, ...partialUser };
+    localStorage.setItem("user", JSON.stringify(merged));
+    window.dispatchEvent(new Event("auth-change"));
+    return merged;
   },
 
   logout() {
     const token = this.getToken();
-    
+
     if (!token) {
-      // If no token, just clear localStorage and return
-      localStorage.clear();
+      clearAuthStorageOnly();
       return Promise.resolve({ message: "Đăng xuất thành công" });
     }
 
-    return axiosClient.post(endpoints.logout, {}, {
-        headers: { 
-            Authorization: token
+    return axiosClient
+      .post(
+        endpoints.logout,
+        {},
+        {
+          headers: { Authorization: token },
         }
-    })
-    .then(response => {
-        // Clear localStorage after successful response
-        localStorage.clear();
+      )
+      .then((response) => {
+        clearAuthStorageOnly();
         return response.data;
-    })
-    .catch(error => {
-        console.error("Lỗi đăng xuất:", error);
-        // Clear localStorage even if there's an error
-        localStorage.clear();
+      })
+      .catch(() => {
+        clearAuthStorageOnly();
         return { message: "Đăng xuất thành công" };
-    });
+      });
   },
 
   isAuthenticated() {
-    const token = localStorage.getItem('token');
-    return !!token; // Returns true if token exists and is not empty
+    return Boolean(this.getToken());
   },
 
   hasRole(role) {
-    try {
-      const userData = this.getUserData();
-      if (!userData || !userData.user || !userData.user.role) {
-        return false;
-      }
-      return userData.user.role === role;
-    } catch (error) {
-      console.error('Error checking role:', error);
-      return false;
-    }
-  }
+    const target = normalizeRoleName(role);
+    const { roles, user } = this.getUserData();
+    const combined = Array.isArray(roles) && roles.length > 0 ? roles : user?.roles || [];
+    return combined.some((r) => normalizeRoleName(r) === target);
+  },
 };
 
 export default authApi;

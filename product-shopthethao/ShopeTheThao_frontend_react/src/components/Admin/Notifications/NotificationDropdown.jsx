@@ -10,11 +10,7 @@ import {
   Tabs,
   Button,
 } from "antd";
-import {
-  BellOutlined,
-  CheckOutlined,
-  CheckCircleOutlined,
-} from "@ant-design/icons";
+import { CheckCircleOutlined } from "@ant-design/icons";
 import { faBell } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import userHistoryApi from "api/Admin/UserHistory/userHistoryApi";
@@ -33,7 +29,6 @@ const { Text, Title } = Typography;
 const CACHE_KEY_AUTH = "shopethethao_auth_notifications";
 const CACHE_KEY_ADMIN = "shopethethao_admin_notifications";
 const CACHE_EXPIRY = "shopethethao_notifications_expiry";
-const CACHE_VALIDITY = 5 * 60 * 1000; // 5 minutes in milliseconds
 
 const NotificationDropdown = () => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -46,11 +41,25 @@ const NotificationDropdown = () => {
   const [selectedNotification, setSelectedNotification] = useState(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const hasInitializedRef = useRef(false);
+  const isFetchingRef = useRef(false);
+  const dropdownOpenRef = useRef(false);
   const authActivitiesRef = useRef([]);
   const adminActivitiesRef = useRef([]);
   const loadingTimeoutRef = useRef(null);
   const modalRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    dropdownOpenRef.current = dropdownOpen;
+  }, [dropdownOpen]);
+
+  useEffect(() => {
+    authActivitiesRef.current = authActivities;
+  }, [authActivities]);
+
+  useEffect(() => {
+    adminActivitiesRef.current = adminActivities;
+  }, [adminActivities]);
 
   // Load cached data on initial render to prevent spinner on page refresh
   useEffect(() => {
@@ -154,70 +163,52 @@ const NotificationDropdown = () => {
     }
   }, []);
 
-  // Fetch initial notifications with improved loading state management
+  // Fetch initial notifications without dependency loops
   const fetchNotifications = useCallback(async () => {
-    if (loading) return;
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
 
-    // Set a timeout to show loading spinner only if fetch takes more than 300ms
-    // This prevents flickering for quick responses
     loadingTimeoutRef.current = setTimeout(() => {
       setLoading(true);
     }, 300);
 
     try {
-      // Fetch notifications
       const [authResponse, adminResponse] = await Promise.all([
         userHistoryApi.getAllauthactivities(),
         userHistoryApi.getAlladminactivities(),
       ]);
 
-      // Clear loading timeout since we got a response
       if (loadingTimeoutRef.current) {
         clearTimeout(loadingTimeoutRef.current);
         loadingTimeoutRef.current = null;
       }
 
-      // Only update state if we have valid data
-      if (authResponse && authResponse.data && authResponse.data.content) {
+      if (authResponse?.data?.content) {
         setAuthActivities(authResponse.data.content);
       }
 
-      if (adminResponse && adminResponse.data && adminResponse.data.content) {
+      if (adminResponse?.data?.content) {
         setAdminActivities(adminResponse.data.content);
       }
 
       hasInitializedRef.current = true;
-
-      // Always fetch unread counts
       await fetchUnreadCounts();
     } catch (error) {
-      console.error("Error fetching notifications:", error);
-      toast.error("Không thể tải thông báo, vui lòng thử lại sau.", {
-        autoClose: 3000,
-        position: "bottom-right",
-      });
+      console.debug("Notifications backend unavailable:", error?.message);
     } finally {
-      // Clear loading timeout and state
       if (loadingTimeoutRef.current) {
         clearTimeout(loadingTimeoutRef.current);
         loadingTimeoutRef.current = null;
       }
+      isFetchingRef.current = false;
       setLoading(false);
     }
-  }, [loading, fetchUnreadCounts]);
+  }, [fetchUnreadCounts]);
 
-  // Initial load with fallback to cached data
+  // Initial load once on mount
   useEffect(() => {
-    // If we already have cached data, fetch in background without showing loading
-    if (authActivities.length > 0 && adminActivities.length > 0) {
-      fetchNotifications().catch(console.error);
-    } else {
-      // Otherwise fetch and show loading if needed
-      fetchNotifications();
-    }
-
-    // Set up periodic refresh of unread counts
-    const countInterval = setInterval(fetchUnreadCounts, 60000); // Every minute
+    fetchNotifications();
+    const countInterval = setInterval(fetchUnreadCounts, 60000);
 
     return () => {
       clearInterval(countInterval);
@@ -225,127 +216,87 @@ const NotificationDropdown = () => {
         clearTimeout(loadingTimeoutRef.current);
       }
     };
-  }, [
-    fetchNotifications,
-    fetchUnreadCounts,
-    authActivities.length,
-    adminActivities.length,
-  ]);
+  }, [fetchNotifications, fetchUnreadCounts]);
 
-  // Refresh data when dropdown opens
+  // Subscribe to real-time updates once on mount
   useEffect(() => {
-    if (dropdownOpen) {
-      fetchNotifications();
-    }
-  }, [dropdownOpen, fetchNotifications]);
-
-  // Subscribe to real-time updates
-  useEffect(() => {
-    // Set up SSE connections for realtime updates
     const authUnsubscribe = userHistorySSE.subscribeToAuthActivities((data) => {
       if (data && data.content) {
-        // console.log('Received auth activities update:', data.content.length, 'items');
-
-        // We need to preserve read status for items that might have been marked as read locally
         const updatedContent = data.content.map((newItem) => {
-          // Try to find the same item in our current state
           const existingItem = authActivitiesRef.current.find(
             (item) => item.idHistory === newItem.idHistory
           );
-
-          // If it exists and was marked as read, preserve that status
           if (existingItem && existingItem.readStatus === 1) {
             return { ...newItem, readStatus: 1 };
           }
-
           return newItem;
         });
 
         setAuthActivities(updatedContent);
 
-        // Show toast for new notifications if dropdown is closed
-        if (!dropdownOpen) {
+        if (!dropdownOpenRef.current) {
           const newItems = updatedContent.filter(
             (item) =>
               !authActivitiesRef.current.some(
                 (existing) => existing.idHistory === item.idHistory
               )
           );
-
           if (newItems.length > 0) {
             toast.info(
               `Bạn có ${newItems.length} thông báo mới về hoạt động đăng nhập`,
-              {
-                position: "bottom-right",
-                autoClose: 3000,
-              }
+              { position: "bottom-right", autoClose: 3000 }
             );
           }
         }
 
-        // Update unread count
-        const newUnreadCount = updatedContent.filter(
-          (item) => item.readStatus === 0
-        ).length;
-        setUnreadAuthCount(newUnreadCount);
+        setUnreadAuthCount(
+          updatedContent.filter((item) => item.readStatus === 0).length
+        );
       }
     });
 
     const adminUnsubscribe = userHistorySSE.subscribeToAdminActivities(
       (data) => {
         if (data && data.content) {
-          // console.log('Received admin activities update:', data.content.length, 'items');
-
-          // Same preservation logic for admin activities
           const updatedContent = data.content.map((newItem) => {
             const existingItem = adminActivitiesRef.current.find(
               (item) => item.idHistory === newItem.idHistory
             );
-
             if (existingItem && existingItem.readStatus === 1) {
               return { ...newItem, readStatus: 1 };
             }
-
             return newItem;
           });
 
           setAdminActivities(updatedContent);
 
-          // Show toast for new notifications if dropdown is closed
-          if (!dropdownOpen) {
+          if (!dropdownOpenRef.current) {
             const newItems = updatedContent.filter(
               (item) =>
                 !adminActivitiesRef.current.some(
                   (existing) => existing.idHistory === item.idHistory
                 )
             );
-
             if (newItems.length > 0) {
               toast.info(
                 `Bạn có ${newItems.length} thông báo mới về hoạt động quản trị`,
-                {
-                  position: "bottom-right",
-                  autoClose: 3000,
-                }
+                { position: "bottom-right", autoClose: 3000 }
               );
             }
           }
 
-          // Update unread count
-          const newUnreadCount = updatedContent.filter(
-            (item) => item.readStatus === 0
-          ).length;
-          setUnreadAdminCount(newUnreadCount);
+          setUnreadAdminCount(
+            updatedContent.filter((item) => item.readStatus === 0).length
+          );
         }
       }
     );
 
     return () => {
-      // Clean up subscriptions when component unmounts
       authUnsubscribe();
       adminUnsubscribe();
     };
-  }, [dropdownOpen]);
+  }, []);
 
   // Add event listener for notification reads from UserHistory
   useEffect(() => {
@@ -625,28 +576,25 @@ const NotificationDropdown = () => {
   const formatTimeDistance = (dateString) => {
     try {
       if (!dateString) return "";
-
       const date = new Date(dateString);
-      if (isNaN(date.getTime())) {
-        return ""; // Return empty string for invalid dates
-      }
+      if (isNaN(date.getTime())) return "";
 
-      // For today's dates, show relative time like "5 phút trước"
-      const today = new Date();
-      const isToday =
-        date.getDate() === today.getDate() &&
-        date.getMonth() === today.getMonth() &&
-        date.getFullYear() === today.getFullYear();
+      const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+      if (diffSec < 60) return "Vừa xong";
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin} phút trước`;
+      const diffHour = Math.floor(diffMin / 60);
+      if (diffHour < 24) return `${diffHour} giờ trước`;
 
-      //   if (isToday) {
-      //     return formatDistanceToNow(date, { addSuffix: true, locale: vi });
-      //   } else {
-      //     // For older dates, show the actual date and time
-      //     return format(date, 'HH:mm - dd/MM/yyyy');
-      //   }
-    } catch (error) {
-      console.error("Error formatting date:", error, dateString);
-      return dateString || ""; // Return the original string if there's an error
+      return date.toLocaleString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+    } catch {
+      return dateString || "";
     }
   };
 
@@ -801,31 +749,15 @@ const NotificationDropdown = () => {
     </div>
   );
 
-  // Create menu object for Dropdown
-  const menu = {
-    items: [
-      {
-        key: "1",
-        label: notificationDropdownContent,
-      },
-    ],
-  };
-
   return (
     <>
       <Dropdown
-        menu={menu}
         trigger={["click"]}
         open={dropdownOpen}
         onOpenChange={(visible) => {
           setDropdownOpen(visible);
           if (visible) {
             fetchNotifications();
-          }
-          // Close modal if dropdown is closed
-          if (!visible) {
-            setDetailModalVisible(false);
-            setSelectedNotification(null);
           }
         }}
         placement="bottomRight"
