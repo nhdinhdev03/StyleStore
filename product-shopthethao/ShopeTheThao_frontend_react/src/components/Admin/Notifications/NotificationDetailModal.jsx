@@ -1,8 +1,8 @@
-import React, { forwardRef, useEffect } from 'react';
+import React, { forwardRef } from 'react';
 import { Modal, Typography, Descriptions, Badge, Divider, Tag, Card, Row, Col, Tooltip } from 'antd';
 import { ClockCircleOutlined, UserOutlined, LaptopOutlined, GlobalOutlined } from '@ant-design/icons';
 
-const { Text, Title, Paragraph } = Typography;
+const { Title } = Typography;
 
 const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, ref) => {
   if (!notification) return null;

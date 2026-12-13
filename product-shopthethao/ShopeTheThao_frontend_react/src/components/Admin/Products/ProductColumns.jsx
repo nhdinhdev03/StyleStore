@@ -2,34 +2,35 @@ import React from 'react';
 import { Tag, Tooltip, Space, Image } from 'antd';
 import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
+import { getUploadImageUrl } from "config/env";
 
 const ProductColumns = (handleEditData, handleDelete) => [
   { 
-    title: "🆔 ID", 
+    title: "ID", 
     dataIndex: "id", 
     key: "id" 
   },
   {
-    title: "🏷️ Tên sản phẩm",
+    title: "Tên sản phẩm",
     dataIndex: "name",
     key: "name",
     render: (text) => (
       <Tooltip title={text || "Không có mô tả"} placement="top">
         <span className="ellipsis-text">
           {text?.length > 35
-            ? `${text.substring(0, 15)}...`
-            : text || "Không có Tên sản phẩm"}
+            ? `${text.substring(0, 32)}...`
+            : text || "Không có tên sản phẩm"}
         </span>
       </Tooltip>
     ),
   },
   {
-    title: "📦 Số Lượng",
+    title: "Số lượng",
     dataIndex: "totalQuantity",
     key: "totalQuantity",
   },
   {
-    title: "📂 Loại sản phẩm",
+    title: "Danh mục",
     dataIndex: ["categorie", "name"],
     key: "categorie",
     render: (text) => (
@@ -88,7 +89,7 @@ const ProductColumns = (handleEditData, handleDelete) => [
     ),
   },
   {
-    title: "🖼️ Ảnh sản phẩm",
+    title: "Ảnh sản phẩm",
     dataIndex: "images",
     key: "images",
     render: (_, record) => (
@@ -97,10 +98,10 @@ const ProductColumns = (handleEditData, handleDelete) => [
           record.images.map((image, index) => (
             <Image
               key={index}
-              width={80}
-              height={80}
-              style={{ objectFit: "contain" }}
-              src={`http://localhost:8081/api/upload/${image.imageUrl}`}
+              width={64}
+              height={64}
+              style={{ objectFit: "cover", borderRadius: 4 }}
+              src={getUploadImageUrl(image.imageUrl)}
               alt="Ảnh sản phẩm"
             />
           ))
@@ -111,21 +112,21 @@ const ProductColumns = (handleEditData, handleDelete) => [
     ),
   },
   {
-    title: "💵 Giá Mặc định",
+    title: "Giá mặc định",
     dataIndex: "price",
     key: "price",
-    render: (price) => `${price.toLocaleString()} VND`,
+    render: (price) => `${Number(price || 0).toLocaleString("vi-VN")}₫`,
   },
   {
-    title: "Kích cỡ | Số Lượng | Giá tiền",
+    title: "Kích cỡ | Số lượng | Giá tiền",
     dataIndex: "sizes",
     key: "sizes",
     render: (sizes) => (
       <Space direction="vertical" size="small">
-        {sizes.map((size, index) => (
+        {(sizes || []).map((size, index) => (
           <div key={index}>
-            <strong>{size.size?.name}</strong> - {size.quantity} Sản Phẩm -{" "}
-            {size.price.toLocaleString()} VND
+            <strong>{size.size?.name}</strong> - {size.quantity} SP -{" "}
+            {Number(size.price || 0).toLocaleString("vi-VN")}₫
           </div>
         ))}
       </Space>

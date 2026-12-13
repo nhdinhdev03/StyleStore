@@ -47,6 +47,8 @@ export const isAdminRole = (userRoles) => {
   return adminRoles.includes(highestRole);
 };
 
+export const isAdminOrStaff = isAdminRole;
+
 export const hasPermission = (userRoles, requiredPermission) => {
   if (!Array.isArray(userRoles) || userRoles.length === 0) return false;
   const highestRole = getHighestRole(userRoles);

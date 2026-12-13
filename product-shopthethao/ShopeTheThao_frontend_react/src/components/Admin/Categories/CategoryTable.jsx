@@ -1,6 +1,6 @@
 import React from 'react';
 import { Table, Tooltip, Input } from 'antd';
-import { SearchOutlined, IdcardOutlined, FolderOutlined, FileTextOutlined, SettingOutlined } from "@ant-design/icons";
+import { SearchOutlined } from "@ant-design/icons";
 import ActionColumn from '../tableColumns/ActionColumn';
 
 const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) => {

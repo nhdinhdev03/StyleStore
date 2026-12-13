@@ -4,6 +4,8 @@ import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,18 +46,19 @@ public class JwtUtils {
     @Autowired
     private TokenManager tokenManager;
 
+    private final Set<String> revokedTokens = ConcurrentHashMap.newKeySet();
+
     @PostConstruct
     public void init() {
         logger.info("Khởi tạo JwtUtils và kiểm tra khóa bí mật");
         validateSecretKey(jwtSecret);
+        logger.info("JWT token expiration configured: {} ms", jwtExpirationMs);
     }
 
-    // Increase token lifetime - consider adding this to application.properties instead
-    @PostConstruct
-    private void setupLongerTokenLifetime() {
-        // Setting token expiration to 7 days for better user experience during development
-        jwtExpirationMs = Math.max(jwtExpirationMs, 7 * 24 * 60 * 60 * 1000);
-        logger.info("JWT token lifetime set to {} days", jwtExpirationMs / (24 * 60 * 60 * 1000));
+    public void revokeToken(String token) {
+        if (token != null && !token.isBlank()) {
+            revokedTokens.add(token);
+        }
     }
 
     // Tạo JWT
@@ -137,6 +140,12 @@ public class JwtUtils {
         Map<String, Object> result = new HashMap<>();
         result.put("valid", false);
         result.put("requireLogin", false);
+
+        if (authToken == null || authToken.isBlank() || revokedTokens.contains(authToken)) {
+            result.put("requireLogin", true);
+            result.put("message", "Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại");
+            return result;
+        }
         
         try {
             logger.debug("Bắt đầu kiểm tra tính hợp lệ của JWT");
@@ -150,33 +159,11 @@ public class JwtUtils {
             String userId = claims.getBody().getSubject();
             result.put("userId", userId);
 
-            logger.debug("Token hợp lệ cho người dùng: {}", userId);
-
-            // Kiểm tra token trong store
-            String storedToken = tokenManager.getToken(userId);
-            if (storedToken == null) {
-                // Token không có trong store
-                Date expiration = claims.getBody().getExpiration();
-                if (expiration != null && expiration.after(new Date())) {
-                    logger.info("Valid token found for user {} but not in store. Re-registering.", userId);
-                    tokenManager.saveToken(userId, authToken, expiration.getTime());
-                    result.put("valid", true);
-                    return result;
-                }
-                logger.warn("Token not found in store for user: {}", userId);
-                result.put("requireLogin", true);
-                result.put("message", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại");
-                return result;
-            }
-            
             Date expiration = claims.getBody().getExpiration();
             Date now = new Date();
             long skewMillis = clockSkewSeconds * 1000;
 
-            logger.debug("Kiểm tra thời gian hết hạn token - Hiện tại: {}, Hết hạn: {}, Sai số: {} ms",
-                    now, expiration, skewMillis);
-
-            if (expiration.before(new Date(now.getTime() - skewMillis))) {
+            if (expiration == null || expiration.before(new Date(now.getTime() - skewMillis))) {
                 logger.warn("Token đã hết hạn cho người dùng: {}. Hết hạn vào: {}", userId, expiration);
                 tokenManager.removeToken(userId);
                 result.put("requireLogin", true);
@@ -184,8 +171,18 @@ public class JwtUtils {
                 return result;
             }
 
-            logger.info("Token hợp lệ cho người dùng: {}. Thời gian còn lại: {} ms",
-                    userId, (expiration.getTime() - now.getTime()));
+            // Verify against active stored token if present
+            String storedToken = tokenManager.getToken(userId);
+            if (storedToken != null && !storedToken.equals(authToken)) {
+                logger.warn("Token does not match active session for user: {}", userId);
+                result.put("requireLogin", true);
+                result.put("message", "Phiên đăng nhập không còn hiệu lực, vui lòng đăng nhập lại");
+                return result;
+            }
+            if (storedToken == null) {
+                tokenManager.saveToken(userId, authToken, expiration.getTime());
+            }
+
             result.put("valid", true);
             return result;
 
@@ -213,71 +210,6 @@ public class JwtUtils {
     public boolean validateJwtToken(String authToken) {
         Map<String, Object> details = validateJwtTokenWithDetails(authToken);
         return (boolean) details.get("valid");
-    }
-
-    // Xác thực token
-    public boolean validateJwtTokenOld(String authToken) {
-        try {
-            logger.debug("Bắt đầu kiểm tra tính hợp lệ của JWT");
-
-            var parser = Jwts.parserBuilder()
-                    .setSigningKey(key())
-                    .setAllowedClockSkewSeconds(clockSkewSeconds)
-                    .build();
-
-            var claims = parser.parseClaimsJws(authToken);
-            String userId = claims.getBody().getSubject();
-
-            logger.debug("Token hợp lệ cho người dùng: {}", userId);
-
-            // Improved token validation with more lenient approach during development
-            String storedToken = tokenManager.getToken(userId);
-            if (storedToken == null) {
-                // If token not found in store but still valid by signature,
-                // consider saving it for development convenience
-                Date expiration = claims.getBody().getExpiration();
-                if (expiration != null && expiration.after(new Date())) {
-                    logger.info("Valid token found for user {} but not in store. Re-registering.", userId);
-                    tokenManager.saveToken(userId, authToken, expiration.getTime());
-                    return true;
-                }
-                logger.warn("Token not found in store for user: {}", userId);
-                return false;
-            }
-            
-            // Allow any valid token for the user during development
-            // In production, you would want to compare storedToken.equals(authToken)
-            
-            Date expiration = claims.getBody().getExpiration();
-            Date now = new Date();
-            long skewMillis = clockSkewSeconds * 3600000;
-
-            logger.debug("Kiểm tra thời gian hết hạn token - Hiện tại: {}, Hết hạn: {}, Sai số: {} ms",
-                    now, expiration, skewMillis);
-
-            if (expiration.before(new Date(now.getTime() - skewMillis))) {
-                logger.warn("Token đã hết hạn cho người dùng: {}. Hết hạn vào: {}", userId, expiration);
-                tokenManager.removeToken(userId);
-                return false;
-            }
-
-            logger.info("Token hợp lệ cho người dùng: {}. Thời gian còn lại: {} ms",
-                    userId, (expiration.getTime() - now.getTime()));
-            return true;
-
-        } catch (ExpiredJwtException e) {
-            logger.error("JWT đã hết hạn: {}", e.getMessage());
-            try {
-                String userId = e.getClaims().getSubject();
-                tokenManager.removeToken(userId);
-            } catch (Exception ex) {
-                logger.error("Lỗi khi xóa token hết hạn: {}", ex.getMessage());
-            }
-            return false;
-        } catch (Exception e) {
-            logger.error("Lỗi xác thực JWT: {}", e.getMessage());
-            return false;
-        }
     }
 
     // Lấy JWT từ request

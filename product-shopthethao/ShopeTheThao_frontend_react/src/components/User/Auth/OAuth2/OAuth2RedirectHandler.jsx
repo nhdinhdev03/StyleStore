@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Spin, message, Result, Button } from 'antd';
 import { ROUTES } from 'router';
-import { useAuth } from 'hooks/useAuth';
 import { getRedirectPath } from 'utils/roleManager';
 import authApi from 'api/Admin/Auth/auth';
 

@@ -1,171 +1,204 @@
-import React from 'react';
-import ReactApexChart from 'react-apexcharts';
-import './chartsStyle.scss';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import ReactApexChart from "react-apexcharts";
+import { RefreshCw } from "lucide-react";
+import axiosClient from "api/global/axiosClient";
+import { formatVND } from "context/ShopContext";
+import { Button, ErrorState, TableSkeleton } from "components/ui";
 
 const Charts = () => {
-  const salesOptions = {
-    chart: {
-      type: 'area',
-      height: 400,
-      animations: {
-        enabled: true,
-        easing: 'easeinout',
-        speed: 800,
-      },
-      toolbar: {
-        show: true,
-        tools: {
-          download: true,
-          selection: true,
-          zoom: true,
-          zoomin: true,
-          zoomout: true,
-          pan: true,
-        }
-      },
-      dropShadow: {
-        enabled: true,
-        opacity: 0.3,
-        blur: 5
-      }
-    },
-    colors: ['#4CAF50', '#2196F3'],
-    fill: {
-      type: 'gradient',
-      gradient: {
-        shadeIntensity: 1,
-        opacityFrom: 0.7,
-        opacityTo: 0.9,
-        stops: [0, 90, 100]
-      }
-    },
-    stroke: { curve: 'smooth', width: 3 },
-    title: { text: 'Doanh Số Theo Tháng', align: 'left' },
-    xaxis: {
-      categories: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12']
-    },
-    legend: { position: 'top' }
-  };
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [invoices, setInvoices] = useState([]);
+  const [products, setProducts] = useState([]);
 
-  const productOptions = {
-    chart: {
-      type: 'radar',
-      height: 400,
-      dropShadow: {
-        enabled: true,
-        blur: 1,
-        left: 1,
-        top: 1
-      }
-    },
-    colors: ['#00C49F', '#FF8042'],
-    markers: { size: 4, hover: { size: 8 } },
-    title: { text: 'Phân Tích Chi Tiết Sản Phẩm', align: 'left' }
-  };
+  const loadAnalytics = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [pending, shipping, delivered, cancelled, prodRes] =
+        await Promise.allSettled([
+          axiosClient.get("/invoice/pending?page=1&limit=100"),
+          axiosClient.get("/invoice/shipping?page=1&limit=100"),
+          axiosClient.get("/invoice/delivered?page=1&limit=100"),
+          axiosClient.get("/invoice/cancelled?page=1&limit=100"),
+          axiosClient.get("/products/get/all"),
+        ]);
 
-  const pieOptions = {
-    chart: {
-      type: 'donut',
-      height: 400
-    },
-    colors: ['#4CAF50', '#2196F3', '#FF9800', '#E91E63'],
-    legend: { position: 'bottom' },
-    plotOptions: {
-      pie: {
-        donut: {
-          labels: {
-            show: true,
-            name: { show: true },
-            value: { show: true },
-            total: { show: true, label: 'Tổng' }
-          }
-        }
-      }
-    },
-    title: { text: 'Phân Bố Danh Mục', align: 'left' }
-  };
+      const collect = (r) =>
+        r.status === "fulfilled" && Array.isArray(r.value?.data?.data)
+          ? r.value.data.data
+          : [];
 
-  const heatmapOptions = {
-    chart: {
-      type: 'heatmap',
-      height: 400,
-      toolbar: { show: true }
-    },
-    dataLabels: { enabled: false },
-    colors: ["#008FFB"],
-    title: { text: 'Phân Tích Thời Gian Bán Hàng', align: 'left' }
-  };
+      setInvoices([
+        ...collect(pending),
+        ...collect(shipping),
+        ...collect(delivered),
+        ...collect(cancelled),
+      ]);
+
+      if (prodRes.status === "fulfilled" && Array.isArray(prodRes.value?.data)) {
+        setProducts(prodRes.value.data);
+      }
+    } catch {
+      setError("Không thể tải dữ liệu phân tích từ máy chủ.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
+
+  // Revenue by date (real invoices excluding CANCELLED)
+  const revenueByDate = useMemo(() => {
+    const map = {};
+    invoices
+      .filter((inv) => String(inv.status).toUpperCase() !== "CANCELLED")
+      .forEach((inv) => {
+        const key = inv.orderDate
+          ? new Date(inv.orderDate).toLocaleDateString("vi-VN")
+          : "Không rõ";
+        map[key] = (map[key] || 0) + Number(inv.totalAmount || 0);
+      });
+    const entries = Object.entries(map).slice(-12);
+    return {
+      labels: entries.map(([k]) => k),
+      values: entries.map(([, v]) => v),
+    };
+  }, [invoices]);
+
+  // Orders by status
+  const statusData = useMemo(() => {
+    const counts = { PENDING: 0, SHIPPING: 0, DELIVERED: 0, CANCELLED: 0 };
+    invoices.forEach((inv) => {
+      const k = String(inv.status || "").toUpperCase();
+      if (counts[k] !== undefined) counts[k] += 1;
+    });
+    return {
+      labels: ["Chờ xác nhận", "Đang giao", "Đã giao", "Đã hủy"],
+      values: [counts.PENDING, counts.SHIPPING, counts.DELIVERED, counts.CANCELLED],
+    };
+  }, [invoices]);
+
+  // Products per category
+  const categoryData = useMemo(() => {
+    const map = {};
+    products.forEach((p) => {
+      const cat = p.categorie?.name || "Khác";
+      map[cat] = (map[cat] || 0) + 1;
+    });
+    const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    return {
+      labels: sorted.map(([k]) => k),
+      values: sorted.map(([, v]) => v),
+    };
+  }, [products]);
+
+  if (loading) return <TableSkeleton rows={5} cols={4} />;
+  if (error) return <ErrorState description={error} onRetry={loadAnalytics} />;
 
   return (
-    <div className="charts-container">
-      <h1 className="charts-title">Thống Kê Chi Tiết Cửa Hàng</h1>
-      
-      <div className="charts-grid">
-        <div className="chart-card">
-          <div className="chart-content">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-display font-extrabold text-ink">
+            Biểu đồ & Phân tích doanh thu
+          </h1>
+          <p className="text-xs text-ink-muted mt-0.5">
+            Tổng hợp trực tiếp từ {invoices.length} đơn hàng và {products.length} sản phẩm trên hệ thống
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={loadAnalytics}
+          leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+        >
+          Cập nhật số liệu
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Revenue Trend */}
+        <div className="lg:col-span-8 p-5 rounded-md border border-line bg-surface">
+          <h2 className="text-sm font-display font-bold text-ink mb-4">
+            Doanh thu theo ngày đặt hàng (không tính đơn hủy)
+          </h2>
+          {revenueByDate.labels.length > 0 ? (
             <ReactApexChart
-              options={salesOptions}
-              series={[
-                {
-                  name: 'Doanh Thu',
-                  data: [30, 40, 35, 50, 49, 60, 70, 91, 125, 150, 140, 180]
-                },
-                {
-                  name: 'Đơn Hàng',
-                  data: [20, 35, 40, 45, 39, 52, 75, 80, 100, 120, 110, 160]
-                }
-              ]}
               type="area"
-            />
-          </div>
-        </div>
-
-        <div className="chart-card">
-          <div className="chart-content">
-            <ReactApexChart
-              options={productOptions}
-              series={[
-                {
-                  name: 'Sản phẩm A',
-                  data: [80, 90, 85, 95, 75]
+              height={300}
+              series={[{ name: "Doanh thu", data: revenueByDate.values }]}
+              options={{
+                chart: { toolbar: { show: false }, fontFamily: "Be Vietnam Pro, sans-serif" },
+                colors: ["#b83b23"],
+                stroke: { curve: "smooth", width: 2.5 },
+                fill: { type: "gradient", gradient: { opacityFrom: 0.25, opacityTo: 0.02 } },
+                dataLabels: { enabled: false },
+                xaxis: { categories: revenueByDate.labels },
+                yaxis: {
+                  labels: { formatter: (val) => formatVND(val) },
                 },
-                {
-                  name: 'Sản phẩm B',
-                  data: [70, 85, 80, 90, 70]
-                }
-              ]}
-              type="radar"
+                tooltip: { y: { formatter: (val) => formatVND(val) } },
+                grid: { borderColor: "#f0efe9" },
+              }}
             />
-          </div>
+          ) : (
+            <p className="text-sm text-ink-muted py-12 text-center">
+              Chưa có dữ liệu doanh thu để hiển thị biểu đồ.
+            </p>
+          )}
         </div>
 
-        <div className="chart-card">
-          <div className="chart-content">
+        {/* Status Distribution */}
+        <div className="lg:col-span-4 p-5 rounded-md border border-line bg-surface">
+          <h2 className="text-sm font-display font-bold text-ink mb-4">
+            Tỷ trọng trạng thái đơn hàng
+          </h2>
+          {invoices.length > 0 ? (
             <ReactApexChart
-              options={pieOptions}
-              series={[44, 55, 41, 17]}
               type="donut"
+              height={300}
+              series={statusData.values}
+              options={{
+                labels: statusData.labels,
+                colors: ["#b45309", "#1d4ed8", "#15803d", "#b91c1c"],
+                legend: { position: "bottom", fontFamily: "Be Vietnam Pro, sans-serif" },
+                dataLabels: { enabled: true },
+              }}
             />
-          </div>
+          ) : (
+            <p className="text-sm text-ink-muted py-12 text-center">
+              Chưa có đơn hàng nào.
+            </p>
+          )}
         </div>
 
-        <div className="chart-card">
-          <div className="chart-content">
+        {/* Category Breakdown */}
+        <div className="lg:col-span-12 p-5 rounded-md border border-line bg-surface">
+          <h2 className="text-sm font-display font-bold text-ink mb-4">
+            Số lượng sản phẩm theo danh mục
+          </h2>
+          {categoryData.labels.length > 0 ? (
             <ReactApexChart
-              options={heatmapOptions}
-              series={[
-                {
-                  name: 'T2',
-                  data: Array.from({length: 24}, () => ({
-                    x: 'Hour',
-                    y: Math.floor(Math.random() * 90) + 10
-                  }))
-                },
-                // ... thêm data cho các ngày khác
-              ]}
-              type="heatmap"
+              type="bar"
+              height={280}
+              series={[{ name: "Sản phẩm", data: categoryData.values }]}
+              options={{
+                chart: { toolbar: { show: false }, fontFamily: "Be Vietnam Pro, sans-serif" },
+                colors: ["#141413"],
+                plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
+                dataLabels: { enabled: true },
+                xaxis: { categories: categoryData.labels },
+                grid: { borderColor: "#f0efe9" },
+              }}
             />
-          </div>
+          ) : (
+            <p className="text-sm text-ink-muted py-12 text-center">
+              Chưa có dữ liệu danh mục sản phẩm.
+            </p>
+          )}
         </div>
       </div>
     </div>

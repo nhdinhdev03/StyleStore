@@ -1,48 +1,42 @@
-import { Card } from 'antd';
-import './LayoutPageDefaultUser.scss';
-import classNames from 'classnames';
-import { useLocation } from 'react-router-dom';
-import { useEffect, useState } from 'react';
-import Header from '../User/Header';
-import Footer from '../User/Footer';
-import BreadcrumbUser from 'layouts/User/BreadcrumbUser/BreadcrumbUser';
+import React from "react";
+import { useLocation } from "react-router-dom";
+import Header from "../User/Header";
+import Footer from "../User/Footer";
+import CartDrawer from "../User/CartDrawer";
+import BackToTop from "components/BackToTop";
+
+const AUTH_PREFIXES = ["/auth/", "/login", "/register", "/forgotpassword", "/otp", "/oauth2"];
 
 function LayoutPageDefaultUser({ children }) {
-    const location = useLocation();
-    const [isAnimating, setIsAnimating] = useState(true);
-    
-    const isAuthPage = ['/login', '/register', '/forgotpassword', '/otp', '/changepassword']
-                        .some(path => location.pathname.includes(path));
-    
-    useEffect(() => {
-        setIsAnimating(true);
-        const timer = setTimeout(() => setIsAnimating(false), 500);
-        return () => clearTimeout(timer);
-    }, [location.pathname]);
+  const location = useLocation();
+  const isAuthPage = AUTH_PREFIXES.some((prefix) =>
+    location.pathname.toLowerCase().includes(prefix)
+  );
 
+  if (isAuthPage) {
     return (
-        <div className="layout-wrapper">
-            {!isAuthPage && <Header />}
-            {!isAuthPage && <BreadcrumbUser path={location?.pathname || ""} />}
-            <main className={classNames('main-content', { 
-                'with-header-footer': !isAuthPage,
-                'product-page': location.pathname.includes('/products'),
-                'product-detail-page': location.pathname.includes('/seefulldetails'),
-                'animate-in': isAnimating
-            })}>
-                <Card 
-                    bordered={false} 
-                    className={classNames('card-content-page', {
-                        'product-detail-card': location.pathname.includes('/seefulldetails'),
-                        'has-interaction': true
-                    })}
-                >
-                    {children}
-                </Card>
-            </main>
-            {!isAuthPage && <Footer />}
-        </div>
+      <div className="min-h-dvh bg-canvas text-ink">
+        <main id="main-content" tabIndex={-1} className="outline-none">
+          {children}
+        </main>
+      </div>
     );
+  }
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-canvas text-ink">
+      <a href="#main-content" className="ss-skip-link">
+        Chuyển đến nội dung chính
+      </a>
+      <Header />
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+        {children}
+      </main>
+      <Footer />
+      <CartDrawer />
+      <BackToTop />
+    </div>
+  );
 }
 
 export default LayoutPageDefaultUser;

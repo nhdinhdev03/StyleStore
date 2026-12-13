@@ -1,458 +1,550 @@
-import React, { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { useLocation, Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import {
-  FiFilter,
-  FiGrid,
-  FiList,
-  FiX,
-  FiChevronRight,
-  FiRefreshCw,
-} from "react-icons/fi";
+  SlidersHorizontal,
+  LayoutGrid,
+  List,
+  X,
+  Search as SearchIcon,
+} from "lucide-react";
+import { useShop, getDiscountedPrice, formatVND } from "context/ShopContext";
+import { ROUTES } from "constants/routeConstants";
+import {
+  Breadcrumb,
+  ProductCard,
+  ProductGridSkeleton,
+  FilterPanel,
+  Drawer,
+  Pagination,
+  EmptyState,
+  ErrorState,
+  Button,
+} from "components/ui";
+import QuickView from "components/User/Products/QuickView";
 
-import "./Products.scss";
-import { mockProducts } from "data/mockData";
-import { ProductCard, QuickView } from "components/User";
-import Loading from "pages/Loading/loading";
+const PAGE_SIZE = 12;
+const SCROLL_KEY = "stylestore_products_scroll_y";
 
 const Products = () => {
-  const products = mockProducts || [];
-  const [loading, setLoading] = useState(true);
+  const { categorySlug, brandSlug } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { products, catalogLoading, catalogError, refreshCatalog } = useShop();
+
   const [viewMode, setViewMode] = useState("grid");
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [filteredProducts, setFilteredProducts] = useState([]);
-  const [activeFilters, setActiveFilters] = useState({
-    category: [],
-    brand: [],
-    priceRange: 2000000,
-  });
-  const [sortOption, setSortOption] = useState("popular");
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
-  const location = useLocation();
-  const [showAlternate, setShowAlternate] = useState(null);
-  const navigate = useNavigate();
 
-
-  const featuredProducts = products.slice(0, 4);
-
-  // Calculate category and brand counts
-  const categories = products.reduce((acc, product) => {
-    acc[product.category] = (acc[product.category] || 0) + 1;
-    return acc;
-  }, {});
-
-  const brands = products.reduce((acc, product) => {
-    acc[product.brand] = (acc[product.brand] || 0) + 1;
-    return acc;
-  }, {});
-
-  // Handle filter changes
-  const handleFilterChange = (type, value) => {
-    setActiveFilters((prev) => {
-      if (type === "category" || type === "brand") {
-        const updated = { ...prev };
-        if (updated[type].includes(value)) {
-          updated[type] = updated[type].filter((item) => item !== value);
-        } else {
-          updated[type] = [...updated[type], value];
-        }
-        return updated;
-      } else if (type === "priceRange") {
-        return { ...prev, priceRange: value };
+  // Restore scroll position when navigating back from product details
+  useEffect(() => {
+    const savedY = sessionStorage.getItem(SCROLL_KEY);
+    if (savedY) {
+      const y = Number(savedY);
+      if (Number.isFinite(y) && y > 0) {
+        requestAnimationFrame(() => window.scrollTo(0, y));
       }
-      return prev;
-    });
-  };
-
-  // Reset filters
-  const resetFilters = () => {
-    setActiveFilters({
-      category: [],
-      brand: [],
-      priceRange: 2000000,
-    });
-  };
-
-  // Apply filters and sorting
-  useEffect(() => {
-    let result = [...products];
-
-    // Apply category filter
-    if (activeFilters.category.length > 0) {
-      result = result.filter((product) =>
-        activeFilters.category.includes(product.category)
-      );
+      sessionStorage.removeItem(SCROLL_KEY);
     }
-
-    // Apply brand filter
-    if (activeFilters.brand.length > 0) {
-      result = result.filter((product) =>
-        activeFilters.brand.includes(product.brand)
-      );
-    }
-
-    // Apply price filter
-    result = result.filter((product) => {
-      const finalPrice = product.discountPercentage
-        ? product.price * (1 - product.discountPercentage / 100)
-        : product.price;
-      return finalPrice <= activeFilters.priceRange;
-    });
-
-    // Apply sorting
-    switch (sortOption) {
-      case "price-low-high":
-        result.sort((a, b) => {
-          const priceA = a.discountPercentage
-            ? a.price * (1 - a.discountPercentage / 100)
-            : a.price;
-          const priceB = b.discountPercentage
-            ? b.price * (1 - b.discountPercentage / 100)
-            : b.price;
-          return priceA - priceB;
-        });
-        break;
-      case "price-high-low":
-        result.sort((a, b) => {
-          const priceA = a.discountPercentage
-            ? a.price * (1 - a.discountPercentage / 100)
-            : a.price;
-          const priceB = b.discountPercentage
-            ? b.price * (1 - b.discountPercentage / 100)
-            : b.price;
-          return priceB - priceA;
-        });
-        break;
-      case "newest":
-        result.sort(
-          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-        );
-        break;
-      case "rating":
-        result.sort((a, b) => b.rating - a.rating);
-        break;
-      default: // popular
-        result.sort((a, b) => (b.soldCount || 0) - (a.soldCount || 0));
-    }
-
-    setFilteredProducts(result);
-  }, [products, activeFilters, sortOption]);
-
-  // Format price for display
-  const formatPrice = (price) => {
-    return new Intl.NumberFormat("vi-VN").format(price) + "đ";
-  };
-
-  // Simple loading simulation
-  useEffect(() => {
-    // Just simulate a brief loading state
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 500);
-
-    return () => clearTimeout(timer);
+    return () => {
+      sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+    };
   }, []);
 
-  // Animation variants
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.05,
-      },
-    },
+  // Derive active filter state directly from URL query params & route slugs
+  const queryText = (searchParams.get("q") || searchParams.get("query") || "").trim();
+  const selectedCategories = useMemo(() => {
+    const fromParam = searchParams.getAll("category").filter(Boolean);
+    if (fromParam.length > 0) return fromParam;
+    if (categorySlug) return [decodeURIComponent(categorySlug)];
+    return [];
+  }, [searchParams, categorySlug]);
+
+  const selectedBrands = useMemo(() => {
+    const fromParam = searchParams.getAll("brand").filter(Boolean);
+    if (fromParam.length > 0) return fromParam;
+    if (brandSlug) return [decodeURIComponent(brandSlug)];
+    return [];
+  }, [searchParams, brandSlug]);
+
+  const selectedSizes = useMemo(
+    () => searchParams.getAll("size").filter(Boolean),
+    [searchParams]
+  );
+
+  const sortOption = searchParams.get("sort") || "default";
+  const onlyInStock = searchParams.get("inStock") === "1";
+  const currentPage = Math.max(1, Number(searchParams.get("page")) || 1);
+
+  const activeProducts = useMemo(
+    () => products.filter((p) => p.status !== false),
+    [products]
+  );
+
+  const maxPriceLimit = useMemo(() => {
+    if (activeProducts.length === 0) return 10000000;
+    const highest = Math.max(...activeProducts.map((p) => Number(p.price) || 0));
+    return Math.max(1000000, Math.ceil(highest / 500000) * 500000);
+  }, [activeProducts]);
+
+  const minPrice = Math.max(0, Number(searchParams.get("minPrice")) || 0);
+  const maxPrice = Number(searchParams.get("maxPrice")) || maxPriceLimit;
+
+  // Compute filter facets from live catalog
+  const categoryFacets = useMemo(() => {
+    const map = {};
+    activeProducts.forEach((p) => {
+      if (p.category) map[p.category] = (map[p.category] || 0) + 1;
+    });
+    return Object.entries(map).map(([name, count]) => ({ name, count }));
+  }, [activeProducts]);
+
+  const brandFacets = useMemo(() => {
+    const map = {};
+    activeProducts.forEach((p) => {
+      if (p.brand) map[p.brand] = (map[p.brand] || 0) + 1;
+    });
+    return Object.entries(map).map(([name, count]) => ({ name, count }));
+  }, [activeProducts]);
+
+  const sizeFacets = useMemo(() => {
+    const set = new Set();
+    activeProducts.forEach((p) => (p.sizes || []).forEach((s) => set.add(s)));
+    return Array.from(set);
+  }, [activeProducts]);
+
+  // URL update helper
+  const updateParams = (mutator) => {
+    const next = new URLSearchParams(searchParams);
+    mutator(next);
+    next.delete("page");
+    setSearchParams(next, { replace: false });
   };
 
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.3 },
-    },
-  };
-
-  // Handle quick view
-  const openQuickView = (product) => {
-    setQuickViewProduct(product);
-  };
-
-  const closeQuickView = () => {
-    setQuickViewProduct(null);
-  };
-
-  // Handle view product detail
-  const handleViewProductDetail = (productId) => {
-    window.scrollTo(0, 0);
-    navigate(`/v1/shop/seefulldetails/${productId}`, { 
-      replace: true,
-      state: { scrollTop: true }
+  const toggleMultiParam = (key, value) => {
+    updateParams((next) => {
+      const existing = next.getAll(key);
+      next.delete(key);
+      const updated = existing.includes(value)
+        ? existing.filter((v) => v !== value)
+        : [...existing, value];
+      updated.forEach((v) => next.append(key, v));
     });
   };
 
-  // Remove the existing scroll effect and replace with this one
-  useEffect(() => {
-    if (location.state?.scrollTop) {
-      window.scrollTo(0, 0);
-      // Clear the state after scrolling
-      navigate(location.pathname, { 
-        replace: true, 
-        state: {} 
-      });
+  const setPriceRange = ([min, max]) => {
+    updateParams((next) => {
+      if (min > 0) next.set("minPrice", String(min));
+      else next.delete("minPrice");
+      if (max < maxPriceLimit) next.set("maxPrice", String(max));
+      else next.delete("maxPrice");
+    });
+  };
+
+  const handleSortChange = (value) => {
+    updateParams((next) => {
+      if (value && value !== "default") next.set("sort", value);
+      else next.delete("sort");
+    });
+  };
+
+  const handleToggleInStock = (checked) => {
+    updateParams((next) => {
+      if (checked) next.set("inStock", "1");
+      else next.delete("inStock");
+    });
+  };
+
+  const clearQuery = () => {
+    updateParams((next) => {
+      next.delete("q");
+      next.delete("query");
+    });
+  };
+
+  const resetAllFilters = () => {
+    setSearchParams(new URLSearchParams(), { replace: false });
+  };
+
+  const handlePageChange = (page) => {
+    const next = new URLSearchParams(searchParams);
+    if (page > 1) next.set("page", String(page));
+    else next.delete("page");
+    setSearchParams(next, { replace: false });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Filtered & sorted list
+  const filteredProducts = useMemo(() => {
+    let list = [...activeProducts];
+
+    if (queryText) {
+      const needle = queryText.toLowerCase();
+      list = list.filter(
+        (p) =>
+          (p.name || "").toLowerCase().includes(needle) ||
+          (p.description || "").toLowerCase().includes(needle) ||
+          (p.category || "").toLowerCase().includes(needle) ||
+          (p.brand || "").toLowerCase().includes(needle)
+      );
     }
-  }, [location, navigate]);
 
-  if (loading) {
-    return <Loading />;
-}
+    if (selectedCategories.length > 0) {
+      list = list.filter((p) =>
+        selectedCategories.some(
+          (cat) => (p.category || "").toLowerCase().includes(cat.toLowerCase())
+        )
+      );
+    }
 
-  // Return the product page with products
+    if (selectedBrands.length > 0) {
+      list = list.filter((p) =>
+        selectedBrands.some(
+          (b) => (p.brand || "").toLowerCase() === b.toLowerCase()
+        )
+      );
+    }
+
+    if (selectedSizes.length > 0) {
+      list = list.filter((p) =>
+        (p.sizes || []).some((s) => selectedSizes.includes(s))
+      );
+    }
+
+    list = list.filter((p) => {
+      const effective = getDiscountedPrice(p);
+      return effective >= minPrice && effective <= maxPrice;
+    });
+
+    if (onlyInStock) {
+      list = list.filter((p) => p.inStock && p.stock > 0);
+    }
+
+    switch (sortOption) {
+      case "price-asc":
+        list.sort((a, b) => getDiscountedPrice(a) - getDiscountedPrice(b));
+        break;
+      case "price-desc":
+        list.sort((a, b) => getDiscountedPrice(b) - getDiscountedPrice(a));
+        break;
+      case "name-asc":
+        list.sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
+        break;
+      case "newest":
+        list.sort((a, b) => Number(b.id) - Number(a.id));
+        break;
+      default:
+        break;
+    }
+
+    return list;
+  }, [
+    activeProducts,
+    queryText,
+    selectedCategories,
+    selectedBrands,
+    selectedSizes,
+    minPrice,
+    maxPrice,
+    onlyInStock,
+    sortOption,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedProducts = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredProducts.slice(start, start + PAGE_SIZE);
+  }, [filteredProducts, safePage]);
+
+  const activeFilterChips = [
+    ...(queryText
+      ? [{ key: "q", label: `Từ khóa: "${queryText}"`, onRemove: clearQuery }]
+      : []),
+    ...selectedCategories.map((cat) => ({
+      key: `cat-${cat}`,
+      label: cat,
+      onRemove: () => toggleMultiParam("category", cat),
+    })),
+    ...selectedBrands.map((b) => ({
+      key: `brand-${b}`,
+      label: b,
+      onRemove: () => toggleMultiParam("brand", b),
+    })),
+    ...selectedSizes.map((s) => ({
+      key: `size-${s}`,
+      label: `Size ${s}`,
+      onRemove: () => toggleMultiParam("size", s),
+    })),
+    ...(minPrice > 0 || maxPrice < maxPriceLimit
+      ? [
+          {
+            key: "price",
+            label: `${formatVND(minPrice)} – ${formatVND(maxPrice)}`,
+            onRemove: () => setPriceRange([0, maxPriceLimit]),
+          },
+        ]
+      : []),
+    ...(onlyInStock
+      ? [
+          {
+            key: "inStock",
+            label: "Còn hàng",
+            onRemove: () => handleToggleInStock(false),
+          },
+        ]
+      : []),
+  ];
+
+  const pageHeading = queryText
+    ? `Kết quả tìm kiếm: “${queryText}”`
+    : selectedCategories.length === 1
+    ? selectedCategories[0]
+    : selectedBrands.length === 1
+    ? `Thương hiệu ${selectedBrands[0]}`
+    : "Tất cả sản phẩm";
+
+  const filterPanelProps = {
+    categories: categoryFacets,
+    brands: brandFacets,
+    sizes: sizeFacets,
+    selectedCategories,
+    selectedBrands,
+    selectedSizes,
+    priceRange: [minPrice, Math.min(maxPrice, maxPriceLimit)],
+    maxPriceLimit,
+    onlyInStock,
+    onToggleCategory: (val) => toggleMultiParam("category", val),
+    onToggleBrand: (val) => toggleMultiParam("brand", val),
+    onToggleSize: (val) => toggleMultiParam("size", val),
+    onPriceChange: setPriceRange,
+    onToggleInStock: handleToggleInStock,
+    onReset: resetAllFilters,
+    hasActiveFilters: activeFilterChips.length > 0,
+  };
+
   return (
-    <div className="products-page">
-
-      <div className="container">
-        <div className="product-summary">
-          <span
-            className="result-count"
-            style={{ fontSize: "10px", textAlign: "center" }}
-          >
-            Hiển thị {filteredProducts.length} sản phẩm
-          </span>
-          {activeFilters.category.length > 0 ||
-            (activeFilters.brand.length > 0 && (
-              <button className="clear-filters-btn" onClick={resetFilters}>
-                <FiRefreshCw /> Xóa bộ lọc
-              </button>
-            ))}
-        </div>
-        {/* Toolbar */}
-        <div className="products-toolbar">
-          <button
-            className="filter-toggle"
-            onClick={() => setFilterOpen(!filterOpen)}
-          >
-            <FiFilter /> {filterOpen ? "Ẩn bộ lọc" : "Hiện bộ lọc"}
-          </button>
-
-          <div className="view-options">
-            <span className="product-count">
-              Tìm thấy {filteredProducts.length} sản phẩm
-            </span>
-
-            <div className="view-buttons">
-              <button
-                className={`view-btn ${viewMode === "grid" ? "active" : ""}`}
-                onClick={() => setViewMode("grid")}
-                aria-label="Grid view"
-              >
-                <FiGrid />
-              </button>
-              <button
-                className={`view-btn ${viewMode === "list" ? "active" : ""}`}
-                onClick={() => setViewMode("list")}
-                aria-label="List view"
-              >
-                <FiList />
-              </button>
+    <div className="bg-canvas min-h-[70dvh] pb-16">
+      {/* Top Header Strip */}
+      <div className="bg-surface border-b border-line">
+        <div className="ss-container py-6 sm:py-8">
+          <Breadcrumb
+            items={[
+              { label: "Trang chủ", to: ROUTES.HOME },
+              { label: "Sản phẩm", to: selectedCategories.length ? "/products" : null },
+              ...(selectedCategories.length === 1
+                ? [{ label: selectedCategories[0] }]
+                : []),
+            ]}
+            className="pt-0 pb-2"
+          />
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink">
+                {pageHeading}
+              </h1>
+              <p className="text-sm text-ink-secondary mt-1 tabular-nums">
+                {catalogLoading
+                  ? "Đang tải danh mục sản phẩm..."
+                  : `Tìm thấy ${filteredProducts.length} sản phẩm phù hợp`}
+              </p>
             </div>
 
-            <div className="sort-dropdown">
-              <select
-                aria-label="Sort products"
-                value={sortOption}
-                onChange={(e) => setSortOption(e.target.value)}
+            {/* Toolbar Controls */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setMobileFilterOpen(true)}
+                leftIcon={<SlidersHorizontal className="w-4 h-4" />}
+                className="lg:hidden"
               >
-                <option value="popular">Phổ biến nhất</option>
-                <option value="price-low-high">Giá: Thấp đến cao</option>
-                <option value="price-high-low">Giá: Cao đến thấp</option>
-                <option value="newest">Mới nhất</option>
-                <option value="rating">Đánh giá cao nhất</option>
-              </select>
-              {/* <FiChevronDown className="dropdown-icon" /> */}
-            </div>
-          </div>
-        </div>
-        {/* Products Container */}
-        <div
-          className={`products-container ${filterOpen ? "with-filters" : ""}`}
-        >
-          {/* Filters Sidebar */}
-          {filterOpen && (
-            <div className="filters-sidebar">
-              <div className="filters-header">
-                <h3>Bộ lọc sản phẩm</h3>
+                Bộ lọc
+                {activeFilterChips.length > 0 && (
+                  <span className="ml-1 px-1.5 py-0.5 text-[11px] font-mono rounded-full bg-brand text-ink-inverse">
+                    {activeFilterChips.length}
+                  </span>
+                )}
+              </Button>
+
+              <div className="inline-flex items-center rounded-sm border border-line bg-surface p-0.5">
                 <button
-                  className="close-filters"
-                  onClick={() => setFilterOpen(false)}
-                  aria-label="Close filters"
+                  type="button"
+                  onClick={() => setViewMode("grid")}
+                  aria-label="Hiển thị dạng lưới"
+                  aria-pressed={viewMode === "grid"}
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-xs border-0 transition-colors ${
+                    viewMode === "grid"
+                      ? "bg-brand text-ink-inverse"
+                      : "bg-transparent text-ink-secondary hover:text-ink"
+                  }`}
                 >
-                  <FiX />
+                  <LayoutGrid className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  aria-label="Hiển thị dạng danh sách"
+                  aria-pressed={viewMode === "list"}
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-xs border-0 transition-colors ${
+                    viewMode === "list"
+                      ? "bg-brand text-ink-inverse"
+                      : "bg-transparent text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  <List className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="filter-section">
-                <h4>Danh mục</h4>
-                <div className="filter-options">
-                  {Object.entries(categories).map(([category, count]) => (
-                    <label className="checkbox-label" key={category}>
-                      <input
-                        type="checkbox"
-                        checked={activeFilters.category.includes(category)}
-                        onChange={() =>
-                          handleFilterChange("category", category)
-                        }
-                      />
-                      {category} <span className="count">({count})</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              <label className="inline-flex items-center gap-2">
+                <span className="sr-only">Sắp xếp sản phẩm</span>
+                <select
+                  aria-label="Sắp xếp sản phẩm"
+                  value={sortOption}
+                  onChange={(e) => handleSortChange(e.target.value)}
+                  className="min-h-[40px] pl-3 pr-8 rounded-sm border border-line bg-surface text-xs sm:text-sm font-medium text-ink focus:border-brand focus:outline-none cursor-pointer"
+                >
+                  <option value="default">Sắp xếp: Mặc định</option>
+                  <option value="newest">Mới nhất</option>
+                  <option value="price-asc">Giá: Thấp đến cao</option>
+                  <option value="price-desc">Giá: Cao đến thấp</option>
+                  <option value="name-asc">Tên: A → Z</option>
+                </select>
+              </label>
+            </div>
+          </div>
 
-              <div className="filter-section">
-                <h4>Thương hiệu</h4>
-                <div className="filter-options">
-                  {Object.entries(brands).map(([brand, count]) => (
-                    <label className="checkbox-label" key={brand}>
-                      <input
-                        type="checkbox"
-                        checked={activeFilters.brand.includes(brand)}
-                        onChange={() => handleFilterChange("brand", brand)}
-                      />
-                      {brand} <span className="count">({count})</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div className="filter-section">
-                <h4>Khoảng giá</h4>
-                <div className="price-range">
-                  <input
-                    type="range"
-                    min="0"
-                    max="5000000"
-                    step="100000"
-                    value={activeFilters.priceRange}
-                    onChange={(e) =>
-                      handleFilterChange("priceRange", parseInt(e.target.value))
-                    }
-                  />
-                  <div className="price-inputs">
-                    <span>0đ - {formatPrice(activeFilters.priceRange)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="applied-filters">
-                <h4>Đang áp dụng</h4>
-                <div className="filters-tags">
-                  {activeFilters.category.map((cat) => (
-                    <span className="filter-tag" key={`cat-${cat}`}>
-                      {cat}
-                      <button
-                        onClick={() => handleFilterChange("category", cat)}
-                      >
-                        <FiX />
-                      </button>
-                    </span>
-                  ))}
-
-                  {activeFilters.brand.map((brand) => (
-                    <span className="filter-tag" key={`brand-${brand}`}>
-                      {brand}
-                      <button
-                        onClick={() => handleFilterChange("brand", brand)}
-                      >
-                        <FiX />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <button className="reset-filters" onClick={resetFilters}>
-                Xóa bộ lọc
+          {/* Active Filter Chips */}
+          {activeFilterChips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-4 mt-4 border-t border-line-subtle">
+              <span className="text-xs font-medium text-ink-muted mr-1">
+                Đang áp dụng:
+              </span>
+              {activeFilterChips.map((chip) => (
+                <span
+                  key={chip.key}
+                  className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-xs bg-surface-subtle border border-line text-xs font-medium text-ink"
+                >
+                  <span>{chip.label}</span>
+                  <button
+                    type="button"
+                    onClick={chip.onRemove}
+                    aria-label={`Bỏ bộ lọc ${chip.label}`}
+                    className="w-5 h-5 inline-flex items-center justify-center rounded-xs text-ink-muted hover:text-ink hover:bg-surface-muted bg-transparent border-0"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="text-xs font-semibold text-accent hover:underline ml-1 bg-transparent border-0"
+              >
+                Xóa tất cả
               </button>
             </div>
           )}
-
-          {/* Products Grid */}
-          {filteredProducts.length > 0 ? (
-            <motion.div
-              className={`products-grid view-${viewMode}`}
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-            >
-              {filteredProducts.map((product, index) => (
-                <motion.div
-                  key={product.id}
-                  className="product-item"
-                  variants={itemVariants}
-                  onMouseEnter={() => setShowAlternate(product.id)}
-                  onMouseLeave={() => setShowAlternate(null)}
-                >
-                  <ProductCard
-                    product={product}
-                    index={index}
-                    onQuickView={() => openQuickView(product)}
-                    quickViewButton={
-                      <button
-                        className="quick-view-btn"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          openQuickView(product);
-                        }}
-                      >
-                      </button>
-                    }
-                    onClick={() => handleViewProductDetail(product.id)}
-                    showAlternate={showAlternate === product.id}
-                  />
-                </motion.div>
-              ))}
-            </motion.div>
-          ) : (
-            <div className="no-products">
-              <div className="empty-state">
-                <div className="empty-icon">
-                  <FiFilter size={50} />
-                </div>
-                <h3>Không tìm thấy sản phẩm phù hợp</h3>
-                <p>
-                  Vui lòng thử lại với bộ lọc khác hoặc xem tất cả sản phẩm của
-                  chúng tôi.
-                </p>
-                <button className="reset-button" onClick={resetFilters}>
-                  <FiRefreshCw /> Xóa bộ lọc
-                </button>
-              </div>
-            </div>
-          )}
         </div>
-        {/* Pagination */}
-        {filteredProducts.length > 0 && (
-          <div className="pagination">
-            <button className="page-btn active">1</button>
-            <button className="page-btn">2</button>
-            <button className="page-btn">3</button>
-            <button className="page-btn">4</button>
-            <button className="page-btn next">
-              <FiChevronRight />
-            </button>
-          </div>
-        )}{" "}
-        <br />
       </div>
 
-      {/* Banner */}
-   
+      {/* Main Content Area */}
+      <div className="ss-container pt-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Desktop Filter Sidebar */}
+          <aside
+            aria-label="Bộ lọc sản phẩm"
+            className="hidden lg:block lg:col-span-3 sticky top-[128px] bg-surface border border-line rounded-md p-5"
+          >
+            <FilterPanel {...filterPanelProps} />
+          </aside>
 
-      {/* Quick View Modal */}
-      {quickViewProduct && (
-        <QuickView product={quickViewProduct} onClose={closeQuickView} />
-      )}
+          {/* Product Results */}
+          <div className="lg:col-span-9 min-w-0">
+            {catalogLoading ? (
+              <ProductGridSkeleton
+                count={9}
+                colsClass="grid-cols-2 md:grid-cols-3"
+              />
+            ) : catalogError ? (
+              <ErrorState
+                title="Không thể tải danh mục sản phẩm"
+                description={catalogError}
+                onRetry={refreshCatalog}
+              />
+            ) : paginatedProducts.length === 0 ? (
+              <EmptyState
+                icon={<SearchIcon className="w-6 h-6" />}
+                title="Không tìm thấy sản phẩm phù hợp"
+                description="Thử nới lỏng khoảng giá, đổi từ khóa hoặc xóa bớt bộ lọc đang áp dụng."
+                action={
+                  <Button variant="primary" onClick={resetAllFilters}>
+                    Xem tất cả sản phẩm
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                {viewMode === "grid" ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
+                    {paginatedProducts.map((product, idx) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        priority={idx < 3}
+                        onQuickView={setQuickViewProduct}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {paginatedProducts.map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        layout="list"
+                        onQuickView={setQuickViewProduct}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                <Pagination
+                  currentPage={safePage}
+                  totalPages={totalPages}
+                  totalItems={filteredProducts.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={handlePageChange}
+                  className="mt-8 border-t border-line-subtle"
+                />
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Filter Drawer */}
+      <Drawer
+        open={mobileFilterOpen}
+        onClose={() => setMobileFilterOpen(false)}
+        placement="left"
+        title="Bộ lọc sản phẩm"
+        subtitle={`${filteredProducts.length} sản phẩm phù hợp`}
+        footer={
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={() => setMobileFilterOpen(false)}
+          >
+            Xem {filteredProducts.length} kết quả
+          </Button>
+        }
+      >
+        <FilterPanel {...filterPanelProps} />
+      </Drawer>
+
+      <QuickView
+        product={quickViewProduct}
+        onClose={() => setQuickViewProduct(null)}
+      />
     </div>
   );
 };

@@ -2,22 +2,21 @@ import React from 'react';
 import { Modal, Button, Typography, Row, Col, Table, Divider, Card } from 'antd';
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPrint } from "@fortawesome/free-solid-svg-icons";
-import moment from 'moment';
-import styled from 'styled-components';
+import dayjs from "dayjs";
 
 const { Title, Text } = Typography;
 
-const StyledCard = styled(Card)`
-  margin-bottom: 20px;
-  .ant-card-body {
-    padding: 24px;
-  }
-`;
+const StyledCard = ({ children, ...props }) => (
+  <Card style={{ marginBottom: 20 }} {...props}>
+    {children}
+  </Card>
+);
 
-const HeaderTitle = styled(Title)`
-  text-align: center;
-  margin-bottom: 24px !important;
-`;
+const HeaderTitle = ({ children, ...props }) => (
+  <Title style={{ textAlign: "center", marginBottom: 24 }} {...props}>
+    {children}
+  </Title>
+);
 
 const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => {
   const columns = [
@@ -86,7 +85,7 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
               </Col>
               <Col span={12}>
                 <Text strong>Ngày Nhập: </Text>
-                <Text>{moment(receipt.orderDate).format("DD/MM/YYYY HH:mm")}</Text>
+                <Text>{receipt.orderDate ? dayjs(receipt.orderDate).format("DD/MM/YYYY") : "—"}</Text>
               </Col>
               <Col span={12}>
                 <Text strong>Nhà Cung Cấp: </Text>

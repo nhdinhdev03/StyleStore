@@ -1,0 +1,123 @@
+import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { X } from "lucide-react";
+
+export const Drawer = ({
+  open,
+  onClose,
+  title,
+  subtitle,
+  placement = "right",
+  widthClass = "w-full max-w-[400px]",
+  footer = null,
+  children,
+}) => {
+  const panelRef = useRef(null);
+  const openerRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    openerRef.current = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    const frame = requestAnimationFrame(() => panelRef.current?.focus());
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      openerRef.current?.focus?.();
+    };
+  }, [open, onClose]);
+
+  if (typeof document === "undefined") return null;
+
+  const isLeft = placement === "left";
+  const isBottom = placement === "bottom";
+
+  const motionProps = isBottom
+    ? {
+        initial: { y: "100%" },
+        animate: { y: 0 },
+        exit: { y: "100%" },
+      }
+    : {
+        initial: { x: isLeft ? "-100%" : "100%" },
+        animate: { x: 0 },
+        exit: { x: isLeft ? "-100%" : "100%" },
+      };
+
+  const positionClass = isBottom
+    ? "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-xl"
+    : isLeft
+    ? `inset-y-0 left-0 h-dvh ${widthClass}`
+    : `inset-y-0 right-0 h-dvh ${widthClass}`;
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-drawer" role="presentation">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-brand/50 backdrop-blur-[2px]"
+            aria-hidden="true"
+          />
+          <motion.aside
+            ref={panelRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={typeof title === "string" ? title : "Ngăn điều hướng"}
+            {...motionProps}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            className={`fixed z-10 bg-surface text-ink shadow-ss-lg flex flex-col outline-none ${positionClass}`}
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-line shrink-0">
+              <div className="min-w-0">
+                {title && (
+                  <h2 className="text-base font-display font-bold text-ink truncate">
+                    {title}
+                  </h2>
+                )}
+                {subtitle && (
+                  <p className="text-xs text-ink-muted mt-0.5 truncate">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Đóng"
+                className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-sm text-ink-secondary hover:text-ink hover:bg-surface-subtle bg-transparent border-0"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+
+            {footer && (
+              <div className="px-5 py-4 border-t border-line bg-surface shrink-0 ss-safe-bottom">
+                {footer}
+              </div>
+            )}
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+};
+
+export default Drawer;

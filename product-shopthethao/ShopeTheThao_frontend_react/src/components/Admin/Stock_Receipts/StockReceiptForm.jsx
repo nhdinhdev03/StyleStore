@@ -2,7 +2,7 @@ import React from 'react';
 import { Form, Select, DatePicker, InputNumber, Button, Row, Col } from 'antd';
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlus, faTrashAlt } from "@fortawesome/free-solid-svg-icons";
-import moment from 'moment';
+import dayjs from 'dayjs';
 
 const { Option } = Select;
 
@@ -10,7 +10,7 @@ const StockReceiptForm = ({ form, suppliers, brands, products, editMode }) => {
   return (
     <Form form={form} layout="vertical">
       <Form.Item
-        label="🏢 Nhà cung cấp"
+        label="Nhà cung cấp"
         name="supplierId"
         rules={[{ required: true, message: "Chọn nhà cung cấp!" }]}
       >
@@ -24,7 +24,7 @@ const StockReceiptForm = ({ form, suppliers, brands, products, editMode }) => {
       </Form.Item>
 
       <Form.Item
-        label="🏢 Thương Hiệu"
+        label="Thương hiệu"
         name="brandId"
         rules={[{ required: true, message: "Chọn thương hiệu!" }]}
       >
@@ -46,7 +46,7 @@ const StockReceiptForm = ({ form, suppliers, brands, products, editMode }) => {
           style={{ width: "100%" }}
           format="DD/MM/YYYY"
           disabledDate={(current) =>
-            editMode ? false : current && current.isBefore(moment().startOf("day"))
+            editMode ? false : current && current.isBefore(dayjs().startOf("day"))
           }
         />
       </Form.Item>

@@ -2,6 +2,7 @@ package com.shopethethao.modules.account;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shopethethao.modules.accountRole.AccountRole;
 import com.shopethethao.modules.comments.Comment;
 import com.shopethethao.modules.lock_reasons.LockReasons;
@@ -27,14 +28,20 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 import java.util.ArrayList;
 
 
 @Entity
 @Table(name = "Accounts")
-@Data
+@Getter
+@Setter
+@EqualsAndHashCode(of = "id")
+@ToString(exclude = {"password", "accountRoles", "comments", "verifications", "roles", "lockReasons", "userHistories"})
 @NoArgsConstructor
 @AllArgsConstructor
 public class Account {
@@ -55,6 +62,7 @@ public class Account {
     @Column(nullable = false, unique = true, length = 350)
     private String email;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(nullable = false, length = 255)
     private String password;
 

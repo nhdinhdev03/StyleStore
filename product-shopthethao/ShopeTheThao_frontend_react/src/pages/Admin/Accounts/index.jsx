@@ -92,7 +92,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           {
             uid: file.uid,
             name: file.name,
-            url: `http://localhost:8081/api/upload/${uploadedImage}`,
+            url: uploadApi.get(uploadedImage),
           },
         ]);
       }
@@ -121,7 +121,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           {
             uid: record.id.toString(),
             name: record.image,
-            url: `http://localhost:8081/api/upload/${record.image}`,
+            url: uploadApi.get(record.image),
           },
         ]
       : [];
@@ -156,12 +156,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   const handleCancel = () => {
     setOpen(false);
     handleResetForm();
-    setOpen(false);
-    form.resetFields();
     setFileList([]);
-    setTimeout(() => {
-      form.setFieldsValue({ sizes: [] });
-    }, 0);
   };
 
   const handleDelete = async (id) => {
@@ -310,7 +305,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           })
         },
         {
-          title: "👤 Họ tên",
+          title: "Họ tên",
           dataIndex: "fullname",
           key: "fullname",
           width: 180,
@@ -322,7 +317,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
               <div className="avatar">
                 {record.image ? (
                   <img
-                    src={`http://localhost:8081/api/upload/${record.image}`}
+                    src={uploadApi.get(record.image)}
                     alt={text}
                   />
                 ) : (
@@ -479,6 +474,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           handleChange={handleChange}
           onPreview={onPreview}
           handleStatus={handleStatus}
+          handleStatusChange={handleStatusChange}
           handleResetForm={handleResetForm}
           handleModalOk={handleModalOk}
         />

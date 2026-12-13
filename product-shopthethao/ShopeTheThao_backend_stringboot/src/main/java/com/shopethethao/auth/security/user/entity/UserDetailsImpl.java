@@ -30,11 +30,13 @@ public class UserDetailsImpl implements UserDetails {
     private Date birthday;
     private Gender gender; 
     private Date createdDate;
+    private Integer status;
+    private Boolean verified;
 
     private Collection<? extends GrantedAuthority> authorities;
 
     public UserDetailsImpl(String id, String phone, String fullname, String image, String email, String address,
-            String password, Date birthday, Gender gender, Date createdDate,
+            String password, Date birthday, Gender gender, Date createdDate, Integer status, Boolean verified,
             Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.phone = phone;
@@ -46,12 +48,17 @@ public class UserDetailsImpl implements UserDetails {
         this.birthday = birthday;
         this.gender = gender;
         this.createdDate = createdDate;
+        this.status = status;
+        this.verified = verified;
         this.authorities = authorities;
     }
 
     public static UserDetailsImpl build(Account account) {
         List<GrantedAuthority> authorities = account.getRoles().stream()
-                .map(role -> new SimpleGrantedAuthority(role.getName().name()))
+                .map(role -> {
+                    String roleName = role.getName().name();
+                    return new SimpleGrantedAuthority(roleName.startsWith("ROLE_") ? roleName : "ROLE_" + roleName);
+                })
                 .collect(Collectors.toList());
 
         return new UserDetailsImpl(
@@ -65,6 +72,8 @@ public class UserDetailsImpl implements UserDetails {
                 account.getBirthday(),
                 account.getGender(),
                 account.getCreatedDate(),
+                account.getStatus(),
+                account.getVerified(),
                 authorities);
     }
 
@@ -80,7 +89,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        return status == null || status != 0;
     }
 
     @Override
@@ -90,7 +99,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return verified == null || Boolean.TRUE.equals(verified);
     }
 
     @Override

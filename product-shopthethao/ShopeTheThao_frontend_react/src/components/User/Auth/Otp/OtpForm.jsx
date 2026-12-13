@@ -1,213 +1,173 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { Form, Input, Button, message } from 'antd';
-import { motion } from "framer-motion";
-import { FiMail, FiUser, FiLock } from "react-icons/fi";
-import authApi from 'api/Admin/Auth/auth';
-import "./otpForm.scss";
-import { ROUTES } from 'router';
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ShieldCheck, ArrowLeft } from "lucide-react";
+import { toast as message } from "components/ui/Toast";
+import authApi from "api/Admin/Auth/auth";
+import { ROUTES } from "constants/routeConstants";
+import { Input, Button } from "components/ui";
 
 const OtpForm = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [form] = Form.useForm();
-  
-  const [loading, setLoading] = useState(false);
-  const [resendLoading, setResendLoading] = useState(false);
-  const [countdown, setCountdown] = useState(60);
-  const [canResend, setCanResend] = useState(true);
-  const [userId, setUserId] = useState('');
-  const [userEmail, setUserEmail] = useState('');
-  const [verificationEmail, setVerificationEmail] = useState('');
 
-  // Add authentication check
+  const [userId, setUserId] = useState("");
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    const user = localStorage.getItem('user');
-    
+    const token = localStorage.getItem("token");
+    const user = localStorage.getItem("user");
     if (token && user) {
-      message.info('Bạn đã đăng nhập!');
-      navigate('/');
+      navigate(ROUTES.HOME, { replace: true });
       return;
     }
 
-    const savedVerification = JSON.parse(localStorage.getItem('pendingVerification'));
-    
-    // Use location state first, then fallback to localStorage
-    if (location.state?.id) {
-      setUserId(location.state.id);
-      setUserEmail(location.state.email || '');
-    } else if (savedVerification?.id) {
-      setUserId(savedVerification.id);
-      setUserEmail(savedVerification.email || '');
-    } else if (savedVerification?.email) {
-      setUserEmail(savedVerification.email);
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem("pendingVerification") || "null");
+    } catch {
+      saved = null;
     }
+
+    setUserId(location.state?.id || saved?.id || "");
+    setEmail(location.state?.email || saved?.email || "");
   }, [navigate, location.state]);
 
   useEffect(() => {
-    let timer;
-    if (countdown > 0 && !canResend) {
-      timer = setInterval(() => {
-        setCountdown(prev => prev - 1);
-      }, 1000);
-    } else if (countdown === 0) {
-      setCanResend(true);
-    }
+    if (countdown <= 0) return;
+    const timer = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
     return () => clearInterval(timer);
-  }, [countdown, canResend]);
+  }, [countdown]);
 
-  // Handle OTP verification
-  const handleVerify = async (values) => {
+  const handleVerify = async (e) => {
+    e.preventDefault();
+    setError("");
     if (!userId) {
-      message.error('Không tìm thấy thông tin tài khoản!');
+      setError("Không tìm thấy mã tài khoản cần xác thực.");
+      return;
+    }
+    if (!otp.trim() || otp.trim().length < 4) {
+      setError("Vui lòng nhập đầy đủ mã OTP.");
       return;
     }
 
     setLoading(true);
     try {
-      await authApi.getVerifyAccount({
-        id: userId, // Use the stored userId directly
-        otp: values.otp
-      });
-      
-      localStorage.removeItem('pendingVerification');
-      message.success('Xác thực tài khoản thành công!');
+      await authApi.getVerifyAccount({ id: userId, otp: otp.trim() });
+      localStorage.removeItem("pendingVerification");
+      message.success("Xác thực tài khoản thành công! Bạn có thể đăng nhập ngay.");
       navigate(ROUTES.AUTH.LOGIN);
-    } catch (error) {
-      message.error(error.response?.data?.message || 'Xác thực thất bại. Vui lòng thử lại!');
+    } catch (err) {
+      setError(
+        err.response?.data?.message || "Mã OTP không đúng hoặc đã hết hạn."
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle OTP resend with email
-  const handleResendOtp = async () => {
-    if (!verificationEmail) {
-      message.error('Vui lòng nhập email để nhận mã OTP!');
+  const handleResend = async () => {
+    if (!email.trim()) {
+      message.warning("Vui lòng nhập email để nhận mã OTP mới.");
       return;
     }
-
-    setResendLoading(true);
+    setResending(true);
     try {
-      await authApi.regenerateOtp(verificationEmail);
-      
-      message.success('Đã gửi mã OTP mới! Vui lòng kiểm tra email và xác minh trong vòng 1 phút.');
-      setCanResend(false);
+      await authApi.regenerateOtp(email.trim());
+      message.success("Đã gửi mã OTP mới đến email của bạn.");
       setCountdown(60);
-      setUserEmail(verificationEmail);
-      
-      // Save email for future reference
-      if (userId) {
-        localStorage.setItem('pendingVerification', JSON.stringify({
-          id: userId,
-          email: verificationEmail,
-          timestamp: new Date().getTime()
-        }));
-      } else {
-        localStorage.setItem('pendingVerification', JSON.stringify({
-          email: verificationEmail,
-          timestamp: new Date().getTime()
-        }));
-      }
-    } catch (error) {
-      const errorMessage = error.response?.data?.message || 'Không thể gửi lại mã OTP!';
-      message.error(errorMessage);
+      localStorage.setItem(
+        "pendingVerification",
+        JSON.stringify({ id: userId, email: email.trim(), timestamp: Date.now() })
+      );
+    } catch (err) {
+      message.error(err.response?.data?.message || "Không thể gửi lại mã OTP.");
     } finally {
-      setResendLoading(false);
+      setResending(false);
     }
   };
 
   return (
-    <div className="otp-container">
-      <motion.div 
-        className="otp-form-wrapper"
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ 
-          duration: 0.6,
-          ease: "easeOut"
-        }}
-      >
-        <motion.div 
-          className="form-header"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
+    <div className="min-h-dvh flex items-center justify-center bg-canvas px-4 py-12">
+      <div className="w-full max-w-md bg-surface border border-line rounded-lg p-6 sm:p-8 shadow-ss-xs">
+        <Link
+          to={ROUTES.AUTH.LOGIN}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink mb-6"
         >
-          <h2>Xác thực tài khoản</h2>
-          <p>Vui lòng nhập mã OTP đã được gửi đến email của bạn</p>
-        </motion.div>
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          Quay lại đăng nhập
+        </Link>
 
-        <Form
-          form={form}
-          onFinish={handleVerify}
-          layout="vertical"
-          className="otp-form"
-        >
+        <div className="flex items-start gap-3 mb-6">
+          <div className="w-10 h-10 rounded-sm bg-brand-soft text-brand flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="text-xl font-display font-bold text-ink">
+              Xác thực tài khoản
+            </h1>
+            <p className="text-xs text-ink-muted mt-1">
+              Nhập mã OTP đã được gửi tới email đăng ký của bạn.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleVerify} noValidate className="flex flex-col gap-4">
           {userId && (
-            <motion.div 
-              className="user-info"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.4 }}
-            >
-              <FiUser className="icon" />
-              <span>Tài khoản: {userId}</span>
-            </motion.div>
+            <div className="px-3.5 py-2.5 rounded-sm bg-canvas border border-line-subtle text-xs text-ink-secondary">
+              Tài khoản: <strong className="font-mono text-ink">{userId}</strong>
+            </div>
           )}
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-          >
-            <Form.Item
-              name="otp"
-              rules={[
-                { required: true, message: 'Vui lòng nhập mã OTP!' },
-                { len: 6, message: 'Mã OTP phải có 6 ký tự!' }
-              ]}
-            >
-              <Input
-                prefix={<FiLock className="input-icon" />}
-                placeholder="Nhập mã OTP"
-                maxLength={6}
-              />
-            </Form.Item>
-          </motion.div>
+          <Input
+            label="Mã xác thực OTP"
+            required
+            maxLength={6}
+            autoComplete="one-time-code"
+            placeholder="Nhập mã 6 ký tự"
+            value={otp}
+            error={error}
+            onChange={(e) => {
+              setOtp(e.target.value);
+              if (error) setError("");
+            }}
+          />
 
-          <div className="resend-container">
-            <Input
-              prefix={<FiMail className="input-icon" />}
-              placeholder="Email để nhận mã OTP"
-              value={verificationEmail}
-              onChange={(e) => setVerificationEmail(e.target.value)}
-              className="email-input"
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
+            Xác thực ngay
+          </Button>
+        </form>
+
+        <div className="mt-6 pt-5 border-t border-line-subtle flex flex-col gap-3">
+          <p className="text-xs font-medium text-ink-secondary">
+            Chưa nhận được mã? Gửi lại mã xác thực:
+          </p>
+          <div className="flex gap-2">
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Nhập email đăng ký"
+              aria-label="Email nhận lại OTP"
+              className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-canvas border border-line rounded-sm focus:bg-surface focus:border-brand focus:outline-none"
             />
             <Button
-              onClick={handleResendOtp}
-              disabled={!canResend}
-              loading={resendLoading}
-              className="resend-button"
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={countdown > 0}
+              loading={resending}
+              onClick={handleResend}
             >
-              {canResend ? 'Gửi mã' : `Gửi lại sau (${countdown}s)`}
+              {countdown > 0 ? `${countdown}s` : "Gửi lại"}
             </Button>
           </div>
-
-          <div className="form-actions">
-            <Button
-              type="primary"
-              htmlType="submit"
-              loading={loading}
-              className="verify-button"
-              block
-            >
-              Xác thực
-            </Button>
-          </div>
-        </Form>
-      </motion.div>
+        </div>
+      </div>
     </div>
   );
 };

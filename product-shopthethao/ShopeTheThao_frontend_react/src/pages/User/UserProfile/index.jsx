@@ -1,416 +1,477 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
-  Form,
-  Input,
-  DatePicker,
-  Radio,
+  User,
+  MapPin,
+  Lock,
+  Package,
+  Heart,
+  LogOut,
+  Camera,
+  Save,
+  ShieldCheck,
+} from "lucide-react";
+import { toast as message } from "components/ui/Toast";
+import authApi from "api/Admin/Auth/auth";
+import axiosClient from "api/global/axiosClient";
+import uploadApi from "api/service/uploadApi";
+import { useAuth } from "hooks/useAuth";
+import { ROUTES } from "constants/routeConstants";
+import {
+  Breadcrumb,
   Button,
-  Upload,
-  message,
-  Modal,
-  Card,
-  Divider,
-  Row,
-  Col,
-  Avatar,
-  notification,
-} from "antd";
-import {
-  UserOutlined,
-  MailOutlined,
-  PhoneOutlined,
-  LockOutlined,
-  SaveOutlined,
-  EditOutlined,
-  CameraOutlined,
-  CheckCircleOutlined,
-  CalendarOutlined,
-  IdcardOutlined,
-  HomeOutlined,
-  SafetyCertificateOutlined,
-  InfoCircleOutlined,
-} from "@ant-design/icons";
-import moment from "moment";
-import "./UserProfile.scss";
-import authApi from "api/Admin/Auth/auth"; // Giả định đây là API của bạn
-import Loading from "pages/Loading/loading"; // Giả định đây là component loading
-import { motion } from "framer-motion";
+  Input,
+  TextArea,
+  RadioGroup,
+  LoadingState,
+} from "components/ui";
 
 const UserProfile = () => {
-  const [form] = Form.useForm();
-  const [passwordForm] = Form.useForm();
-  const [loading, setLoading] = useState(true);
-  const [userData, setUserData] = useState(null);
-  const [imageUrl, setImageUrl] = useState("");
-  const [passwordModalVisible, setPasswordModalVisible] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [saveLoading, setSaveLoading] = useState(false);
-  const [changePasswordLoading, setChangePasswordLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState("basic");
+  const navigate = useNavigate();
+  const { logout } = useAuth();
 
-  // Breakpoints linh hoạt cho responsive
-  const [screenSize, setScreenSize] = useState({
-    is4k: window.innerWidth >= 2560,
-    isLaptop: window.innerWidth >= 1024 && window.innerWidth < 2560,
-    isTablet: window.innerWidth >= 768 && window.innerWidth < 1024,
-    isMobileL: window.innerWidth >= 425 && window.innerWidth < 768,
-    isMobileM: window.innerWidth >= 375 && window.innerWidth < 425,
-    isMobileS: window.innerWidth < 375,
+  const [activeTab, setActiveTab] = useState("profile");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  const [profile, setProfile] = useState({
+    id: "",
+    fullname: "",
+    email: "",
+    phone: "",
+    address: "",
+    birthday: "",
+    gender: "M",
+    image: "",
   });
 
-  // Tải dữ liệu người dùng khi component khởi tạo
+  const [pwdForm, setPwdForm] = useState({
+    oldPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [pwdErrors, setPwdErrors] = useState({});
+  const [changingPwd, setChangingPwd] = useState(false);
+
   useEffect(() => {
-    const fetchUserData = async () => {
+    const loadUser = async () => {
       try {
-        const storedUser = await authApi.getUser();
-        if (storedUser) {
-          setUserData(storedUser);
-          form.setFieldsValue({
-            ...storedUser,
-            birthday: storedUser.birthday ? moment(storedUser.birthday) : null,
+        const stored = await authApi.getUser();
+        if (stored) {
+          setProfile({
+            id: stored.id || "",
+            fullname: stored.fullname || "",
+            email: stored.email || "",
+            phone: stored.phone || "",
+            address: stored.address || "",
+            birthday: stored.birthday ? String(stored.birthday).slice(0, 10) : "",
+            gender: stored.gender || "M",
+            image: stored.image || "",
           });
-          if (storedUser.image) setImageUrl(`/uploads/${storedUser.image}`);
-        } else {
-          message.error("Không thể tải thông tin người dùng");
         }
-      } catch (error) {
-        console.error("Lỗi khi tải dữ liệu:", error);
-        message.error("Đã xảy ra lỗi khi tải thông tin người dùng");
+      } catch {
+        message.error("Không thể tải thông tin hồ sơ.");
       } finally {
         setLoading(false);
       }
     };
-    fetchUserData();
-  }, [form]);
-
-  // Theo dõi kích thước màn hình để điều chỉnh responsive
-  useEffect(() => {
-    const handleResize = () => {
-      setScreenSize({
-        is4k: window.innerWidth >= 2560,
-        isLaptop: window.innerWidth >= 1024 && window.innerWidth < 2560,
-        isTablet: window.innerWidth >= 768 && window.innerWidth < 1024,
-        isMobileL: window.innerWidth >= 425 && window.innerWidth < 768,
-        isMobileM: window.innerWidth >= 375 && window.innerWidth < 425,
-        isMobileS: window.innerWidth < 375,
-      });
-    };
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    loadUser();
   }, []);
 
-  // Điều chỉnh kích thước avatar theo breakpoint
-  const getAvatarSize = () => {
-    if (screenSize.is4k) return 180;
-    if (screenSize.isLaptop) return 120;
-    if (screenSize.isTablet) return 100;
-    return 90;
-  };
-
-  // Xử lý lưu thông tin
-  const handleSubmit = (values) => {
-    setSaveLoading(true);
-    const updatedUser = {
-      ...values,
-      birthday: values.birthday.format("YYYY-MM-DD"),
-      id: userData.id,
-      password: userData.password,
-    };
-    setTimeout(() => {
-      setUserData(updatedUser);
-      setSaveLoading(false);
-      notification.success({
-        message: "Cập nhật thành công",
-        description: "Thông tin cá nhân đã được cập nhật",
-      });
-      setIsEditing(false);
-    }, 800);
-  };
-
-  // Xử lý đổi mật khẩu
-  const handlePasswordChange = async (values) => {
-    setChangePasswordLoading(true);
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      message.error("Chỉ hỗ trợ tệp hình ảnh (JPG, PNG, WebP).");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      message.error("Ảnh đại diện phải nhỏ hơn 2MB.");
+      return;
+    }
+    setUploadingAvatar(true);
     try {
-      if (values.newPassword !== values.confirmPassword) {
-        message.error("Mật khẩu xác nhận không khớp!");
-        return;
+      const formData = new FormData();
+      formData.append("file_to_upload", file);
+      const res = await uploadApi.post(formData);
+      const uploadedName = res?.image || res?.data?.image || "";
+      if (uploadedName) {
+        setProfile((p) => ({ ...p, image: uploadedName }));
+        message.success("Đã tải ảnh đại diện mới. Nhấn Lưu để cập nhật hồ sơ.");
       }
-      const response = await authApi.changePassword({
-        id: userData.id,
-        oldPassword: values.currentPassword,
-        newPassword: values.newPassword,
-      });
-      notification.success({
-        message: "Đổi mật khẩu thành công",
-        description: "Mật khẩu đã được cập nhật",
-        icon: <CheckCircleOutlined style={{ color: "#52c41a" }} />,
-      });
-      setPasswordModalVisible(false);
-      passwordForm.resetFields();
-    } catch (error) {
-      notification.error({
-        message: "Lỗi",
-        description: error.response?.data?.message || "Đổi mật khẩu thất bại",
-      });
+    } catch {
+      message.error("Tải ảnh đại diện thất bại.");
     } finally {
-      setChangePasswordLoading(false);
+      setUploadingAvatar(false);
     }
   };
 
-  // Kiểm tra file ảnh trước khi upload
-  const beforeUpload = (file) => {
-    const isImage = file.type.startsWith("image/");
-    const isLt2M = file.size / 1024 / 1024 < 2;
-    if (!isImage) message.error("Chỉ được tải lên file hình ảnh!");
-    if (!isLt2M) message.error("Hình ảnh phải nhỏ hơn 2MB!");
-    return isImage && isLt2M;
-  };
-
-  // Xử lý upload ảnh
-  const handleUpload = ({ file }) => {
-    if (file.status === "done") {
-      const url = URL.createObjectURL(file.originFileObj);
-      setImageUrl(url);
-      message.success("Tải ảnh lên thành công");
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    if (!profile.fullname.trim()) {
+      message.warning("Vui lòng nhập họ và tên.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        fullname: profile.fullname.trim(),
+        phone: profile.phone?.trim() || null,
+        address: profile.address?.trim() || null,
+        birthday: profile.birthday || null,
+        gender: profile.gender || "M",
+        image: profile.image || null,
+      };
+      const res = await axiosClient.put("/accounts/me", payload);
+      const updatedUser = {
+        ...(authApi.getUserData() || {}),
+        ...payload,
+        ...(res?.data && typeof res.data === "object" ? res.data : {}),
+      };
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+      window.dispatchEvent(new Event("auth-change"));
+      message.success("Cập nhật hồ sơ cá nhân thành công.");
+    } catch (err) {
+      message.error(
+        err?.response?.data?.message ||
+          (typeof err?.response?.data === "string" ? err.response.data : null) ||
+          "Không thể cập nhật hồ sơ lúc này."
+      );
+    } finally {
+      setSaving(false);
     }
   };
 
-  // Chuyển đổi chế độ chỉnh sửa
-  const toggleEdit = () => {
-    if (isEditing) form.submit();
-    else {
-      setIsEditing(true);
-      message.info("Bạn có thể chỉnh sửa thông tin");
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!pwdForm.oldPassword) errs.oldPassword = "Vui lòng nhập mật khẩu hiện tại.";
+    if (!pwdForm.newPassword || pwdForm.newPassword.length < 8) {
+      errs.newPassword = "Mật khẩu mới phải có ít nhất 8 ký tự.";
+    }
+    if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+      errs.confirmPassword = "Mật khẩu xác nhận không khớp.";
+    }
+    setPwdErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setChangingPwd(true);
+    try {
+      await authApi.changePassword({
+        id: profile.id,
+        oldPassword: pwdForm.oldPassword,
+        newPassword: pwdForm.newPassword,
+      });
+      message.success("Đổi mật khẩu thành công.");
+      setPwdForm({ oldPassword: "", newPassword: "", confirmPassword: "" });
+    } catch (err) {
+      message.error(
+        err?.response?.data?.message || "Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại."
+      );
+    } finally {
+      setChangingPwd(false);
     }
   };
 
-  // Các tab nội dung
-  const renderProfileContent = () => {
-    switch (activeTab) {
-      case "basic":
-        return (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <Card title="Thông tin cơ bản" className="profile-card">
-              <Row gutter={[16, 16]}>
-                <Col xs={24} md={12}>
-                  <Form.Item
-                    name="fullname"
-                    label="Họ và tên"
-                    rules={[{ required: true, message: "Vui lòng nhập họ tên!" }]}
-                  >
-                    <Input
-                      prefix={<UserOutlined />}
-                      readOnly={!isEditing}
-                      size={screenSize.is4k ? "large" : "middle"}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} md={12}>
-                  <Form.Item
-                    name="phone"
-                    label="Số điện thoại"
-                    rules={[{ required: true, message: "Vui lòng nhập số điện thoại!" }]}
-                  >
-                    <Input
-                      prefix={<PhoneOutlined />}
-                      readOnly={!isEditing}
-                      size={screenSize.is4k ? "large" : "middle"}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} md={12}>
-                  <Form.Item name="email" label="Email">
-                    <Input prefix={<MailOutlined />} readOnly />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} md={12}>
-                  <Form.Item
-                    name="birthday"
-                    label="Ngày sinh"
-                    rules={[{ required: true, message: "Vui lòng chọn ngày sinh!" }]}
-                  >
-                    <DatePicker
-                      format="DD/MM/YYYY"
-                      disabled={!isEditing}
-                      style={{ width: "100%" }}
-                      size={screenSize.is4k ? "large" : "middle"}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24}>
-                  <Form.Item
-                    name="gender"
-                    label="Giới tính"
-                    rules={[{ required: true, message: "Vui lòng chọn giới tính!" }]}
-                  >
-                    <Radio.Group disabled={!isEditing}>
-                      <Radio value="M">Nam</Radio>
-                      <Radio value="F">Nữ</Radio>
-                    </Radio.Group>
-                  </Form.Item>
-                </Col>
-              </Row>
-            </Card>
-          </motion.div>
-        );
-      case "address":
-        return (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <Card title="Địa chỉ" className="profile-card">
-              <Form.Item
-                name="address"
-                rules={[{ required: true, message: "Vui lòng nhập địa chỉ!" }]}
-              >
-                <Input.TextArea
-                  rows={4}
-                  readOnly={!isEditing}
-                  placeholder="Nhập địa chỉ của bạn"
-                />
-              </Form.Item>
-            </Card>
-          </motion.div>
-        );
-      case "security":
-        return (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <Card title="Bảo mật" className="profile-card">
-              <div className="security-item">
-                <LockOutlined /> Mật khẩu
-                <Button
-                  type="primary"
-                  onClick={() => setPasswordModalVisible(true)}
-                  icon={<LockOutlined />}
-                >
-                  Đổi mật khẩu
-                </Button>
-              </div>
-            </Card>
-          </motion.div>
-        );
-      default:
-        return null;
-    }
-  };
+  if (loading) return <LoadingState fullPage label="Đang tải hồ sơ cá nhân..." />;
 
-  if (loading) return <Loading />;
+  const avatarSrc = profile.image ? uploadApi.get(profile.image) : "";
 
   return (
-    <div className="user-profile-container">
-      <div className="profile-header">
-        <motion.div
-          className="avatar-container"
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-        >
-          <Avatar
-            size={getAvatarSize()}
-            src={imageUrl}
-            icon={<UserOutlined />}
+    <div className="bg-canvas min-h-[75dvh] pb-16">
+      <div className="bg-surface border-b border-line">
+        <div className="ss-container py-6">
+          <Breadcrumb
+            items={[
+              { label: "Trang chủ", to: ROUTES.HOME },
+              { label: "Hồ sơ cá nhân" },
+            ]}
+            className="pt-0 pb-2"
           />
-          {isEditing && (
-            <Upload
-              showUploadList={false}
-              beforeUpload={beforeUpload}
-              onChange={handleUpload}
-            >
-              <Button className="camera-button" icon={<CameraOutlined />} />
-            </Upload>
-          )}
-        </motion.div>
-        <div className="profile-info">
-          <h2>{userData?.fullname}</h2>
-          <p>{userData?.email}</p>
-          <Button
-            type={isEditing ? "primary" : "default"}
-            icon={isEditing ? <SaveOutlined /> : <EditOutlined />}
-            onClick={toggleEdit}
-            loading={saveLoading}
-          >
-            {isEditing ? "Lưu" : "Chỉnh sửa"}
-          </Button>
-        </div>
-        <div className="profile-navigation">
-          <Button
-            onClick={() => setActiveTab("basic")}
-            type={activeTab === "basic" ? "primary" : "default"}
-          >
-            Thông tin cơ bản
-          </Button>
-          <Button
-            onClick={() => setActiveTab("address")}
-            type={activeTab === "address" ? "primary" : "default"}
-          >
-            Địa chỉ
-          </Button>
-          <Button
-            onClick={() => setActiveTab("security")}
-            type={activeTab === "security" ? "primary" : "default"}
-          >
-            Bảo mật
-          </Button>
+          <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink">
+            Tài khoản của tôi
+          </h1>
         </div>
       </div>
-      <Form form={form} onFinish={handleSubmit} layout="vertical">
-        {renderProfileContent()}
-      </Form>
-      <Modal
-        title="Đổi mật khẩu"
-        open={passwordModalVisible}
-        onCancel={() => {
-          setPasswordModalVisible(false);
-          passwordForm.resetFields();
-        }}
-        footer={null}
-      >
-        <Form form={passwordForm} onFinish={handlePasswordChange} layout="vertical">
-          <Form.Item
-            label="Mật khẩu hiện tại"
-            name="currentPassword"
-            rules={[{ required: true, message: "Nhập mật khẩu hiện tại!" }]}
-          >
-            <Input.Password prefix={<LockOutlined />} />
-          </Form.Item>
-          <Form.Item
-            label="Mật khẩu mới"
-            name="newPassword"
-            rules={[{ required: true, message: "Nhập mật khẩu mới!" }]}
-          >
-            <Input.Password prefix={<LockOutlined />} />
-          </Form.Item>
-          <Form.Item
-            label="Xác nhận mật khẩu"
-            name="confirmPassword"
-            rules={[
-              { required: true, message: "Xác nhận mật khẩu!" },
-              ({ getFieldValue }) => ({
-                validator(_, value) {
-                  if (!value || getFieldValue("newPassword") === value) {
-                    return Promise.resolve();
+
+      <div className="ss-container pt-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Sidebar */}
+          <aside className="lg:col-span-4 xl:col-span-3 bg-surface border border-line rounded-md p-5 flex flex-col gap-5">
+            <div className="flex items-center gap-3.5 pb-4 border-b border-line-subtle">
+              <div className="relative w-14 h-14 rounded-full bg-brand text-ink-inverse flex items-center justify-center font-display font-bold text-lg overflow-hidden shrink-0">
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt={profile.fullname}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  (profile.fullname || profile.id || "U").slice(0, 1).toUpperCase()
+                )}
+                <label
+                  htmlFor="profile-avatar-upload"
+                  className="absolute inset-0 bg-brand/60 text-white opacity-0 hover:opacity-100 focus-within:opacity-100 flex items-center justify-center cursor-pointer transition-opacity"
+                  title="Đổi ảnh đại diện"
+                >
+                  <Camera className="w-4 h-4" aria-hidden="true" />
+                  <input
+                    id="profile-avatar-upload"
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingAvatar}
+                    onChange={handleAvatarUpload}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-display font-bold text-ink truncate">
+                  {profile.fullname || profile.id}
+                </p>
+                <p className="text-xs text-ink-muted truncate">{profile.email}</p>
+              </div>
+            </div>
+
+            <nav aria-label="Điều hướng tài khoản" className="flex flex-col gap-1">
+              {[
+                { key: "profile", label: "Thông tin cá nhân", Icon: User },
+                { key: "address", label: "Địa chỉ giao hàng", Icon: MapPin },
+                { key: "security", label: "Đổi mật khẩu & Bảo mật", Icon: Lock },
+              ].map(({ key, label, Icon }) => {
+                const active = activeTab === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActiveTab(key)}
+                    className={`flex items-center gap-2.5 min-h-[42px] px-3 rounded-sm text-sm font-medium text-left border-0 transition-colors ${
+                      active
+                        ? "bg-brand text-ink-inverse"
+                        : "bg-transparent text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+
+              <div className="my-2 border-t border-line-subtle" />
+
+              <Link
+                to={ROUTES.USER.ORDERS}
+                className="flex items-center gap-2.5 min-h-[42px] px-3 rounded-sm text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink transition-colors"
+              >
+                <Package className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Đơn hàng của tôi</span>
+              </Link>
+              <Link
+                to={ROUTES.USER.WISHLIST}
+                className="flex items-center gap-2.5 min-h-[42px] px-3 rounded-sm text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink transition-colors"
+              >
+                <Heart className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Danh sách yêu thích</span>
+              </Link>
+
+              <div className="my-2 border-t border-line-subtle" />
+
+              <button
+                type="button"
+                onClick={async () => {
+                  await logout();
+                  navigate(ROUTES.HOME);
+                }}
+                className="flex items-center gap-2.5 min-h-[42px] px-3 rounded-sm text-sm font-medium text-[var(--ss-danger)] hover:bg-[var(--ss-danger-bg)] bg-transparent border-0 text-left transition-colors"
+              >
+                <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Đăng xuất</span>
+              </button>
+            </nav>
+          </aside>
+
+          {/* Main Tab Panel */}
+          <div className="lg:col-span-8 xl:col-span-9">
+            {activeTab === "profile" && (
+              <form
+                onSubmit={handleSaveProfile}
+                className="bg-surface border border-line rounded-md p-6 sm:p-8 flex flex-col gap-5"
+              >
+                <div>
+                  <h2 className="text-lg font-display font-bold text-ink">
+                    Thông tin cá nhân
+                  </h2>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    Quản lý thông tin định danh và liên hệ của tài khoản StyleStore.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="Tên tài khoản"
+                    value={profile.id}
+                    disabled
+                    hint="Mã định danh tài khoản không thể thay đổi."
+                  />
+                  <Input
+                    label="Email"
+                    type="email"
+                    value={profile.email}
+                    disabled
+                  />
+                  <Input
+                    label="Họ và tên"
+                    required
+                    value={profile.fullname}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, fullname: e.target.value }))
+                    }
+                  />
+                  <Input
+                    label="Số điện thoại"
+                    type="tel"
+                    value={profile.phone}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, phone: e.target.value }))
+                    }
+                  />
+                  <Input
+                    label="Ngày sinh"
+                    type="date"
+                    value={profile.birthday}
+                    onChange={(e) =>
+                      setProfile((p) => ({ ...p, birthday: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <RadioGroup
+                  name="gender"
+                  label="Giới tính"
+                  orientation="horizontal"
+                  value={profile.gender}
+                  onChange={(val) => setProfile((p) => ({ ...p, gender: val }))}
+                  options={[
+                    { value: "M", label: "Nam" },
+                    { value: "F", label: "Nữ" },
+                    { value: "O", label: "Khác" },
+                  ]}
+                />
+
+                <div className="pt-2 flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={saving}
+                    leftIcon={<Save className="w-4 h-4" />}
+                  >
+                    Lưu thay đổi
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {activeTab === "address" && (
+              <form
+                onSubmit={handleSaveProfile}
+                className="bg-surface border border-line rounded-md p-6 sm:p-8 flex flex-col gap-5"
+              >
+                <div>
+                  <h2 className="text-lg font-display font-bold text-ink">
+                    Địa chỉ giao hàng mặc định
+                  </h2>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    Địa chỉ này sẽ được tự động điền khi bạn thanh toán đơn hàng.
+                  </p>
+                </div>
+
+                <TextArea
+                  label="Địa chỉ chi tiết"
+                  rows={4}
+                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố..."
+                  value={profile.address}
+                  onChange={(e) =>
+                    setProfile((p) => ({ ...p, address: e.target.value }))
                   }
-                  return Promise.reject("Mật khẩu không khớp!");
-                },
-              }),
-            ]}
-          >
-            <Input.Password prefix={<LockOutlined />} />
-          </Form.Item>
-          <Button type="primary" htmlType="submit" loading={changePasswordLoading}>
-            Xác nhận
-          </Button>
-        </Form>
-      </Modal>
+                />
+
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={saving}
+                    leftIcon={<Save className="w-4 h-4" />}
+                  >
+                    Lưu địa chỉ
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {activeTab === "security" && (
+              <form
+                onSubmit={handleChangePassword}
+                className="bg-surface border border-line rounded-md p-6 sm:p-8 flex flex-col gap-5 max-w-xl"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-sm bg-brand-soft text-brand flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-display font-bold text-ink">
+                      Đổi mật khẩu
+                    </h2>
+                    <p className="text-xs text-ink-muted mt-0.5">
+                      Sử dụng mật khẩu tối thiểu 6 ký tự kết hợp chữ và số để bảo vệ tài khoản.
+                    </p>
+                  </div>
+                </div>
+
+                <Input
+                  label="Mật khẩu hiện tại"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={pwdForm.oldPassword}
+                  error={pwdErrors.oldPassword}
+                  onChange={(e) =>
+                    setPwdForm((p) => ({ ...p, oldPassword: e.target.value }))
+                  }
+                />
+                <Input
+                  label="Mật khẩu mới"
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  value={pwdForm.newPassword}
+                  error={pwdErrors.newPassword}
+                  onChange={(e) =>
+                    setPwdForm((p) => ({ ...p, newPassword: e.target.value }))
+                  }
+                />
+                <Input
+                  label="Xác nhận mật khẩu mới"
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  value={pwdForm.confirmPassword}
+                  error={pwdErrors.confirmPassword}
+                  onChange={(e) =>
+                    setPwdForm((p) => ({ ...p, confirmPassword: e.target.value }))
+                  }
+                />
+
+                <div className="pt-2 flex justify-end">
+                  <Button type="submit" variant="primary" loading={changingPwd}>
+                    Cập nhật mật khẩu
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

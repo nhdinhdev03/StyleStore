@@ -1,0 +1,159 @@
+/* ==========================================================================
+   StyleStore Design System — Core Tokens
+   Direction: Athletic Editorial Minimalism (Swiss Grid + Clean Performance Luxury)
+   WCAG 2.2 AA verified color pairs
+   ========================================================================== */
+
+:root {
+  /* RGB Channel Triplets (enables Tailwind /opacity modifiers on CSS tokens) */
+  --ss-primary-rgb: 20 20 19;
+  --ss-primary-hover-rgb: 41 41 38;
+  --ss-primary-soft-rgb: 242 241 238;
+  --ss-accent-rgb: 184 59 35;
+  --ss-accent-hover-rgb: 154 47 27;
+  --ss-accent-soft-rgb: 253 242 239;
+  --ss-bg-rgb: 250 250 249;
+  --ss-surface-rgb: 255 255 255;
+  --ss-surface-subtle-rgb: 245 245 243;
+  --ss-surface-muted-rgb: 239 239 236;
+  --ss-surface-dark-rgb: 20 20 19;
+  --ss-text-rgb: 17 17 16;
+  --ss-text-secondary-rgb: 87 83 78;
+  --ss-text-muted-rgb: 107 101 96;
+  --ss-text-inverse-rgb: 250 250 249;
+  --ss-border-rgb: 229 228 224;
+  --ss-border-subtle-rgb: 240 239 233;
+  --ss-border-strong-rgb: 199 197 190;
+  --ss-success-rgb: 21 128 61;
+  --ss-warning-rgb: 180 83 9;
+  --ss-danger-rgb: 185 28 28;
+  --ss-info-rgb: 29 78 216;
+
+  /* Brand & Accent */
+  --ss-primary: #141413;
+  --ss-primary-hover: #292926;
+  --ss-primary-soft: #f2f1ee;
+  --ss-on-primary: #ffffff;
+
+  --ss-secondary: #44403c;
+  --ss-secondary-hover: #292524;
+  --ss-on-secondary: #ffffff;
+
+  /* Track Clay / Performance Ember — signature athletic accent (5.6:1 on white) */
+  --ss-accent: #b83b23;
+  --ss-accent-hover: #9a2f1b;
+  --ss-accent-bright: #dc4c31;
+  --ss-accent-soft: #fdf2ef;
+  --ss-on-accent: #ffffff;
+
+  /* Canvas & Surfaces */
+  --ss-bg: #fafaf9;
+  --ss-surface: #ffffff;
+  --ss-surface-subtle: #f5f5f3;
+  --ss-surface-muted: #efefec;
+  --ss-surface-dark: #141413;
+  --ss-surface-dark-elevated: #1f1f1d;
+
+  /* Typography Ink Hierarchy */
+  --ss-text: #111110;
+  --ss-text-secondary: #57534e;
+  --ss-text-muted: #6b6560;
+  --ss-text-inverse: #fafaf9;
+  --ss-text-inverse-muted: #a8a29e;
+
+  /* Architectural Borders */
+  --ss-border: #e5e4e0;
+  --ss-border-subtle: #f0efe9;
+  --ss-border-strong: #c7c5be;
+  --ss-border-dark: rgba(255, 255, 255, 0.14);
+
+  /* Semantic Status Tokens (AA contrast >= 4.5:1) */
+  --ss-success: #15803d;
+  --ss-success-bg: #f0fdf4;
+  --ss-success-border: #bbf7d0;
+
+  --ss-warning: #b45309;
+  --ss-warning-bg: #fffbeb;
+  --ss-warning-border: #fde68a;
+
+  --ss-danger: #b91c1c;
+  --ss-danger-bg: #fef2f2;
+  --ss-danger-border: #fecaca;
+
+  --ss-info: #1d4ed8;
+  --ss-info-bg: #eff6ff;
+  --ss-info-border: #bfdbfe;
+
+  /* Typography */
+  --ss-font-display: "Plus Jakarta Sans", "Be Vietnam Pro", -apple-system, sans-serif;
+  --ss-font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ss-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --ss-text-xs: 0.75rem;     /* 12px */
+  --ss-text-sm: 0.875rem;    /* 14px */
+  --ss-text-base: 1rem;      /* 16px */
+  --ss-text-lg: 1.125rem;    /* 18px */
+  --ss-text-xl: 1.25rem;     /* 20px */
+  --ss-text-2xl: 1.5rem;     /* 24px */
+  --ss-text-3xl: 1.875rem;   /* 30px */
+  --ss-text-4xl: 2.5rem;     /* 40px */
+  --ss-text-hero: clamp(2.125rem, 4.6vw, 4rem);
+
+  /* Spacing Rhythm (4/8px scale) */
+  --ss-space-1: 0.25rem;  /* 4px */
+  --ss-space-2: 0.5rem;   /* 8px */
+  --ss-space-3: 0.75rem;  /* 12px */
+  --ss-space-4: 1rem;     /* 16px */
+  --ss-space-5: 1.25rem;  /* 20px */
+  --ss-space-6: 1.5rem;   /* 24px */
+  --ss-space-8: 2rem;     /* 32px */
+  --ss-space-10: 2.5rem;  /* 40px */
+  --ss-space-12: 3rem;    /* 48px */
+  --ss-space-16: 4rem;    /* 64px */
+  --ss-space-20: 5rem;    /* 80px */
+
+  /* Layout Containers */
+  --ss-container-max: 1360px;
+  --ss-container-narrow: 1120px;
+  --ss-header-height: 72px;
+  --ss-topbar-height: 36px;
+
+  /* Restrained Geometry */
+  --ss-radius-xs: 4px;
+  --ss-radius-sm: 6px;
+  --ss-radius-md: 10px;
+  --ss-radius-lg: 14px;
+  --ss-radius-xl: 20px;
+  --ss-radius-full: 9999px;
+
+  /* Whisper Elevation Shadows */
+  --ss-shadow-xs: 0 1px 2px rgba(17, 17, 16, 0.04);
+  --ss-shadow-sm: 0 2px 8px rgba(17, 17, 16, 0.06);
+  --ss-shadow-md: 0 8px 24px rgba(17, 17, 16, 0.08);
+  --ss-shadow-lg: 0 18px 48px rgba(17, 17, 16, 0.14);
+
+  /* Motion */
+  --ss-duration-fast: 150ms;
+  --ss-duration-base: 240ms;
+  --ss-duration-slow: 340ms;
+  --ss-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ss-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ss-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Z-index Layers */
+  --ss-z-base: 0;
+  --ss-z-sticky: 20;
+  --ss-z-header: 40;
+  --ss-z-dropdown: 60;
+  --ss-z-drawer: 80;
+  --ss-z-modal: 100;
+  --ss-z-toast: 120;
+
+  /* Focus Ring */
+  --ss-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #141413;
+  --ss-focus-ring-accent: 0 0 0 2px #ffffff, 0 0 0 4px #b83b23;
+
+  /* Legacy variable aliases so any unmigrated admin sub-styles stay harmonious */
+  --primary-color: #141413;
+  --font-family: var(--ss-font-sans);
+}

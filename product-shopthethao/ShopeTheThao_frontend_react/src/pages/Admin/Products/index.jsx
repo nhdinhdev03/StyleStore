@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   Button,
-  Space,
   Form,
   Modal,
   message,
@@ -71,7 +70,7 @@ const Products = () => {
     if (!images) return [];
     return images.map((img, index) => {
       const imageUrl = img.imageUrl;
-      const fullUrl = `http://localhost:8081/api/upload/${imageUrl}`;
+      const fullUrl = uploadApi.get(imageUrl);
       return {
         uid: `${index}`,
         name: imageUrl,
@@ -283,22 +282,6 @@ const Products = () => {
     const updatedTotalQuantity = calculateTotalQuantity(sizes);
     form.setFieldsValue({ sizes, totalQuantity: updatedTotalQuantity });
     setTotalQuantity(updatedTotalQuantity);
-  };
-
-  const getBase64 = (file) =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = (error) => reject(error);
-    });
-
-  const handlePreview = async (file) => {
-    if (!file.url && !file.preview) {
-      file.preview = await getBase64(file.originFileObj);
-    }
-    setPreviewImage(file.url || file.preview);
-    setPreviewOpen(true);
   };
 
   //kiểm tra kích cở trùng không

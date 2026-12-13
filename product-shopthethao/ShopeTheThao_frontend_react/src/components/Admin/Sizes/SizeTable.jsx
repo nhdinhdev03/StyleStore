@@ -1,10 +1,8 @@
 import React from "react";
-import { Table, Input, Typography } from "antd";
+import { Table, Input } from "antd";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import PropTypes from "prop-types";
 import { SearchOutlined } from "@ant-design/icons";
-
-const { Title } = Typography;
 
 const SizeTable = ({
   sizeData,

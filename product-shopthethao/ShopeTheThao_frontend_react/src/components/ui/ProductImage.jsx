@@ -1,0 +1,83 @@
+import React, { useEffect, useState } from "react";
+import { getUploadImageUrl } from "config/env";
+
+// Crisp inline SVG fallback — zero external network requests, never 404s
+export const PRODUCT_PLACEHOLDER_SVG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" fill="none">
+      <rect width="600" height="750" fill="#F2F1EE"/>
+      <rect x="48" y="48" width="504" height="654" rx="8" stroke="#E5E4E0" stroke-width="2" stroke-dasharray="8 8"/>
+      <g stroke="#A8A29E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M245 345l35-42 42 50 28-34 45 56H205l40-30z"/>
+        <circle cx="252" cy="278" r="14"/>
+      </g>
+      <text x="300" y="430" text-anchor="middle" fill="#6B6560" font-family="sans-serif" font-size="18" font-weight="600" letter-spacing="2">STYLESTORE</text>
+      <text x="300" y="458" text-anchor="middle" fill="#A8A29E" font-family="sans-serif" font-size="13">Hình ảnh đang cập nhật</text>
+    </svg>`
+  );
+
+const UNREACHABLE_HOSTS = [
+  "example.com",
+  "assets.adidas.com",
+  "brand.assets.adidas.com",
+  "static.nike.com",
+  "images.puma.com",
+  "nb.scene7.com",
+  "underarmour.scene7.com",
+  "www.sportsshoes.com",
+];
+
+export const resolveProductImage = (src, fallback = PRODUCT_PLACEHOLDER_SVG) => {
+  if (!src || typeof src !== "string") return fallback;
+  const trimmed = src.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
+
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    const isDeadHost = UNREACHABLE_HOSTS.some((host) => trimmed.includes(host));
+    return isDeadHost ? fallback : trimmed;
+  }
+
+  if (trimmed.startsWith("/images/")) {
+    return fallback;
+  }
+
+  return getUploadImageUrl(trimmed, fallback);
+};
+
+export const ProductImage = ({
+  src,
+  alt = "Sản phẩm StyleStore",
+  className = "",
+  loading = "lazy",
+  decoding = "async",
+  fetchPriority,
+  ...rest
+}) => {
+  const resolved = resolveProductImage(src);
+  const [imgSrc, setImgSrc] = useState(resolved);
+
+  useEffect(() => {
+    setImgSrc(resolveProductImage(src));
+  }, [src]);
+
+  return (
+    <img
+      src={imgSrc}
+      alt={alt}
+      loading={loading}
+      decoding={decoding}
+      {...(fetchPriority ? { fetchpriority: fetchPriority } : {})}
+      onError={() => {
+        if (imgSrc !== PRODUCT_PLACEHOLDER_SVG) {
+          setImgSrc(PRODUCT_PLACEHOLDER_SVG);
+        }
+      }}
+      className={className}
+      {...rest}
+    />
+  );
+};
+
+export default ProductImage;

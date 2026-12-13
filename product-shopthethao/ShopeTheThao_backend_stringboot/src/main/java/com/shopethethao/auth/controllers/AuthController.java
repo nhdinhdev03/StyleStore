@@ -69,7 +69,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 
-@CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -136,10 +135,12 @@ public class AuthController {
             String jwt = jwtUtils.generateJwtToken(authentication);
             RefreshToken refreshToken = refreshTokenService.createRefreshToken(userId);
             tokenStore.saveNewToken(userId, jwt);
+            tokenManager.saveToken(userId, jwt, System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
 
-            // Process user details
+            // Process user details (strip ROLE_ prefix for frontend compatibility)
             List<String> roles = userDetails.getAuthorities().stream()
                     .map(GrantedAuthority::getAuthority)
+                    .map(role -> role.replaceFirst("^ROLE_", ""))
                     .collect(Collectors.toList());
 
             String gender = (userDetails.getGender() != null) ? userDetails.getGender().toString() : "Không xác định";
@@ -273,25 +274,12 @@ public class AuthController {
             account.setCreatedDate(new Date());
             account.setVerified(false);
 
-            // Handle roles
-            Set<String> strRoles = signUpRequest.getRole();
+            // Security: Public self-registration ALWAYS receives ERole.USER regardless of client payload
             Set<Role> roles = new HashSet<>();
-            if (strRoles == null) {
-                Role userRole = roleRepository.findByName(ERole.USER)
-                        .orElseThrow(() -> new IllegalStateException(
-                                "Không tìm thấy vai trò USER trong bảng Roles"));
-
-                roles.add(userRole);
-                account.setRoles(roles);
-
-            } else {
-                strRoles.forEach(role -> {
-                    ERole roleEnum = ERole.fromString(role);
-                    Role securityRole = roleRepository.findByName(roleEnum)
-                            .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy vai trò - " + role));
-                    roles.add(securityRole);
-                });
-            }
+            Role userRole = roleRepository.findByName(ERole.USER)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Không tìm thấy vai trò USER trong bảng Roles"));
+            roles.add(userRole);
             account.setRoles(roles);
 
             // Tạo và gửi OTP
@@ -362,18 +350,30 @@ public class AuthController {
                             ? changePasswordRequest.getConfirmNewPassword().length()
                             : 0);
 
-            if (changePasswordRequest.getId() == null || changePasswordRequest.getId().trim().isEmpty()) {
-                logger.error("User ID is missing or empty");
-                return ResponseEntity
-                        .badRequest()
-                        .body(new MessageResponse("ID người dùng không được để trống"));
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null || !authentication.isAuthenticated()
+                    || "anonymousUser".equals(authentication.getName())) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new MessageResponse("Vui lòng đăng nhập để đổi mật khẩu"));
+            }
+            String currentUserId = authentication.getName();
+            boolean isAdmin = authentication.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+
+            String targetId = (changePasswordRequest.getId() != null && !changePasswordRequest.getId().trim().isEmpty())
+                    ? changePasswordRequest.getId().trim()
+                    : currentUserId;
+
+            if (!isAdmin && !currentUserId.equals(targetId)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Bạn không có quyền đổi mật khẩu cho tài khoản khác"));
             }
 
-            Account securityAccount = accountDAO.findById(changePasswordRequest.getId())
+            Account securityAccount = accountDAO.findById(targetId)
                     .orElseThrow(() -> {
-                        logger.error("User not found with ID: {}", changePasswordRequest.getId());
+                        logger.error("User not found with ID: {}", targetId);
                         return new UsernameNotFoundException(
-                                "Không tìm thấy người dùng " + changePasswordRequest.getId());
+                                "Không tìm thấy người dùng " + targetId);
                     });
 
             logger.info("User found: {}", securityAccount.getId());
@@ -492,18 +492,23 @@ public class AuthController {
         if (!verifications.isEmpty()) {
             for (Verifications verification : verifications) {
                 verification.setCode(otp);
-                verification.setExpiresAt(LocalDateTime.now().plusMinutes(1));
+                verification.setActive(true);
+                verification.setCreatedAt(LocalDateTime.now());
+                verification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
                 verificationDAO.save(verification);
             }
         } else {
             Verifications newVerification = new Verifications();
+            newVerification.setAccount(securityAccount);
             newVerification.setCode(otp);
-            newVerification.setExpiresAt(LocalDateTime.now().plusMinutes(1));
+            newVerification.setActive(true);
+            newVerification.setCreatedAt(LocalDateTime.now());
+            newVerification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
             verificationDAO.save(newVerification);
         }
 
         return ResponseEntity
-                .ok(new MessageResponse("Mã OTP đã được cập nhật. Vui lòng xác minh tài khoản trong vòng 1 phút."));
+                .ok(new MessageResponse("Mã OTP đã được cập nhật. Vui lòng xác minh tài khoản trong vòng 10 phút."));
     }
 
     // // profile
@@ -573,7 +578,7 @@ public class AuthController {
                 .findFirst()
                 .orElse(new Verifications());
 
-        verification.setAccountId(user.getId());
+        verification.setAccount(user);
         verification.setCode(code);
         verification.setCreatedAt(LocalDateTime.now());
         verification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
@@ -593,26 +598,44 @@ public class AuthController {
 
     @PutMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@RequestBody ForgotPassword forgotPassword) {
+        if (forgotPassword.getCode() == null || forgotPassword.getCode().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập mã OTP."));
+        }
+        if (forgotPassword.getNewPassword() == null || forgotPassword.getNewPassword().trim().length() < 8) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu mới phải có ít nhất 8 ký tự."));
+        }
 
-        Verifications verification = verificationDAO.findByCode(forgotPassword.getCode())
+        Verifications verification = verificationDAO.findByCode(forgotPassword.getCode().trim())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "OTP không hợp lệ hoặc không tồn tại."));
 
-        if (Duration.between(verification.getCreatedAt(), LocalDateTime.now()).getSeconds() > 1000) {
+        if (!Boolean.TRUE.equals(verification.getActive())) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Mã OTP đã được sử dụng hoặc không còn hiệu lực."));
+        }
+
+        boolean isExpired = verification.getExpiresAt() != null
+                ? verification.getExpiresAt().isBefore(LocalDateTime.now())
+                : Duration.between(verification.getCreatedAt(), LocalDateTime.now()).toMinutes() > 10;
+
+        if (isExpired) {
             verification.setActive(false);
             verificationDAO.save(verification);
             return ResponseEntity.badRequest().body(new MessageResponse("OTP đã hết hạn."));
         }
 
-        Account user = accountDAO.findById(verification.getAccountId())
+        String accountId = verification.getAccount() != null
+                ? verification.getAccount().getId()
+                : verification.getAccountId();
+        Account user = accountDAO.findById(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
 
         user.setPassword(encoder.encode(forgotPassword.getNewPassword()));
         accountDAO.save(user);
 
-        // Hủy hiệu lực OTP
+        // Hủy hiệu lực OTP và đăng xuất các phiên cũ
         verification.setActive(false);
         verificationDAO.save(verification);
+        cleanupUserTokens(user.getId());
 
         return ResponseEntity.ok(new MessageResponse("Mật khẩu đã được cập nhật thành công."));
     }
@@ -664,7 +687,8 @@ public class AuthController {
                         logger.warn("Error cleaning up SSE connections: {}", e.getMessage());
                     }
 
-                    // 4. Finally invalidate tokens
+                    // 4. Finally invalidate & revoke caller token
+                    jwtUtils.revokeToken(jwt);
                     cleanupUserTokens(userId);
 
                 } catch (Exception e) {
@@ -707,7 +731,14 @@ public class AuthController {
         return refreshTokenService.findByToken(requestRefreshToken)
                 .map(token -> {
                     refreshTokenService.verifyExpiration(token);
-                    String newToken = jwtUtils.generateTokenFromUsername(token.getAccount().getId());
+                    Account account = token.getAccount();
+                    if (account.getStatus() != null && account.getStatus() == 0) {
+                        throw new TokenRefreshException(requestRefreshToken, "Tài khoản đã bị khóa!");
+                    }
+                    String newToken = jwtUtils.generateTokenFromUsername(account.getId());
+                    tokenStore.saveNewToken(account.getId(), newToken);
+                    tokenManager.saveToken(account.getId(), newToken,
+                            System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
                     return ResponseEntity.ok(new TokenRefreshResponse(newToken, requestRefreshToken));
                 })
                 .orElseThrow(() -> new TokenRefreshException(requestRefreshToken,

@@ -13,12 +13,18 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.ForeignKey;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Table(name = "Product_Images")
-@Data
+@Getter
+@Setter
+@EqualsAndHashCode(of = "id")
+@ToString(exclude = {"product"})
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProductImages {
@@ -33,6 +39,6 @@ public class ProductImages {
     @ManyToOne
     @JoinColumn(name = "product_id", referencedColumnName = "id", nullable = false,
                 foreignKey = @ForeignKey(name = "FK_ProductImages_Product"))
-    @JsonBackReference
+    @JsonBackReference("product-images")
     private Product product;
 }

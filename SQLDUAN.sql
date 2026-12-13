@@ -92,8 +92,8 @@ CREATE TABLE Products
     FOREIGN KEY (category_id) REFERENCES Categories(id) ON DELETE CASCADE
 )
 GO
-CREATE INDEX idx_product_id ON Product_Images(product_id);
-CREATE INDEX idx_product_sizes ON Product_Sizes(product_id);
+CREATE INDEX IX_Products_CategoryId ON Products(category_id);
+CREATE INDEX IX_Products_Status ON Products(status) INCLUDE (category_id, price, quantity);
 
 -- Tạo bảng Suppliers (Nhà cung cấp)
 CREATE TABLE Suppliers
@@ -143,8 +143,6 @@ CREATE TABLE Receipt_Products
     CONSTRAINT CHK_TotalAmount CHECK (total_amount = quantity * price)
 );
 
-CREATE INDEX idx_products_category_id ON Products(category_id);
-
 -- Tạo bảng Product_Images (Hình ảnh sản phẩm)
 CREATE TABLE Product_Images
 (
@@ -154,6 +152,7 @@ CREATE TABLE Product_Images
     FOREIGN KEY (product_id) REFERENCES Products(id) ON DELETE CASCADE
 );
 GO
+CREATE INDEX IX_ProductImages_ProductId ON Product_Images(product_id);
 
 -- Tạo bảng Sizes (Kích thước sản phẩm)
 CREATE TABLE Sizes
@@ -173,7 +172,8 @@ CREATE TABLE Product_Sizes
     quantity INT NOT NULL DEFAULT 0 CHECK (quantity >= 0),
     price DECIMAL(18,2) NOT NULL DEFAULT 0.00 CHECK (price >= 0),
     FOREIGN KEY (product_id) REFERENCES Products(id) ON DELETE CASCADE,
-    FOREIGN KEY (size_id) REFERENCES Sizes(id) ON DELETE CASCADE
+    FOREIGN KEY (size_id) REFERENCES Sizes(id) ON DELETE CASCADE,
+    CONSTRAINT UQ_ProductSizes_Product_Size UNIQUE (product_id, size_id)
 );
 GO
 CREATE INDEX idx_product_sizes_product_id ON Product_Sizes(product_id);
@@ -271,9 +271,12 @@ CREATE TABLE UserHistory
     ipAddress NVARCHAR(45),
     deviceInfo NVARCHAR(200),
     status INT DEFAULT 1,
+    read_status INT NOT NULL DEFAULT 0,
     FOREIGN KEY (user_id) REFERENCES Accounts(id) ON DELETE CASCADE
 );
 GO
+CREATE INDEX IX_UserHistory_UserId_Date ON UserHistory(user_id, history_datetime DESC);
+CREATE INDEX IX_UserHistory_ReadStatus ON UserHistory(read_status, actionType);
 
 -- Tạo bảng RefreshToken (Token làm mới)
 CREATE TABLE RefreshToken

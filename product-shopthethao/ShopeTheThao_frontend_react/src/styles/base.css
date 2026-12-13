@@ -1,0 +1,251 @@
+/* ==========================================================================
+   StyleStore Design System — Base Styles, Accessibility & Motion Hygiene
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-width: 0;
+  border-style: solid;
+  border-color: var(--ss-border);
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--ss-font-sans);
+  font-size: var(--ss-text-base);
+  line-height: 1.6;
+  color: var(--ss-text);
+  background-color: var(--ss-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--ss-font-display);
+  color: var(--ss-text);
+  margin: 0;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+picture,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tabular figures for prices, quantities, SKU codes, order numbers */
+.tabular-nums,
+.ss-price,
+.ss-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Container System */
+.ss-container {
+  width: 100%;
+  max-width: var(--ss-container-max);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 2rem);
+}
+
+.ss-container-narrow {
+  width: 100%;
+  max-width: var(--ss-container-narrow);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 2rem);
+}
+
+/* WCAG 2.2 AA Skip-to-content link */
+.ss-skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 200;
+  background: var(--ss-primary);
+  color: var(--ss-on-primary);
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--ss-radius-sm);
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: top var(--ss-duration-fast) var(--ss-ease-out);
+}
+
+.ss-skip-link:focus {
+  top: 1rem;
+  outline: none;
+  box-shadow: var(--ss-focus-ring-accent);
+}
+
+/* WCAG 2.2 AA Focus Visible */
+:focus-visible {
+  outline: 2px solid var(--ss-primary);
+  outline-offset: 2px;
+}
+
+/* Prevent sticky header from obscuring keyboard-focused controls (WCAG 2.2 AA) */
+[id],
+button,
+a,
+input,
+select,
+textarea {
+  scroll-margin-top: calc(var(--ss-header-height) + 24px);
+}
+
+/* Safe area utilities for mobile notched devices */
+.ss-safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.ss-safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Shimmer Skeleton Keyframe */
+@keyframes ss-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.ss-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--ss-surface-subtle) 25%,
+    var(--ss-surface-muted) 50%,
+    var(--ss-surface-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: ss-shimmer 1.5s infinite linear;
+  border-radius: var(--ss-radius-sm);
+}
+
+/* Screen Reader Only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Subtle custom scrollbars for horizontal scrollers & drawers */
+.ss-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.ss-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Ant Design Harmonization (Admin & Modals) */
+.ant-btn {
+  font-family: var(--ss-font-sans);
+  box-shadow: none !important;
+}
+
+.ant-table-wrapper .ant-table {
+  font-family: var(--ss-font-sans);
+  font-size: 0.875rem;
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+  background: var(--ss-surface-subtle) !important;
+  color: var(--ss-text-secondary) !important;
+  font-weight: 600 !important;
+  font-size: 0.75rem !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--ss-border) !important;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--ss-border-subtle) !important;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr:hover > td {
+  background: var(--ss-bg) !important;
+}
+
+.ant-modal .ant-modal-content {
+  border-radius: var(--ss-radius-lg) !important;
+  box-shadow: var(--ss-shadow-lg) !important;
+}
+
+.ant-card {
+  border-color: var(--ss-border) !important;
+}
+
+/* Respect prefers-reduced-motion globally */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

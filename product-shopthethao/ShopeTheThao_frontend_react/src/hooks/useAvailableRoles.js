@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 
+const ALL_ASSIGNABLE_ROLES = ['USER', 'MANAGER', 'SUPPLIER', 'STAFF'];
+
 export const useAvailableRoles = (existingRoles) => {
-  const allRoles = ['USER', 'MANAGER', 'SUPPLIER', 'STAFF'];
-  
   const availableRoles = useMemo(() => {
-    const existingRoleNames = existingRoles.map(role => role.name);
-    return allRoles.filter(role => !existingRoleNames.includes(role));
+    const existingRoleNames = (existingRoles || []).map((role) => role.name);
+    return ALL_ASSIGNABLE_ROLES.filter((role) => !existingRoleNames.includes(role));
   }, [existingRoles]);
 
   return availableRoles;

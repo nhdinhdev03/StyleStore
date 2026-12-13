@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Table, Typography, Tag, Select, message, Input, Row, Col } from 'antd';
+import { Table, Tag, Select, message, Input, Row, Col } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
+import { getUploadImageUrl } from 'config/env';
 import detailedInvoicesAPI from 'api/Admin/DetailedInvoices/detailedInvoicesAPI';
 import './detailedInvoices.scss';
 import PaginationComponent from 'components/User/PaginationComponent';
-
-const { Title } = Typography;
 
 const Detailed_Invoices = () => {
   const [loading, setLoading] = useState(false);
@@ -64,7 +63,7 @@ const Detailed_Invoices = () => {
 
   const columns = [
     {
-      title: "🆔 ID",
+      title: "ID",
       dataIndex: 'id',
       key: 'id',
       width: 80,
@@ -79,7 +78,7 @@ const Detailed_Invoices = () => {
       })
     },
     {
-      title: "📦 Thông tin sản phẩm",
+      title: "Sản phẩm",
       dataIndex: 'product',
       key: 'product',
       width: 300,
@@ -94,9 +93,9 @@ const Detailed_Invoices = () => {
       render: (product) => (
         <div className="product-info-cell">
           <div className="product-image">
-            {product.images && product.images.length > 0 ? (
+            {product?.images && product.images.length > 0 ? (
               <img
-                src={`http://localhost:8081/api/upload/${product.images[0].imageUrl}`}
+                src={getUploadImageUrl(product.images[0].imageUrl)}
                 alt={product.name}
               />
             ) : (
@@ -104,14 +103,14 @@ const Detailed_Invoices = () => {
             )}
           </div>
           <div className="product-details">
-            <div className="product-name">{product.name}</div>
-            <div className="product-category">{product.categorie?.name}</div>
+            <div className="product-name">{product?.name}</div>
+            <div className="product-category">{product?.categorie?.name}</div>
           </div>
         </div>
       ),
     },
     {
-      title: "📏 Kích thước",
+      title: "Kích thước",
       dataIndex: 'size',
       key: 'size',
       width: 100,

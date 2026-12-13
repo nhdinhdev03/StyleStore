@@ -1,6 +1,5 @@
 import React from "react";
 import { Table } from "antd";
-import { IdcardOutlined, FileTextOutlined, SettingOutlined } from "@ant-design/icons";
 import ActionColumn from "../tableColumns/ActionColumn";
 
 const ProductAttributesTable = ({

@@ -1,13 +1,13 @@
-import React, { lazy } from "react";
-import {
-  AdminLayout,
-  LayoutPageDefault,
-  LayoutPageDefaultUser,
-  UserLayout,
-} from "layouts";
+import { lazy } from "react";
+import LayoutPageDefault from "layouts/LayoutPageDefault";
+import LayoutPageDefaultUser from "layouts/LayoutPageDefaultUser";
+import UserLayout from "layouts/User";
 import HomeIndex from "../pages/User/Home";
 import NotFound from "../pages/NotFound/notFound";
+import Unauthorized from "../pages/NotFound/Unauthorized";
 import { ROUTES, ADMIN_ROUTES } from "../constants/routeConstants";
+
+const AdminLayout = lazy(() => import("layouts/Admin"));
 
 // Code-split Storefront secondary routes
 const Products = lazy(() => import("../pages/User/Products"));
@@ -18,13 +18,28 @@ const Ordershistory = lazy(() => import("../pages/User/Ordershistory"));
 const Cart = lazy(() => import("../pages/User/Cart"));
 const UserProfile = lazy(() => import("../pages/User/UserProfile"));
 const Checkorders = lazy(() => import("../pages/User/Checkorders"));
+const AboutPage = lazy(() =>
+  import("../pages/User/StaticPages/InfoPages").then((m) => ({
+    default: m.AboutPage,
+  }))
+);
+const ContactPage = lazy(() =>
+  import("../pages/User/StaticPages/InfoPages").then((m) => ({
+    default: m.ContactPage,
+  }))
+);
+const PolicyPage = lazy(() =>
+  import("../pages/User/StaticPages/InfoPages").then((m) => ({
+    default: m.PolicyPage,
+  }))
+);
 const LoginForm = lazy(() => import("components/User/Auth/Login/LoginForm"));
 const OtpForm = lazy(() => import("components/User/Auth/Otp/OtpForm"));
 const OAuth2RedirectHandler = lazy(() =>
   import("components/User/Auth/OAuth2/OAuth2RedirectHandler")
 );
 
-// Code-split heavy Admin Portal routes so Storefront stays fast & lightweight
+// Code-split Admin Portal routes
 const AdminIndex = lazy(() => import("../pages/Admin/Home"));
 const AdminProducts = lazy(() => import("../pages/Admin/Products"));
 const AdminCategories = lazy(() => import("../pages/Admin/Categories"));
@@ -56,7 +71,6 @@ export const publicRoutes = [
     component: Products,
     layout: LayoutPageDefaultUser,
   },
-  // Clean friendly aliases so every category, brand, search, and legacy link works seamlessly
   { path: "/products", component: Products, layout: LayoutPageDefaultUser },
   { path: "/products/*", component: Products, layout: LayoutPageDefaultUser },
   { path: "/search", component: Products, layout: LayoutPageDefaultUser },
@@ -77,11 +91,10 @@ export const publicRoutes = [
     component: Products,
     layout: LayoutPageDefaultUser,
   },
-  { path: "/sports/*", component: Products, layout: LayoutPageDefaultUser },
-  { path: "/collections/*", component: Products, layout: LayoutPageDefaultUser },
-  { path: "/outlet", component: Products, layout: LayoutPageDefaultUser },
-  { path: "/new-arrivals", component: Products, layout: LayoutPageDefaultUser },
-  { path: "/special-offers", component: Products, layout: LayoutPageDefaultUser },
+  { path: "/about", component: AboutPage, layout: LayoutPageDefaultUser },
+  { path: "/about-us", component: AboutPage, layout: LayoutPageDefaultUser },
+  { path: "/contact", component: ContactPage, layout: LayoutPageDefaultUser },
+  { path: "/policy/:type", component: PolicyPage, layout: LayoutPageDefaultUser },
   {
     path: ROUTES.SHOP.DETAILS(":productId"),
     component: Seefulldetails,
@@ -158,6 +171,11 @@ export const publicRoutes = [
     path: ROUTES.AUTH.OAUTH2_REDIRECT,
     component: OAuth2RedirectHandler,
     layout: LayoutPageDefault,
+  },
+  {
+    path: "/403",
+    component: Unauthorized,
+    layout: UserLayout,
   },
   {
     path: ROUTES.ERROR.NOT_FOUND,

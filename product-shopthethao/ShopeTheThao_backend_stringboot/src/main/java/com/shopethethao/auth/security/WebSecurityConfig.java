@@ -1,10 +1,14 @@
 package com.shopethethao.auth.security;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -66,6 +70,9 @@ public class WebSecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    @Value("${app.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://192.168.1.21:3000,capacitor://localhost,ionic://localhost}")
+    private String allowedOriginsProperty;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -73,8 +80,72 @@ public class WebSecurityConfig {
             .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> {
-                auth.requestMatchers("/error/**").permitAll(); // Add this line
-                auth.requestMatchers("/**").permitAll();
+                auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
+                auth.requestMatchers("/error/**", "/oauth2/**", "/login/oauth2/**").permitAll();
+
+                // Public authentication endpoints
+                auth.requestMatchers(
+                        "/api/auth/signin",
+                        "/api/auth/signup",
+                        "/api/auth/verify-account",
+                        "/api/auth/regenerate-otp",
+                        "/api/auth/forgot-password",
+                        "/api/auth/reset-password",
+                        "/api/auth/refreshtoken",
+                        "/api/auth/logout").permitAll();
+                auth.requestMatchers("/api/auth/change-password").authenticated();
+
+                // Public read-only storefront catalog, comments, cancel reasons, and uploaded images
+                auth.requestMatchers(HttpMethod.GET,
+                        "/api/products", "/api/products/**",
+                        "/api/categories", "/api/categories/**",
+                        "/api/brands", "/api/brands/**",
+                        "/api/size", "/api/size/**",
+                        "/api/productsizes", "/api/productsizes/**",
+                        "/api/productattributes", "/api/productattributes/**",
+                        "/api/productattributemappings", "/api/productattributemappings/**",
+                        "/api/productimages", "/api/productimages/**",
+                        "/api/comment/product/**", "/api/comment/get/all",
+                        "/api/cancel-reason/**",
+                        "/api/upload/**").permitAll();
+
+                // Public feedback submission
+                auth.requestMatchers(HttpMethod.POST, "/api/feedback/submit").permitAll();
+
+                // Authenticated customer + staff endpoints (fine-grained ownership checked in controllers)
+                auth.requestMatchers("/api/accounts/me", "/users/me", "/api/oauth2/user").authenticated();
+                auth.requestMatchers(HttpMethod.POST, "/api/invoice", "/api/comment", "/api/upload", "/api/upload/**").authenticated();
+                auth.requestMatchers(HttpMethod.GET, "/api/invoice/my-orders", "/api/invoice/get/**").authenticated();
+                auth.requestMatchers(HttpMethod.PUT, "/api/invoice/*/status", "/api/upload/**").authenticated();
+                auth.requestMatchers(HttpMethod.DELETE, "/api/comment/**", "/api/upload/**").authenticated();
+
+                // Admin / Manager / Staff / Supplier back-office endpoints
+                auth.requestMatchers(
+                        "/api/invoice/**",
+                        "/api/detailedInvoices/**",
+                        "/api/products/**",
+                        "/api/categories/**",
+                        "/api/brands/**",
+                        "/api/size/**",
+                        "/api/productsizes/**",
+                        "/api/productattributes/**",
+                        "/api/productattributemappings/**",
+                        "/api/productimages/**",
+                        "/api/stockReceipts/**",
+                        "/api/receiptproduct/**",
+                        "/api/suppliers/**",
+                        "/api/feedback/**",
+                        "/api/userhistory-sse/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "SUPPLIER");
+
+                // High-privilege account, role, lock, and verification endpoints
+                auth.requestMatchers(
+                        "/api/accounts/**",
+                        "/api/accountStaff/**",
+                        "/api/accountRole/**",
+                        "/api/role/**",
+                        "/api/lockreasons/**",
+                        "/api/verifications/**").hasAnyRole("ADMIN", "MANAGER");
+
                 auth.anyRequest().authenticated();
             })
             .oauth2Login(oauth2 -> oauth2
@@ -93,17 +164,15 @@ public class WebSecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         
-        config.setAllowedOrigins(Arrays.asList(
-            "http://localhost:3000",
-            "http://192.168.1.21:3000",
-            "http://[2405:4802:a6b3:ea10:d2b9:7439:11d9:759c]:3000",
-            "http://[2405:4802:a6b3:ea10:59fc:e9fc:cb77:5159]:3000",
-            "capacitor://localhost",
-            "ionic://localhost"
-        ));
+        List<String> origins = Arrays.stream(allowedOriginsProperty.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
+        config.setAllowedOrigins(origins);
         
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(Arrays.asList("*"));
+        config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Idempotency-Key", "Accept", "Origin", "X-Requested-With"));
+        config.setExposedHeaders(Arrays.asList("Authorization", "Content-Disposition"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
     

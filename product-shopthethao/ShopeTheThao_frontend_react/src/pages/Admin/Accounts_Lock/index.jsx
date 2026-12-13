@@ -10,30 +10,20 @@ import {
   Row,
   Col,
   Input,
-  Tabs,
   Badge,
-  Tooltip,
-  Popconfirm,
   Modal,
-  Form,
 } from "antd";
 import {
   LockOutlined,
   SearchOutlined,
   UnlockOutlined,
-  EyeOutlined,
-  UserOutlined,
-  TeamOutlined,
-  FilterOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
 import "./accountsLock.scss";
-import { accountsUserApi, accountsstaffApi, lockreasonsApi } from "api/Admin";
+import { lockreasonsApi } from "api/Admin";
 import PaginationComponent from "components/User/PaginationComponent";
-import dayjs from "dayjs";
 import { createColumns } from 'components/Admin/AccountsLock/columns';
-
-const { TabPane } = Tabs;
+import { getUploadImageUrl } from "config/env";
 
 const AccountsLock = () => {
   const [totalItems, setTotalItems] = useState(0);
@@ -46,23 +36,11 @@ const AccountsLock = () => {
   const [workSomeThing, setWorkSomeThing] = useState(false);
   const [searchText, setSearchText] = useState("");
 
-  // Add styles
-  const headerStyle = {
-    backgroundColor: "#f5f5f5",
-    fontWeight: "bold",
-  };
-
   // Add state for filters
   const [filters, setFilters] = useState({
     searchText: "",
     accountType: "all",
     lockDate: "all",
-  });
-
-  // Add state for pagination
-  const [pagination, setPagination] = useState({
-    currentPage: 1,
-    pageSize: 5,
   });
 
   // Add state for unlock modal
@@ -74,7 +52,6 @@ const AccountsLock = () => {
 
   // Add state for filtered data
   const [filteredData, setFilteredData] = useState([]);
-  const [lockedData, setLockedData] = useState({ loading: false });
 
   // Add handlers
   const handleSearch = (value) => {
@@ -300,7 +277,7 @@ const AccountsLock = () => {
             dataSource={filteredData}
             columns={columns}
             rowKey="id"
-            loading={lockedData.loading}
+            loading={loading}
             pagination={false}
             scroll={{ x: 1100 }}
             className="locked-accounts-table"
@@ -366,7 +343,7 @@ const AccountsLock = () => {
                 <div className="account-avatar">
                   {unlockModal.accountData.image ? (
                     <img
-                      src={`http://localhost:8081/api/upload/${unlockModal.accountData.image}`}
+                      src={getUploadImageUrl(unlockModal.accountData.image)}
                       alt={unlockModal.accountData.fullname}
                       style={{
                         width: "80px",

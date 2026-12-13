@@ -1,627 +1,407 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import {
-  FiPackage,
-  FiUsers,
-  FiDollarSign,
-  FiShoppingCart,
-  FiTrendingUp,
-  FiTrendingDown,
-  FiPieChart,
-  FiClock,
-  FiAlertCircle,
-  FiBell,
-  FiShield,
-  FiBarChart2,
-  FiDatabase,
-  FiClipboard,
-} from "react-icons/fi";
-import {
-  BiSolidDashboard,
-  BiAnalyse,
-  BiPackage,
-  BiStore,
-  BiShieldQuarter,
-  BiCog,
-  BiReceipt,
-} from "react-icons/bi";
-import {
-  HiOutlineCurrencyDollar,
-  HiOutlineShoppingBag,
-  HiOutlineUserGroup,
-  HiOutlineClipboardCheck,
-} from "react-icons/hi";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { message, Spin, notification, Badge, Tooltip, Progress } from "antd";
-import moment from "moment";
-import { userHistoryApi } from "api/Admin";
-import { userHistorySSE } from "api/Admin/UserHistory/userHistorySSE";
-import "./HomeModule.scss";
-import { ADMIN_ROUTES } from "router";
+import {
+  Banknote,
+  Receipt,
+  Package,
+  Users,
+  ArrowUpRight,
+  Clock,
+  AlertTriangle,
+  RefreshCw,
+  BarChart3,
+  ClipboardList,
+} from "lucide-react";
+import axiosClient from "api/global/axiosClient";
+import userHistoryApi from "api/Admin/UserHistory/userHistoryApi";
+import { ADMIN_ROUTES } from "constants/routeConstants";
+import { formatVND } from "context/ShopContext";
+import { Button, StatusBadge, Skeleton, ErrorState } from "components/ui";
 
 const AdminIndex = () => {
-  const [adminHistories, setAdminHistories] = useState([]);
-  const [recentHistories, setRecentHistories] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [connectionStatus, setConnectionStatus] = useState({
-    auth: "connected", // Mặc định là connected, chỉ thay đổi nếu có lỗi
-    admin: "connected",
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [stats, setStats] = useState({
+    totalRevenue: 0,
+    totalOrders: 0,
+    pendingOrders: 0,
+    shippingOrders: 0,
+    deliveredOrders: 0,
+    cancelledOrders: 0,
+    totalProducts: 0,
+    lowStockProducts: 0,
+    totalCustomers: 0,
   });
+  const [recentOrders, setRecentOrders] = useState([]);
+  const [activities, setActivities] = useState([]);
 
-  const notificationsEnabled = useRef(false);
-  const previousHistoriesCount = useRef({
-    auth: 0,
-    admin: 0,
-  });
-
-  const cardRefs = useRef([]);
-
-  const fetchAuthActivities = useCallback(async () => {
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const response = await userHistoryApi.getAllauthactivities();
-      if (response?.data?.content) {
-        setRecentHistories(response.data.content);
-        previousHistoriesCount.current.auth = response.data.content.length;
-        setConnectionStatus((prev) => ({ ...prev, auth: "connected" })); // Cập nhật trạng thái khi fetch thành công
+      const [
+        pendingRes,
+        shippingRes,
+        deliveredRes,
+        cancelledRes,
+        productsRes,
+        accountsRes,
+        adminActRes,
+      ] = await Promise.allSettled([
+        axiosClient.get("/invoice/pending?page=1&limit=50"),
+        axiosClient.get("/invoice/shipping?page=1&limit=50"),
+        axiosClient.get("/invoice/delivered?page=1&limit=50"),
+        axiosClient.get("/invoice/cancelled?page=1&limit=50"),
+        axiosClient.get("/products/get/all"),
+        axiosClient.get("/accounts?page=1&limit=1&role=USER"),
+        userHistoryApi.getAdminActivities(),
+      ]);
+
+      const extractList = (r) =>
+        r.status === "fulfilled" && Array.isArray(r.value?.data?.data)
+          ? r.value.data.data
+          : [];
+      const extractTotal = (r) =>
+        r.status === "fulfilled" ? Number(r.value?.data?.totalItems ?? 0) : 0;
+
+      const pendingList = extractList(pendingRes);
+      const shippingList = extractList(shippingRes);
+      const deliveredList = extractList(deliveredRes);
+
+      const pendingCount = extractTotal(pendingRes);
+      const shippingCount = extractTotal(shippingRes);
+      const deliveredCount = extractTotal(deliveredRes);
+      const cancelledCount = extractTotal(cancelledRes);
+
+      const revenueOrders = [...deliveredList, ...shippingList, ...pendingList];
+      const totalRevenue = revenueOrders.reduce(
+        (sum, o) => sum + Number(o.totalAmount || 0),
+        0
+      );
+
+      const productList =
+        productsRes.status === "fulfilled" && Array.isArray(productsRes.value?.data)
+          ? productsRes.value.data
+          : [];
+
+      const lowStockProducts = productList.filter((p) => {
+        const sizeSum = Array.isArray(p.sizes) && p.sizes.length > 0
+          ? p.sizes.reduce((s, x) => s + Number(x.quantity || 0), 0)
+          : Number(p.quantity || 0);
+        return sizeSum <= 10;
+      }).length;
+
+      const totalCustomers =
+        accountsRes.status === "fulfilled"
+          ? Number(accountsRes.value?.data?.totalItems ?? 0)
+          : 0;
+
+      setStats({
+        totalRevenue,
+        totalOrders: pendingCount + shippingCount + deliveredCount + cancelledCount,
+        pendingOrders: pendingCount,
+        shippingOrders: shippingCount,
+        deliveredOrders: deliveredCount,
+        cancelledOrders: cancelledCount,
+        totalProducts: productList.length,
+        lowStockProducts,
+        totalCustomers,
+      });
+
+      const mergedOrders = [
+        ...pendingList,
+        ...shippingList,
+        ...deliveredList,
+      ]
+        .sort(
+          (a, b) =>
+            new Date(b.orderDate || 0).getTime() -
+            new Date(a.orderDate || 0).getTime()
+        )
+        .slice(0, 6);
+      setRecentOrders(mergedOrders);
+
+      if (adminActRes.status === "fulfilled" && Array.isArray(adminActRes.value)) {
+        setActivities(adminActRes.value.slice(0, 6));
       }
-    } catch (error) {
-      console.error("Error fetching auth activities:", error);
-      message.error("Không thể tải dữ liệu hoạt động người dùng");
-      setConnectionStatus((prev) => ({ ...prev, auth: "error" }));
-    }
-  }, []);
-
-  const fetchAdminActivities = useCallback(async () => {
-    try {
-      const response = await userHistoryApi.getAlladminactivities();
-      if (response?.data?.content) {
-        setAdminHistories(response.data.content);
-        previousHistoriesCount.current.admin = response.data.content.length;
-        setConnectionStatus((prev) => ({ ...prev, admin: "connected" })); // Cập nhật trạng thái khi fetch thành công
-      }
-    } catch (error) {
-      console.error("Error fetching admin activities:", error);
-      message.error("Không thể tải dữ liệu hoạt động quản trị");
-      setConnectionStatus((prev) => ({ ...prev, admin: "error" }));
-    }
-  }, []);
-
-  const handleAuthActivitiesUpdate = useCallback((data) => {
-    if (data?.content) {
-      setRecentHistories(data.content);
-      setConnectionStatus((prev) => ({ ...prev, auth: "connected" }));
-
-      if (
-        notificationsEnabled.current &&
-        previousHistoriesCount.current.auth < data.content.length
-      ) {
-        const newCount =
-          data.content.length - previousHistoriesCount.current.auth;
-        notification.info({
-          message: `${newCount} hoạt động mới`,
-          description: "Có hoạt động đăng nhập/đăng xuất mới",
-          placement: "bottomRight",
-          icon: <FiBell className="text-blue-500" />,
-        });
-      }
-      previousHistoriesCount.current.auth = data.content.length;
-    }
-  }, []);
-
-  const handleAdminActivitiesUpdate = useCallback((data) => {
-    if (data?.content) {
-      setAdminHistories(data.content);
-      setConnectionStatus((prev) => ({ ...prev, admin: "connected" }));
-
-      if (
-        notificationsEnabled.current &&
-        previousHistoriesCount.current.admin < data.content.length
-      ) {
-        const newCount =
-          data.content.length - previousHistoriesCount.current.admin;
-        notification.info({
-          message: `${newCount} hoạt động quản trị mới`,
-          description: "Có hoạt động quản trị mới",
-          placement: "bottomRight",
-          icon: <FiBell className="text-purple-500" />,
-        });
-      }
-      previousHistoriesCount.current.admin = data.content.length;
+    } catch {
+      setError("Không thể tải số liệu tổng quan từ máy chủ.");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    setIsLoading(true);
-    Promise.all([fetchAuthActivities(), fetchAdminActivities()])
-      .catch((error) => {
-        console.error("Error fetching initial data:", error);
-      })
-      .finally(() => {
-        setIsLoading(false);
-        setTimeout(() => {
-          notificationsEnabled.current = true;
-        }, 2000);
-      });
+    loadDashboard();
+  }, [loadDashboard]);
 
-    const authUnsubscribe = userHistorySSE.subscribeToAuthActivities(
-      handleAuthActivitiesUpdate
-    );
-    const adminUnsubscribe = userHistorySSE.subscribeToAdminActivities(
-      handleAdminActivitiesUpdate
-    );
-
-    return () => {
-      authUnsubscribe();
-      adminUnsubscribe();
-      userHistorySSE.closeAllConnections();
-      notificationsEnabled.current = false;
-    };
-  }, [
-    fetchAuthActivities,
-    fetchAdminActivities,
-    handleAuthActivitiesUpdate,
-    handleAdminActivitiesUpdate,
-  ]);
-
-  const handleMouseMove = (e, element) => {
-    if (!element) return;
-
-    const rect = element.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    element.style.setProperty("--mouse-x", `${x}px`);
-    element.style.setProperty("--mouse-y", `${y}px`);
-  };
-
-  const statsData = [
-    {
-      title: "Tổng doanh thu",
-      value: "126,560,000đ",
-      icon: <HiOutlineCurrencyDollar className="w-10 h-10" />,
-      bgColor: "bg-gradient-to-br from-blue-500 to-blue-600",
-      change: "+12% so với tuần trước",
-      positive: true,
-      trendIcon: <FiTrendingUp />,
-      progressValue: 72,
-    },
-    {
-      title: "Đơn hàng mới",
-      value: "156",
-      icon: <HiOutlineShoppingBag className="w-10 h-10" />,
-      bgColor: "bg-gradient-to-br from-green-500 to-green-600",
-      change: "+8% so với hôm qua",
-      positive: true,
-      trendIcon: <FiTrendingUp />,
-      progressValue: 68,
-    },
-    {
-      title: "Khách hàng mới",
-      value: "40",
-      icon: <HiOutlineUserGroup className="w-10 h-10" />,
-      bgColor: "bg-gradient-to-br from-purple-500 to-purple-600",
-      change: "+5% so với tuần trước",
-      positive: true,
-      trendIcon: <FiTrendingUp />,
-      progressValue: 55,
-    },
-    {
-      title: "Sản phẩm tồn kho",
-      value: "1,234",
-      icon: <BiPackage className="w-10 h-10" />,
-      bgColor: "bg-gradient-to-br from-orange-500 to-amber-600",
-      change: "-3% so với tuần trước",
-      positive: false,
-      trendIcon: <FiTrendingDown />,
-      progressValue: 34,
-    },
-  ];
-
-  const quickActions = [
-    {
-      title: "Thêm sản phẩm mới",
-      description: "Thêm sản phẩm mới vào kho",
-      link: ADMIN_ROUTES.CATALOG.PRODUCTS,
-      color: "bg-blue-100 text-blue-600",
-      icon: <BiPackage className="w-12 h-12" />,
-      gradient: "from-blue-500 to-blue-600",
-    },
-    {
-      title: "Xử lý đơn hàng",
-      description: "Quản lý đơn hàng mới",
-      link: ADMIN_ROUTES.INVOICES.LIST,
-      color: "bg-green-100 text-green-600",
-      icon: <BiReceipt className="w-12 h-12" />,
-      gradient: "from-green-500 to-green-600",
-    },
-    {
-      title: "Quản lý kho",
-      description: "Kiểm tra nhập kho",
-      link: ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS,
-      color: "bg-orange-100 text-orange-600",
-      icon: <BiStore className="w-12 h-12" />,
-      gradient: "from-orange-500 to-orange-600",
-    },
-    {
-      title: "Báo cáo doanh thu",
-      description: "Xem báo cáo chi tiết",
-      link:   ADMIN_ROUTES.CHARTS,
-      color: "bg-purple-100 text-purple-600",
-      icon: <BiAnalyse className="w-12 h-12" />,
-      gradient: "from-purple-500 to-purple-600",
-    },
-  ];
-
-  const getLatestFive = (items) => {
-    return items
-      .sort((a, b) => moment(b.historyDateTime) - moment(a.historyDateTime))
-      .slice(0, 3);
-  };
-
-  const getActionTypeIcon = (actionType) => {
-    const icons = {
-      LOGIN: "🔐",
-      LOGOUT: "🔒",
-      LOGIN_FAILED: "⛔",
-      RELOGIN: "🔄",
-      CREATE_ACCOUNT: "👥",
-      UPDATE_ACCOUNT: "✏️",
-      DELETE_ACCOUNT: "❌",
-      CREATE_ACCOUNTSTAFF: "👔",
-      UPDATE_ACCOUNTSTAFF: "✏️",
-      DELETE_ACCOUNTSTAFF: "❌",
-      CREATE_PRODUCT: "🛍️",
-      UPDATE_PRODUCT: "✏️",
-      DELETE_PRODUCT: "🗑️",
-      CREATE_BRAND: "🏢",
-      UPDATE_BRAND: "✏️",
-      DELETE_BRAND: "🗑️",
-      CREATE_SUPPLIER: "🏭",
-      UPDATE_SUPPLIER: "✏️",
-      DELETE_SUPPLIER: "🗑️",
-      CREATE_SIZE: "📏",
-      UPDATE_SIZE: "✏️",
-      DELETE_SIZE: "🗑️",
-      CREATE_ROLE: "🔑",
-      UPDATE_ROLE: "✏️",
-      DELETE_ROLE: "🗑️",
-      CREATE_STOCK_RECEIPT: "📦",
-      UPDATE_STOCK_RECEIPT: "✏️",
-      DELETE_STOCK_RECEIPT: "🗑️",
-      CREATE_CATEGORIE: "📁",
-      UPDATE_CATEGORIE: "✏️",
-      DELETE_CATEGORIE: "🗑️",
-      default: "📝",
-    };
-    return icons[actionType] || icons.default;
-  };
-
-  const formatActionMessage = (history) => {
-    const messages = {
-      LOGIN: `${history.note}`,
-      LOGOUT: `${history.note}`,
-      LOGIN_FAILED: "Đăng nhập thất bại",
-      RELOGIN: "Đăng nhập lại",
-      CREATE_ACCOUNT: `Tạo tài khoản mới: ${history.note}`,
-      UPDATE_ACCOUNT: `Cập nhật tài khoản: ${history.note}`,
-      DELETE_ACCOUNT: `Xóa tài khoản: ${history.note}`,
-      CREATE_ACCOUNTSTAFF: `Tạo tài khoản nhân viên: ${history.note}`,
-      UPDATE_ACCOUNTSTAFF: `Cập nhật tài khoản nhân viên: ${history.note}`,
-      DELETE_ACCOUNTSTAFF: `Xóa tài khoản nhân viên: ${history.note}`,
-      CREATE_PRODUCT: `Thêm sản phẩm mới: ${history.note}`,
-      UPDATE_PRODUCT: `Cập nhật sản phẩm: ${history.note}`,
-      DELETE_PRODUCT: `Xóa sản phẩm: ${history.note}`,
-      CREATE_BRAND: `Thêm thương hiệu mới: ${history.note}`,
-      UPDATE_BRAND: `Cập nhật thương hiệu: ${history.note}`,
-      DELETE_BRAND: `Xóa thương hiệu: ${history.note}`,
-      CREATE_SUPPLIER: `Thêm nhà cung cấp mới: ${history.note}`,
-      UPDATE_SUPPLIER: `Cập nhật nhà cung cấp: ${history.note}`,
-      DELETE_SUPPLIER: `Xóa nhà cung cấp: ${history.note}`,
-      CREATE_SIZE: `Thêm size mới: ${history.note}`,
-      UPDATE_SIZE: `Cập nhật size: ${history.note}`,
-      DELETE_SIZE: `Xóa size: ${history.note}`,
-      CREATE_ROLE: `Thêm vai trò mới: ${history.note}`,
-      UPDATE_ROLE: `Cập nhật vai trò: ${history.note}`,
-      DELETE_ROLE: `Xóa vai trò: ${history.note}`,
-      CREATE_STOCK_RECEIPT: `Tạo phiếu nhập kho: ${history.note}`,
-      UPDATE_STOCK_RECEIPT: `Cập nhật phiếu nhập kho: ${history.note}`,
-      DELETE_STOCK_RECEIPT: `Xóa phiếu nhập kho: ${history.note}`,
-      CREATE_CATEGORIE: `Tạo danh mục: ${history.note}`,
-      UPDATE_CATEGORIE: `Cập nhật danh mục: ${history.note}`,
-      DELETE_CATEGORIE: `Xóa danh mục: ${history.note}`,
-      default: history.note,
-    };
-    return messages[history.actionType] || messages.default;
-  };
-
-  const getActionTypeBgColor = (actionType) => {
-    if (!actionType) return "bg-gray-100 text-gray-700 border-gray-200";
-
-    const actionTypeBase = actionType.split("_")[0];
-    const colors = {
-      CREATE: "bg-green-100 text-green-700 border-green-200",
-      UPDATE: "bg-blue-100 text-blue-700 border-blue-200",
-      DELETE: "bg-red-100 text-red-700 border-red-200",
-      LOGIN: "bg-emerald-100 text-emerald-700 border-emerald-200",
-      LOGOUT: "bg-slate-100 text-slate-700 border-slate-200",
-      LOGIN_FAILED: "bg-red-100 text-red-700 border-red-200",
-      RELOGIN: "bg-cyan-100 text-cyan-700 border-cyan-200",
-      default: "bg-gray-100 text-gray-700 border-gray-200",
-    };
-    return colors[actionTypeBase] || colors.default;
-  };
-
-  const renderHistoryItem = (history, isAdmin = false) => (
-    <div
-      key={history.idHistory}
-      className={`
-        activity-item
-        ${
-          isAdmin
-            ? "border-l-8 border-purple-500"
-            : "border-l-8 border-blue-500"
-        } 
-        bg-white/90 shadow-sm hover:shadow-md 
-        p-6 rounded-lg transition-all duration-200
-        hover:bg-white/100 group
-      `}
-    >
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div
-            className={`activity-icon p-4 rounded-xl ${getActionTypeBgColor(
-              history.actionType
-            )} bg-opacity-20`}
-          >
-            <span className="text-2xl">
-              {getActionTypeIcon(history.actionType)}
-            </span>
-          </div>
-          <div className="space-y-1">
-            <span
-              className={`
-              activity-badge
-              inline-flex items-center px-3 py-1 rounded-full 
-              tracking-wide
-              ${getActionTypeBgColor(history.actionType)}
-            `}
-            >
-              {history.actionType}
-            </span>
-            <span className="block activity-message">
-              {formatActionMessage(history)}
-            </span>
-          </div>
-        </div>
-        <Badge
-          count={history.userRole}
-          style={{
-            backgroundColor:
-              history.userRole === "ADMIN" ? "#9333ea" : "#3b82f6",
-            fontSize: "12px",
-            padding: "0 8px",
-          }}
-        />
-      </div>
-
-      <div className="mb-4 pl-16">
-        <Tooltip title="Tên người dùng">
-          <span className="activity-username flex items-center gap-2">
-            <FiUsers className="text-indigo-400" /> {history.username}
-          </span>
-        </Tooltip>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 activity-meta pl-16 pr-4 py-3 rounded-lg">
-        <div className="flex items-center gap-1">
-          <span className="meta-label">ID:</span>
-          <span className="meta-value bg-white px-2 py-1 rounded-md border border-gray-200">
-            {history.idHistory}
-          </span>
-        </div>
-        <span className="text-gray-300">|</span>
-        <div className="flex items-center gap-1">
-          <FiClock className="text-gray-400" />
-          <time className="meta-value">
-            {moment(history.historyDateTime).format("HH:mm:ss DD/MM/YYYY")}
-          </time>
-        </div>
-        {history.deviceInfo && (
-          <>
-            <span className="text-gray-300">|</span>
-            <div className="flex items-center gap-1">
-              <span className="meta-label">IP:</span>
-              <span className="meta-value">{history.ipAddress}</span>
-            </div>
-            <span className="text-gray-300">|</span>
-            <div className="flex items-center gap-1 flex-grow">
-              <BiCog className="text-gray-400" />
-              <span className="meta-value truncate max-w-[200px]">
-                {history.deviceInfo?.split("(")[0]}
-              </span>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+  const kpiCards = useMemo(
+    () => [
+      {
+        label: "Doanh thu ghi nhận",
+        value: formatVND(stats.totalRevenue),
+        sub: `${stats.deliveredOrders} đơn đã giao · ${stats.shippingOrders} đang giao`,
+        Icon: Banknote,
+        accent: "text-accent",
+      },
+      {
+        label: "Tổng đơn hàng",
+        value: stats.totalOrders.toLocaleString("vi-VN"),
+        sub: `${stats.pendingOrders} đơn chờ xác nhận`,
+        Icon: Receipt,
+        accent: "text-brand",
+      },
+      {
+        label: "Danh mục sản phẩm",
+        value: stats.totalProducts.toLocaleString("vi-VN"),
+        sub:
+          stats.lowStockProducts > 0
+            ? `${stats.lowStockProducts} sản phẩm tồn kho thấp (≤10)`
+            : "Tồn kho ổn định",
+        Icon: Package,
+        accent: stats.lowStockProducts > 0 ? "text-[var(--ss-warning)]" : "text-brand",
+      },
+      {
+        label: "Tài khoản khách hàng",
+        value: stats.totalCustomers.toLocaleString("vi-VN"),
+        sub: "Đã đăng ký trên hệ thống",
+        Icon: Users,
+        accent: "text-brand",
+      },
+    ],
+    [stats]
   );
 
-  const renderActivitySection = (title, data, isAdmin = false) => (
-    <div className="activity-section bg-white/80 backdrop-blur-lg rounded-xl shadow-lg overflow-hidden">
-      <div
-        className={`section-header p-6 border-b ${
-          isAdmin ? "bg-purple-50" : "bg-blue-50"
-        }`}
-      >
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="section-title flex items-center gap-2">
-              {isAdmin ? (
-                <BiShieldQuarter className="text-purple-600" />
-              ) : (
-                <FiShield className="text-blue-600" />
-              )}
-              {title}
-            </h2>
-            <p className="section-subtitle">Hoạt động gần đây nhất</p>
-          </div>
-          <div
-            className={`connection-status ${
-              connectionStatus[isAdmin ? "admin" : "auth"]
-            }`}
-          >
-            {connectionStatus[isAdmin ? "admin" : "auth"] === "connected"
-              ? "Kết nối trực tiếp"
-              : "Lỗi kết nối"}
-          </div>
-        </div>
-      </div>
+  const statusBars = useMemo(() => {
+    const total = Math.max(1, stats.totalOrders);
+    return [
+      { label: "Chờ xác nhận", count: stats.pendingOrders, pct: Math.round((stats.pendingOrders / total) * 100), color: "bg-amber-600" },
+      { label: "Đang giao", count: stats.shippingOrders, pct: Math.round((stats.shippingOrders / total) * 100), color: "bg-blue-600" },
+      { label: "Đã giao", count: stats.deliveredOrders, pct: Math.round((stats.deliveredOrders / total) * 100), color: "bg-emerald-700" },
+      { label: "Đã hủy", count: stats.cancelledOrders, pct: Math.round((stats.cancelledOrders / total) * 100), color: "bg-red-700" },
+    ];
+  }, [stats]);
 
-      <div className="p-4">
-        {isLoading ? (
-          <div className="flex items-center justify-center p-8">
-            <Spin size="large" />
-            <span className="ml-3 text-gray-600">Đang tải dữ liệu...</span>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {data.length > 0 ? (
-              getLatestFive(data).map((history) =>
-                renderHistoryItem(history, isAdmin)
-              )
-            ) : (
-              <div className="text-center py-8 text-gray-500 flex flex-col items-center justify-center">
-                <FiAlertCircle className="w-12 h-12 text-gray-400 mb-2" />
-                <span>Không có dữ liệu</span>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-
-  const renderStatsCard = (stat, index) => (
-    <div
-      key={index}
-      className="stat-card bg-white rounded-xl shadow-lg overflow-hidden transition-all duration-300"
-      ref={(el) => (cardRefs.current[index] = el)}
-    >
-      <div className="p-6">
-        <div className="flex justify-between items-center mb-4">
-          <div className={`icon-wrapper ${stat.bgColor}`}>
-            {React.cloneElement(stat.icon, { className: "w-8 h-8 text-white" })}
-          </div>
-          <span
-            className={`
-              trend-indicator
-              ${stat.positive ? "positive" : "negative"}
-            `}
-          >
-            {React.cloneElement(stat.trendIcon, { className: "w-4 h-4" })}
-            {stat.change}
-          </span>
-        </div>
-
-        <div className="space-y-2">
-          <p className="stat-title">{stat.title}</p>
-          <h3 className="stat-value">{stat.value}</h3>
-          <Progress
-            percent={stat.progressValue}
-            showInfo={false}
-            strokeColor={{
-              "0%": stat.bgColor.includes("blue")
-                ? "#3b82f6"
-                : stat.bgColor.includes("green")
-                ? "#22c55e"
-                : stat.bgColor.includes("purple")
-                ? "#8b5cf6"
-                : "#f97316",
-              "100%": stat.bgColor.includes("blue")
-                ? "#2563eb"
-                : stat.bgColor.includes("green")
-                ? "#16a34a"
-                : stat.bgColor.includes("purple")
-                ? "#7c3aed"
-                : "#ea580c",
-            }}
-            trailColor={
-              stat.bgColor.includes("blue")
-                ? "rgba(59, 130, 246, 0.1)"
-                : stat.bgColor.includes("green")
-                ? "rgba(34, 197, 94, 0.1)"
-                : stat.bgColor.includes("purple")
-                ? "rgba(139, 92, 246, 0.1)"
-                : "rgba(249, 115, 22, 0.1)"
-            }
-          />
-        </div>
-      </div>
-      <div
-        className={`h-1 ${stat.bgColor}`}
-        style={{ transform: "scaleX(0)", transformOrigin: "left" }}
-      />
-    </div>
-  );
-
-  const renderQuickAction = (action, index) => (
-    <Link
-      key={index}
-      to={action.link}
-      ref={(el) => {
-        if (!cardRefs.current) cardRefs.current = [];
-        cardRefs.current[index + 4] = el;
-      }}
-      onMouseMove={(e) => handleMouseMove(e, cardRefs.current[index + 4])}
-    >
-      <div
-        className={`
-          action-card h-full
-          bg-gradient-to-br ${action.color} rounded-xl p-6 
-          transition-all duration-300 border border-opacity-5
-        `}
-      >
-        <div className="flex items-center gap-4">
-          <div
-            className={`action-icon bg-gradient-to-br ${action.gradient} p-3`}
-          >
-            {React.cloneElement(action.icon, {
-              className: "w-8 h-8 text-white",
-            })}
-          </div>
-          <div className="space-y-1">
-            <h3 className="action-title">{action.title}</h3>
-            <p className="action-description">{action.description}</p>
-          </div>
-        </div>
-      </div>
-    </Link>
-  );
+  if (error) {
+    return <ErrorState description={error} onRetry={loadDashboard} />;
+  }
 
   return (
-    <div className="admin-dashboard p-6 bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
-      <div className="admin-dashboard-header mb-8">
-        <h1 className="flex items-center gap-3">
-          <BiSolidDashboard className="w-10 h-10" />
-          Dashboard Quản Trị
-        </h1>
-        <p>
-          Hệ thống quản lý ShopTheThao - Theo dõi số liệu và hoạt động hệ thống
-          trong thời gian thực
-        </p>
+    <div className="flex flex-col gap-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-display font-extrabold text-ink">
+            Tổng quan vận hành
+          </h1>
+          <p className="text-xs text-ink-muted mt-0.5">
+            Số liệu thực tế đồng bộ trực tiếp từ cơ sở dữ liệu StyleStore
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={loadDashboard}
+            loading={loading}
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Làm mới
+          </Button>
+          <Link
+            to={ADMIN_ROUTES.ANALYTICS.CHARTS}
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-sm bg-brand text-ink-inverse text-xs font-semibold hover:bg-brand-hover transition-colors"
+          >
+            <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Phân tích chi tiết</span>
+          </Link>
+        </div>
       </div>
 
-      <div className="space-y-8">
-        <div className="admin-dashboard-stats grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {statsData.map(renderStatsCard)}
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {loading
+          ? [0, 1, 2, 3].map((i) => (
+              <div key={i} className="p-5 rounded-md border border-line bg-canvas">
+                <Skeleton className="h-3 w-24 mb-3" />
+                <Skeleton className="h-7 w-32 mb-2" />
+                <Skeleton className="h-3 w-40" />
+              </div>
+            ))
+          : kpiCards.map(({ label, value, sub, Icon, accent }) => (
+              <div
+                key={label}
+                className="p-5 rounded-md border border-line bg-canvas/50 flex flex-col gap-2"
+              >
+                <div className="flex items-center justify-between text-ink-muted">
+                  <span className="text-xs font-semibold uppercase tracking-[0.05em]">
+                    {label}
+                  </span>
+                  <Icon className={`w-4 h-4 ${accent}`} aria-hidden="true" />
+                </div>
+                <div className="text-2xl font-mono font-extrabold text-ink tabular-nums">
+                  {value}
+                </div>
+                <p className="text-xs text-ink-secondary">{sub}</p>
+              </div>
+            ))}
+      </div>
+
+      {/* Order Pipeline & Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 p-5 rounded-md border border-line bg-surface flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-display font-bold text-ink">
+              Phân bổ trạng thái đơn hàng
+            </h2>
+            <Link
+              to={ADMIN_ROUTES.INVOICES.LIST}
+              className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1"
+            >
+              Quản lý đơn hàng
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="flex flex-col gap-3">
+            {statusBars.map((item) => (
+              <div key={item.label} className="flex flex-col gap-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-ink">{item.label}</span>
+                  <span className="font-mono text-ink-secondary tabular-nums">
+                    {item.count} đơn ({item.pct}%)
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-surface-muted overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-base ${item.color}`}
+                    style={{ width: `${item.pct}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div className="admin-dashboard-quick-actions grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {quickActions.map(renderQuickAction)}
+        <div className="lg:col-span-5 p-5 rounded-md border border-line bg-surface flex flex-col gap-3">
+          <h2 className="text-sm font-display font-bold text-ink">
+            Thao tác nhanh
+          </h2>
+          <div className="grid grid-cols-2 gap-2.5">
+            {[
+              { label: "Quản lý sản phẩm", to: ADMIN_ROUTES.CATALOG.PRODUCTS, Icon: Package },
+              { label: "Duyệt đơn hàng", to: ADMIN_ROUTES.INVOICES.LIST, Icon: Receipt },
+              { label: "Nhập kho mới", to: ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS, Icon: ClipboardList },
+              { label: "Biểu đồ doanh thu", to: ADMIN_ROUTES.ANALYTICS.CHARTS, Icon: BarChart3 },
+            ].map(({ label, to, Icon }) => (
+              <Link
+                key={to}
+                to={to}
+                className="flex flex-col gap-2 p-3.5 rounded-sm border border-line bg-canvas hover:border-brand hover:bg-surface transition-colors"
+              >
+                <Icon className="w-4 h-4 text-accent" aria-hidden="true" />
+                <span className="text-xs font-semibold text-ink">{label}</span>
+              </Link>
+            ))}
+          </div>
+          {stats.lowStockProducts > 0 && (
+            <div className="mt-auto p-3 rounded-sm bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] flex items-center gap-2 text-xs text-[var(--ss-warning)]">
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                Có <strong>{stats.lowStockProducts}</strong> sản phẩm sắp hết hàng — nên kiểm tra nhập kho.
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Recent Orders + Admin Activities */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div className="xl:col-span-7 p-5 rounded-md border border-line bg-surface">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-display font-bold text-ink">
+              Đơn hàng gần đây
+            </h2>
+            <Link
+              to={ADMIN_ROUTES.INVOICES.LIST}
+              className="text-xs font-semibold text-ink-secondary hover:text-ink"
+            >
+              Xem tất cả →
+            </Link>
+          </div>
+          {recentOrders.length === 0 ? (
+            <p className="text-xs text-ink-muted py-6 text-center">
+              Chưa có đơn hàng nào được ghi nhận.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-line text-[11px] uppercase text-ink-muted">
+                    <th className="py-2 pr-3 font-semibold">Mã đơn</th>
+                    <th className="py-2 pr-3 font-semibold">Khách hàng</th>
+                    <th className="py-2 pr-3 font-semibold">Trạng thái</th>
+                    <th className="py-2 text-right font-semibold">Tổng tiền</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line-subtle">
+                  {recentOrders.map((o) => (
+                    <tr key={o.invoiceId || o.id}>
+                      <td className="py-2.5 pr-3 font-mono font-bold text-ink">
+                        {o.invoiceId || `#${o.id}`}
+                      </td>
+                      <td className="py-2.5 pr-3 text-ink-secondary truncate max-w-[160px]">
+                        {o.customerName || "—"}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <StatusBadge status={o.status} size="xs" />
+                      </td>
+                      <td className="py-2.5 text-right font-mono font-semibold tabular-nums">
+                        {formatVND(o.totalAmount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
-        <div className="admin-dashboard-activity grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {renderActivitySection("Nhật ký quản trị", adminHistories, true)}
-          {renderActivitySection("Hoạt động tài khoản", recentHistories)}
+        <div className="xl:col-span-5 p-5 rounded-md border border-line bg-surface">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-display font-bold text-ink">
+              Hoạt động quản trị gần nhất
+            </h2>
+            <Link
+              to={ADMIN_ROUTES.USERS.HISTORY}
+              className="text-xs font-semibold text-ink-secondary hover:text-ink"
+            >
+              Nhật ký →
+            </Link>
+          </div>
+          {activities.length === 0 ? (
+            <p className="text-xs text-ink-muted py-6 text-center">
+              Chưa có nhật ký hoạt động mới.
+            </p>
+          ) : (
+            <ul className="divide-y divide-line-subtle">
+              {activities.map((act, idx) => (
+                <li key={act.idHistory || idx} className="py-2.5 flex items-start gap-2.5">
+                  <Clock className="w-3.5 h-3.5 text-ink-muted mt-0.5 shrink-0" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-ink line-clamp-2">
+                      {act.note || act.actionType || "Hoạt động hệ thống"}
+                    </p>
+                    <p className="text-[11px] font-mono text-ink-muted mt-0.5">
+                      {act.username || act.userId || "Hệ thống"} ·{" "}
+                      {act.historyDateTime
+                        ? new Date(act.historyDateTime).toLocaleString("vi-VN")
+                        : ""}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </div>

@@ -6,7 +6,6 @@ import {
   Tag,
   Row,
   Col,
-  Card,
   Input,
   DatePicker,
   Select
@@ -29,7 +28,7 @@ const UserHistory = () => {
   const [dateRange, setDateRange] = useState(null);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalItems, setTotalItems] = useState(0);
+  const [, setTotalItems] = useState(0);
   
   useEffect(() => {
     fetchHistories();
@@ -106,12 +105,13 @@ const UserHistory = () => {
     
     // Apply date range filter
     if (dateRange && dateRange[0] && dateRange[1]) {
-      const startDate = dateRange[0].startOf('day');
-      const endDate = dateRange[1].endOf('day');
-      
-      filtered = filtered.filter(item => {
-        const historyDate = moment(item.historyDateTime);
-        return historyDate.isBetween(startDate, endDate, null, '[]');
+      const startMs = dateRange[0].startOf("day").valueOf();
+      const endMs = dateRange[1].endOf("day").valueOf();
+
+      filtered = filtered.filter((item) => {
+        if (!item.historyDateTime) return false;
+        const ts = new Date(item.historyDateTime).getTime();
+        return ts >= startMs && ts <= endMs;
       });
     }
     

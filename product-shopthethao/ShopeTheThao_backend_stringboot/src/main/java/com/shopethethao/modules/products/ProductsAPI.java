@@ -111,16 +111,18 @@ public class ProductsAPI {
             @RequestParam(value = "sortBy", defaultValue = "id") String sortBy,
             @RequestParam(value = "sortDir", defaultValue = "desc") String sortDir) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
+            int pageNum = pageNo.orElse(1);
+            if (pageNum < 1) {
                 return new ResponseEntity<>("Trang không tồn tại", HttpStatus.NOT_FOUND);
             }
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
 
             // Create sort object based on parameters
             Sort sort = sortDir.equalsIgnoreCase("asc") ? 
                 Sort.by(sortBy).ascending() : 
                 Sort.by(sortBy).descending();
 
-            Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
+            Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
             Page<Product> page;
 
             if (search != null && !search.trim().isEmpty()) {
@@ -357,14 +359,7 @@ public class ProductsAPI {
                     oldProduct.addSize(size);
                 }
             }
-            oldProduct.setName(product.getName());
-            oldProduct.setDescription(product.getDescription());
-            oldProduct.setPrice(product.getPrice());
-            oldProduct.setStatus(product.getStatus());
-            if (product.getCategorie() != null) {
-                oldProduct.setCategorie(product.getCategorie());
-            }
-            // Save the updated product
+            // Save the updated product (managed Categorie already set above)
             Product updatedProduct = productsDAO.save(oldProduct);
 
             // Log changes

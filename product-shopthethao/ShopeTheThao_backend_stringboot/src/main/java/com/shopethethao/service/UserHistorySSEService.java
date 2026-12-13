@@ -205,16 +205,10 @@ public class UserHistorySSEService {
     }
 
     public void removeEmittersForUser(String userId) {
-        int authCount = authEmitters.size();
-        int adminCount = adminEmitters.size();
-
-        authEmitters.forEach(this::completeEmitter);
-        adminEmitters.forEach(this::completeEmitter);
-
-        authEmitters.clear();
-        adminEmitters.clear();
-
-        log.info("User {} emitters cleaned - auth: {}, admin: {}", 
-            userId, authCount, adminCount);
+        // Do not tear down other admins' active SSE connections on a single user logout;
+        // only clean up dead/disconnected emitters.
+        cleanDeadEmitters(authEmitters, true);
+        cleanDeadEmitters(adminEmitters, false);
+        log.debug("Cleaned dead SSE emitters after logout for user {}", userId);
     }
 }

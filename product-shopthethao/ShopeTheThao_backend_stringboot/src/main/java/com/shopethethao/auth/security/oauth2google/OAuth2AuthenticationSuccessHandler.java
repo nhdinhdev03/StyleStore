@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -53,6 +54,12 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
     @Autowired
     private RoleDAO roleRepository;
 
+    @Autowired
+    private com.shopethethao.auth.security.token.TokenManager tokenManager;
+
+    @Value("${app.frontend.url:http://localhost:3000}")
+    private String frontendUrl;
+
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
             Authentication authentication) throws IOException, ServletException {
@@ -70,12 +77,12 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         } catch (Exception e) {
             logger.error("OAuth2 authentication error", e);
             // Fall back to home page on error
-            getRedirectStrategy().sendRedirect(request, response, "http://localhost:3000/login?error=authentication_error");
+            getRedirectStrategy().sendRedirect(request, response, frontendUrl + "/login?error=authentication_error");
         }
     }
 
     protected String determineTargetUrl(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
-        String targetUrl = "http://localhost:3000/oauth2/redirect";
+        String targetUrl = frontendUrl + "/oauth2/redirect";
         
         try {
             final String userId = extractUserId(authentication);
@@ -109,8 +116,10 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
                 
                 logger.info("Using account ID: {}", account.getId());
                 
-                // Create refresh token
+                // Create refresh token and register active JWT
                 RefreshToken refreshToken = refreshTokenService.createRefreshToken(account.getId());
+                tokenManager.saveToken(account.getId(), token,
+                        System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
                 
                 // Extract roles safely - account already has initialized roles from the fetch join
                 List<String> roles = new ArrayList<>();

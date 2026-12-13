@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { getUploadImageUrl } from "config/env";
 import {
   Table,
   message,
@@ -108,6 +109,8 @@ const Invoices = () => {
         break;
       case 'cancelled':
         setCancelledPagination(prev => ({ ...prev, pageSize: value, currentPage: 1 }));
+        break;
+      default:
         break;
     }
   };
@@ -261,7 +264,11 @@ const Invoices = () => {
         message.error("ID hóa đơn không hợp lệ!");
         return;
       }
-      await invoicesApi.updateStatus(numericId, newStatus);
+      await invoicesApi.updateStatus(numericId, {
+        status: newStatus,
+        cancelReasonId: null,
+        note: null,
+      });
       message.success("Cập nhật trạng thái thành công!");
       fetchInvoices(); // Cập nhật lại dữ liệu
     } catch (error) {
@@ -696,6 +703,8 @@ const columnsCancelled = [
       case "4":
         setCancelledSearchText(value);
         break;
+      default:
+        break;
     }
   };
 
@@ -1030,7 +1039,7 @@ const columnsCancelled = [
                             width={80}
                             height={80}
                             style={{ objectFit: "contain" }}
-                            src={`http://localhost:8081/api/upload/${images[0]}`}
+                            src={getUploadImageUrl(images[0])}
                             preview={{
                               mask: "Xem",
                             }}

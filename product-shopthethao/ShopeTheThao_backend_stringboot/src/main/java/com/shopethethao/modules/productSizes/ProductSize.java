@@ -14,12 +14,18 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.ForeignKey;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Table(name = "Product_Sizes")
-@Data
+@Getter
+@Setter
+@EqualsAndHashCode(of = "id")
+@ToString(exclude = {"size", "product"})
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProductSize {
@@ -40,7 +46,7 @@ public class ProductSize {
     private Size size;
 
     @ManyToOne
-    @JsonBackReference
+    @JsonBackReference("product-sizes")
     @JoinColumn(name = "product_id", referencedColumnName = "id", nullable = false,
                 foreignKey = @ForeignKey(name = "FK_ProductSizes_Product"))
     private Product product;

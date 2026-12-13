@@ -1,130 +1,116 @@
-import { useEffect, useState } from "react";
-import {
-  MenuUnfoldOutlined,
-  MenuFoldOutlined,
-  ArrowUpOutlined,
-} from "@ant-design/icons";
-import { Layout, Button, Skeleton, Drawer, FloatButton } from "antd";
-import { HeaderAdminLeft, HeaderAdminRight } from "./Header";
+import React, { useEffect, useState } from "react";
+import { ConfigProvider } from "antd";
+import viVN from "antd/locale/vi_VN";
+import { Menu, X } from "lucide-react";
 import Sidebar from "./Sidebar/Sidebar";
-import { useLocation } from "react-router-dom";
-import Bread from "./BreadcrumbAdmin/BreadcrumbAdmin";
-import LayoutPageDefault from "layouts/LayoutPageDefault";
+import AdminHeader from "./Header";
+import BreadcrumbAdmin from "./BreadcrumbAdmin/BreadcrumbAdmin";
 
-const { Header, Sider, Content } = Layout;
+const ADMIN_ANTD_THEME = {
+  token: {
+    colorPrimary: "#141413",
+    colorLink: "#b83b23",
+    colorLinkHover: "#9a2f1b",
+    colorInfo: "#1d4ed8",
+    colorSuccess: "#15803d",
+    colorWarning: "#b45309",
+    colorError: "#b91c1c",
+    colorTextBase: "#111110",
+    colorBgBase: "#ffffff",
+    colorBorder: "#e5e4e0",
+    borderRadius: 6,
+    fontFamily:
+      "'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    fontSize: 14,
+  },
+  components: {
+    Button: { fontWeight: 600, controlHeight: 38 },
+    Input: { controlHeight: 38 },
+    Select: { controlHeight: 38 },
+    Card: { borderRadiusLG: 10 },
+    Table: { headerBg: "#f5f5f3", headerColor: "#57534e", borderColor: "#f0efe9" },
+  },
+};
 
 const AdminLayout = ({ children }) => {
-  const [isLoading, setIsLoading] = useState(true);
-  const [collapsed, setCollapsed] = useState(false); // Sidebar Desktop
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false); // Sidebar Mobile
-  const [showScrollButton, setShowScrollButton] = useState(false);
-  const location = useLocation();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(
+    typeof window !== "undefined" ? window.innerWidth < 1024 : false
+  );
 
   useEffect(() => {
-    setTimeout(() => setIsLoading(false), 1000);
-
-    const handleScroll = () => {
-      setShowScrollButton(window.scrollY > 200);
+    const onResize = () => {
+      const mobile = window.innerWidth < 1024;
+      setIsMobile(mobile);
+      if (!mobile) setMobileOpen(false);
     };
-
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const scrollToTopSlow = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
   return (
-    <Layout
-      className={`w-full min-h-screen}`}
-      style={{ overflowX: "hidden" }}
-    >
-      {/* Sidebar - Desktop */}
-      <Sider
-        theme="light"
-        // collapsible
-        collapsed={collapsed}
-        width={320}
-        className="hidden lg:block transition-all duration-300"
-      >
-        <Header className="flex items-center bg-white px-4">
-          <Button
-            type="text"
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed(!collapsed)}
-            className="text-xl"
+    <ConfigProvider locale={viVN} theme={ADMIN_ANTD_THEME}>
+    <div className="min-h-dvh flex bg-[#f6f6f4] text-ink">
+      {/* Desktop Sidebar */}
+      {!isMobile && (
+        <aside
+          aria-label="Thanh điều hướng quản trị"
+          className={`sticky top-0 h-dvh shrink-0 bg-surface-dark text-ink-inverse border-r border-white/10 transition-[width] duration-base ease-editorial z-sticky ${
+            collapsed ? "w-[72px]" : "w-[256px]"
+          }`}
+        >
+          <Sidebar collapsed={collapsed} />
+        </aside>
+      )}
+
+      {/* Mobile Sidebar Overlay */}
+      {isMobile && mobileOpen && (
+        <div className="fixed inset-0 z-drawer flex">
+          <div
+            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 bg-brand/55 backdrop-blur-[2px]"
+            aria-hidden="true"
           />
-          <HeaderAdminLeft collapsed={collapsed} />
-        </Header>
-        <Sidebar />
-      </Sider>
-      {/* Sidebar - Mobile */}
-      <Drawer
-        placement="left"
-        closable={false} // ✅ Tắt nút mặc định của Ant Design
-        onClose={() => setIsMobileSidebarOpen(false)}
-        open={isMobileSidebarOpen}
-        width={"100%"} // ✅ Điều chỉnh chiều rộng cho phù hợp
-      >
-        {/* 🔥 Thêm nút đóng ở góc phải */}
-        <div className="flex justify-end items-center py-2  bg-white shadow-sm relative">
-          <button
-            onClick={() => setIsMobileSidebarOpen(false)}
-            className="text-gray-600 hover:text-red-500 transition-all duration-200 text-4xl bg-transparent border-none outline-none focus:outline-none"
-          >
-            ✖
-          </button>
+          <aside className="relative z-10 w-[264px] max-w-[85vw] h-dvh bg-surface-dark text-ink-inverse flex flex-col shadow-ss-lg">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Đóng thanh điều hướng"
+              className="absolute top-3.5 right-3 z-20 w-9 h-9 rounded-sm bg-white/10 text-white hover:bg-white/20 inline-flex items-center justify-center border-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <Sidebar
+              collapsed={false}
+              onNavigate={() => setMobileOpen(false)}
+            />
+          </aside>
         </div>
+      )}
 
-        <Sidebar onClose={() => setIsMobileSidebarOpen(false)} />
-      </Drawer>
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <AdminHeader
+          collapsed={collapsed}
+          isMobile={isMobile}
+          onToggleSidebar={() =>
+            isMobile ? setMobileOpen((v) => !v) : setCollapsed((v) => !v)
+          }
+          mobileTriggerIcon={<Menu className="w-5 h-5" />}
+        />
 
-      {/* Main Layout */}
-      <Layout className="w-full">
-        {/* Header */}
-        <Header className="flex items-center justify-between bg-white px-4 shadow-md md:px-6">
-          {/* Nút mở menu trên Mobile */}
-          <Button
-            type="text"
-            icon={<MenuUnfoldOutlined />}
-            onClick={() => setIsMobileSidebarOpen(true)}
-            className="text-xl w-10 h-10 lg:hidden"
-          />
-          <HeaderAdminRight />
-        </Header>
-
-        {/* Nội dung chính */}
-        <Content className="m-4 p-4 bg-gray-100 min-h-[80vh] rounded-md shadow-md">
-          {/* Ẩn Breadcrumb trên mobile để tiết kiệm không gian */}
-          <div className="breadcrumb-container">
-            <Bread path={location.pathname} />
+        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1600px] w-full mx-auto">
+          <div className="mb-4">
+            <BreadcrumbAdmin />
           </div>
-
-          <div>
-            {isLoading ? (
-              <Skeleton active />
-            ) : (
-              <LayoutPageDefault>{children}</LayoutPageDefault>
-            )}
+          <div className="bg-surface border border-line rounded-md p-4 sm:p-6 shadow-ss-xs">
+            {children}
           </div>
-        </Content>
-        
-
-        {/* Nút cuộn lên đầu trang */}
-        {showScrollButton && (
-          <FloatButton
-            icon={<ArrowUpOutlined />}
-            style={{
-              right: 24,
-              bottom: 80,
-              transition: "opacity 0.3s",
-            }}
-            onClick={scrollToTopSlow}
-          />
-        )}
-      </Layout>
-    </Layout>
+        </main>
+      </div>
+    </div>
+    </ConfigProvider>
   );
 };
 

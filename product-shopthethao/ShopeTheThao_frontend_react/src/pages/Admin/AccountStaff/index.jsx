@@ -153,7 +153,7 @@ const AccountStaff = () => {
             {
               uid: file.uid,
               name: file.name,
-              url: `http://localhost:8081/api/upload/${uploadedImage}`,
+              url: uploadApi.get(uploadedImage),
             },
           ],
         }));
@@ -197,7 +197,7 @@ const AccountStaff = () => {
             {
               uid: record.id.toString(),
               name: record.image,
-              url: `http://localhost:8081/api/upload/${record.image}`,
+              url: uploadApi.get(record.image),
             },
           ]
         : [],
@@ -276,7 +276,7 @@ const AccountStaff = () => {
           res = await accountsstaffApi.create(staffData);
         }
 
-        if (res.status === 200) {
+        if (res.status === 200 || res.status === 201) {
           message.success(
             `${modalState.editUser ? "Cập nhật" : "Thêm"} nhân viên thành công!`
           );
@@ -309,7 +309,7 @@ const AccountStaff = () => {
       title: "Thông tin cơ bản",
       children: [
         {
-          title: "🆔 ID",
+          title: "ID",
           dataIndex: "id",
           key: "id",
           width: 80,
@@ -319,7 +319,7 @@ const AccountStaff = () => {
           })
         },
         {
-          title: "👤 Họ tên",
+          title: "Họ tên",
           dataIndex: "fullname",
           key: "fullname",
           width: 180,
@@ -331,7 +331,7 @@ const AccountStaff = () => {
               <div className="avatar">
                 {record.image ? (
                   <img
-                    src={`http://localhost:8081/api/upload/${record.image}`}
+                    src={uploadApi.get(record.image)}
                     alt={text}
                   />
                 ) : (

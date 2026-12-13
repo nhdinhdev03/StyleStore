@@ -2,12 +2,15 @@ package com.shopethethao.modules.invoices;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.cancelReason.CancelReason;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoices;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -23,12 +26,18 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Table(name = "Invoices")
-@Data
+@Getter
+@Setter
+@EqualsAndHashCode(of = "id")
+@ToString(exclude = {"cancelReason", "detailedInvoices", "user"})
 @NoArgsConstructor
 @AllArgsConstructor
 public class Invoice {
@@ -57,8 +66,9 @@ public class Invoice {
     @JoinColumn(name = "cancel_reason_id", foreignKey = @ForeignKey(name = "FK_Invoices_CancelReason"))
     private CancelReason cancelReason;
     
-    @OneToMany(mappedBy = "invoice", fetch = FetchType.LAZY)
-    private List<DetailedInvoices> detailedInvoices;
+    @OneToMany(mappedBy = "invoice", fetch = FetchType.LAZY, cascade = CascadeType.PERSIST)
+    @JsonManagedReference("invoice-details")
+    private List<DetailedInvoices> detailedInvoices = new ArrayList<>();
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "user_id", nullable = false, 

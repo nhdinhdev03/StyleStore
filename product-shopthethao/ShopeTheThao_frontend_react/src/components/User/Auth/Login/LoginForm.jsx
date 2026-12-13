@@ -1,72 +1,61 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate, Link, useLocation } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { Tabs, message, Divider } from "antd";
-import { FiLock, FiEye, FiEyeOff, FiUser, FiMail, FiArrowRight } from "react-icons/fi";
-import { FaFacebookF, FaGoogle, FaTwitter, FaGithub } from "react-icons/fa";
-import "./loginForm.scss";
-import img from "assets/Img";
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, ShieldCheck, Truck, Sparkles } from "lucide-react";
+import { toast as message } from "components/ui/Toast";
 import { useAuth } from "hooks/useAuth";
 import { getRedirectPath, getLoginMessage } from "utils/roleManager";
-import { validateId, validatePassword } from "../Custom";
-
-// Fix import paths to directly import from the FormFields file
-import { InputField, CustomCheckbox, SocialButton } from "../Common/FormFields";
-import ForgotPasswordForm from "../ForgotPassword/ForgotPasswordForm";
+import { BACKEND_ORIGIN } from "config/env";
+import { ROUTES } from "constants/routeConstants";
+import { Input, Checkbox, Button } from "components/ui";
 import RegisterForm from "../Register/RegisterForm";
-import { ROUTES } from "router";
+import ForgotPasswordForm from "../ForgotPassword/ForgotPasswordForm";
 
 const LoginForm = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, loading, isAuthenticated } = useAuth();
-  const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState({
-    id: "",
-    password: "",
-  });
-  const [activeTab, setActiveTab] = useState(
-    location.state?.activeTab || "login" // Get initial tab from location state
+
+  const [mode, setMode] = useState(
+    location.state?.activeTab === "register" ? "register" : "login"
   );
   const [formData, setFormData] = useState({
     id: "",
     password: "",
-    remember: false,
+    remember: true,
   });
-  const [forgotPasswordEmail, setForgotPasswordEmail] = useState("");
-  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [errors, setErrors] = useState({ id: "", password: "" });
+  const [forgotEmail, setForgotEmail] = useState("");
 
-  const validateForm = () => {
-    let isValid = true;
-    const newErrors = { id: "", password: "" };
+  useEffect(() => {
+    if (isAuthenticated) {
+      const target = location.state?.from || ROUTES.HOME;
+      navigate(target, { replace: true });
+    }
+  }, [isAuthenticated, navigate, location.state?.from]);
 
-    // Validate ID
-    validateId(null, formData.id, (error) => {
-      if (error) {
-        newErrors.id = error;
-        isValid = false;
-      }
-    });
+  useEffect(() => {
+    if (location.state?.activeTab === "register") {
+      setMode("register");
+    }
+  }, [location.state?.activeTab]);
 
-    // Validate Password
-    validatePassword(null, formData.password, (error) => {
-      if (error) {
-        newErrors.password = error;
-        isValid = false;
-      }
-    });
-
-    setErrors(newErrors);
-    return isValid;
+  const validate = () => {
+    const next = { id: "", password: "" };
+    if (!formData.id.trim()) {
+      next.id = "Vui lòng nhập tên tài khoản, email hoặc số điện thoại.";
+    }
+    if (!formData.password) {
+      next.password = "Vui lòng nhập mật khẩu.";
+    } else if (formData.password.length < 4) {
+      next.password = "Mật khẩu phải có ít nhất 4 ký tự.";
+    }
+    setErrors(next);
+    return !next.id && !next.password;
   };
 
-  const handleSubmit = async (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
-
-    if (!validateForm()) {
-      message.error("Vui lòng kiểm tra lại thông tin đăng nhập!");
-      return;
-    }
+    if (!validate()) return;
 
     try {
       const response = await login({
@@ -74,18 +63,20 @@ const LoginForm = () => {
         password: formData.password,
       });
 
-      const redirectPath = getRedirectPath(response.roles);
-      const loginMessage = getLoginMessage(response.roles);
+      const defaultRedirect = getRedirectPath(response.roles);
+      const from = location.state?.from;
+      const target =
+        from && !defaultRedirect.startsWith("/nhdinh") ? from : defaultRedirect;
 
-      navigate(redirectPath);
-      message.success(loginMessage);
+      message.success(getLoginMessage(response.roles));
+      navigate(target, { replace: true });
     } catch (err) {
       const errorMessage =
         err.response?.data?.message ||
-        "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin!";
+        "Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản và mật khẩu.";
 
       if (errorMessage.startsWith("Tài khoản chưa được xác thực:")) {
-        message.info(errorMessage.split(":")[1]);
+        message.info(errorMessage.split(":")[1] || errorMessage);
         navigate(ROUTES.AUTH.OTP, { state: { id: formData.id.trim() } });
         return;
       }
@@ -94,317 +85,227 @@ const LoginForm = () => {
     }
   };
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value.trim(),
-    }));
-
-    // Clear error when user starts typing
-    if (errors[name]) {
-      setErrors((prev) => ({
-        ...prev,
-        [name]: "",
-      }));
-    }
-  };
-
-  const handleForgotPassword = async (e) => {
-    e.preventDefault();
-    setShowForgotPassword(true);
-  };
-
   const handleGoogleLogin = () => {
-    // Use the correct port for your Spring Boot application
-    window.location.href = "http://localhost:8081/oauth2/authorization/google";
-  };
-
-  const handleSocialLogin = (provider) => {
-    if (provider === "Google") {
-      handleGoogleLogin();
-    } else {
-      message.info(`Đăng nhập bằng ${provider} đang được phát triển!`);
-    }
-  };
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      navigate(ROUTES.HOME);
-    }
-  }, [isAuthenticated, navigate]);
-
-  useEffect(() => {
-    // Check if user is already authenticated
-    const token = localStorage.getItem("token"); // or however you store your auth token
-    if (token || isAuthenticated) {
-      navigate(ROUTES.HOME);
-    }
-  }, [isAuthenticated, navigate]);
-
-  // Add this useEffect to handle tab changes from route state
-  useEffect(() => {
-    if (location.state?.activeTab) {
-      setActiveTab(location.state.activeTab);
-      // Clear the state after using it
-      window.history.replaceState({}, document.title);
-    }
-  }, [location.state]);
-
-  // Update handleTabChange to be more explicit about tab switching
-  const handleTabChange = (key) => {
-    setActiveTab(key);
-    if (key === "register") {
-      // Reset any login form data when switching to register
-      setFormData({
-        id: "",
-        password: "",
-        remember: false,
-      });
-      setErrors({
-        id: "",
-        password: "",
-      });
-    }
-  };
-
-  // Add this function to get the proper tab label
-  const getLoginTabLabel = () => {
-    return showForgotPassword ? "QUÊN MẬT KHẨU" : "ĐĂNG NHẬP"   ;
-  };
-
-  const renderFormFooter = () => (
-    <div className="form-footer">
-      <p>{activeTab === "login" ? "Không có tài khoản?" : "Đã có tài khoản?"}</p>
-      <Link
-        to="#"
-        className="switch-auth-mode"
-        onClick={(e) => {
-          e.preventDefault();
-          handleTabChange(activeTab === "login" ? "register" : "login");
-        }}
-      >
-        {activeTab === "login" ? "Đăng ký ngay" : "Đăng nhập ngay"}
-        <FiArrowRight className="arrow-icon" />
-      </Link>
-    </div>
-  );
-
-  // Dynamically generate the tabs based on whether we're showing the forgot password form
-  const generateTabItems = () => {
-    // Only show the login tab when forgot password is active
-    if (showForgotPassword) {
-      return [
-        {
-          key: "login",
-          label: getLoginTabLabel(),
-          children: (
-            <AnimatePresence mode="wait">
-              <ForgotPasswordForm
-                forgotPasswordEmail={forgotPasswordEmail}
-                setForgotPasswordEmail={setForgotPasswordEmail}
-                handleForgotPassword={handleForgotPassword}
-                onCancel={() => setShowForgotPassword(false)}
-              />
-            </AnimatePresence>
-          ),
-        }
-      ];
-    }
-    
-    // Otherwise show both tabs
-    return [
-      {
-        key: "login",
-        label: getLoginTabLabel(),
-        children: (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key="login-form"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.3 }}
-            >
-              <form onSubmit={handleSubmit} className="login-form">
-                <InputField
-                  icon={<FiUser />}
-                  type="text"
-                  name="id"
-                  placeholder=" Tài khoản đăng nhập hoặc Email, số điện thoại"
-                  value={formData.id}
-                  onChange={handleChange}
-                  error={errors.id}
-                />
-                <InputField
-                  icon={<FiLock />}
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  placeholder="Mật khẩu"
-                  value={formData.password}
-                  onChange={handleChange}
-                  error={errors.password}
-                  endIcon={
-                    <button
-                      type="button"
-                      className="visibility-toggle"
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      {showPassword ? <FiEyeOff /> : <FiEye />}
-                    </button>
-                  }
-                />
-                <div className="form-options">
-                  <CustomCheckbox
-                    checked={formData.remember}
-                    onChange={(e) => handleChange(e)}
-                    name="remember"
-                    label="Ghi nhớ đăng nhập"
-                  />
-                  <Link
-                    to="#"
-                    className="forgot-link"
-                    onClick={() => setShowForgotPassword(true)}
-                  >
-                    Quên mật khẩu?
-                  </Link>
-                </div>
-                <motion.button
-                  type="submit"
-                  className="submit-button"
-                  disabled={loading}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  {loading ? "ĐANG ĐĂNG NHẬP..." : "ĐĂNG NHẬP"}
-                </motion.button>
-                <div className="social-login">
-                  <Divider className="social-divider">
-                    <span>Hoặc đăng nhập với</span>
-                  </Divider>
-                  <div className="social-buttons-grid">
-                    <SocialButton
-                      icon={<FaFacebookF />}
-                      label="Facebook"
-                      color="#1877F2"
-                      onClick={() => handleSocialLogin("Facebook")}
-                    />
-                    <SocialButton
-                      icon={<FaGoogle />}
-                      label="Google"
-                      color="#EA4335"
-                      onClick={() => handleSocialLogin("Google")}
-                    />
-                    <SocialButton
-                      icon={<FaTwitter />}
-                      label="Twitter"
-                      color="#1DA1F2"
-                      onClick={() => handleSocialLogin("Twitter")}
-                    />
-                    <SocialButton
-                      icon={<FaGithub />}
-                      label="Github"
-                      color="#333333"
-                      onClick={() => handleSocialLogin("Github")}
-                    />
-                  </div>
-                </div>
-                {renderFormFooter()}
-              </form>
-            </motion.div>
-          </AnimatePresence>
-        ),
-      },
-      {
-        key: "register",
-        label: "ĐĂNG KÝ",
-        children: (
-          <motion.div
-            key="register-form"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3 }}
-          >
-            <RegisterForm
-              onLoginClick={() => handleTabChange("login")}
-            />
-          </motion.div>
-        ),
-      },
-    ];
+    window.location.href = `${BACKEND_ORIGIN}/oauth2/authorization/google`;
   };
 
   return (
-    <div className="login-wrapper">
-      {/* Left Side with Welcome Content */}
-      <motion.div
-        className="login-left"
-        initial={{ opacity: 0, x: 100 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.6 }}
-      >
-        <div className="welcome-content">
-          <h1>Chào mừng bạn đến với Shop Thể Thao</h1>
-          <p>Nơi mang đến cho bạn những sản phẩm thể thao chất lượng nhất</p>
-          <div className="features">
-            <div className="feature-item">
-              <FiUser />
-              <span>Tài khoản khách hàng được bảo mật tuyệt đối</span>
-            </div>
-            <div className="feature-item">
-              <FaGoogle />
-              <span>Đăng nhập dễ dàng với tài khoản mạng xã hội</span>
-            </div>
-            <div className="feature-item">
-              <FiMail />
-              <span>Nhận thông báo về sản phẩm mới và ưu đãi hấp dẫn</span>
-            </div>
+    <div className="min-h-dvh grid grid-cols-1 lg:grid-cols-12 bg-canvas">
+      {/* Left Brand Editorial Panel (Obsidian, no purple gradient) */}
+      <div className="hidden lg:flex lg:col-span-5 xl:col-span-5 bg-surface-dark text-ink-inverse p-10 xl:p-14 flex-col justify-between relative overflow-hidden">
+        <div className="relative z-10 flex items-center justify-between">
+          <Link to={ROUTES.HOME} className="inline-flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xs bg-white text-brand inline-flex items-center justify-center font-display font-extrabold text-sm">
+              SS
+            </span>
+            <span className="font-display font-extrabold text-lg tracking-[-0.03em] text-white">
+              STYLE<span className="text-[var(--ss-accent-bright)]">STORE</span>
+            </span>
+          </Link>
+          <Link
+            to={ROUTES.HOME}
+            className="inline-flex items-center gap-1.5 text-xs text-white/75 hover:text-white transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Về cửa hàng</span>
+          </Link>
+        </div>
+
+        <div className="relative z-10 flex flex-col gap-6 my-auto py-12">
+          <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-[var(--ss-accent-bright)]">
+            Member Access
+          </p>
+          <h1 className="text-3xl xl:text-4xl font-display font-extrabold text-white leading-[1.12]">
+            Chào mừng trở lại với StyleStore.
+          </h1>
+          <p className="text-sm text-[var(--ss-text-inverse-muted)] leading-relaxed max-w-sm">
+            Quản lý đơn hàng, lưu kích cỡ yêu thích và nhận ưu đãi thành viên dành riêng cho người yêu thể thao.
+          </p>
+
+          <ul className="flex flex-col gap-3.5 pt-4 border-t border-white/10 text-sm text-white/85">
+            <li className="flex items-center gap-3">
+              <ShieldCheck className="w-4 h-4 text-[var(--ss-accent-bright)] shrink-0" aria-hidden="true" />
+              <span>Xác thực bảo mật JWT & OTP qua email</span>
+            </li>
+            <li className="flex items-center gap-3">
+              <Truck className="w-4 h-4 text-[var(--ss-accent-bright)] shrink-0" aria-hidden="true" />
+              <span>Theo dõi hành trình đơn hàng theo thời gian thực</span>
+            </li>
+            <li className="flex items-center gap-3">
+              <Sparkles className="w-4 h-4 text-[var(--ss-accent-bright)] shrink-0" aria-hidden="true" />
+              <span>Miễn phí vận chuyển cho đơn từ 500.000₫</span>
+            </li>
+          </ul>
+        </div>
+
+        <p className="relative z-10 text-xs text-white/50">
+          © {new Date().getFullYear()} StyleStore Vietnam
+        </p>
+      </div>
+
+      {/* Right Auth Form Column */}
+      <div className="lg:col-span-7 flex flex-col justify-center px-5 py-8 sm:px-10 lg:px-16">
+        <div className="w-full max-w-md mx-auto">
+          {/* Mobile Back + Brand */}
+          <div className="lg:hidden flex items-center justify-between mb-8">
+            <Link to={ROUTES.HOME} className="inline-flex items-center gap-2">
+              <span className="w-7 h-7 rounded-xs bg-brand text-ink-inverse inline-flex items-center justify-center font-display font-extrabold text-xs">
+                SS
+              </span>
+              <span className="font-display font-extrabold text-base text-ink">
+                STYLE<span className="text-accent">STORE</span>
+              </span>
+            </Link>
+            <Link
+              to={ROUTES.HOME}
+              className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary hover:text-ink"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              Cửa hàng
+            </Link>
+          </div>
+
+          <div className="bg-surface border border-line rounded-lg p-6 sm:p-8 shadow-ss-xs">
+            {/* Mode Switch Tabs */}
+            {mode !== "forgot" && (
+              <div
+                role="tablist"
+                aria-label="Chọn hình thức xác thực"
+                className="grid grid-cols-2 p-1 rounded-sm bg-surface-subtle border border-line-subtle mb-6"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "login"}
+                  onClick={() => setMode("login")}
+                  className={`min-h-[40px] rounded-xs text-sm font-semibold border-0 transition-colors ${
+                    mode === "login"
+                      ? "bg-surface text-ink shadow-ss-xs"
+                      : "bg-transparent text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  Đăng nhập
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === "register"}
+                  onClick={() => setMode("register")}
+                  className={`min-h-[40px] rounded-xs text-sm font-semibold border-0 transition-colors ${
+                    mode === "register"
+                      ? "bg-surface text-ink shadow-ss-xs"
+                      : "bg-transparent text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  Đăng ký
+                </button>
+              </div>
+            )}
+
+            {mode === "login" && (
+              <form onSubmit={handleLoginSubmit} noValidate className="flex flex-col gap-4">
+                <div className="mb-1">
+                  <h2 className="text-xl font-display font-bold text-ink">
+                    Đăng nhập tài khoản
+                  </h2>
+                  <p className="text-xs text-ink-muted mt-1">
+                    Nhập tên tài khoản, email hoặc số điện thoại đã đăng ký.
+                  </p>
+                </div>
+
+                <Input
+                  label="Tài khoản / Email / SĐT"
+                  name="id"
+                  required
+                  autoComplete="username"
+                  placeholder="Ví dụ: user1@mail.com"
+                  value={formData.id}
+                  error={errors.id}
+                  onChange={(e) => {
+                    setFormData((p) => ({ ...p, id: e.target.value }));
+                    if (errors.id) setErrors((p) => ({ ...p, id: "" }));
+                  }}
+                />
+
+                <Input
+                  label="Mật khẩu"
+                  name="password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  placeholder="Nhập mật khẩu của bạn"
+                  value={formData.password}
+                  error={errors.password}
+                  onChange={(e) => {
+                    setFormData((p) => ({ ...p, password: e.target.value }));
+                    if (errors.password) setErrors((p) => ({ ...p, password: "" }));
+                  }}
+                />
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <Checkbox
+                    checked={formData.remember}
+                    onChange={(e) =>
+                      setFormData((p) => ({ ...p, remember: e.target.checked }))
+                    }
+                    label="Ghi nhớ đăng nhập"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMode("forgot")}
+                    className="text-xs font-semibold text-accent hover:underline bg-transparent border-0"
+                  >
+                    Quên mật khẩu?
+                  </button>
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  loading={loading}
+                  className="mt-1"
+                >
+                  {loading ? "Đang đăng nhập..." : "Đăng nhập"}
+                </Button>
+
+                <div className="relative my-2">
+                  <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                    <div className="w-full border-t border-line-subtle" />
+                  </div>
+                  <div className="relative flex justify-center">
+                    <span className="bg-surface px-3 text-xs text-ink-muted">
+                      Hoặc tiếp tục với
+                    </span>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  fullWidth
+                  onClick={handleGoogleLogin}
+                >
+                  Đăng nhập bằng Google
+                </Button>
+              </form>
+            )}
+
+            {mode === "register" && (
+              <RegisterForm onLoginClick={() => setMode("login")} />
+            )}
+
+            {mode === "forgot" && (
+              <ForgotPasswordForm
+                forgotPasswordEmail={forgotEmail}
+                setForgotPasswordEmail={setForgotEmail}
+                onCancel={() => setMode("login")}
+              />
+            )}
           </div>
         </div>
-      </motion.div>
-
-      {/* Right Side with Form */}
-      <motion.div
-        className="login-right"
-        initial={{ opacity: 0, x: -100 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.6 }}
-      >
-        <motion.div
-          className="form-container"
-          transition={{ type: "spring", stiffness: 200 }}
-        >
-          {/* Form Header with Logo */}
-          <motion.div className="form-header">
-   
-            <div className="flag-container">
-              <img src={img.Co_VN} alt="Vietnam Flag" className="vietnam-flag" />
-              <p className="flag-caption">
-                {Array.from("Hoang Sa and Truong Sa belong to Vietnam").map((char, index) => (
-                  <span 
-                    key={index} 
-                    className="protected-letter"
-                    data-char={char}
-                    style={{
-                      marginRight: char === " " ? "4px" : "0"
-                    }}
-                  >
-                    {char}
-                  </span>
-                ))}
-              </p>
-            </div>
-          </motion.div>
-
-          <Tabs
-            activeKey={activeTab}
-            onChange={handleTabChange}
-            centered
-            className={`auth-tabs ${showForgotPassword ? 'forgot-password-mode' : ''}`}
-            items={generateTabItems()}
-          />
-        </motion.div>
-      </motion.div>
+      </div>
     </div>
   );
 };

@@ -1,19 +1,26 @@
 package com.shopethethao.modules.comments;
 
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.products.Product;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 import java.time.LocalDate;
+
 @Entity
 @Table(name = "Comments")
-@Data
+@Getter
+@Setter
+@EqualsAndHashCode(of = "id")
+@ToString(exclude = {"account", "product"})
 @AllArgsConstructor
 @NoArgsConstructor
-
 public class Comment {
 
     @Id
@@ -33,10 +40,12 @@ public class Comment {
     @ManyToOne
     @JoinColumn(name = "user_id", referencedColumnName = "id", nullable = false,
                 foreignKey = @ForeignKey(name = "FK_Comments_User"))
+    @JsonIncludeProperties({"id", "fullname", "image"})
     private Account account;
     
     @ManyToOne
     @JoinColumn(name = "product_id", referencedColumnName = "id", nullable = false,
                 foreignKey = @ForeignKey(name = "FK_Comments_Product"))
+    @JsonIncludeProperties({"id", "name"})
     private Product product;
 }

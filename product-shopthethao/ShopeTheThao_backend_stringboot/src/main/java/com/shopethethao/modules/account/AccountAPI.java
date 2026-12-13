@@ -79,6 +79,88 @@ public class AccountAPI {
     @Autowired
     private UserHistoryService userHistoryService;
 
+    // ✅ Lấy thông tin hồ sơ của chính người dùng đang đăng nhập
+    @GetMapping("/me")
+    public ResponseEntity<?> getMyProfile() {
+        String userId = getCurrentUserId();
+        if (userId == null || "anonymousUser".equals(userId)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new MessageResponse("Vui lòng đăng nhập."));
+        }
+        return accountDao.findById(userId)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(new MessageResponse("Không tìm thấy tài khoản.")));
+    }
+
+    // ✅ Người dùng tự cập nhật thông tin cá nhân (không cho phép thay đổi role/status/password/points)
+    @PutMapping("/me")
+    public ResponseEntity<?> updateMyProfile(@RequestBody java.util.Map<String, Object> payload) {
+        String userId = getCurrentUserId();
+        if (userId == null || "anonymousUser".equals(userId)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new MessageResponse("Vui lòng đăng nhập."));
+        }
+        Optional<Account> accountOpt = accountDao.findById(userId);
+        if (accountOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new MessageResponse("Không tìm thấy tài khoản."));
+        }
+
+        Account account = accountOpt.get();
+        if (payload.containsKey("fullname")) {
+            String fullname = payload.get("fullname") != null ? String.valueOf(payload.get("fullname")).trim() : "";
+            if (fullname.isEmpty()) {
+                return ResponseEntity.badRequest().body(new MessageResponse("Họ và tên không được để trống."));
+            }
+            account.setFullname(fullname);
+        }
+        if (payload.containsKey("phone")) {
+            String phone = payload.get("phone") != null ? String.valueOf(payload.get("phone")).trim() : null;
+            if (phone != null && !phone.isEmpty() && !phone.equals(account.getPhone())) {
+                if (!phone.matches("^[0-9]{9,15}$")) {
+                    return ResponseEntity.badRequest().body(new MessageResponse("Số điện thoại không hợp lệ."));
+                }
+                if (Boolean.TRUE.equals(accountDao.existsByPhone(phone))) {
+                    return ResponseEntity.badRequest().body(new MessageResponse("Số điện thoại đã được sử dụng."));
+                }
+                account.setPhone(phone);
+            }
+        }
+        if (payload.containsKey("address")) {
+            Object addr = payload.get("address");
+            account.setAddress(addr != null ? String.valueOf(addr).trim() : null);
+        }
+        if (payload.containsKey("image")) {
+            Object img = payload.get("image");
+            account.setImage(img != null && !String.valueOf(img).trim().isEmpty()
+                    ? String.valueOf(img).trim() : account.getImage());
+        }
+        if (payload.containsKey("gender") && payload.get("gender") != null) {
+            try {
+                account.setGender(Gender.valueOf(String.valueOf(payload.get("gender")).trim().toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest().body(new MessageResponse("Giới tính không hợp lệ (M/F/O)."));
+            }
+        }
+        if (payload.containsKey("birthday")) {
+            Object bdayObj = payload.get("birthday");
+            if (bdayObj == null || String.valueOf(bdayObj).trim().isEmpty()) {
+                account.setBirthday(null);
+            } else {
+                try {
+                    LocalDate ld = LocalDate.parse(String.valueOf(bdayObj).trim().substring(0, 10));
+                    account.setBirthday(Date.from(ld.atStartOfDay(ZoneId.systemDefault()).toInstant()));
+                } catch (Exception e) {
+                    return ResponseEntity.badRequest().body(new MessageResponse("Ngày sinh không đúng định dạng yyyy-MM-dd."));
+                }
+            }
+        }
+
+        Account saved = accountDao.save(account);
+        return ResponseEntity.ok(saved);
+    }
+
     // ✅ Lấy tất cả tài khoản
     @GetMapping("/get/all")
     public ResponseEntity<List<Account>> findAll() {

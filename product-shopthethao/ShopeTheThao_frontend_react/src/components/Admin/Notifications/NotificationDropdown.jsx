@@ -614,8 +614,8 @@ const NotificationDropdown = () => {
       case 'LOGIN_FAILED':
         return `Đăng nhập thất bại - ${item.username || ''}`;
       default:
-        return item.actionType
-          .replace(/_/g, ' ')
+        return (item.actionType || "HOAT_DONG")
+          .replace(/_/g, " ")
           .toLowerCase()
           .replace(/\b\w/g, (c) => c.toUpperCase());
     }

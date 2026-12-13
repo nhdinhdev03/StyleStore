@@ -1,5 +1,5 @@
 import React from 'react';
-import { Card, Row, Tag, Avatar, Typography, Space, Tooltip } from 'antd';
+import { Card, Tag, Avatar, Typography, Space, Tooltip } from 'antd';
 import { UserOutlined, PhoneOutlined, MailOutlined, HomeOutlined, CalendarOutlined, StarOutlined } from '@ant-design/icons';
 
 const { Text } = Typography;

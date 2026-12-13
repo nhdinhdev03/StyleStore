@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Modal, Descriptions, Tag, Space } from 'antd';
-import moment from 'moment';
+import dayjs from 'dayjs';
 
 const UserHistoryDetailModal = ({ visible, record, onClose }) => {
   useEffect(() => {
@@ -18,7 +18,7 @@ const UserHistoryDetailModal = ({ visible, record, onClose }) => {
   return (
     <Modal
       title="Chi tiết lịch sử hoạt động"
-      visible={visible}
+      open={visible}
       onCancel={onClose}
       footer={null}
       width={700}
@@ -39,7 +39,7 @@ const UserHistoryDetailModal = ({ visible, record, onClose }) => {
         </Descriptions.Item>
         <Descriptions.Item label="Ghi chú">{record.note}</Descriptions.Item>
         <Descriptions.Item label="Thời gian">
-          {moment(record.historyDateTime).format('HH:mm:ss DD/MM/YYYY')}
+          {record.historyDateTime ? dayjs(record.historyDateTime).format('HH:mm:ss DD/MM/YYYY') : '—'}
         </Descriptions.Item>
         <Descriptions.Item label="Thiết bị">
           {record.deviceInfo}

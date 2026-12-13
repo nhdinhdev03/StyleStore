@@ -1,5 +1,5 @@
 import React from "react";
-import { Modal, Form, Input, Button, Space } from "antd";
+import { Modal, Form, Input, Button } from "antd";
 import { FolderOpenOutlined, FileTextOutlined, RedoOutlined, SaveOutlined } from "@ant-design/icons";
 import "pages/Admin/Categories/Categories.scss"
 

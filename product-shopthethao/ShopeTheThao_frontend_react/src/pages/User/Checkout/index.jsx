@@ -1,21 +1,78 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  FaShoppingCart,
-  FaAngleLeft,
-  FaAngleRight,
-  FaCreditCard,
-  FaMoneyBill,
-  FaWallet,
-} from "react-icons/fa";
-import "./Checkout.scss";
-import Loading from "pages/Loading/loading";
-import { ROUTES } from "router";
+  CheckCircle2,
+  AlertCircle,
+  Banknote,
+  CreditCard,
+  QrCode,
+  ShieldCheck,
+  ArrowLeft,
+  Lock,
+  Tag,
+  X,
+  Truck,
+  RefreshCw,
+} from "lucide-react";
+import { useShop, formatVND } from "context/ShopContext";
+import { useAuth } from "hooks/useAuth";
+import { ROUTES } from "constants/routeConstants";
+import { VIETNAM_LOCATIONS } from "constants/vietnamLocations";
+import {
+  Breadcrumb,
+  Button,
+  Input,
+  Select,
+  TextArea,
+  RadioGroup,
+  ProductImage,
+  EmptyState,
+} from "components/ui";
+
+const PAYMENT_OPTIONS = [
+  {
+    value: "cod",
+    label: "Thanh toán khi nhận hàng (COD)",
+    description: "Kiểm tra gói hàng và thanh toán tiền mặt trực tiếp cho đơn vị vận chuyển.",
+    icon: <Banknote className="w-4 h-4" />,
+  },
+  {
+    value: "card_sandbox",
+    label: "Thẻ tín dụng / Ghi nợ (Sandbox thử nghiệm)",
+    description: "Mô phỏng cổng thanh toán Visa / Mastercard / JCB — không trừ tiền thật.",
+    icon: <CreditCard className="w-4 h-4" />,
+  },
+  {
+    value: "qr_sandbox",
+    label: "Ví điện tử & Chuyển khoản QR (Sandbox thử nghiệm)",
+    description: "Mô phỏng thanh toán MoMo / VNPay QR — an toàn trong môi trường kiểm thử.",
+    icon: <QrCode className="w-4 h-4" />,
+  },
+];
+
+const generateIdempotencyKey = () => {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `ss-ord-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+};
 
 const Checkout = () => {
   const navigate = useNavigate();
-  const [cartItems, setCartItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { user, isAuthenticated } = useAuth();
+  const {
+    cartItems,
+    selectedCartItems,
+    appliedCoupon,
+    cartTotals,
+    applyCoupon,
+    removeCoupon,
+    submitOrder,
+  } = useShop();
+
+  const itemsToOrder =
+    selectedCartItems.length > 0 ? selectedCartItems : cartItems;
+
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -25,464 +82,635 @@ const Checkout = () => {
     district: "",
     ward: "",
     note: "",
+    shippingMethod: "standard",
     paymentMethod: "cod",
   });
+
   const [errors, setErrors] = useState({});
-  const [orderPlaced, setOrderPlaced] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
+  const [createdOrder, setCreatedOrder] = useState(null);
 
+  const idempotencyKeyRef = useRef(generateIdempotencyKey());
+  const errorSummaryRef = useRef(null);
+
+  // Pre-fill user details when authenticated
   useEffect(() => {
-    setTimeout(() => {
-      // Fetch cart items from localStorage
-      const fetchCartItems = () => {
-        const savedCart = localStorage.getItem("cartItems");
-        if (savedCart) {
-          const parsedCart = JSON.parse(savedCart);
-          // Only use selected items if there are any selected
-          const selectedItemIds = localStorage.getItem("selectedItems")
-            ? JSON.parse(localStorage.getItem("selectedItems"))
-            : parsedCart.map((item) => item.id);
-
-          const filteredCart = parsedCart.filter((item) =>
-            selectedItemIds.includes(item.id)
-          );
-          setCartItems(filteredCart);
-        } else {
-          navigate("/cart");
-        }
-        setLoading(false);
-      };
-
-      fetchCartItems();
-    }, 500);
-  }, [navigate]);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prevData) => ({
-      ...prevData,
-      [name]: value,
+    if (!user) return;
+    setFormData((prev) => ({
+      ...prev,
+      fullName: prev.fullName || user.fullname || "",
+      email: prev.email || user.email || "",
+      phone: prev.phone || user.phone || "",
+      address: prev.address || user.address || "",
     }));
+  }, [user]);
 
-    // Clear error when field is being edited
-    if (errors[name]) {
-      setErrors((prev) => ({
-        ...prev,
-        [name]: "",
-      }));
-    }
-  };
-
-  const validateForm = () => {
-    const newErrors = {};
-
-    if (!formData.fullName.trim())
-      newErrors.fullName = "Họ tên không được để trống";
-
-    if (!formData.email.trim()) {
-      newErrors.email = "Email không được để trống";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      newErrors.email = "Email không hợp lệ";
-    }
-
-    if (!formData.phone.trim()) {
-      newErrors.phone = "Số điện thoại không được để trống";
-    } else if (!/^[0-9]{10,11}$/.test(formData.phone)) {
-      newErrors.phone = "Số điện thoại không hợp lệ";
-    }
-
-    if (!formData.address.trim())
-      newErrors.address = "Địa chỉ không được để trống";
-    if (!formData.province.trim())
-      newErrors.province = "Vui lòng chọn tỉnh/thành phố";
-    if (!formData.district.trim())
-      newErrors.district = "Vui lòng chọn quận/huyện";
-    if (!formData.ward.trim()) newErrors.ward = "Vui lòng chọn phường/xã";
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (validateForm()) {
-      // Simulate order processing
-      setLoading(true);
-
-      setTimeout(() => {
-        setOrderPlaced(true);
-        setShowSuccessModal(true);
-        setLoading(false);
-        // Clear cart after successful order
-        localStorage.removeItem("cartItems");
-      }, 1500);
-    }
-  };
-
-  const closeSuccessModal = () => {
-    setShowSuccessModal(false);
-    navigate("/");
-  };
-
-  // Calculate order totals
-  const subtotal = cartItems.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
+  const provinces = useMemo(() => Object.keys(VIETNAM_LOCATIONS), []);
+  const districts = useMemo(
+    () =>
+      formData.province && VIETNAM_LOCATIONS[formData.province]
+        ? Object.keys(VIETNAM_LOCATIONS[formData.province])
+        : [],
+    [formData.province]
   );
-  const shippingFee = 0; // Free shipping
-  const total = subtotal + shippingFee;
+  const wards = useMemo(
+    () =>
+      formData.province &&
+      formData.district &&
+      VIETNAM_LOCATIONS[formData.province]?.[formData.district]
+        ? VIETNAM_LOCATIONS[formData.province][formData.district]
+        : [],
+    [formData.province, formData.district]
+  );
 
-  // Create an order ID
-  const orderId = `DH${Date.now().toString().slice(-6)}`;
+  const validateField = (name, value) => {
+    const trimmed = String(value || "").trim();
+    switch (name) {
+      case "fullName":
+        if (!trimmed) return "Vui lòng nhập họ và tên người nhận.";
+        if (trimmed.length < 2) return "Họ và tên quá ngắn.";
+        return "";
+      case "email":
+        if (!trimmed) return "Vui lòng nhập địa chỉ email.";
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed))
+          return "Địa chỉ email không đúng định dạng.";
+        return "";
+      case "phone": {
+        const digits = trimmed.replace(/[\s\-().]/g, "");
+        if (!digits) return "Vui lòng nhập số điện thoại liên hệ.";
+        if (!/^0[0-9]{9,10}$/.test(digits))
+          return "Số điện thoại phải bắt đầu bằng 0 và gồm 10–11 chữ số.";
+        return "";
+      }
+      case "address":
+        if (!trimmed) return "Vui lòng nhập số nhà, tên đường.";
+        return "";
+      case "province":
+        if (!trimmed) return "Vui lòng chọn Tỉnh / Thành phố.";
+        return "";
+      case "district":
+        if (!trimmed) return "Vui lòng chọn Quận / Huyện.";
+        return "";
+      case "ward":
+        if (!trimmed) return "Vui lòng chọn Phường / Xã.";
+        return "";
+      default:
+        return "";
+    }
+  };
 
-  if (loading) {
-    return <Loading />;
-  }
+  const handleFieldChange = (name, value) => {
+    setFormData((prev) => {
+      const next = { ...prev, [name]: value };
+      if (name === "province") {
+        next.district = "";
+        next.ward = "";
+      } else if (name === "district") {
+        next.ward = "";
+      }
+      return next;
+    });
 
-  if (orderPlaced && showSuccessModal) {
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: validateField(name, value) }));
+    }
+  };
+
+  const handleFieldBlur = (name) => {
+    const msg = validateField(name, formData[name]);
+    if (msg) {
+      setErrors((prev) => ({ ...prev, [name]: msg }));
+    }
+  };
+
+  const validateAll = () => {
+    const requiredFields = [
+      "fullName",
+      "email",
+      "phone",
+      "address",
+      "province",
+      "district",
+      "ward",
+    ];
+    const nextErrors = {};
+    requiredFields.forEach((field) => {
+      const err = validateField(field, formData[field]);
+      if (err) nextErrors[field] = err;
+    });
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handlePlaceOrder = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+    setSubmitError(null);
+
+    if (!validateAll()) {
+      requestAnimationFrame(() => errorSummaryRef.current?.focus());
+      return;
+    }
+
+    if (!isAuthenticated) {
+      navigate(ROUTES.AUTH.LOGIN, { state: { from: ROUTES.USER.CHECKOUT } });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const chosenPayment = PAYMENT_OPTIONS.find(
+        (p) => p.value === formData.paymentMethod
+      );
+      const response = await submitOrder(
+        {
+          ...formData,
+          phone: formData.phone.replace(/[\s\-().]/g, ""),
+          paymentMethodLabel: chosenPayment?.label || formData.paymentMethod,
+        },
+        idempotencyKeyRef.current
+      );
+      setCreatedOrder(response);
+      // Generate fresh idempotency key for any subsequent order
+      idempotencyKeyRef.current = generateIdempotencyKey();
+    } catch (err) {
+      const serverMsg =
+        err?.response?.data?.message ||
+        (typeof err?.response?.data === "string" ? err.response.data : null) ||
+        err?.message ||
+        "Không thể hoàn tất đặt hàng lúc này. Vui lòng thử lại an toàn.";
+      setSubmitError(serverMsg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Order Confirmation State
+  if (createdOrder) {
+    const orderCode =
+      createdOrder.invoiceId ||
+      (createdOrder.id ? `#${createdOrder.id}` : "Đã ghi nhận");
+    const serverTotal = createdOrder.totalAmount ?? cartTotals.total;
+
     return (
-      <div className="success-overlay">
-        <div className="success-modal">
-          <div className="success-icon">
-            <svg viewBox="0 0 52 52">
-              <circle cx="26" cy="26" r="25" fill="none" />
-              <path fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8" />
-            </svg>
-          </div>
-          <div className="success-content">
-            <h2>Đặt hàng thành công!</h2>
-            <p className="thank-you-message">
-              Cảm ơn quý khách đã tin tưởng và mua sắm tại ShopTheThao
+      <div className="bg-canvas min-h-[70dvh] py-12 sm:py-16">
+        <div className="ss-container-narrow max-w-xl">
+          <div className="bg-surface border border-line rounded-lg p-6 sm:p-10 text-center shadow-ss-sm">
+            <div className="w-14 h-14 mx-auto rounded-full bg-[var(--ss-success-bg)] text-[var(--ss-success)] flex items-center justify-center mb-4">
+              <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
+            </div>
+            <p className="text-xs font-mono uppercase tracking-[0.14em] text-[var(--ss-success)] font-semibold">
+              Đặt hàng thành công
             </p>
-            <p className="support-message">
-              Chúng tôi sẽ gửi email xác nhận đơn hàng trong thời gian sớm nhất
+            <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink mt-1.5">
+              Cảm ơn bạn đã đặt hàng tại StyleStore
+            </h1>
+            <p className="text-sm text-ink-secondary mt-2 leading-relaxed">
+              Đơn hàng của bạn đã được hệ thống ghi nhận và đang chờ xác nhận xuất kho.
             </p>
-          </div>
-          <div className="order-info">
-            <div className="order-detail">
-              <span>Mã đơn hàng:</span>
-              <strong>{orderId}</strong>
+
+            <dl className="mt-6 p-4 rounded-md bg-canvas border border-line-subtle text-sm flex flex-col gap-2.5 text-left">
+              <div className="flex items-center justify-between">
+                <dt className="text-ink-secondary">Mã đơn hàng</dt>
+                <dd className="font-mono font-bold text-ink m-0">{orderCode}</dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="text-ink-secondary">Tổng thanh toán</dt>
+                <dd className="font-mono font-bold text-accent m-0 tabular-nums">
+                  {formatVND(serverTotal)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between">
+                <dt className="text-ink-secondary">Dự kiến giao hàng</dt>
+                <dd className="font-medium text-ink m-0">2 – 4 ngày làm việc</dd>
+              </div>
+            </dl>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-7">
+              <Button
+                variant="primary"
+                fullWidth
+                onClick={() => navigate(ROUTES.USER.ORDERS)}
+              >
+                Theo dõi đơn hàng
+              </Button>
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => navigate("/products")}
+              >
+                Tiếp tục mua sắm
+              </Button>
             </div>
-            <div className="order-detail">
-              <span>Tổng giá trị:</span>
-              <strong>{total.toLocaleString("vi-VN")}₫</strong>
-            </div>
-            <div className="estimated-delivery">
-              <span>Thời gian giao hàng dự kiến:</span>
-              <strong>3-5 ngày làm việc</strong>
-            </div>
-          </div>
-          <div className="modal-actions">
-            <button onClick={() => navigate('/')} className="home-btn">
-              <i className="fas fa-home"></i>
-              Về trang chủ
-            </button>
-            <button onClick={closeSuccessModal} className="continue-btn">
-              <i className="fas fa-shopping-cart"></i>
-              Tiếp tục mua sắm
-            </button>
           </div>
         </div>
       </div>
     );
   }
 
+  // Empty cart guard
+  if (itemsToOrder.length === 0) {
+    return (
+      <div className="ss-container py-16">
+        <EmptyState
+          title="Chưa có sản phẩm nào để thanh toán"
+          description="Hãy chọn sản phẩm từ giỏ hàng trước khi tiến hành thanh toán."
+          action={
+            <Button variant="primary" onClick={() => navigate("/products")}>
+              Khám phá sản phẩm
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const errorEntries = Object.entries(errors).filter(([, msg]) => Boolean(msg));
+
   return (
-    <div className="checkout-container">
-      <h1 className="checkout-title">
-        <FaShoppingCart className="checkout-icon" /> Thanh toán
-      </h1>
-      <div className="checkout-content">
-        <form className="checkout-form" onSubmit={handleSubmit}>
-          <div className="checkout-section shipping-info">
-            <h2>Thông tin giao hàng</h2>
-
-            <div className="form-group">
-              <label htmlFor="fullName">
-                Họ và tên <span className="required">*</span>
-              </label>
-              <input
-                type="text"
-                id="fullName"
-                name="fullName"
-                value={formData.fullName}
-                onChange={handleChange}
-                className={errors.fullName ? "error" : ""}
-              />
-              {errors.fullName && (
-                <span className="error-message">{errors.fullName}</span>
-              )}
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="email">
-                  Email <span className="required">*</span>
-                </label>
-                <input
-                  type="email"
-                  id="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className={errors.email ? "error" : ""}
-                />
-                {errors.email && (
-                  <span className="error-message">{errors.email}</span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="phone">
-                  Số điện thoại <span className="required">*</span>
-                </label>
-                <input
-                  type="tel"
-                  id="phone"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  className={errors.phone ? "error" : ""}
-                />
-                {errors.phone && (
-                  <span className="error-message">{errors.phone}</span>
-                )}
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="address">
-                Địa chỉ <span className="required">*</span>
-              </label>
-              <input
-                type="text"
-                id="address"
-                name="address"
-                value={formData.address}
-                onChange={handleChange}
-                className={errors.address ? "error" : ""}
-                placeholder="Số nhà, tên đường"
-              />
-              {errors.address && (
-                <span className="error-message">{errors.address}</span>
-              )}
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="province">
-                  Tỉnh/Thành phố <span className="required">*</span>
-                </label>
-                <select
-                  id="province"
-                  name="province"
-                  value={formData.province}
-                  onChange={handleChange}
-                  className={errors.province ? "error" : ""}
-                >
-                  <option value="">Chọn Tỉnh/Thành phố</option>
-                  <option value="Hà Nội">Hà Nội</option>
-                  <option value="Hồ Chí Minh">Hồ Chí Minh</option>
-                  <option value="Đà Nẵng">Đà Nẵng</option>
-                  <option value="Hải Phòng">Hải Phòng</option>
-                  <option value="Cần Thơ">Cần Thơ</option>
-                </select>
-                {errors.province && (
-                  <span className="error-message">{errors.province}</span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="district">
-                  Quận/Huyện <span className="required">*</span>
-                </label>
-                <select
-                  id="district"
-                  name="district"
-                  value={formData.district}
-                  onChange={handleChange}
-                  className={errors.district ? "error" : ""}
-                >
-                  <option value="">Chọn Quận/Huyện</option>
-                  <option value="Quận 1">Quận 1</option>
-                  <option value="Quận 2">Quận 2</option>
-                  <option value="Quận 3">Quận 3</option>
-                </select>
-                {errors.district && (
-                  <span className="error-message">{errors.district}</span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="ward">
-                  Phường/Xã <span className="required">*</span>
-                </label>
-                <select
-                  id="ward"
-                  name="ward"
-                  value={formData.ward}
-                  onChange={handleChange}
-                  className={errors.ward ? "error" : ""}
-                >
-                  <option value="">Chọn Phường/Xã</option>
-                  <option value="Phường 1">Phường 1</option>
-                  <option value="Phường 2">Phường 2</option>
-                  <option value="Phường 3">Phường 3</option>
-                </select>
-                {errors.ward && (
-                  <span className="error-message">{errors.ward}</span>
-                )}
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="note">Ghi chú đơn hàng (tùy chọn)</label>
-              <textarea
-                id="note"
-                name="note"
-                value={formData.note}
-                onChange={handleChange}
-                placeholder="Ghi chú về đơn hàng, ví dụ: thời gian hay chỉ dẫn địa điểm giao hàng chi tiết hơn."
-              ></textarea>
-            </div>
-          </div>
-
-          <div className="checkout-section payment-method">
-            <h2>Phương thức thanh toán</h2>
-
-            <div className="payment-options">
-              <div className="payment-option">
-                <input
-                  type="radio"
-                  id="cod"
-                  name="paymentMethod"
-                  value="cod"
-                  checked={formData.paymentMethod === "cod"}
-                  onChange={handleChange}
-                />
-                <label htmlFor="cod">
-                  <FaMoneyBill className="payment-icon" />
-                  <div>
-                    <span>Thanh toán khi nhận hàng (COD)</span>
-                    <small>Thanh toán bằng tiền mặt khi nhận hàng</small>
-                  </div>
-                </label>
-              </div>
-
-              <div className="payment-option">
-                <input
-                  type="radio"
-                  id="card"
-                  name="paymentMethod"
-                  value="card"
-                  checked={formData.paymentMethod === "card"}
-                  onChange={handleChange}
-                />
-                <label htmlFor="card">
-                  <FaCreditCard className="payment-icon" />
-                  <div>
-                    <span>Thanh toán bằng thẻ tín dụng/ghi nợ</span>
-                    <small>Hỗ trợ Visa, Mastercard, JCB</small>
-                  </div>
-                </label>
-              </div>
-
-              <div className="payment-option">
-                <input
-                  type="radio"
-                  id="momo"
-                  name="paymentMethod"
-                  value="momo"
-                  checked={formData.paymentMethod === "momo"}
-                  onChange={handleChange}
-                />
-                <label htmlFor="momo">
-                  <FaWallet className="payment-icon" />
-                  <div>
-                    <span>Ví điện tử (MoMo, ZaloPay, VNPay)</span>
-                    <small>Quét mã QR để thanh toán</small>
-                  </div>
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <div className="checkout-actions-mobile">
-            <button type="submit" className="place-order-btn">
-              Đặt hàng
-            </button>
-          </div>
-        </form>
-
-        <div className="order-summary">
-          <h2>Đơn hàng của bạn</h2>
-
-          <div className="order-items">
-            <div className="order-items-header">
-              <span>Sản phẩm</span>
-              <span>Tổng</span>
-            </div>
-            {cartItems.map((item) => (
-              <div className="order-item" key={item.id}>
-                <div className="item-main">
-                  <div className="item-image-wrapper">
-                    <img src={item.image} alt={item.name} />
-                    <span className="item-quantity">{item.quantity}</span>
-                  </div>
-                  <div className="item-details">
-                    <h4 title={item.name}>{item.name}</h4>
-                    <div className="item-meta">
-                      <p className="item-price">
-                        {item.price.toLocaleString("vi-VN")}₫ x {item.quantity}
-                      </p>
-                      {item.size && <span className="item-size">Size: {item.size}</span>}
-                    </div>
-                  </div>
-                </div>
-                <div className="item-total">
-                  {(item.price * item.quantity).toLocaleString("vi-VN")}₫
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="order-totals">
-            <div className="total-row subtotal">
-              <span>Tạm tính:</span>
-              <span>{subtotal.toLocaleString("vi-VN")}₫</span>
-            </div>
-
-            <div className="total-row shipping">
-              <span>Phí vận chuyển:</span>
-              <span>
-                {shippingFee === 0
-                  ? "Miễn phí"
-                  : `${shippingFee.toLocaleString("vi-VN")}₫`}
-              </span>
-            </div>
-
-            <div className="total-row final">
-              <span>Tổng cộng:</span>
-              <span className="total-amount">
-                {total.toLocaleString("vi-VN")}₫
-              </span>
-            </div>
-          </div>
-
-          <div className="checkout-actions">
-            <Link to={ROUTES.USER.CART} lassName="back-to-cart">
-              <FaAngleLeft /> Quay lại giỏ hàng
-            </Link>
-            <button
-              type="submit"
-              onClick={handleSubmit}
-              className="place-order-btn"
-            >
-              Đặt hàng
-            </button>
+    <div className="bg-canvas min-h-[75dvh] pb-16">
+      {/* Header & Step Progress */}
+      <div className="bg-surface border-b border-line">
+        <div className="ss-container py-6">
+          <Breadcrumb
+            items={[
+              { label: "Trang chủ", to: ROUTES.HOME },
+              { label: "Giỏ hàng", to: ROUTES.USER.CART },
+              { label: "Thanh toán" },
+            ]}
+            className="pt-0 pb-2"
+          />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink">
+              Thanh toán an toàn
+            </h1>
+            <ol className="flex items-center gap-2 text-xs font-medium">
+              <li className="text-ink-muted">1. Giỏ hàng</li>
+              <li aria-hidden="true" className="text-line-strong">/</li>
+              <li className="font-bold text-ink">2. Giao hàng & Thanh toán</li>
+              <li aria-hidden="true" className="text-line-strong">/</li>
+              <li className="text-ink-muted">3. Hoàn tất</li>
+            </ol>
           </div>
         </div>
+      </div>
+
+      <div className="ss-container pt-8">
+        {/* Auth requirement notice */}
+        {!isAuthenticated && (
+          <div className="mb-6 p-4 rounded-md bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 text-sm text-ink">
+              <Lock className="w-4 h-4 text-[var(--ss-warning)] mt-0.5 shrink-0" aria-hidden="true" />
+              <span>
+                Vui lòng <strong>đăng nhập</strong> để hoàn tất đặt hàng và đồng bộ lịch sử đơn hàng với tài khoản của bạn.
+              </span>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() =>
+                navigate(ROUTES.AUTH.LOGIN, { state: { from: ROUTES.USER.CHECKOUT } })
+              }
+            >
+              Đăng nhập ngay
+            </Button>
+          </div>
+        )}
+
+        {/* Focusable Error Summary (WCAG 2.2 AA) */}
+        {errorEntries.length > 0 && (
+          <div
+            ref={errorSummaryRef}
+            tabIndex={-1}
+            role="alert"
+            className="mb-6 p-4 rounded-md bg-[var(--ss-danger-bg)] border border-[var(--ss-danger-border)] outline-none"
+          >
+            <div className="flex items-center gap-2 text-sm font-bold text-[var(--ss-danger)] mb-2">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Vui lòng kiểm tra lại {errorEntries.length} thông tin bên dưới:</span>
+            </div>
+            <ul className="list-disc pl-5 text-xs text-ink flex flex-col gap-1">
+              {errorEntries.map(([field, msg]) => (
+                <li key={field}>
+                  <a href={`#checkout-${field}`} className="underline hover:text-[var(--ss-danger)]">
+                    {msg}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Server Submission Failure Banner with Safe Retry */}
+        {submitError && (
+          <div
+            role="alert"
+            className="mb-6 p-4 rounded-md bg-[var(--ss-danger-bg)] border border-[var(--ss-danger-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5 text-sm text-[var(--ss-danger)]">
+              <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-bold">Đặt hàng chưa thể hoàn tất</p>
+                <p className="text-xs text-ink-secondary mt-0.5">{submitError}</p>
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handlePlaceOrder}
+              loading={submitting}
+              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+            >
+              Thử lại an toàn
+            </Button>
+          </div>
+        )}
+
+        <form
+          onSubmit={handlePlaceOrder}
+          noValidate
+          className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+        >
+          {/* Left: Shipping & Payment Form */}
+          <div className="lg:col-span-7 flex flex-col gap-6">
+            {/* Shipping Info */}
+            <section className="p-5 sm:p-7 rounded-md bg-surface border border-line flex flex-col gap-5">
+              <h2 className="text-lg font-display font-bold text-ink">
+                1. Thông tin giao hàng
+              </h2>
+
+              <Input
+                id="checkout-fullName"
+                label="Họ và tên người nhận"
+                required
+                autoComplete="name"
+                placeholder="Nguyễn Văn A"
+                value={formData.fullName}
+                error={errors.fullName}
+                onChange={(e) => handleFieldChange("fullName", e.target.value)}
+                onBlur={() => handleFieldBlur("fullName")}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  id="checkout-email"
+                  label="Email nhận xác nhận"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="ban@email.com"
+                  value={formData.email}
+                  error={errors.email}
+                  onChange={(e) => handleFieldChange("email", e.target.value)}
+                  onBlur={() => handleFieldBlur("email")}
+                />
+                <Input
+                  id="checkout-phone"
+                  label="Số điện thoại"
+                  type="tel"
+                  required
+                  autoComplete="tel"
+                  placeholder="0901 234 567"
+                  value={formData.phone}
+                  error={errors.phone}
+                  onChange={(e) => handleFieldChange("phone", e.target.value)}
+                  onBlur={() => handleFieldBlur("phone")}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Select
+                  id="checkout-province"
+                  label="Tỉnh / Thành phố"
+                  required
+                  placeholder="Chọn Tỉnh/Thành"
+                  options={provinces}
+                  value={formData.province}
+                  error={errors.province}
+                  onChange={(e) => handleFieldChange("province", e.target.value)}
+                  onBlur={() => handleFieldBlur("province")}
+                />
+                <Select
+                  id="checkout-district"
+                  label="Quận / Huyện"
+                  required
+                  disabled={!formData.province}
+                  placeholder="Chọn Quận/Huyện"
+                  options={districts}
+                  value={formData.district}
+                  error={errors.district}
+                  onChange={(e) => handleFieldChange("district", e.target.value)}
+                  onBlur={() => handleFieldBlur("district")}
+                />
+                <Select
+                  id="checkout-ward"
+                  label="Phường / Xã"
+                  required
+                  disabled={!formData.district}
+                  placeholder="Chọn Phường/Xã"
+                  options={wards}
+                  value={formData.ward}
+                  error={errors.ward}
+                  onChange={(e) => handleFieldChange("ward", e.target.value)}
+                  onBlur={() => handleFieldBlur("ward")}
+                />
+              </div>
+
+              <Input
+                id="checkout-address"
+                label="Địa chỉ cụ thể"
+                required
+                autoComplete="street-address"
+                placeholder="Số nhà, tên đường, tòa nhà..."
+                value={formData.address}
+                error={errors.address}
+                onChange={(e) => handleFieldChange("address", e.target.value)}
+                onBlur={() => handleFieldBlur("address")}
+              />
+
+              <TextArea
+                id="checkout-note"
+                label="Ghi chú giao hàng (tùy chọn)"
+                rows={2}
+                placeholder="Ví dụ: Giao giờ hành chính, gọi trước 15 phút..."
+                value={formData.note}
+                onChange={(e) => handleFieldChange("note", e.target.value)}
+              />
+            </section>
+
+            {/* Shipping Method */}
+            <section className="p-5 sm:p-7 rounded-md bg-surface border border-line flex flex-col gap-4">
+              <h2 className="text-lg font-display font-bold text-ink">
+                2. Phương thức vận chuyển
+              </h2>
+              <RadioGroup
+                name="shippingMethod"
+                value={formData.shippingMethod}
+                onChange={(val) => handleFieldChange("shippingMethod", val)}
+                options={[
+                  {
+                    value: "standard",
+                    label: "Giao hàng tiêu chuẩn toàn quốc",
+                    description: "Dự kiến nhận hàng trong 2 – 4 ngày làm việc.",
+                    icon: <Truck className="w-4 h-4" />,
+                    badge:
+                      cartTotals.shippingFee === 0
+                        ? "Miễn phí"
+                        : formatVND(cartTotals.shippingFee),
+                  },
+                ]}
+              />
+            </section>
+
+            {/* Payment Method */}
+            <section className="p-5 sm:p-7 rounded-md bg-surface border border-line flex flex-col gap-4">
+              <h2 className="text-lg font-display font-bold text-ink">
+                3. Phương thức thanh toán
+              </h2>
+              <RadioGroup
+                name="paymentMethod"
+                value={formData.paymentMethod}
+                onChange={(val) => handleFieldChange("paymentMethod", val)}
+                options={PAYMENT_OPTIONS}
+              />
+            </section>
+          </div>
+
+          {/* Right: Order Summary */}
+          <aside className="lg:col-span-5 lg:sticky lg:top-[112px] p-5 sm:p-6 rounded-md bg-surface border border-line flex flex-col gap-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-display font-bold text-ink">
+                Đơn hàng ({itemsToOrder.length} sản phẩm)
+              </h2>
+              <Link
+                to={ROUTES.USER.CART}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-ink-secondary hover:text-ink"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                Sửa giỏ hàng
+              </Link>
+            </div>
+
+            <ul className="divide-y divide-line-subtle max-h-[300px] overflow-y-auto pr-1">
+              {itemsToOrder.map((item) => (
+                <li key={item.cartKey} className="py-3 first:pt-0 flex items-center gap-3">
+                  <div className="relative w-14 h-16 rounded-xs overflow-hidden bg-surface-subtle border border-line-subtle shrink-0">
+                    <ProductImage
+                      src={item.image}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-bl-xs bg-brand text-ink-inverse text-[10px] font-mono font-bold inline-flex items-center justify-center">
+                      {item.quantity}
+                    </span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-ink line-clamp-1">
+                      {item.name}
+                    </p>
+                    <p className="text-xs text-ink-muted font-mono">
+                      Size {item.size} × {item.quantity}
+                    </p>
+                  </div>
+                  <span className="text-sm font-mono font-bold text-ink tabular-nums shrink-0">
+                    {formatVND(item.price * item.quantity)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            {/* Inline Voucher */}
+            <div className="pt-4 border-t border-line-subtle">
+              {appliedCoupon ? (
+                <div className="flex items-center justify-between px-3 py-2 rounded-xs bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-mono font-bold text-[var(--ss-success)]">
+                    <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                    {appliedCoupon.code} (-{appliedCoupon.percent}%)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removeCoupon}
+                    aria-label="Gỡ mã ưu đãi"
+                    className="text-ink-secondary hover:text-ink bg-transparent border-0"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value)}
+                    placeholder="Mã giảm giá (VD: SPORT10)"
+                    aria-label="Mã giảm giá"
+                    className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-canvas border border-line rounded-sm uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-brand focus:bg-surface"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const res = applyCoupon(couponInput);
+                      if (res?.ok) setCouponInput("");
+                    }}
+                  >
+                    Áp dụng
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Totals */}
+            <dl className="flex flex-col gap-2 text-sm pt-4 border-t border-line-subtle">
+              <div className="flex items-center justify-between">
+                <dt className="text-ink-secondary">Tạm tính</dt>
+                <dd className="font-mono font-semibold text-ink tabular-nums m-0">
+                  {formatVND(cartTotals.subtotal)}
+                </dd>
+              </div>
+              {cartTotals.discountAmount > 0 && (
+                <div className="flex items-center justify-between text-[var(--ss-success)]">
+                  <dt>Giảm giá ({cartTotals.discountPercent}%)</dt>
+                  <dd className="font-mono font-semibold tabular-nums m-0">
+                    -{formatVND(cartTotals.discountAmount)}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <dt className="text-ink-secondary">Phí vận chuyển</dt>
+                <dd className="font-mono font-semibold text-ink tabular-nums m-0">
+                  {cartTotals.shippingFee === 0
+                    ? "Miễn phí"
+                    : formatVND(cartTotals.shippingFee)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between pt-3 mt-1 border-t border-line">
+                <dt className="font-display font-bold text-ink">Tổng thanh toán</dt>
+                <dd className="text-xl font-mono font-extrabold text-accent tabular-nums m-0">
+                  {formatVND(cartTotals.total)}
+                </dd>
+              </div>
+            </dl>
+
+            <Button
+              type="submit"
+              variant="accent"
+              size="lg"
+              fullWidth
+              loading={submitting}
+            >
+              {submitting ? "Đang xác nhận đơn hàng..." : "Xác nhận đặt hàng"}
+            </Button>
+
+            <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink-muted">
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--ss-success)] shrink-0" aria-hidden="true" />
+              <span>Chống trùng lặp đơn hàng & xác thực tồn kho thời gian thực</span>
+            </p>
+          </aside>
+        </form>
       </div>
     </div>
   );

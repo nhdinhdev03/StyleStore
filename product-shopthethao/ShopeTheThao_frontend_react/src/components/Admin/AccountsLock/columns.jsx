@@ -1,4 +1,5 @@
 import { Tag, Space, Button, Tooltip, Popconfirm } from 'antd';
+import { getUploadImageUrl } from 'config/env';
 import {
   LockOutlined,
   UnlockOutlined,
@@ -35,7 +36,7 @@ export const createColumns = (showUnlockModal) => [
             <div className="avatar">
               {record.image ? (
                 <img
-                  src={`http://localhost:8081/api/upload/${record.image}`}
+                  src={getUploadImageUrl(record.image)}
                   alt={text}
                 />
               ) : (

@@ -54,6 +54,15 @@ public class AuthTokenFilter extends OncePerRequestFilter {
           String username = jwtUtils.getUserNameFromJwtToken(jwt);
           UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
+          if (!userDetails.isAccountNonLocked() || !userDetails.isEnabled()) {
+            sendAuthErrorResponse(
+                response,
+                "Tài khoản đã bị khóa hoặc chưa được xác thực",
+                "ACCOUNT_DISABLED",
+                true);
+            return;
+          }
+
           UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
               userDetails, null, userDetails.getAuthorities());
           authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
@@ -102,6 +111,15 @@ public class AuthTokenFilter extends OncePerRequestFilter {
 
     if (StringUtils.hasText(headerAuth) && headerAuth.startsWith("Bearer ")) {
       return headerAuth.substring(7);
+    }
+
+    // EventSource does not support custom headers; allow query token strictly on SSE stream endpoints
+    String path = request.getServletPath();
+    if (path != null && path.startsWith("/api/userhistory-sse/stream/")) {
+      String queryToken = request.getParameter("token");
+      if (StringUtils.hasText(queryToken)) {
+        return queryToken;
+      }
     }
 
     return null;

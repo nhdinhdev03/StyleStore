@@ -7,9 +7,9 @@ import com.shopethethao.modules.invoices.Invoice;
 import com.shopethethao.modules.products.Product;
 import com.shopethethao.modules.size.Size;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -19,12 +19,18 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Min;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Table(name = "Detailed_Invoices")
-@Data
+@Getter
+@Setter
+@EqualsAndHashCode(of = "id")
+@ToString(exclude = {"invoice", "product", "size"})
 @AllArgsConstructor
 @NoArgsConstructor
 public class DetailedInvoices {
@@ -34,16 +40,16 @@ public class DetailedInvoices {
     @Column(columnDefinition = "INT IDENTITY(1,1)")
     private Integer id;
 
-    @ManyToOne(cascade = CascadeType.ALL)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "invoice_id", referencedColumnName = "id", nullable = false, foreignKey = @ForeignKey(name = "FK_DetailedInvoices_Invoice_New"))
-    @JsonBackReference
+    @JsonBackReference("invoice-details")
     private Invoice invoice;
 
-    @ManyToOne(cascade = CascadeType.ALL)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "product_id", referencedColumnName = "id", nullable = false, foreignKey = @ForeignKey(name = "FK_DetailedInvoices_Product_New"))
     private Product product;
 
-    @ManyToOne(cascade = CascadeType.ALL)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "size_id", referencedColumnName = "id", nullable = false, foreignKey = @ForeignKey(name = "FK_DetailedInvoices_Size"))
     private Size size;
 

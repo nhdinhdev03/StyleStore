@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Table,
   message,
@@ -14,18 +14,16 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import { SearchOutlined } from "@ant-design/icons";
 import { productsApi, suppliersApi, stock_ReceiptsAPi } from "api/Admin";
-import moment from "moment";
 import "./stock_receipts.scss";
 import PaginationComponent from "components/User/PaginationComponent";
 import brandsApi from "api/Admin/Brands/Brands";
-import styles from "..//modalStyles.module.scss";
+import styles from "../modalStyles.module.scss";
 import dayjs from "dayjs";
 import {
   PrintReceiptModal,
   StockReceiptForm,
   TableActions,
 } from "components/Admin";
-import debounce from 'lodash/debounce';
 
 const Stock_Receipts = () => {
   const printRef = useRef(null);
@@ -46,7 +44,6 @@ const Stock_Receipts = () => {
   const [totalItems, setTotalItems] = useState(0);
   const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
   const [brands, setBrands] = useState([]);
-  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -131,7 +128,7 @@ const Stock_Receipts = () => {
         return;
       }
 
-      if (moment(orderDate).isBefore(moment(), "day")) {
+      if (!editMode && orderDate && dayjs(orderDate).isBefore(dayjs(), "day")) {
         message.error("Ngày nhập kho không được ở trong quá khứ!");
         return;
       }
@@ -173,12 +170,11 @@ const Stock_Receipts = () => {
       }
 
       if (response.data?.validationErrors) {
-        // Handle validation errors from backend
         const errors = response.data.validationErrors;
         errors.forEach((error) => {
           const productName = error.productName;
-          Object.entries(error.errors).forEach(([field, message]) => {
-            message.error(`${productName}: ${message}`);
+          Object.entries(error.errors).forEach(([, errorMsg]) => {
+            message.error(`${productName}: ${errorMsg}`);
           });
         });
         return;
@@ -217,43 +213,44 @@ const Stock_Receipts = () => {
     setPrintModalVisible(true);
   };
 
+  const searchTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
   const handleDelete = async (id) => {
     try {
       const response = await stock_ReceiptsAPi.delete(id);
-      message.success(response.data || "Xóa Phiếu nhập kho thành công!");
-      console.log(response);
-      setWorkSomeThing([!workSomeThing]);
+      message.success(response.data || "Xóa phiếu nhập kho thành công!");
+      setWorkSomeThing((prev) => !prev);
     } catch (error) {
       message.error("Không thể xóa phiếu nhập!");
     }
   };
 
-  // Add debounced search function
-  const debouncedSearch = useCallback(
-    debounce((value) => {
-      setSearchText(value);
-      setCurrentPage(1);
-    }, 500),
-    []
-  );
-
-  // Simplify handleSearch function
   const handleSearch = (e) => {
     const searchValue = e.target.value.trim();
-    debouncedSearch(searchValue);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      setSearchText(searchValue);
+      setCurrentPage(1);
+    }, 350);
   };
 
   const columns = [
-    { title: "🆔 ID", dataIndex: "id", key: "id", align: "center" },
+    { title: "ID", dataIndex: "id", key: "id", align: "center" },
     {
-      title: "📅 Ngày nhập",
+      title: "Ngày nhập",
       dataIndex: "orderDate",
       key: "orderDate",
       align: "center",
-      render: (orderDate) => moment(orderDate).format("DD/MM/YYYY"),
+      render: (orderDate) => (orderDate ? dayjs(orderDate).format("DD/MM/YYYY") : "—"),
     },
     {
-      title: "🏢 Nhà cung cấp",
+      title: "Nhà cung cấp",
       dataIndex: "supplierName",
       key: "supplierName",
       align: "center",

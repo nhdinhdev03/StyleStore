@@ -1,822 +1,390 @@
-import React, { useState, useEffect, useRef } from 'react';
-import './Ordershistory.scss';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { History, Search, ArrowUpDown, Lock, RotateCcw, Eye } from "lucide-react";
+import { toast as message } from "components/ui/Toast";
+import axiosClient from "api/global/axiosClient";
+import { useShop, formatVND } from "context/ShopContext";
+import { useAuth } from "hooks/useAuth";
+import { ROUTES } from "constants/routeConstants";
 import {
-  FaSearch,
-  FaCheckCircle,
-  FaAngleDown,
-  FaAngleUp,
-  FaTimes,
-  FaCalendarAlt,
-  FaFilter,
-  FaSortAmountDown,
-  FaSortAmountUp,
-  FaMapMarkerAlt,
-  FaCreditCard,
-  FaStickyNote,
-  FaSpinner,
-  FaEraser,
-  FaRegClock,
-  FaThList,
-  FaRegBell,
-  FaEye,
-  FaHome,
-  FaHistory
-} from "react-icons/fa";
-import Loading from "pages/Loading/loading";
+  Breadcrumb,
+  Button,
+  StatusBadge,
+  Modal,
+  EmptyState,
+  ErrorState,
+  TableSkeleton,
+  ProductImage,
+} from "components/ui";
 
 const Ordershistory = () => {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [expandedOrderId, setExpandedOrderId] = useState(null);
-  const [showOrderModal, setShowOrderModal] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState(null);
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const { products, addToCart } = useShop();
+
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [showFilters, setShowFilters] = useState(false);
-  const [dateRange, setDateRange] = useState({ from: "", to: "" });
-  const [sortOrder, setSortOrder] = useState("desc");
-  const [orderStatistics, setOrderStatistics] = useState({
-    total: 0,
-    completed: 0
-  });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortDesc, setSortDesc] = useState(true);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState(null);
 
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [searchHistory, setSearchHistory] = useState(false);
-  const [recentSearches, setRecentSearches] = useState([
-    "Đơn hàng tháng 8",
-    "ORD-001",
-    "COD",
-  ]);
-
-  const searchInputRef = useRef(null);
-  const searchHistoryRef = useRef(null);
-
-  // Dữ liệu mẫu đơn hàng đã hoàn thành
-  const sampleOrders = [
-    {
-      id: 'ORD-001',
-      orderCode: 'ORD-001',
-      date: '15/06/2023',
-      createdAt: '2023-06-15T10:30:00',
-      total: 1250000,
-      status: 'completed',
-      items: 3,
-      address: '123 Đường ABC, Quận 1, TP.HCM',
-      paymentMethod: 'COD',
-      note: 'Giao hàng buổi chiều',
-      customerName: 'Nguyễn Văn A',
-      products: [
-        {
-          id: 1,
-          name: 'Áo bóng đá Arsenal',
-          size: 'L',
-          quantity: 1,
-          price: 450000,
-          image: 'arsenal_shirt.jpg',
-        },
-        {
-          id: 2,
-          name: 'Giày Nike Mercurial',
-          size: '42',
-          quantity: 1,
-          price: 800000,
-          image: 'nike_mercurial.jpg',
-        }
-      ]
-    },
-    {
-      id: 'ORD-002',
-      orderCode: 'ORD-002',
-      date: '22/07/2023',
-      createdAt: '2023-07-22T14:45:00',
-      total: 890000,
-      status: 'completed',
-      items: 2,
-      address: '456 Đường XYZ, Quận 7, TP.HCM',
-      paymentMethod: 'Banking',
-      note: '',
-      customerName: 'Trần Thị B',
-      products: [
-        {
-          id: 3,
-          name: 'Quần đá bóng Adidas',
-          size: 'M',
-          quantity: 2,
-          price: 350000,
-          image: 'adidas_shorts.jpg',
-        },
-        {
-          id: 4,
-          name: 'Tất bóng đá',
-          size: 'L',
-          quantity: 2,
-          price: 95000,
-          image: 'football_socks.jpg',
-        }
-      ]
-    },
-    {
-      id: 'ORD-003',
-      orderCode: 'ORD-003',
-      date: '05/08/2023',
-      createdAt: '2023-08-05T09:15:00',
-      total: 1750000,
-      status: 'completed',
-      items: 4,
-      address: '789 Đường DEF, Quận 3, TP.HCM',
-      paymentMethod: 'Momo',
-      note: 'Giao vào buổi sáng',
-      customerName: 'Lê Văn C',
-      products: [
-        {
-          id: 5,
-          name: 'Áo bóng đá Manchester United',
-          size: 'XL',
-          quantity: 1,
-          price: 500000,
-          image: 'mu_shirt.jpg',
-        },
-        {
-          id: 6,
-          name: 'Bóng đá Nike Strike',
-          size: '5',
-          quantity: 1,
-          price: 850000,
-          image: 'nike_ball.jpg',
-        },
-        {
-          id: 7,
-          name: 'Băng đô thể thao',
-          size: 'Free size',
-          quantity: 2,
-          price: 200000,
-          image: 'headband.jpg',
-        }
-      ]
-    },
-    {
-      id: 'ORD-004',
-      orderCode: 'ORD-004',
-      date: '17/09/2023',
-      createdAt: '2023-09-17T16:20:00',
-      total: 2150000,
-      status: 'completed',
-      items: 3,
-      address: '101 Đường GHI, Quận 2, TP.HCM',
-      paymentMethod: 'Banking',
-      note: '',
-      customerName: 'Phạm Thị D',
-      products: [
-        {
-          id: 8,
-          name: 'Áo bóng đá Chelsea',
-          size: 'L',
-          quantity: 1,
-          price: 450000,
-          image: 'chelsea_shirt.jpg',
-        },
-        {
-          id: 9,
-          name: 'Giày Adidas Predator',
-          size: '43',
-          quantity: 1,
-          price: 1500000,
-          image: 'adidas_predator.jpg',
-        },
-        {
-          id: 10,
-          name: 'Túi đựng giày',
-          size: 'Free size',
-          quantity: 1,
-          price: 200000,
-          image: 'shoe_bag.jpg',
-        }
-      ]
-    },
-    {
-      id: 'ORD-005',
-      orderCode: 'ORD-005',
-      date: '23/10/2023',
-      createdAt: '2023-10-23T11:10:00',
-      total: 940000,
-      status: 'completed',
-      items: 2,
-      address: '202 Đường JKL, Quận 5, TP.HCM',
-      paymentMethod: 'COD',
-      note: 'Gọi điện trước khi giao',
-      customerName: 'Hoàng Văn E',
-      products: [
-        {
-          id: 11,
-          name: 'Áo khoác thể thao',
-          size: 'XL',
-          quantity: 1,
-          price: 650000,
-          image: 'sports_jacket.jpg',
-        },
-        {
-          id: 12,
-          name: 'Găng tay thủ môn',
-          size: 'L',
-          quantity: 1,
-          price: 290000,
-          image: 'goalkeeper_gloves.jpg',
-        }
-      ]
+  const fetchHistory = useCallback(async () => {
+    if (!isAuthenticated) {
+      setLoading(false);
+      setOrders([]);
+      return;
     }
-  ];
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await axiosClient.get("/invoice/my-orders");
+      setOrders(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      setError("Không thể tải lịch sử mua hàng từ máy chủ.");
+    } finally {
+      setLoading(false);
+    }
+  }, [isAuthenticated]);
 
   useEffect(() => {
-    // Fetch orders from API (using mock data for now)
-    const fetchOrders = async () => {
-      try {
-        setLoading(true);
-        // Simulate API call with timeout
-        setTimeout(() => {
-          setOrders(sampleOrders);
-          setLoading(false);
-        }, 800);
-      } catch (error) {
-        console.error('Error fetching orders:', error);
-        setError('Không thể tải dữ liệu đơn hàng. Vui lòng thử lại sau.');
-        setLoading(false);
-      }
-    };
+    fetchHistory();
+  }, [fetchHistory]);
 
-    fetchOrders();
-  }, []);
-
-  useEffect(() => {
-    // Calculate order statistics when orders change
-    if (orders.length > 0) {
-      const stats = {
-        total: orders.length,
-        completed: orders.filter(order => order.status === 'completed').length
-      };
-      setOrderStatistics(stats);
-    }
-  }, [orders]);
-
-  // Handle click outside of search history
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (
-        searchHistoryRef.current &&
-        !searchHistoryRef.current.contains(event.target) &&
-        searchInputRef.current &&
-        !searchInputRef.current.contains(event.target)
-      ) {
-        setSearchHistory(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const filterOrders = () => {
-    let filteredOrders = [...orders];
-
-    // Filter by search query
-    if (searchQuery) {
-      filteredOrders = filteredOrders.filter(
-        (order) =>
-          order.orderCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          order.paymentMethod.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          order.customerName.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-
-    // Filter by date range
-    if (dateRange.from) {
-      const fromDate = new Date(dateRange.from);
-      filteredOrders = filteredOrders.filter(
-        (order) => new Date(order.createdAt) >= fromDate
-      );
-    }
-
-    if (dateRange.to) {
-      const toDate = new Date(dateRange.to);
-      toDate.setHours(23, 59, 59); // End of the day
-      filteredOrders = filteredOrders.filter(
-        (order) => new Date(order.createdAt) <= toDate
-      );
-    }
-
-    // Sort orders by date
-    filteredOrders.sort((a, b) => {
-      const dateA = new Date(a.createdAt);
-      const dateB = new Date(b.createdAt);
-      return sortOrder === "desc" ? dateB - dateA : dateA - dateB;
-    });
-
-    // Group orders by month
-    return groupOrdersByMonth(filteredOrders);
-  };
-
-  const groupOrdersByMonth = (ordersList) => {
-    const grouped = {};
-
-    ordersList.forEach((order) => {
-      const date = new Date(order.createdAt);
-      const monthYear = date.toLocaleString("vi-VN", {
-        month: "long",
-        year: "numeric",
-      });
-
-      if (!grouped[monthYear]) {
-        grouped[monthYear] = [];
-      }
-
-      grouped[monthYear].push(order);
-    });
-
-    return grouped;
-  };
-
-  const toggleOrderDetails = (orderId) => {
-    if (expandedOrderId === orderId) {
-      setExpandedOrderId(null);
-    } else {
-      setExpandedOrderId(orderId);
-    }
-  };
-
-  const openOrderDetails = (order) => {
+  const openDetail = async (order) => {
     setSelectedOrder(order);
-    setShowOrderModal(true);
+    const numericId = Number(String(order.invoiceId || order.id).replace("#", ""));
+    if (!Number.isFinite(numericId)) return;
+    try {
+      const res = await axiosClient.get(`/invoice/get/${numericId}`);
+      if (res.data) setSelectedOrder({ ...order, ...res.data });
+    } catch {
+      // keep existing order summary
+    }
   };
 
-  const closeOrderModal = () => {
-    setShowOrderModal(false);
-    setSelectedOrder(null);
+  const handleReorder = (order) => {
+    const items = order?.detailedInvoices || [];
+    items.forEach((item) => {
+      const matched = products.find((p) => String(p.id) === String(item.productId));
+      if (matched) {
+        addToCart(matched, {
+          quantity: item.quantity || 1,
+          selectedSize: item.selectedSize,
+          silent: true,
+        });
+      }
+    });
+    message.success("Đã thêm sản phẩm vào giỏ hàng.");
+    navigate(ROUTES.USER.CART);
   };
 
-  const toggleFilters = () => {
-    setShowFilters(!showFilters);
-  };
-
-  const resetFilters = () => {
-    setDateRange({ from: "", to: "" });
-    setSearchQuery("");
-    setSortOrder("desc");
-  };
-
-  const toggleSortOrder = () => {
-    setSortOrder(sortOrder === "desc" ? "asc" : "desc");
-  };
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (!searchQuery.trim()) return;
-
-    // Add to recent searches if not already there
-    if (!recentSearches.includes(searchQuery.trim())) {
-      setRecentSearches((prev) => [searchQuery.trim(), ...prev].slice(0, 5));
+  const groupedOrders = useMemo(() => {
+    let list = [...orders];
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      list = list.filter(
+        (o) =>
+          String(o.invoiceId || o.id || "").toLowerCase().includes(q) ||
+          (o.address || "").toLowerCase().includes(q)
+      );
+    }
+    if (dateFrom) {
+      const from = new Date(dateFrom);
+      list = list.filter((o) => o.orderDate && new Date(o.orderDate) >= from);
+    }
+    if (dateTo) {
+      const to = new Date(dateTo);
+      to.setHours(23, 59, 59, 999);
+      list = list.filter((o) => o.orderDate && new Date(o.orderDate) <= to);
     }
 
-    setSearchHistory(false);
-  };
+    list.sort((a, b) => {
+      const tA = a.orderDate ? new Date(a.orderDate).getTime() : 0;
+      const tB = b.orderDate ? new Date(b.orderDate).getTime() : 0;
+      return sortDesc ? tB - tA : tA - tB;
+    });
 
-  const clearSearchHistory = () => {
-    setRecentSearches([]);
-  };
+    return list.reduce((groups, order) => {
+      const key = order.orderDate
+        ? new Date(order.orderDate).toLocaleDateString("vi-VN", {
+            month: "long",
+            year: "numeric",
+          })
+        : "Khác";
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(order);
+      return groups;
+    }, {});
+  }, [orders, searchQuery, dateFrom, dateTo, sortDesc]);
 
-  const applySearchTerm = (term) => {
-    setSearchQuery(term);
-    setSearchHistory(false);
-  };
+  const completedCount = useMemo(
+    () => orders.filter((o) => String(o.status).toUpperCase() === "DELIVERED").length,
+    [orders]
+  );
 
-  const getProductImageUrl = (imageUrl) => {
-    if (!imageUrl) return "https://placehold.co/60x60?text=No+Image";
-
-    // Nếu đã là URL đầy đủ
-    if (imageUrl.startsWith("http")) return imageUrl;
-
-    // Mock URL cho demo
-    return `https://example.com/images/${imageUrl}`;
-  };
-
-  if (loading) {
-    return <Loading />;
-  }
-
-  if (error) {
-    return <div className="error-container">{error}</div>;
-  }
-
-  const filteredOrdersGroups = filterOrders();
-  const isEmptyResults = Object.keys(filteredOrdersGroups).length === 0;
+  const totalSpent = useMemo(
+    () =>
+      orders
+        .filter((o) => String(o.status).toUpperCase() !== "CANCELLED")
+        .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0),
+    [orders]
+  );
 
   return (
-    <div className="orders-history-container">
-      <div className="orders-header">
-  
-        <div className="header-content">
-          <h1 className="page-title">Lịch sử đơn hàng</h1>
+    <div className="bg-canvas min-h-[70dvh] pb-16">
+      <div className="bg-surface border-b border-line">
+        <div className="ss-container py-6">
+          <Breadcrumb
+            items={[
+              { label: "Trang chủ", to: ROUTES.HOME },
+              { label: "Lịch sử mua hàng" },
+            ]}
+            className="pt-0 pb-2"
+          />
 
-          <div className="order-statistics">
-            <div className="stat-item">
-              <div className="stat-value">{orderStatistics.total}</div>
-              <div className="stat-label">Tổng đơn</div>
-            </div>
-            <div className="stat-item completed">
-              <div className="stat-value">{orderStatistics.completed}</div>
-              <div className="stat-label">Hoàn thành</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="order-search-panel">
-        <div
-          className={`search-container ${searchFocused ? "focused" : ""}`}
-          ref={searchInputRef}
-        >
-          <form onSubmit={handleSearch} className="search-form">
-            <div className={`search-input ${searchFocused ? "focused" : ""}`}>
-              <FaSearch className="search-icon" />
-              <input
-                type="text"
-                placeholder="Tìm kiếm theo mã đơn hàng hoặc phương thức thanh toán"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onFocus={() => {
-                  setSearchFocused(true);
-                  setSearchHistory(true);
-                }}
-                onBlur={() => setSearchFocused(false)}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="clear-search"
-                  onClick={() => setSearchQuery("")}
-                >
-                  <FaTimes />
-                </button>
-              )}
-              <button type="submit" className="search-button">
-                Tìm kiếm
-              </button>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink">
+                Lịch sử mua hàng
+              </h1>
+              <p className="text-sm text-ink-secondary mt-1">
+                Tổng hợp toàn bộ giao dịch theo mốc thời gian
+              </p>
             </div>
 
-            {searchHistory && (
-              <div className="search-history" ref={searchHistoryRef}>
-                {recentSearches.length > 0 && (
-                  <div className="search-section">
-                    <div className="section-header">
-                      <h4>
-                        <FaRegClock /> Tìm kiếm gần đây
-                      </h4>
-                      <button
-                        className="clear-history"
-                        onClick={clearSearchHistory}
-                      >
-                        <FaEraser /> Xóa
-                      </button>
-                    </div>
-                    <ul>
-                      {recentSearches.map((term, idx) => (
-                        <li
-                          key={`recent-${idx}`}
-                          onClick={() => applySearchTerm(term)}
-                        >
-                          <FaRegClock className="item-icon" />
-                          <span>{term}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                
-                <div className="search-section">
-                  <div className="section-header">
-                    <h4>
-                      <FaFilter /> Tìm kiếm nâng cao
-                    </h4>
-                  </div>
-                  <div className="advanced-search-options">
-                    <div className="search-option">
-                      <FaThList className="option-icon" />
-                      <span>Tìm theo phương thức thanh toán</span>
-                      <FaAngleDown className="dropdown-icon" />
-                    </div>
-                  </div>
+            {isAuthenticated && (
+              <div className="flex items-center gap-6">
+                <div>
+                  <span className="block text-[11px] uppercase tracking-[0.06em] text-ink-muted">
+                    Tổng đơn
+                  </span>
+                  <span className="text-xl font-mono font-bold text-ink tabular-nums">
+                    {orders.length}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[11px] uppercase tracking-[0.06em] text-ink-muted">
+                    Đã hoàn thành
+                  </span>
+                  <span className="text-xl font-mono font-bold text-[var(--ss-success)] tabular-nums">
+                    {completedCount}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[11px] uppercase tracking-[0.06em] text-ink-muted">
+                    Tổng chi tiêu
+                  </span>
+                  <span className="text-xl font-mono font-bold text-accent tabular-nums">
+                    {formatVND(totalSpent)}
+                  </span>
                 </div>
               </div>
             )}
-          </form>
-        </div>
-
-        <div className="search-actions">
-          <button className="filter-toggle" onClick={toggleFilters}>
-            <FaFilter /> Bộ lọc {showFilters ? "▲" : "▼"}
-          </button>
-          <button className="sort-toggle" onClick={toggleSortOrder}>
-            {sortOrder === "desc" ? <FaSortAmountDown /> : <FaSortAmountUp />}
-            {sortOrder === "desc" ? " Mới nhất" : " Cũ nhất"}
-          </button>
-          <div className="notification-bell">
-            <FaRegBell />
           </div>
+
+          {isAuthenticated && (
+            <div className="flex flex-wrap items-center gap-2.5 pt-5 mt-5 border-t border-line-subtle">
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <Search
+                  className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Mã đơn hàng hoặc địa chỉ..."
+                  aria-label="Tìm lịch sử đơn hàng"
+                  className="w-full min-h-[40px] pl-9 pr-3 text-sm bg-canvas border border-line rounded-sm focus:bg-surface focus:border-brand focus:outline-none"
+                />
+              </div>
+
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                aria-label="Từ ngày"
+                className="min-h-[40px] px-3 text-xs bg-surface border border-line rounded-sm"
+              />
+              <span className="text-xs text-ink-muted">đến</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                aria-label="Đến ngày"
+                className="min-h-[40px] px-3 text-xs bg-surface border border-line rounded-sm"
+              />
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setSortDesc((v) => !v)}
+                leftIcon={<ArrowUpDown className="w-3.5 h-3.5" />}
+              >
+                {sortDesc ? "Mới nhất" : "Cũ nhất"}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
-      {showFilters && (
-        <div className="advanced-filters">
-          <div className="filter-group date-range">
-            <div className="filter-label">
-              <FaCalendarAlt /> Khoảng thời gian:
-            </div>
-            <div className="date-inputs">
-              <input
-                type="date"
-                value={dateRange.from}
-                onChange={(e) =>
-                  setDateRange({ ...dateRange, from: e.target.value })
+      <div className="ss-container pt-8">
+        {!isAuthenticated ? (
+          <EmptyState
+            icon={<Lock className="w-6 h-6" />}
+            title="Đăng nhập để xem lịch sử mua hàng"
+            description="Lịch sử giao dịch được bảo mật theo tài khoản cá nhân của bạn."
+            action={
+              <Button
+                variant="primary"
+                onClick={() =>
+                  navigate(ROUTES.AUTH.LOGIN, {
+                    state: { from: ROUTES.USER.ORDERHISTORY },
+                  })
                 }
-                placeholder="Từ ngày"
-              />
-              <span className="date-separator">đến</span>
-              <input
-                type="date"
-                value={dateRange.to}
-                onChange={(e) =>
-                  setDateRange({ ...dateRange, to: e.target.value })
-                }
-                placeholder="Đến ngày"
-              />
-            </div>
-          </div>
-          <button className="reset-filters" onClick={resetFilters}>
-            Xóa bộ lọc
-          </button>
-        </div>
-      )}
-
-      <div className="orders-list">
-        {isEmptyResults ? (
-          <div className="no-orders">Không tìm thấy đơn hàng nào</div>
+              >
+                Đăng nhập ngay
+              </Button>
+            }
+          />
+        ) : loading ? (
+          <TableSkeleton rows={4} cols={4} />
+        ) : error ? (
+          <ErrorState description={error} onRetry={fetchHistory} />
+        ) : Object.keys(groupedOrders).length === 0 ? (
+          <EmptyState
+            icon={<History className="w-6 h-6" />}
+            title="Chưa có giao dịch phù hợp"
+            description="Bạn chưa có đơn hàng nào hoặc không có đơn trong khoảng thời gian đã chọn."
+            action={
+              <Button variant="primary" onClick={() => navigate("/products")}>
+                Khám phá sản phẩm
+              </Button>
+            }
+          />
         ) : (
-          Object.entries(filteredOrdersGroups).map(
-            ([monthYear, monthOrders]) => (
-              <div key={monthYear} className="orders-month-group">
-                <div className="month-header">
-                  <h3>{monthYear}</h3>
-                </div>
-
-                <div className="month-orders">
-                  {monthOrders.map((order) => (
+          <div className="flex flex-col gap-8">
+            {Object.entries(groupedOrders).map(([monthLabel, monthList]) => (
+              <section key={monthLabel}>
+                <h2 className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-ink-muted mb-3">
+                  {monthLabel} ({monthList.length})
+                </h2>
+                <div className="bg-surface border border-line rounded-md divide-y divide-line-subtle">
+                  {monthList.map((order) => (
                     <div
-                      key={order.id}
-                      className={`order-item ${
-                        expandedOrderId === order.id ? "expanded" : ""
-                      }`}
+                      key={order.invoiceId || order.id}
+                      className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <div
-                        className="order-header"
-                        onClick={() => toggleOrderDetails(order.id)}
-                      >
-                        <div className="order-basic-info">
-                          <span className="order-id">
-                            Đơn hàng {order.orderCode}
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="font-mono font-bold text-ink">
+                            {order.invoiceId || `#${order.id}`}
                           </span>
-                          <span className="order-date">{order.date}</span>
-                        </div>
-                        <div className="order-status-container">
-                          <FaCheckCircle className="status-icon completed" />
-                          <span className="order-status completed">
-                            Đã giao hàng
+                          <StatusBadge status={order.status} size="xs" />
+                          <span className="text-xs font-mono text-ink-muted">
+                            {order.orderDate
+                              ? new Date(order.orderDate).toLocaleString("vi-VN")
+                              : ""}
                           </span>
-                          {expandedOrderId === order.id ? (
-                            <FaAngleUp className="toggle-icon" />
-                          ) : (
-                            <FaAngleDown className="toggle-icon" />
-                          )}
                         </div>
+                        <p className="text-xs text-ink-secondary truncate">
+                          {order.address}
+                        </p>
                       </div>
 
-                      <div className="order-content">
-                        {order.products.slice(0, 2).map((product, index) => (
-                          <div key={index} className="order-product">
-                            <img
-                              src={getProductImageUrl(product.image)}
-                              alt={product.name}
-                              className="product-image"
-                            />
-                            <div className="product-info">
-                              <div className="product-name">
-                                {product.name}
-                              </div>
-                              <div className="product-price-qty">
-                                <span className="product-price">
-                                  {product.price.toLocaleString()}đ
-                                </span>
-                                <span className="product-size-qty">
-                                  Size: {product.size} | x{product.quantity}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-
-                        {order.products.length > 2 && (
-                          <div className="more-items">
-                            + {order.products.length - 2} sản phẩm khác
-                          </div>
-                        )}
-
-                        <div className="order-quick-info">
-                          {order.address && (
-                            <div className="quick-info-item">
-                              <FaMapMarkerAlt className="info-icon" />
-                              <span>{order.address}</span>
-                            </div>
-                          )}
-
-                          {order.paymentMethod && (
-                            <div className="quick-info-item">
-                              <FaCreditCard className="info-icon" />
-                              <span>{order.paymentMethod}</span>
-                            </div>
-                          )}
-
-                          {order.note && (
-                            <div className="quick-info-item">
-                              <FaStickyNote className="info-icon" />
-                              <span>{order.note}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        <button
-                          className="view-details-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openOrderDetails(order);
-                          }}
-                        >
-                          Chi tiết đơn hàng
-                        </button>
-                      </div>
-
-                      {expandedOrderId === order.id && (
-                        <div className="order-details">
-                          <div className="details-row">
-                            <span className="details-label">Mã đơn hàng:</span>
-                            <span className="details-value">{order.orderCode}</span>
-                          </div>
-                          <div className="details-row">
-                            <span className="details-label">Ngày đặt:</span>
-                            <span className="details-value">{order.date}</span>
-                          </div>
-                          <div className="details-row">
-                            <span className="details-label">Khách hàng:</span>
-                            <span className="details-value">{order.customerName}</span>
-                          </div>
-                          <div className="details-row">
-                            <span className="details-label">Thanh toán:</span>
-                            <span className="details-value">{order.paymentMethod}</span>
-                          </div>
-                          <div className="details-row total-row">
-                            <span className="details-label">
-                              Tổng tiền đơn hàng:
-                            </span>
-                            <span className="details-value total-value">
-                              {order.total.toLocaleString()}đ
-                            </span>
-                          </div>
-
-                          <div className="order-actions">
-                            <button className="rebuy-btn">Mua lại</button>
-                            <button className="contact-btn">
-                              Liên hệ hỗ trợ
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="order-footer">
-                        <span className="order-total">
-                          Tổng tiền: {order.total.toLocaleString()}đ
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-base font-mono font-bold text-ink tabular-nums">
+                          {formatVND(order.totalAmount)}
                         </span>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => openDetail(order)}
+                          leftIcon={<Eye className="w-3.5 h-3.5" />}
+                        >
+                          Xem
+                        </Button>
                       </div>
                     </div>
                   ))}
                 </div>
-              </div>
-            )
-          )
+              </section>
+            ))}
+          </div>
         )}
       </div>
 
-      {showOrderModal && selectedOrder && (
-        <div className="order-detail-modal" onClick={closeOrderModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Chi tiết đơn hàng {selectedOrder.orderCode}</h2>
-              <button className="close-btn" onClick={closeOrderModal}>
-                <FaTimes />
-              </button>
-              <div className="modal-status completed">
-                Đã giao hàng
-              </div>
+      <Modal
+        open={Boolean(selectedOrder)}
+        onClose={() => setSelectedOrder(null)}
+        title={`Đơn hàng ${selectedOrder?.invoiceId || ""}`}
+        size="md"
+        footer={
+          selectedOrder && (
+            <>
+              <Button variant="secondary" onClick={() => setSelectedOrder(null)}>
+                Đóng
+              </Button>
+              {selectedOrder.detailedInvoices?.length > 0 && (
+                <Button
+                  variant="primary"
+                  onClick={() => handleReorder(selectedOrder)}
+                  leftIcon={<RotateCcw className="w-4 h-4" />}
+                >
+                  Mua lại
+                </Button>
+              )}
+            </>
+          )
+        }
+      >
+        {selectedOrder && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <StatusBadge status={selectedOrder.status} />
+              <span className="text-xs font-mono text-ink-muted">
+                {selectedOrder.orderDate
+                  ? new Date(selectedOrder.orderDate).toLocaleString("vi-VN")
+                  : ""}
+              </span>
             </div>
-
-            <div className="modal-body">
-              <div className="info-section">
-                <h3>Thông tin đơn hàng</h3>
-                <div className="info-row">
-                  <span className="info-label">Mã đơn hàng</span>
-                  <span className="info-value">{selectedOrder.orderCode}</span>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">Ngày đặt</span>
-                  <span className="info-value">{selectedOrder.date}</span>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">Khách hàng</span>
-                  <span className="info-value">{selectedOrder.customerName}</span>
-                </div>
-                {selectedOrder.note && (
-                  <div className="info-row">
-                    <span className="info-label">Ghi chú</span>
-                    <span className="info-value">{selectedOrder.note}</span>
-                  </div>
-                )}
-                <div className="info-row">
-                  <span className="info-label">Địa chỉ</span>
-                  <span className="info-value">{selectedOrder.address}</span>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">Phương thức thanh toán</span>
-                  <span className="info-value">{selectedOrder.paymentMethod}</span>
-                </div>
-              </div>
-
-              <div className="products-section">
-                <h3>Chi tiết sản phẩm</h3>
-                <table className="products-table">
-                  <thead>
-                    <tr>
-                      <th>Hình ảnh</th>
-                      <th>Sản phẩm</th>
-                      <th>Kích thước</th>
-                      <th>Số lượng</th>
-                      <th>Đơn giá</th>
-                      <th>Thành tiền</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedOrder.products.map((product, index) => (
-                      <tr key={index}>
-                        <td>
-                          <div className="product-img-cell">
-                            <img
-                              src={getProductImageUrl(product.image)}
-                              alt={product.name}
-                              className="product-img"
-                            />
-                            <button className="view-btn">
-                              <FaEye /> Xem
-                            </button>
-                          </div>
-                        </td>
-                        <td>{product.name}</td>
-                        <td>{product.size}</td>
-                        <td>{product.quantity}</td>
-                        <td>{product.price.toLocaleString()} ₫</td>
-                        <td>
-                          {(product.price * product.quantity).toLocaleString()} ₫
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan="5" className="total-label">
-                        Tổng tiền:
-                      </td>
-                      <td className="total-value">
-                        {selectedOrder.total.toLocaleString()} ₫
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-
-              <div className="modal-actions">
-                <button className="rebuy-btn">Mua lại</button>
-                <button className="contact-btn">Liên hệ hỗ trợ</button>
-                <button className="close-modal-btn" onClick={closeOrderModal}>
-                  Đóng
-                </button>
-              </div>
+            <p className="text-sm text-ink-secondary">{selectedOrder.address}</p>
+            {selectedOrder.detailedInvoices?.length > 0 && (
+              <ul className="divide-y divide-line-subtle border border-line rounded-sm">
+                {selectedOrder.detailedInvoices.map((item, idx) => (
+                  <li key={idx} className="p-3 flex items-center gap-3">
+                    <ProductImage
+                      src={item.productImages?.[0]}
+                      alt={item.productName}
+                      className="w-12 h-14 rounded-xs object-cover shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-ink truncate">
+                        {item.productName}
+                      </p>
+                      <p className="text-xs font-mono text-ink-muted">
+                        Size {item.selectedSize || "—"} × {item.quantity}
+                      </p>
+                    </div>
+                    <span className="text-sm font-mono font-bold tabular-nums">
+                      {formatVND((item.unitPrice || 0) * (item.quantity || 1))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex justify-between pt-3 border-t border-line font-bold">
+              <span>Tổng cộng</span>
+              <span className="font-mono text-accent tabular-nums">
+                {formatVND(selectedOrder.totalAmount)}
+              </span>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

@@ -1,0 +1,163 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from "lucide-react";
+
+const ToastContext = createContext(null);
+
+// Imperative pub-sub bridge so modules/context can trigger toasts without AntD
+const listeners = new Set();
+const emitToast = (payload) => {
+  listeners.forEach((fn) => fn(payload));
+};
+
+export const toast = {
+  show: (opts) => emitToast(opts),
+  success: (title, description) =>
+    emitToast({ title, description, tone: "success" }),
+  error: (title, description) =>
+    emitToast({ title, description, tone: "error", duration: 5000 }),
+  warning: (title, description) =>
+    emitToast({ title, description, tone: "warning" }),
+  info: (title, description) => emitToast({ title, description, tone: "info" }),
+};
+
+const TONE_MAP = {
+  success: {
+    Icon: CheckCircle2,
+    classes: "border-[var(--ss-success-border)] bg-surface text-ink",
+    iconClass: "text-[var(--ss-success)]",
+  },
+  error: {
+    Icon: AlertCircle,
+    classes: "border-[var(--ss-danger-border)] bg-surface text-ink",
+    iconClass: "text-[var(--ss-danger)]",
+  },
+  warning: {
+    Icon: AlertTriangle,
+    classes: "border-[var(--ss-warning-border)] bg-surface text-ink",
+    iconClass: "text-[var(--ss-warning)]",
+  },
+  info: {
+    Icon: Info,
+    classes: "border-line bg-surface text-ink",
+    iconClass: "text-[var(--ss-info)]",
+  },
+};
+
+export const ToastProvider = ({ children }) => {
+  const [toasts, setToasts] = useState([]);
+  const timersRef = useRef(new Map());
+
+  const dismiss = useCallback((id) => {
+    const timer = timersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const show = useCallback(
+    ({ title, description, tone = "info", duration = 3600 }) => {
+      if (!title) return null;
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, title, description, tone }]);
+      if (duration > 0) {
+        const timer = setTimeout(() => dismiss(id), duration);
+        timersRef.current.set(id, timer);
+      }
+      return id;
+    },
+    [dismiss]
+  );
+
+  useEffect(() => {
+    listeners.add(show);
+    const timers = timersRef.current;
+    return () => {
+      listeners.delete(show);
+      timers.forEach((t) => clearTimeout(t));
+      timers.clear();
+    };
+  }, [show]);
+
+  const api = useMemo(
+    () => ({
+      show,
+      dismiss,
+      success: (title, description) => show({ title, description, tone: "success" }),
+      error: (title, description) =>
+        show({ title, description, tone: "error", duration: 5000 }),
+      warning: (title, description) => show({ title, description, tone: "warning" }),
+      info: (title, description) => show({ title, description, tone: "info" }),
+    }),
+    [show, dismiss]
+  );
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <div
+        aria-live="polite"
+        aria-atomic="false"
+        className="fixed bottom-4 right-4 z-toast flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none ss-safe-bottom"
+      >
+        <AnimatePresence initial={false}>
+          {toasts.map((item) => {
+            const cfg = TONE_MAP[item.tone] || TONE_MAP.info;
+            const Icon = cfg.Icon;
+            return (
+              <motion.div
+                key={item.id}
+                role="status"
+                initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-md border shadow-ss-md ${cfg.classes}`}
+              >
+                <Icon
+                  className={`w-5 h-5 mt-0.5 shrink-0 ${cfg.iconClass}`}
+                  aria-hidden="true"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold leading-snug text-ink">
+                    {item.title}
+                  </p>
+                  {item.description && (
+                    <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
+                      {item.description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismiss(item.id)}
+                  aria-label="Đóng thông báo"
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-xs text-ink-muted hover:text-ink hover:bg-surface-subtle bg-transparent border-0 shrink-0"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      </div>
+    </ToastContext.Provider>
+  );
+};
+
+export const useAppToast = () => {
+  const ctx = useContext(ToastContext);
+  return ctx || toast;
+};
+
+export default ToastProvider;

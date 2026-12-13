@@ -1,59 +1,43 @@
 import React from "react";
-import { Breadcrumb, Badge } from "antd";
-import "./BreadcrumbAdmin.scss";
-import { HomeOutlined, RightOutlined, CrownOutlined } from "@ant-design/icons";
-import { Link } from "react-router-dom";
-import { breadcrumbData } from "./breadcrumbConfig";
-import PropTypes from "prop-types";
-import { ADMIN_ROUTES}  from 'constants/routeConstants';
+import { useLocation } from "react-router-dom";
+import { ADMIN_ROUTES } from "constants/routeConstants";
+import { Breadcrumb } from "components/ui";
 
-const Bread = ({ path }) => {
-  const isHomePage = path === ADMIN_ROUTES.PORTAL;
-
-  if (isHomePage) {
-    return null; // Ẩn breadcrumb trên trang chủ
-  }
-
-  const matchingItem = breadcrumbData.find((item) => path.endsWith(item.url));
-
-  const items = [
-    {
-      title: (
-        <Link to={ADMIN_ROUTES.PORTAL} className="bread-link-Admin">
-          <HomeOutlined />
-          <span>Trang chủ</span>
-        </Link>
-      ),
-    },
-  ];
-
-  if (matchingItem) {
-    items.push({
-      title: (
-        <span className="current-page">
-          {matchingItem.icon ? matchingItem.icon : null}
-          {matchingItem.title}
-          {matchingItem.premium && (
-            <Badge style={{ backgroundColor: "#52c41a", marginLeft: "8px" }} />
-          )}
-        </span>
-      ),
-    });
-  }
-
-  return (
-    <div className="admin-breadcrumb">
-      <div className="breadcrumb-wrapper">
-        <div className="breadcrumb-content">
-          <Breadcrumb items={items} separator={<RightOutlined />} />
-        </div>
-      </div>
-    </div>
-  );
+const ADMIN_PATH_TITLES = {
+  [ADMIN_ROUTES.PORTAL]: "Tổng quan",
+  [ADMIN_ROUTES.CATALOG.PRODUCTS]: "Quản lý sản phẩm",
+  [ADMIN_ROUTES.CATALOG.CATEGORIES]: "Quản lý danh mục",
+  [ADMIN_ROUTES.CATALOG.ATTRIBUTES]: "Thuộc tính sản phẩm",
+  [ADMIN_ROUTES.CATALOG.PRODUCT_SIZES]: "Tồn kho theo size",
+  [ADMIN_ROUTES.INVENTORY.SIZES]: "Quản lý kích cỡ",
+  [ADMIN_ROUTES.INVENTORY.BRANDS]: "Quản lý thương hiệu",
+  [ADMIN_ROUTES.INVENTORY.SUPPLIERS]: "Nhà cung cấp",
+  [ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS]: "Phiếu nhập kho",
+  [ADMIN_ROUTES.INVOICES.LIST]: "Quản lý đơn hàng",
+  [ADMIN_ROUTES.INVOICES.DETAILS]: "Chi tiết hóa đơn",
+  [ADMIN_ROUTES.USERS.ACCOUNTS]: "Tài khoản khách hàng",
+  [ADMIN_ROUTES.USERS.STAFF]: "Tài khoản nhân viên",
+  [ADMIN_ROUTES.USERS.ACCOUNTSLOCK]: "Tài khoản bị khóa",
+  [ADMIN_ROUTES.USERS.ROLES]: "Phân quyền hệ thống",
+  [ADMIN_ROUTES.USERS.COMMENTS]: "Bình luận sản phẩm",
+  [ADMIN_ROUTES.USERS.HISTORY]: "Nhật ký hoạt động",
+  [ADMIN_ROUTES.ANALYTICS.CHARTS]: "Biểu đồ & Phân tích",
+  [ADMIN_ROUTES.ANALYTICS.VERIFICATION]: "Xác thực OTP",
 };
 
-Bread.propTypes = {
-  path: PropTypes.string.isRequired,
+const BreadcrumbAdmin = () => {
+  const { pathname } = useLocation();
+  const currentTitle = ADMIN_PATH_TITLES[pathname];
+
+  const items =
+    pathname === ADMIN_ROUTES.PORTAL
+      ? [{ label: "Quản trị StyleStore" }]
+      : [
+          { label: "Quản trị StyleStore", to: ADMIN_ROUTES.PORTAL },
+          { label: currentTitle || "Chi tiết" },
+        ];
+
+  return <Breadcrumb items={items} className="py-0" />;
 };
 
-export default Bread;
+export default BreadcrumbAdmin;

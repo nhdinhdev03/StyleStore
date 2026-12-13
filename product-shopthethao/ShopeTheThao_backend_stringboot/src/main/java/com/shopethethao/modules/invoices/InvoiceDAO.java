@@ -12,10 +12,6 @@ import org.springframework.stereotype.Repository;
 public interface InvoiceDAO extends JpaRepository<Invoice, Integer> {
     @Query("SELECT i FROM Invoice i WHERE i.status = :status ORDER BY i.orderDate DESC")
     Page<Invoice> findByStatus(@Param("status") InvoiceStatus status, Pageable pageable);
-    
 
-    // You can also use the Spring Data JPA method naming convention instead of
-    // @Query
-    // Page<Invoice> findByStatusOrderByOrderDateDesc(InvoiceStatus status, Pageable
-    // pageable);
+    List<Invoice> findByUser_IdOrderByOrderDateDesc(String userId);
 }
