@@ -2,14 +2,12 @@
   "name": "shopethethao_frontend_react",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "dependencies": {
     "@ant-design/icons": "^5.2.6",
     "@fortawesome/fontawesome-svg-core": "^6.4.2",
     "@fortawesome/free-solid-svg-icons": "^6.4.2",
     "@fortawesome/react-fontawesome": "^0.2.0",
-    "@testing-library/jest-dom": "^5.17.0",
-    "@testing-library/react": "^13.4.0",
-    "@testing-library/user-event": "^13.5.0",
     "antd": "^5.10.1",
     "apexcharts": "^4.3.0",
     "axios": "^1.5.0",
@@ -28,39 +26,17 @@
     "web-vitals": "^2.1.4"
   },
   "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.16",
-    "babel-plugin-module-resolver": "^5.0.0",
-    "customize-cra": "^1.0.0",
-    "eslint": "^8.50.0",
-    "eslint-plugin-css-modules": "^2.11.4",
-    "eslint-plugin-import": "^2.28.1",
-    "eslint-plugin-jsx-a11y": "^6.7.1",
-    "eslint-plugin-react": "^7.33.2",
-    "eslint-plugin-react-hooks": "^4.6.0",
     "postcss": "^8.4.31",
-    "react-app-rewired": "^2.2.1",
-    "react-highlight-words": "^0.20.0",
-    "react-scripts": "^5.0.1",
     "sass": "^1.68.0",
-    "tailwindcss": "^3.3.5"
+    "tailwindcss": "^3.3.5",
+    "vite": "^6.0.11"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject"
-  },
-  "jest": {
-    "moduleNameMapper": {
-      "^lucide-react$": "<rootDir>/node_modules/lucide-react/dist/cjs/lucide-react.js",
-      "^axios$": "<rootDir>/node_modules/axios/dist/node/axios.cjs"
-    }
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
   },
   "browserslist": {
     "production": [
