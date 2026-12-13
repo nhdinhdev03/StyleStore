@@ -103,7 +103,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
             type="button"
             onClick={() => setLightboxOpen(true)}
             aria-label="Phóng to hình ảnh sản phẩm"
-            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-surface/92 text-ink text-xs font-medium border border-line shadow-ss-xs hover:border-brand transition-colors"
+            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-surface/95 text-ink text-xs font-medium border border-line shadow-ss-xs hover:border-brand transition-colors"
           >
             <ZoomIn className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">Phóng to</span>
@@ -115,7 +115,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
                 type="button"
                 onClick={goPrev}
                 aria-label="Ảnh trước"
-                className="absolute left-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface/92 text-ink border border-line shadow-ss-xs hover:border-brand transition-colors"
+                className="absolute left-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface/95 text-ink border border-line shadow-ss-xs hover:border-brand transition-colors"
               >
                 <ChevronLeft className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -123,7 +123,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
                 type="button"
                 onClick={goNext}
                 aria-label="Ảnh tiếp theo"
-                className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface/92 text-ink border border-line shadow-ss-xs hover:border-brand transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface/95 text-ink border border-line shadow-ss-xs hover:border-brand transition-colors"
               >
                 <ChevronRight className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -141,7 +141,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
           role="dialog"
           aria-modal="true"
           aria-label={`Phóng to hình ảnh ${productName}`}
-          className="fixed inset-0 z-modal bg-brand/92 flex items-center justify-center p-4 sm:p-8"
+          className="fixed inset-0 z-modal bg-brand/95 flex items-center justify-center p-4 sm:p-8"
           onClick={() => setLightboxOpen(false)}
         >
           <button

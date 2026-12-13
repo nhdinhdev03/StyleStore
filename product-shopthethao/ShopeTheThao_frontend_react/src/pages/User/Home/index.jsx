@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -23,9 +22,15 @@ import {
 import QuickView from "components/User/Products/QuickView";
 
 const HERO_EDITORIAL_IMG =
-  "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=1400&q=85";
+  "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fm=webp&fit=crop&w=960&q=75";
+const HERO_EDITORIAL_SRCSET = [
+  "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fm=webp&fit=crop&w=480&q=70 480w",
+  "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fm=webp&fit=crop&w=768&q=75 768w",
+  "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fm=webp&fit=crop&w=960&q=75 960w",
+  "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fm=webp&fit=crop&w=1200&q=80 1200w",
+].join(", ");
 const EDITORIAL_SPLIT_IMG =
-  "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fit=crop&w=1200&q=85";
+  "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fm=webp&fit=crop&w=900&q=75";
 
 const TRUST_PILLARS = [
   {
@@ -136,13 +141,8 @@ const HomeIndex = () => {
       <section className="relative border-b border-line bg-surface overflow-hidden">
         <div className="ss-container py-10 sm:py-14 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left Editorial Column */}
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-              className="lg:col-span-6 flex flex-col gap-6"
-            >
+            {/* Left Editorial Column — immediate first-frame paint for optimal LCP */}
+            <div className="lg:col-span-6 flex flex-col gap-6">
               <div className="inline-flex items-center gap-2 w-fit px-3 py-1 rounded-xs bg-surface-subtle border border-line text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-ink-secondary">
                 <Sparkles className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 <span>Bộ sưu tập hiệu suất 2026</span>
@@ -199,18 +199,17 @@ const HomeIndex = () => {
                   <div className="text-xs text-ink-muted mt-0.5">Đổi size linh hoạt</div>
                 </div>
               </div>
-            </motion.div>
+            </div>
 
-            {/* Right Asymmetric Visual Stage */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.4, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-              className="lg:col-span-6 relative"
-            >
+            {/* Right Asymmetric Visual Stage — immediate paint for hero LCP image */}
+            <div className="lg:col-span-6 relative">
               <div className="relative aspect-[4/4.6] sm:aspect-[16/13] lg:aspect-[4/4.5] rounded-md overflow-hidden bg-surface-dark border border-line">
                 <ProductImage
                   src={HERO_EDITORIAL_IMG}
+                  srcSet={HERO_EDITORIAL_SRCSET}
+                  sizes="(max-width: 1024px) 100vw, 48vw"
+                  width={960}
+                  height={1080}
                   alt="Vận động viên với trang phục thể thao StyleStore"
                   loading="eager"
                   fetchPriority="high"
@@ -225,7 +224,7 @@ const HomeIndex = () => {
                 {heroSpotlightProduct && (
                   <Link
                     to={ROUTES.SHOP.DETAILS(heroSpotlightProduct.id)}
-                    className="group absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 bg-surface/96 border border-line rounded-md p-3.5 sm:p-4 flex items-center gap-3.5 shadow-ss-md hover:border-brand transition-colors"
+                    className="group absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 bg-surface/95 backdrop-blur-md border border-line rounded-md p-3.5 sm:p-4 flex items-center gap-3.5 shadow-ss-md hover:border-brand transition-colors"
                   >
                     <ProductImage
                       src={heroSpotlightProduct.thumbnail}
@@ -249,7 +248,7 @@ const HomeIndex = () => {
                   </Link>
                 )}
               </div>
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
