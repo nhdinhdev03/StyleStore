@@ -148,8 +148,8 @@ const Suppliers = () => {
           title={
             <div className={styles.modalTitle}>
               {editsuppliers
-                ? "✏️ Cập nhật Nhà cung cấp"
-                : "➕ Thêm Nhà cung cấp mới"}
+                ? "Cập nhật nhà cung cấp"
+                : "Thêm nhà cung cấp mới"}
             </div>
           }
           open={open}

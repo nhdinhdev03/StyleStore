@@ -112,19 +112,18 @@ const Brands = () => {
   const handleSearch = (value) => {
     setSearchText(value);
     setCurrentPage(1);
-    console.log("Searching for:", value);
   };
 
   const columns = [
-    { title: "🆔 ID", dataIndex: "id", key: "id", width: 80 },
+    { title: "ID", dataIndex: "id", key: "id", width: 80 },
     {
-      title: "🏷️ Tên thương hiệu",
+      title: "Tên thương hiệu",
       dataIndex: "name",
       key: "name",
     },
-    { title: "📞 Số điện thoại", dataIndex: "phoneNumber", key: "phoneNumber" },
-    { title: "📧 Email", dataIndex: "email", key: "email" },
-    { title: "🏠 Địa chỉ", dataIndex: "address", key: "address" },
+    { title: "Số điện thoại", dataIndex: "phoneNumber", key: "phoneNumber" },
+    { title: "Email", dataIndex: "email", key: "email" },
+    { title: "Địa chỉ", dataIndex: "address", key: "address" },
     ActionColumn(handleEditData, handleDelete),
   ];
 

@@ -24,6 +24,12 @@ const Charts = () => {
           axiosClient.get("/products/get/all"),
         ]);
 
+      const results = [pending, shipping, delivered, cancelled, prodRes];
+      if (results.every((r) => r.status === "rejected")) {
+        setError("Không thể tải dữ liệu phân tích từ máy chủ.");
+        return;
+      }
+
       const collect = (r) =>
         r.status === "fulfilled" && Array.isArray(r.value?.data?.data)
           ? r.value.data.data

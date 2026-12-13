@@ -256,7 +256,7 @@ const Stock_Receipts = () => {
       align: "center",
     },
     {
-      title: "🏢 Thương Hiệu",
+      title: "Thương hiệu",
       dataIndex: "brandName",
       key: "brandName",
       align: "center",
@@ -275,7 +275,7 @@ const Stock_Receipts = () => {
       ),
     },
     {
-      title: "⚙️ Hành động",
+      title: "Thao tác",
       key: "actions",
       align: "center",
       render: (_, record) => (

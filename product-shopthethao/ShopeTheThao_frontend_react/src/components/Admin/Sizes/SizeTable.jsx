@@ -13,17 +13,17 @@ const SizeTable = ({
 
   const columns = [
     {
-      title: <div className="column-header"><span className="emoji">🆔</span>Mã số</div>,
+      title: "Mã số",
       dataIndex: "id",
       key: "id",
       sorter: (a, b) => a.id - b.id,
       width: "15%",
     },
     {
-      title: <div className="column-header"><span className="emoji">📏</span>Tên Kích Thước</div>,
+      title: "Tên kích thước",
       dataIndex: "name",
       key: "name",
-      sorter: (a, b) => a.name.localeCompare(b.name),
+      sorter: (a, b) => (a.name || "").localeCompare(b.name || ""),
       filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
         <div style={{ padding: 8 }}>
           <Input
@@ -36,14 +36,14 @@ const SizeTable = ({
         </div>
       ),
       filterIcon: (filtered) => (
-        <SearchOutlined style={{ color: filtered ? '#1890ff' : undefined }} />
+        <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
       ),
       onFilter: (value, record) =>
-        record.name.toString().toLowerCase().includes(value.toLowerCase()),
+        (record.name || "").toString().toLowerCase().includes(value.toLowerCase()),
       width: "30%",
     },
     {
-      title: <div className="column-header"><span className="emoji">📝</span>Mô tả</div>,
+      title: "Mô tả",
       dataIndex: "description",
       key: "description",
       width: "30%",
@@ -60,7 +60,7 @@ const SizeTable = ({
     },
     {
       ...ActionColumn(handleEditData, handleDelete),
-      title: <div className="column-header"><span className="emoji">⚡</span>Thao tác</div>,
+      title: "Thao tác",
       width: "25%",
       fixed: 'right'
     }

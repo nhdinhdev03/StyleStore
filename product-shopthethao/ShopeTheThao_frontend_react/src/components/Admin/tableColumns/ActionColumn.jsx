@@ -3,7 +3,7 @@ import { Edit, Trash2 } from "lucide-react";
 import { ExclamationCircleOutlined } from '@ant-design/icons';
 
 const ActionColumn = (handleEditData, handleDelete) => ({
-  title: "⚙️ Thao tác",
+  title: "Thao tác",
   key: "actions",
   render: (_, record) => (
     <Space size="middle">

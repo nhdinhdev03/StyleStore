@@ -4,27 +4,16 @@ import { SearchOutlined } from "@ant-design/icons";
 import ActionColumn from '../tableColumns/ActionColumn';
 
 const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) => {
-  // Custom styles for the header cells
-  const headerStyle = {
-    backgroundColor: "#f0f5ff",
-    color: "#1677ff",
-    fontWeight: 600,
-    borderRight: "1px solid #f0f0f0"
-  };
-
   const columns = [
-    { 
-      title: "🆔 ID", 
-      dataIndex: "id", 
+    {
+      title: "ID",
+      dataIndex: "id",
       key: "id",
       width: "10%",
       sorter: (a, b) => a.id - b.id,
-      onHeaderCell: () => ({
-        style: headerStyle
-      })
     },
     {
-      title: "📂 Tên danh mục",
+      title: "Tên danh mục",
       dataIndex: "name",
       key: "name",
       width: "35%",
@@ -41,25 +30,22 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
         </div>
       ),
       filterIcon: (filtered) => (
-        <SearchOutlined style={{ color: filtered ? '#1890ff' : undefined }} />
+        <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
       ),
       onFilter: (value, record) =>
-        record.name.toString().toLowerCase().includes(value.toLowerCase()),
+        (record.name || "").toString().toLowerCase().includes(value.toLowerCase()),
       render: (text) => (
         <Tooltip title={text || "Không có tên danh mục"} placement="top">
           <span className="ellipsis-text">
             {text?.length > 35
-              ? `${text.substring(0, 15)}...`
+              ? `${text.substring(0, 35)}...`
               : text || "Không có tên danh mục"}
           </span>
         </Tooltip>
       ),
-      onHeaderCell: () => ({
-        style: headerStyle
-      })
     },
     {
-      title: "📝 Mô tả danh mục",
+      title: "Mô tả danh mục",
       dataIndex: "description",
       key: "description",
       width: "35%",
@@ -75,10 +61,10 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
         </div>
       ),
       filterIcon: (filtered) => (
-        <SearchOutlined style={{ color: filtered ? '#1890ff' : undefined }} />
+        <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
       ),
       onFilter: (value, record) =>
-        record.description.toString().toLowerCase().includes(value.toLowerCase()),
+        (record.description || "").toString().toLowerCase().includes(value.toLowerCase()),
       render: (text) => (
         <Tooltip title={text || "Không có mô tả"} placement="top">
           <span className="ellipsis-text">
@@ -86,18 +72,12 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
           </span>
         </Tooltip>
       ),
-      onHeaderCell: () => ({
-        style: headerStyle
-      })
     },
     {
-      title: "⚙️ Thao tác",
       ...ActionColumn(handleEditData, handleDelete),
+      title: "Thao tác",
       width: "20%",
       fixed: 'right',
-      onHeaderCell: () => ({
-        style: headerStyle
-      })
     },
   ];
 

@@ -60,8 +60,11 @@ class UserHistorySSEService {
     const cleanBase = API_BASE_URL.replace(/\/+$/, "");
     const url = new URL(`${cleanBase}/userhistory-sse/stream/${streamPath}`);
     const token = localStorage.getItem("token");
-    if (token) {
-      url.searchParams.append("token", token);
+    if (token && token !== "undefined" && token !== "null") {
+      const rawToken = token.replace(/^Bearer\s+/i, "").trim();
+      if (rawToken) {
+        url.searchParams.append("token", rawToken);
+      }
     }
     url.searchParams.append("t", Date.now());
     return url.toString();

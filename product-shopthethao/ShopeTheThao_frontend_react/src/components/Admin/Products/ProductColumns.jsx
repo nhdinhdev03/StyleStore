@@ -44,7 +44,7 @@ const ProductColumns = (handleEditData, handleDelete) => [
     ),
   },
   {
-    title: "📝 Mô tả sản phẩm",
+    title: "Mô tả sản phẩm",
     dataIndex: "description",
     key: "description",
     render: (text) => (
@@ -58,7 +58,7 @@ const ProductColumns = (handleEditData, handleDelete) => [
     ),
   },
   {
-    title: "📊 Trạng thái",
+    title: "Trạng thái",
     dataIndex: "totalQuantity",
     key: "status",
     render: (totalQuantity) => (

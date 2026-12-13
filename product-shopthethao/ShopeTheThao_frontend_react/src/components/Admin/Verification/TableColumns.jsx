@@ -3,58 +3,35 @@ import AccountInfoCard from './AccountInfoCard';
 
 export const TableColumns = () => [
   {
-    title: (
-      <div className="column-header">
-        <span className="emoji">🆔</span>
-        <span>ID</span>
-      </div>
-    ),
+    title: "ID",
     dataIndex: "id",
-    key: "id"
+    key: "id",
+    width: 80,
   },
   {
-    title: (
-      <div className="column-header">
-        <span className="emoji">📅</span>
-        <span>Thời gian ngày tạo</span>
-      </div>
-    ),
+    title: "Thời gian tạo",
     dataIndex: "createdAt",
-    key: "createdAt"
+    key: "createdAt",
   },
   {
-    title: (
-      <div className="column-header">
-        <span className="emoji">⏳</span>
-        <span>Thời gian được xác minh</span>
-      </div>
-    ),
+    title: "Hạn xác minh",
     dataIndex: "expiresAt",
-    key: "expiresAt"
+    key: "expiresAt",
   },
   {
-    title: (
-      <div className="column-header">
-        <span className="emoji">🔒</span>
-        <span>Trạng thái</span>
-      </div>
-    ),
+    title: "Trạng thái",
     dataIndex: "account",
     key: "status",
     render: (account) => (
-      <Tag color={account.status === 1 ? "green" : "red"}>
-        {account.status === 1 ? "Hoạt động" : "Đã bị chặn"}
+      <Tag color={account?.status === 1 ? "green" : "red"}>
+        {account?.status === 1 ? "Hoạt động" : "Đã bị chặn"}
       </Tag>
-    )
+    ),
   },
   {
-    title: (
-      <div className="column-header">
-        <span className="emoji">🧑‍💻</span>
-        <span>Thông tin tài khoản</span>
-      </div>
-    ),
+    title: "Thông tin tài khoản",
     key: "account",
-    render: (_, record) => <AccountInfoCard account={record.account} />
-  }
+    render: (_, record) =>
+      record?.account ? <AccountInfoCard account={record.account} /> : "—",
+  },
 ];

@@ -102,7 +102,7 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
       {/* Navigation Groups */}
       <nav
         aria-label="Menu quản trị"
-        className="flex-1 overflow-y-auto py-4 px-2.5 flex flex-col gap-5"
+        className="flex-1 overflow-y-auto ss-dark-scrollbar py-4 px-2.5 flex flex-col gap-5"
       >
         {NAV_GROUPS.map((group) => (
           <div key={group.title} className="flex flex-col gap-1">

@@ -38,8 +38,9 @@ const UserHistory = () => {
     setLoading(true);
     try {
       const response = await userHistoryApi.getAll();
-      setHistories(response.data);
-      setTotalItems(response.data.length);
+      const list = Array.isArray(response?.data) ? response.data : [];
+      setHistories(list);
+      setTotalItems(list.length);
     } catch (error) {
       message.error("Không thể tải lịch sử người dùng!");
     }
@@ -144,56 +145,56 @@ const UserHistory = () => {
 
   const columns = [
     {
-      title: <div className="column-header"><span className="emoji">🆔</span>ID</div>,
+      title: "ID",
       dataIndex: 'idHistory',
       key: 'idHistory',
       width: 80,
     },
     {
-      title: <div className="column-header"><span className="emoji">👤</span>Người dùng</div>,
+      title: "Người dùng",
       dataIndex: 'username',
       key: 'username',
       render: (text, record) => (
         <Space direction="vertical" size="small">
-          <span>{text}</span>
+          <span>{text || "—"}</span>
           <Tag color="purple">{record.userId}</Tag>
-          <Tag color="cyan">{record.userRole}</Tag>
+          {record.userRole && <Tag color="cyan">{record.userRole}</Tag>}
         </Space>
       ),
     },
     {
-      title: <div className="column-header"><span className="emoji">⚡</span>Hành động</div>,
+      title: "Hành động",
       dataIndex: 'actionType',
       key: 'actionType',
       render: (text) => (
         <Tag color={getActionTypeColor(text)}>
-          {text.replace(/_/g, ' ')}
+          {(text || "SYSTEM").replace(/_/g, ' ')}
         </Tag>
       ),
     },
     {
-      title: <div className="column-header"><span className="emoji">📝</span>Ghi chú</div>,
+      title: "Ghi chú",
       dataIndex: 'note',
       key: 'note',
-      width: 200,
+      width: 220,
     },
     {
-      title: <div className="column-header"><span className="emoji">🕒</span>Thời gian</div>,
+      title: "Thời gian",
       dataIndex: 'historyDateTime',
       key: 'historyDateTime',
       render: (text) => (
         <Space>
           <ClockCircleOutlined />
-          {formatDateTime(text)}
+          {text ? formatDateTime(text) : "—"}
         </Space>
       ),
     },
     {
-      title: <div className="column-header"><span className="emoji">💻</span>Thiết bị</div>,
+      title: "Thiết bị",
       dataIndex: 'deviceInfo',
       key: 'deviceInfo',
-      render: (text, record) => {  // Add record parameter
-        const browser = text.match(/Chrome|Firefox|Safari|Edge/i)?.[0] || 'Unknown';
+      render: (text, record) => {
+        const browser = (text || "").match(/Chrome|Firefox|Safari|Edge/i)?.[0] || 'Khác';
         return (
           <Space direction="vertical" size="small">
             <Tag>{browser}</Tag>
@@ -203,7 +204,7 @@ const UserHistory = () => {
       },
     },
     {
-      title: <div className="column-header"><span className="emoji">🔄</span>Trạng thái</div>,
+      title: "Trạng thái",
       dataIndex: 'status',
       key: 'status',
       render: (status) => (
@@ -213,7 +214,7 @@ const UserHistory = () => {
       ),
     },
     {
-      title: <div className="column-header"><span className="emoji">👁️</span>Trạng thái xem</div>,
+      title: "Trạng thái xem",
       dataIndex: 'readStatus',
       key: 'readStatus',
       render: (status) => (
@@ -223,7 +224,7 @@ const UserHistory = () => {
       ),
     },
     {
-      title: <div className="column-header"><span className="emoji">⚡</span>Thao tác</div>,
+      title: "Thao tác",
       key: 'actions',
       width: 80,
       render: (_, record) => (

@@ -60,6 +60,9 @@ const authApi = {
       };
 
       localStorage.setItem("token", token);
+      if (data.refreshToken) {
+        localStorage.setItem("refreshToken", data.refreshToken);
+      }
       localStorage.setItem("user", JSON.stringify(userData));
       localStorage.setItem("roles", JSON.stringify(data.roles));
       window.dispatchEvent(new Event("auth-change"));

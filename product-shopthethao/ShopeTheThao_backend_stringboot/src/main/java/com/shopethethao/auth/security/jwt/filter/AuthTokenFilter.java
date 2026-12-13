@@ -118,7 +118,13 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     if (path != null && path.startsWith("/api/userhistory-sse/stream/")) {
       String queryToken = request.getParameter("token");
       if (StringUtils.hasText(queryToken)) {
-        return queryToken;
+        String trimmed = queryToken.trim();
+        if (trimmed.regionMatches(true, 0, "Bearer ", 0, 7)) {
+          trimmed = trimmed.substring(7).trim();
+        }
+        if (StringUtils.hasText(trimmed)) {
+          return trimmed;
+        }
       }
     }
 

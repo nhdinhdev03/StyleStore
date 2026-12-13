@@ -294,7 +294,7 @@ const AccountsLock = () => {
         <Modal
           title={
             <div className="unlock-modal-title">
-              <UnlockOutlined style={{ color: "#1677ff", fontSize: "20px" }} />
+              <UnlockOutlined style={{ color: "#141413", fontSize: "20px" }} />
               <span style={{ marginLeft: "8px", fontWeight: "600" }}>
                 Mở khóa tài khoản
               </span>
@@ -359,7 +359,7 @@ const AccountsLock = () => {
                         width: "80px",
                         height: "80px",
                         borderRadius: "50%",
-                        backgroundColor: "#1677ff",
+                        backgroundColor: "#141413",
                         color: "#fff",
                         display: "flex",
                         alignItems: "center",

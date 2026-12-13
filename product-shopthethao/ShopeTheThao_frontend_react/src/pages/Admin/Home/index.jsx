@@ -21,6 +21,7 @@ import { Button, StatusBadge, Skeleton, ErrorState } from "components/ui";
 const AdminIndex = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [partialWarning, setPartialWarning] = useState(null);
   const [stats, setStats] = useState({
     totalRevenue: 0,
     totalOrders: 0,
@@ -38,6 +39,7 @@ const AdminIndex = () => {
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setPartialWarning(null);
     try {
       const [
         pendingRes,
@@ -54,8 +56,38 @@ const AdminIndex = () => {
         axiosClient.get("/invoice/cancelled?page=1&limit=50"),
         axiosClient.get("/products/get/all"),
         axiosClient.get("/accounts?page=1&limit=1&role=USER"),
-        userHistoryApi.getAdminActivities(),
+        userHistoryApi.getAlladminactivities(),
       ]);
+
+      const coreResults = [
+        pendingRes,
+        shippingRes,
+        deliveredRes,
+        cancelledRes,
+        productsRes,
+        accountsRes,
+      ];
+      const coreSucceededCount = coreResults.filter((r) => r.status === "fulfilled").length;
+      if (coreSucceededCount === 0) {
+        setError("Không thể tải số liệu tổng quan từ máy chủ. Vui lòng kiểm tra kết nối hoặc đăng nhập lại.");
+        return;
+      }
+
+      const failedParts = [];
+      if (
+        pendingRes.status === "rejected" ||
+        shippingRes.status === "rejected" ||
+        deliveredRes.status === "rejected" ||
+        cancelledRes.status === "rejected"
+      ) {
+        failedParts.push("đơn hàng");
+      }
+      if (productsRes.status === "rejected") failedParts.push("sản phẩm");
+      if (accountsRes.status === "rejected") failedParts.push("tài khoản");
+      if (adminActRes.status === "rejected") failedParts.push("nhật ký quản trị");
+      if (failedParts.length > 0) {
+        setPartialWarning(`Một số nguồn dữ liệu chưa đồng bộ được (${failedParts.join(", ")}).`);
+      }
 
       const extractList = (r) =>
         r.status === "fulfilled" && Array.isArray(r.value?.data?.data)
@@ -85,9 +117,10 @@ const AdminIndex = () => {
           : [];
 
       const lowStockProducts = productList.filter((p) => {
-        const sizeSum = Array.isArray(p.sizes) && p.sizes.length > 0
-          ? p.sizes.reduce((s, x) => s + Number(x.quantity || 0), 0)
-          : Number(p.quantity || 0);
+        const sizeSum =
+          Array.isArray(p.sizes) && p.sizes.length > 0
+            ? p.sizes.reduce((s, x) => s + Number(x.quantity || 0), 0)
+            : Number(p.quantity || 0);
         return sizeSum <= 10;
       }).length;
 
@@ -121,9 +154,11 @@ const AdminIndex = () => {
         .slice(0, 6);
       setRecentOrders(mergedOrders);
 
-      if (adminActRes.status === "fulfilled" && Array.isArray(adminActRes.value)) {
-        setActivities(adminActRes.value.slice(0, 6));
-      }
+      const rawActivities =
+        adminActRes.status === "fulfilled"
+          ? adminActRes.value?.data?.content ?? adminActRes.value?.data ?? []
+          : [];
+      setActivities(Array.isArray(rawActivities) ? rawActivities.slice(0, 6) : []);
     } catch {
       setError("Không thể tải số liệu tổng quan từ máy chủ.");
     } finally {
@@ -217,6 +252,26 @@ const AdminIndex = () => {
           </Link>
         </div>
       </div>
+
+      {/* Partial sync warning */}
+      {partialWarning && !loading && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-sm bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] text-xs text-[var(--ss-warning)]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {partialWarning}
+          </span>
+          <button
+            type="button"
+            onClick={loadDashboard}
+            className="font-semibold underline hover:opacity-80 bg-transparent border-0"
+          >
+            Tải lại
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

@@ -14,6 +14,10 @@ class UserHistoryAPI extends BaseApi {
     return axiosClient.get(this.uri + "/admin-activities");
   }
 
+  async getAdminActivities() {
+    return this.getAlladminactivities();
+  }
+
   async markAsRead(historyId) {
     return axiosClient.post(`${this.uri}/${historyId}/mark-as-read`);
   }
