@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
+import com.shopethethao.modules.stock_receipts.StockReceiptsDAO;
 import com.shopethethao.service.AdminLogService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,6 +42,9 @@ public class SupplierAPI {
 
     @Autowired
     private SupplierDAO supplierDao;
+
+    @Autowired
+    private StockReceiptsDAO stockReceiptsDAO;
 
     @Autowired
     private AdminLogService adminLogService;
@@ -101,6 +105,20 @@ public class SupplierAPI {
                     "SUPPLIER");
                 return new ResponseEntity<>(errorMessage, HttpStatus.BAD_REQUEST);
             }
+            if (supplier.getPhoneNumber() == null || supplier.getPhoneNumber().trim().isEmpty()) {
+                return new ResponseEntity<>("Số điện thoại nhà cung cấp không được để trống!", HttpStatus.BAD_REQUEST);
+            }
+            supplier.setName(supplier.getName().trim());
+            supplier.setPhoneNumber(supplier.getPhoneNumber().trim().replaceAll("\\s+", ""));
+            if (supplier.getPhoneNumber().length() > 15) {
+                return new ResponseEntity<>("Số điện thoại không được vượt quá 15 ký tự!", HttpStatus.BAD_REQUEST);
+            }
+            if (supplier.getEmail() != null) supplier.setEmail(supplier.getEmail().trim());
+            if (supplier.getAddress() != null) supplier.setAddress(supplier.getAddress().trim());
+
+            if (supplierDao.existsByNameIgnoreCase(supplier.getName())) {
+                return new ResponseEntity<>("Nhà cung cấp '" + supplier.getName() + "' đã tồn tại!", HttpStatus.CONFLICT);
+            }
 
             Supplier savedSupplier = supplierDao.save(supplier);
             
@@ -160,17 +178,35 @@ public class SupplierAPI {
                 return new ResponseEntity<>(errorMessage, HttpStatus.NOT_FOUND);
             }
 
+            if (supplier.getName() == null || supplier.getName().trim().isEmpty()) {
+                return new ResponseEntity<>("Tên nhà cung cấp không được để trống!", HttpStatus.BAD_REQUEST);
+            }
+            if (supplier.getPhoneNumber() == null || supplier.getPhoneNumber().trim().isEmpty()) {
+                return new ResponseEntity<>("Số điện thoại không được để trống!", HttpStatus.BAD_REQUEST);
+            }
+            supplier.setName(supplier.getName().trim());
+            supplier.setPhoneNumber(supplier.getPhoneNumber().trim().replaceAll("\\s+", ""));
+            if (supplier.getPhoneNumber().length() > 15) {
+                return new ResponseEntity<>("Số điện thoại không được vượt quá 15 ký tự!", HttpStatus.BAD_REQUEST);
+            }
+            if (supplier.getEmail() != null) supplier.setEmail(supplier.getEmail().trim());
+            if (supplier.getAddress() != null) supplier.setAddress(supplier.getAddress().trim());
+
+            if (supplierDao.existsByNameIgnoreCaseAndIdNot(supplier.getName(), id)) {
+                return new ResponseEntity<>("Nhà cung cấp '" + supplier.getName() + "' đã tồn tại!", HttpStatus.CONFLICT);
+            }
+
             Supplier existingSupplier = optionalSupplier.get();
             List<String> changes = new ArrayList<>();
 
             // Track changes with detailed formatting
-            if (!existingSupplier.getName().equals(supplier.getName())) {
+            if (!Objects.equals(existingSupplier.getName(), supplier.getName())) {
                 changes.add(String.format("- Tên nhà cung cấp:%n  + Cũ: '%s'%n  + Mới: '%s'",
                     existingSupplier.getName(), supplier.getName()));
                 existingSupplier.setName(supplier.getName());
             }
 
-            if (!existingSupplier.getPhoneNumber().equals(supplier.getPhoneNumber())) {
+            if (!Objects.equals(existingSupplier.getPhoneNumber(), supplier.getPhoneNumber())) {
                 changes.add(String.format("- Số điện thoại:%n  + Cũ: '%s'%n  + Mới: '%s'",
                     existingSupplier.getPhoneNumber(), supplier.getPhoneNumber()));
                 existingSupplier.setPhoneNumber(supplier.getPhoneNumber());
@@ -245,6 +281,15 @@ public class SupplierAPI {
             }
 
             Supplier supplier = existingSupplier.get();
+            if (!stockReceiptsDAO.findBySupplierId(id).isEmpty()) {
+                String errorMessage = "Không thể xóa nhà cung cấp này vì đang có phiếu nhập kho liên quan!";
+                adminLogService.logAdminAction(
+                    authentication.getName(),
+                    request,
+                    "XÓA THẤT BẠI: " + errorMessage,
+                    "SUPPLIER");
+                return new ResponseEntity<>(errorMessage, HttpStatus.CONFLICT);
+            }
             String logMessage = String.format("""
                 Xóa nhà cung cấp:
                 - Mã: %d

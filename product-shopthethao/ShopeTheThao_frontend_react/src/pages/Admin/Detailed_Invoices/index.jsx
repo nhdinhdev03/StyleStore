@@ -115,10 +115,24 @@ const Detailed_Invoices = () => {
       title: "Đơn giá",
       dataIndex: 'unitPrice',
       key: 'unitPrice',
-      width: 150,
+      width: 140,
+      align: 'right',
       render: (price) => (
-        <span className="price-tag">
-          {Number(price || 0).toLocaleString('vi-VN')} VNĐ
+        <span className="price-tag font-mono font-semibold tabular-nums">
+          {`${new Intl.NumberFormat('vi-VN').format(Math.round(Number(price || 0)))}₫`}
+        </span>
+      ),
+    },
+    {
+      title: "Thành tiền",
+      key: 'lineTotal',
+      width: 150,
+      align: 'right',
+      render: (_, record) => (
+        <span className="price-tag font-mono font-bold tabular-nums">
+          {`${new Intl.NumberFormat('vi-VN').format(
+            Math.round(Number(record.unitPrice || 0) * Number(record.quantity || 0))
+          )}₫`}
         </span>
       ),
     },

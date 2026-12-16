@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Table,
   message,
@@ -9,82 +9,136 @@ import {
   Form,
   Col,
   Input,
+  Tag,
 } from "antd";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlus } from "@fortawesome/free-solid-svg-icons";
-import { SearchOutlined } from "@ant-design/icons";
+import { SearchOutlined, ReloadOutlined } from "@ant-design/icons";
 import { productsApi, suppliersApi, stock_ReceiptsAPi } from "api/Admin";
 import "./stock_receipts.scss";
 import PaginationComponent from "components/User/PaginationComponent";
 import brandsApi from "api/Admin/Brands/Brands";
 import styles from "../modalStyles.module.scss";
 import dayjs from "dayjs";
+import { formatVND } from "context/ShopContext";
 import {
   PrintReceiptModal,
   StockReceiptForm,
   TableActions,
 } from "components/Admin";
 
+const computeReceiptTotals = (receipt) => {
+  const items = Array.isArray(receipt?.receiptProducts) ? receipt.receiptProducts : [];
+  let totalQty = 0;
+  let totalValue = 0;
+  items.forEach((p) => {
+    const qty = Number(p?.quantity) || 0;
+    const line =
+      Number(p?.totalAmount) > 0
+        ? Number(p.totalAmount)
+        : qty * (Number(p?.price) || 0);
+    totalQty += qty;
+    totalValue += line;
+  });
+  return { totalQty, totalValue };
+};
+
 const Stock_Receipts = () => {
   const printRef = useRef(null);
+  const searchTimerRef = useRef(null);
+
   const [printModalVisible, setPrintModalVisible] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editMode, setEditMode] = useState(null);
   const [form] = Form.useForm();
+
   const [products, setProducts] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
+  const [brands, setBrands] = useState([]);
   const [stockReceipts, setStockReceipts] = useState([]);
 
   const [searchText, setSearchText] = useState("");
-  const [workSomeThing, setWorkSomeThing] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const [totalItems, setTotalItems] = useState(0);
   const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
-  const [brands, setBrands] = useState([]);
 
   useEffect(() => {
-    const fetchData = async () => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const fetchReceipts = async () => {
       setLoading(true);
       try {
-        const stockReceiptsRes = await stock_ReceiptsAPi.getByPage(
+        const res = await stock_ReceiptsAPi.getByPage(
           currentPage,
           pageSize,
           searchText
         );
-        const stockReceipts = stockReceiptsRes.data.map((receipt) => ({
-          ...receipt,
-        }));
-        setStockReceipts(stockReceipts);
-        setTotalItems(stockReceiptsRes.totalItems);
-        setLoading(false);
+        if (active) {
+          setStockReceipts(Array.isArray(res?.data) ? res.data : []);
+          setTotalItems(Number(res?.totalItems || 0));
+        }
       } catch (error) {
-        setLoading(false);
-        message.error("Không thể lấy danh sách dữ liệu. Vui lòng thử lại!");
+        if (active) {
+          message.error("Không thể tải danh sách phiếu nhập kho từ máy chủ.");
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     };
 
-    fetchData();
-  }, [currentPage, pageSize, searchText, workSomeThing]);
+    fetchReceipts();
+    return () => {
+      active = false;
+    };
+  }, [currentPage, pageSize, searchText, refreshTick]);
 
   useEffect(() => {
-    const fetchData = async () => {
+    let active = true;
+    const fetchLookups = async () => {
       try {
-        const productsRes = await productsApi.getAll();
-        setProducts(productsRes.data);
-        const suppliersRes = await suppliersApi.getAll();
-        setSuppliers(suppliersRes.data);
-        const brandsRes = await brandsApi.getAll();
-        setBrands(brandsRes.data);
+        const [productsRes, suppliersRes, brandsRes] = await Promise.all([
+          productsApi.getAll(),
+          suppliersApi.getAll(),
+          brandsApi.getAll(),
+        ]);
+        if (!active) return;
+        setProducts(Array.isArray(productsRes?.data) ? productsRes.data : []);
+        setSuppliers(Array.isArray(suppliersRes?.data) ? suppliersRes.data : []);
+        setBrands(Array.isArray(brandsRes?.data) ? brandsRes.data : []);
       } catch (error) {
-        message.error("Không thể lấy danh sách dữ liệu. Vui lòng thử lại!");
+        if (active) {
+          message.error("Không thể tải danh mục nhà cung cấp / thương hiệu / sản phẩm.");
+        }
       }
     };
 
-    fetchData();
+    fetchLookups();
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const pageSummary = useMemo(() => {
+    return stockReceipts.reduce(
+      (acc, r) => {
+        const { totalQty, totalValue } = computeReceiptTotals(r);
+        acc.qty += totalQty;
+        acc.value += totalValue;
+        return acc;
+      },
+      { qty: 0, value: 0 }
+    );
+  }, [stockReceipts]);
 
   const handlePageSizeChange = (value) => {
     setPageSize(value);
@@ -96,138 +150,120 @@ const Stock_Receipts = () => {
   };
 
   const handleAddNew = () => {
+    setEditMode(null);
     form.resetFields();
-    setEditMode(false);
+    form.setFieldsValue({
+      orderDate: dayjs(),
+      receiptProducts: [{ quantity: 10 }],
+    });
     setModalVisible(true);
   };
 
   const handleEdit = (record) => {
+    setEditMode(record);
     form.setFieldsValue({
       id: record.id,
       supplierId: record.supplierId,
       brandId: record.brandId,
-      orderDate: record.orderDate ? dayjs(record.orderDate) : null,
-      receiptProducts: record.receiptProducts || [],
+      orderDate: record.orderDate ? dayjs(record.orderDate) : dayjs(),
+      receiptProducts: (record.receiptProducts || []).map((item) => ({
+        productId: item.productId,
+        quantity: Number(item.quantity) || 1,
+        price: Number(item.price) || 0,
+      })),
     });
-
-    setEditMode(record);
     setModalVisible(true);
   };
 
   const handleModalOk = async () => {
     try {
       const values = await form.validateFields();
-      const { receiptProducts, supplierId, brandId, orderDate, ...restValues } =
-        values;
+      const { receiptProducts = [], supplierId, brandId, orderDate } = values;
 
       const parsedSupplierId = parseInt(supplierId, 10);
       const parsedBrandId = parseInt(brandId, 10);
 
       if (isNaN(parsedSupplierId) || isNaN(parsedBrandId)) {
-        message.error("Supplier ID và Brand ID phải là số nguyên!");
+        message.error("Vui lòng chọn nhà cung cấp và thương hiệu hợp lệ!");
         return;
       }
 
-      if (!editMode && orderDate && dayjs(orderDate).isBefore(dayjs(), "day")) {
-        message.error("Ngày nhập kho không được ở trong quá khứ!");
-        return;
+      const seenProducts = new Set();
+      for (const item of receiptProducts) {
+        if (!item?.productId || Number(item.quantity) <= 0 || Number(item.price) <= 0) {
+          message.error("Số lượng và đơn giá nhập của từng sản phẩm phải lớn hơn 0!");
+          return;
+        }
+        if (seenProducts.has(item.productId)) {
+          message.error("Không được chọn trùng cùng một sản phẩm trong một phiếu nhập!");
+          return;
+        }
+        seenProducts.add(item.productId);
       }
 
-      const invalidProducts = receiptProducts.filter((product) => {
-        return product.quantity <= 0 || product.price <= 0;
+      const processedProducts = receiptProducts.map((product) => {
+        const qty = Number(product.quantity);
+        const unitPrice = Number(product.price);
+        return {
+          productId: Number(product.productId),
+          quantity: qty,
+          price: unitPrice,
+          totalAmount: qty * unitPrice,
+        };
       });
 
-      if (invalidProducts.length > 0) {
-        message.error("Số lượng và giá sản phẩm phải lớn hơn 0!");
-        return;
-      }
-
-      const processedProducts = receiptProducts.map((product) => ({
-        productId: product.productId,
-        sizeId: product.sizeId,
-        quantity: product.quantity,
-        price: product.price,
-        totalAmount: product.quantity * product.price,
-      }));
-
-      const res = {
-        ...restValues,
+      const payload = {
         supplierId: parsedSupplierId,
         brandId: parsedBrandId,
-        orderDate: values.orderDate
-          ? values.orderDate.format("YYYY-MM-DD")
-          : null,
+        orderDate: orderDate ? dayjs(orderDate).format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD"),
         receiptProducts: processedProducts,
       };
 
-      console.log("Sending request payload:", res);
-
-      let response;
+      setSubmitting(true);
       if (editMode) {
-        response = await stock_ReceiptsAPi.update(editMode.id, res);
+        await stock_ReceiptsAPi.update(editMode.id, payload);
+        message.success("Cập nhật phiếu nhập kho thành công!");
       } else {
-        response = await stock_ReceiptsAPi.create(res);
+        await stock_ReceiptsAPi.create(payload);
+        message.success("Tạo phiếu nhập kho thành công!");
       }
 
-      if (response.data?.validationErrors) {
-        const errors = response.data.validationErrors;
-        errors.forEach((error) => {
-          const productName = error.productName;
-          Object.entries(error.errors).forEach(([, errorMsg]) => {
-            message.error(`${productName}: ${errorMsg}`);
-          });
-        });
-        return;
-      }
-
-      message.success(
-        editMode
-          ? "Cập nhật phiếu nhập kho thành công!"
-          : "Thêm phiếu nhập kho thành công!"
-      );
-
-      setWorkSomeThing(!workSomeThing);
+      setRefreshTick((t) => t + 1);
       setEditMode(null);
       setModalVisible(false);
       form.resetFields();
     } catch (error) {
-      if (error.response?.data?.validationErrors) {
-        const errors = error.response.data.validationErrors;
-        errors.forEach((errorItem) => {
-          const errorMessage = Object.entries(errorItem.errors)
-            .map(([field, msg]) => `${field}: ${msg}`)
-            .join(", ");
-          message.error(`${errorItem.productName}: ${errorMessage}`);
-        });
-      } else {
-        message.error(
-          "Lỗi khi lưu phiếu nhập kho: " +
-            (error.response?.data || error.message)
-        );
-      }
+      if (error?.errorFields) return;
+      const serverMsg =
+        typeof error?.response?.data === "string"
+          ? error.response.data
+          : error?.response?.data?.message;
+      message.error(serverMsg || "Lỗi khi lưu phiếu nhập kho!");
+    } finally {
+      setSubmitting(false);
     }
   };
+
   const handleViewReceipt = (record) => {
-    console.log(record);
     setSelectedReceipt(record);
     setPrintModalVisible(true);
   };
 
-  const searchTimerRef = useRef(null);
-
-  useEffect(() => {
-    return () => {
-      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    };
-  }, []);
-
   const handleDelete = async (id) => {
     try {
       const response = await stock_ReceiptsAPi.delete(id);
-      message.success(response.data || "Xóa phiếu nhập kho thành công!");
-      setWorkSomeThing((prev) => !prev);
+      message.success(
+        typeof response?.data === "string"
+          ? response.data
+          : "Xóa phiếu nhập kho thành công!"
+      );
+      setRefreshTick((t) => t + 1);
     } catch (error) {
-      message.error("Không thể xóa phiếu nhập!");
+      const serverMsg =
+        typeof error?.response?.data === "string"
+          ? error.response.data
+          : error?.response?.data?.message;
+      message.error(serverMsg || "Không thể xóa phiếu nhập kho!");
     }
   };
 
@@ -237,46 +273,113 @@ const Stock_Receipts = () => {
     searchTimerRef.current = setTimeout(() => {
       setSearchText(searchValue);
       setCurrentPage(1);
-    }, 350);
+    }, 300);
   };
 
   const columns = [
-    { title: "ID", dataIndex: "id", key: "id", align: "center" },
+    {
+      title: "Mã phiếu",
+      dataIndex: "id",
+      key: "id",
+      width: 110,
+      render: (id) => (
+        <span className="font-mono font-bold">
+          PNK-{String(id).padStart(4, "0")}
+        </span>
+      ),
+    },
     {
       title: "Ngày nhập",
       dataIndex: "orderDate",
       key: "orderDate",
-      align: "center",
-      render: (orderDate) => (orderDate ? dayjs(orderDate).format("DD/MM/YYYY") : "—"),
+      width: 115,
+      render: (orderDate) => (
+        <span className="font-mono text-xs">
+          {orderDate ? dayjs(orderDate).format("DD/MM/YYYY") : "—"}
+        </span>
+      ),
     },
     {
       title: "Nhà cung cấp",
       dataIndex: "supplierName",
       key: "supplierName",
-      align: "center",
+      render: (name) => <span className="font-semibold">{name || "—"}</span>,
     },
     {
       title: "Thương hiệu",
       dataIndex: "brandName",
       key: "brandName",
-      align: "center",
+      width: 140,
+      render: (brand) =>
+        brand ? (
+          <Tag color="default" style={{ fontWeight: 600, borderRadius: 4 }}>
+            {brand}
+          </Tag>
+        ) : (
+          "—"
+        ),
     },
     {
-      title: "Tên sản phẩm",
-      dataIndex: "productNames",
-      key: "productNames",
-      align: "center",
-      render: (productNames) => (
-        <div>
-          {productNames?.map((product, index) => (
-            <div key={index}>{product}</div>
+      title: "Chi tiết sản phẩm & Đơn giá",
+      key: "receiptProducts",
+      render: (_, record) => (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          {(record.receiptProducts || []).map((p, idx) => (
+            <div
+              key={`${p.productId || idx}`}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                fontSize: 13,
+              }}
+            >
+              <span style={{ fontWeight: 500 }}>{p.productName}</span>
+              <span
+                style={{
+                  fontFamily: "var(--ss-font-mono, monospace)",
+                  fontSize: 12,
+                  color: "#52525b",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {p.quantity} × {formatVND(p.price)}
+              </span>
+            </div>
           ))}
         </div>
       ),
     },
     {
+      title: "Tổng SL",
+      key: "totalQty",
+      width: 95,
+      align: "right",
+      render: (_, record) => (
+        <span className="font-mono font-semibold tabular-nums">
+          {record.computedTotalQty.toLocaleString("vi-VN")}
+        </span>
+      ),
+    },
+    {
+      title: "Tổng giá trị",
+      key: "totalValue",
+      width: 155,
+      align: "right",
+      render: (_, record) => (
+        <span
+          className="font-mono font-bold tabular-nums"
+          style={{ color: "#b83b23" }}
+        >
+          {formatVND(record.computedTotalValue)}
+        </span>
+      ),
+    },
+    {
       title: "Thao tác",
       key: "actions",
+      width: 135,
       align: "center",
       render: (_, record) => (
         <TableActions
@@ -292,13 +395,112 @@ const Stock_Receipts = () => {
   return (
     <div className="stock-receipts-page">
       <div className="content-wrapper">
-        <h2 className="page-title">Phiếu Nhập Kho</h2>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
+          <div>
+            <h2 className="page-title" style={{ marginBottom: 4 }}>
+              Quản lý Phiếu nhập kho
+            </h2>
+            <p style={{ margin: 0, fontSize: 13, color: "#71717a" }}>
+              Theo dõi chứng từ nhập hàng, đơn giá nhập và tổng giá trị theo nhà cung cấp & thương hiệu
+            </p>
+          </div>
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => setRefreshTick((t) => t + 1)}
+          >
+            Làm mới
+          </Button>
+        </div>
+
+        {/* Summary KPI Strip */}
+        <Row gutter={[16, 16]} style={{ marginBottom: 18 }}>
+          <Col xs={24} sm={8}>
+            <div
+              style={{
+                padding: "14px 18px",
+                background: "#ffffff",
+                border: "1px solid #e6e4df",
+                borderRadius: 8,
+              }}
+            >
+              <div style={{ fontSize: 12, color: "#71717a" }}>Tổng số phiếu nhập</div>
+              <div
+                style={{
+                  fontSize: 22,
+                  fontWeight: 800,
+                  fontFamily: "var(--ss-font-mono, monospace)",
+                  marginTop: 4,
+                }}
+              >
+                {totalItems.toLocaleString("vi-VN")} phiếu
+              </div>
+            </div>
+          </Col>
+          <Col xs={24} sm={8}>
+            <div
+              style={{
+                padding: "14px 18px",
+                background: "#ffffff",
+                border: "1px solid #e6e4df",
+                borderRadius: 8,
+              }}
+            >
+              <div style={{ fontSize: 12, color: "#71717a" }}>
+                Tổng số lượng nhập (trang hiện tại)
+              </div>
+              <div
+                style={{
+                  fontSize: 22,
+                  fontWeight: 800,
+                  fontFamily: "var(--ss-font-mono, monospace)",
+                  marginTop: 4,
+                }}
+              >
+                {pageSummary.qty.toLocaleString("vi-VN")} sản phẩm
+              </div>
+            </div>
+          </Col>
+          <Col xs={24} sm={8}>
+            <div
+              style={{
+                padding: "14px 18px",
+                background: "#ffffff",
+                border: "1px solid #e6e4df",
+                borderRadius: 8,
+              }}
+            >
+              <div style={{ fontSize: 12, color: "#71717a" }}>
+                Tổng giá trị nhập (trang hiện tại)
+              </div>
+              <div
+                style={{
+                  fontSize: 22,
+                  fontWeight: 800,
+                  color: "#b83b23",
+                  fontFamily: "var(--ss-font-mono, monospace)",
+                  marginTop: 4,
+                }}
+              >
+                {formatVND(pageSummary.value)}
+              </div>
+            </div>
+          </Col>
+        </Row>
 
         <Row gutter={[16, 16]} className="header-actions">
           <Col xs={24} sm={14} md={16} lg={18}>
             <Form.Item style={{ marginBottom: 0 }}>
               <Input
-                placeholder="Tìm kiếm theo ID, nhà cung cấp, thương hiệu, sản phẩm, ngày (dd/mm/yyyy)..."
+                placeholder="Tìm theo mã phiếu, nhà cung cấp, thương hiệu, tên sản phẩm, ngày (dd/MM/yyyy)..."
                 allowClear
                 prefix={<SearchOutlined />}
                 onChange={handleSearch}
@@ -319,10 +521,17 @@ const Stock_Receipts = () => {
         </Row>
 
         <Modal
-          title={editMode ? "Sửa Phiếu Nhập Kho" : "Thêm Phiếu Nhập Kho"}
+          title={editMode ? `Cập nhật Phiếu nhập kho #${editMode.id}` : "Tạo Phiếu nhập kho mới"}
           open={modalVisible}
-          onCancel={() => setModalVisible(false)}
+          onCancel={() => {
+            setModalVisible(false);
+            setEditMode(null);
+          }}
           onOk={handleModalOk}
+          confirmLoading={submitting}
+          okText={editMode ? "Lưu cập nhật" : "Tạo phiếu nhập"}
+          cancelText="Hủy"
+          width={860}
           className={styles.modalWidth}
         >
           <StockReceiptForm
@@ -347,17 +556,16 @@ const Stock_Receipts = () => {
             columns={columns}
             pagination={false}
             loading={loading}
-            dataSource={stockReceipts.map((receipt) => ({
-              ...receipt,
-              key: receipt.id,
-              productNames: receipt.receiptProducts?.map(
-                (product) => product.productName
-              ),
-              totalAmount: receipt.receiptProducts?.map(
-                (product) =>
-                  `${product.quantity} x ${product.price} = ${product.totalAmount}`
-              ),
-            }))}
+            scroll={{ x: "max-content" }}
+            dataSource={stockReceipts.map((receipt) => {
+              const { totalQty, totalValue } = computeReceiptTotals(receipt);
+              return {
+                ...receipt,
+                key: receipt.id,
+                computedTotalQty: totalQty,
+                computedTotalValue: totalValue,
+              };
+            })}
           />
         </div>
 

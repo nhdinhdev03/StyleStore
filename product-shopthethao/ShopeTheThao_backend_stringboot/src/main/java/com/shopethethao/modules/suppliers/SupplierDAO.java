@@ -8,7 +8,12 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface SupplierDAO extends JpaRepository<Supplier, Integer> {
+    boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Integer id);
+
     @Query("SELECT s FROM Supplier s WHERE " +
+           "CAST(s.id AS string) LIKE CONCAT('%', ?1, '%') OR " +
            "LOWER(s.name) LIKE LOWER(CONCAT('%', ?1, '%')) OR " +
            "LOWER(s.phoneNumber) LIKE LOWER(CONCAT('%', ?1, '%')) OR " +
            "LOWER(s.email) LIKE LOWER(CONCAT('%', ?1, '%')) OR " +

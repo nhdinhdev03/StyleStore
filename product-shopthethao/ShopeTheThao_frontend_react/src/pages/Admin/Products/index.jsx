@@ -131,7 +131,25 @@ const Products = () => {
     return false; // Không có thay đổi
   };
 
-  const handleFormValuesChange = () => {
+  const handleFormValuesChange = (changedValues, allValues) => {
+    // When base price is edited, auto-fill any size rows that do not yet have a positive price
+    if (Object.prototype.hasOwnProperty.call(changedValues, "price")) {
+      const nextBasePrice = Number(changedValues.price);
+      if (nextBasePrice >= 1000 && Array.isArray(allValues.sizes)) {
+        let updatedAny = false;
+        const syncedSizes = allValues.sizes.map((s) => {
+          if (!s) return s;
+          if (!s.price || Number(s.price) <= 0) {
+            updatedAny = true;
+            return { ...s, price: nextBasePrice };
+          }
+          return s;
+        });
+        if (updatedAny) {
+          form.setFieldsValue({ sizes: syncedSizes });
+        }
+      }
+    }
     const hasChanges = compareFormWithOriginal();
     setIsFormChanged(hasChanges);
   };
@@ -194,19 +212,32 @@ const Products = () => {
       // Lọc bỏ các giá trị null
       uploadedImages = uploadedImages.filter((img) => img !== null);
 
+      const normalizedSizes = (values.sizes || []).map((size) => {
+        const variantPrice = Number(size.price) > 0 ? Number(size.price) : Number(values.price);
+        return {
+          size: { id: size.size },
+          quantity: Math.max(0, parseInt(size.quantity, 10) || 0),
+          price: variantPrice,
+        };
+      });
+
+      if (normalizedSizes.length === 0) {
+        message.warning("Vui lòng thêm ít nhất một kích cỡ cho sản phẩm!");
+        return;
+      }
+
+      const computedTotalQty = normalizedSizes.reduce((sum, s) => sum + s.quantity, 0);
+      const authoritativeBasePrice = Math.min(...normalizedSizes.map((s) => s.price));
+
       const newProduct = {
         name: values.name,
         description: values.description,
-        totalQuantity: values.totalQuantity,
+        quantity: computedTotalQty,
         categorie: { id: values.categorie },
         images: uploadedImages.map((img) => ({ imageUrl: img.imageUrl })),
-        price: parseFloat(values.price),
-        sizes: values.sizes.map((size) => ({
-          size: { id: size.size },
-          quantity: parseInt(size.quantity),
-          price: parseFloat(size.price),
-        })),
-        status: values.totalQuantity > 0,
+        price: authoritativeBasePrice,
+        sizes: normalizedSizes,
+        status: computedTotalQty > 0,
       };
 
       if (editingProduct) {
@@ -239,20 +270,24 @@ const Products = () => {
     // Lưu bản gốc của sản phẩm để so sánh sau này
     originalProductRef.current = JSON.parse(JSON.stringify(record));
 
+    const computedQty = Array.isArray(record.sizes) && record.sizes.length > 0
+      ? calculateTotalQuantity(record.sizes)
+      : Number(record.quantity || 0);
+
     form.setFieldsValue({
       ...record,
+      totalQuantity: computedQty,
       categorie: record.categorie?.id,
-      sizes: record.sizes.map((size) => ({
-        size: size.size.id,
+      sizes: (record.sizes || []).map((size) => ({
+        size: size.size?.id,
         quantity: size.quantity,
-        price: size.price,
+        price: Number(size.price ?? record.price ?? 0),
       })),
       // Đảm bảo cấu trúc dữ liệu images được đặt đúng
       images: { fileList: processedImages },
     });
 
-    const totalQuantity = calculateTotalQuantity(record.sizes);
-    setTotalQuantity(totalQuantity);
+    setTotalQuantity(computedQty);
 
     // Reset trạng thái isFormChanged
     setIsFormChanged(false);

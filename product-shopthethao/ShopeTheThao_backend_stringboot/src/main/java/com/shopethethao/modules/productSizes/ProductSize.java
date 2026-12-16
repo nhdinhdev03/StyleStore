@@ -1,5 +1,7 @@
 package com.shopethethao.modules.productSizes;
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.shopethethao.modules.products.Product;
 import com.shopethethao.modules.size.Size;
@@ -37,8 +39,8 @@ public class ProductSize {
     @Column(nullable = false)
     private int quantity; // Số lượng theo size
 
-    @Column(nullable = false)
-    private Integer price;
+    @Column(nullable = false, precision = 18, scale = 2)
+    private BigDecimal price;
 
     @ManyToOne
     @JoinColumn(name = "size_id", referencedColumnName = "id", nullable = false, 

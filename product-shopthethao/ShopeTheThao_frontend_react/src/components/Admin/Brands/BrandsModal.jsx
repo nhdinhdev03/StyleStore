@@ -6,7 +6,7 @@ import {
   MailOutlined,
   HomeOutlined,
 } from "@ant-design/icons";
-import styles from "pages/Admin/modalStyles.module.scss"; // Giả sử có file css cho modal
+import styles from "pages/Admin/modalStyles.module.scss";
 
 const BrandsModal = ({
   open,
@@ -19,52 +19,60 @@ const BrandsModal = ({
     <Modal
       title={
         <div className={styles.modalTitle}>
-          {editBrand ? "✏️ Cập nhật Thương hiệu" : "➕ Thêm Thương hiệu mới"}
+          {editBrand ? "Cập nhật thương hiệu" : "Thêm thương hiệu mới"}
         </div>
       }
       open={open}
       onOk={handleModalOk}
       onCancel={handleModalCancel}
+      okText={editBrand ? "Lưu thay đổi" : "Thêm thương hiệu"}
+      cancelText="Hủy"
       centered
       className={styles.modalWidth}
     >
       <Form form={form} layout="vertical">
-        {/* Tên Thương hiệu */}
         <Form.Item
           name="name"
-          label="Tên Thương hiệu"
+          label="Tên thương hiệu"
           rules={[
-            { required: true, message: "Vui lòng nhập tên Thương hiệu!" },
+            { required: true, message: "Vui lòng nhập tên thương hiệu!" },
+            { max: 200, message: "Tên thương hiệu tối đa 200 ký tự!" },
           ]}
         >
-          <Input prefix={<TagOutlined />} placeholder="Nhập tên Thương hiệu" />
+          <Input prefix={<TagOutlined />} placeholder="Ví dụ: Nike, Adidas, Asics..." />
         </Form.Item>
 
-        {/* Số điện thoại */}
         <Form.Item
           name="phoneNumber"
-          label="Số điện thoại"
-          rules={[{ required: true, message: "Vui lòng nhập Số điện thoại!" }]}
+          label="Số điện thoại liên hệ"
+          rules={[
+            { required: true, message: "Vui lòng nhập số điện thoại!" },
+            {
+              pattern: /^[0-9+]{8,15}$/,
+              message: "Số điện thoại gồm 8–15 chữ số (không khoảng trắng)!",
+            },
+          ]}
         >
-          <Input prefix={<PhoneOutlined />} placeholder="Nhập số điện thoại" />
+          <Input prefix={<PhoneOutlined />} placeholder="Ví dụ: 0901234580" maxLength={15} />
         </Form.Item>
 
-        {/* Email */}
         <Form.Item
           name="email"
-          label="Email"
-          rules={[{ required: true, message: "Vui lòng nhập email!" }]}
+          label="Email đối tác"
+          rules={[
+            { required: true, message: "Vui lòng nhập email!" },
+            { type: "email", message: "Định dạng email không hợp lệ!" },
+          ]}
         >
-          <Input prefix={<MailOutlined />} placeholder="Nhập email" />
+          <Input prefix={<MailOutlined />} placeholder="partner@brand.com" />
         </Form.Item>
 
-        {/* Địa chỉ */}
         <Form.Item
           name="address"
-          label="Địa chỉ"
-          rules={[{ required: true, message: "Vui lòng nhập Địa chỉ!" }]}
+          label="Quốc gia / Trụ sở"
+          rules={[{ required: true, message: "Vui lòng nhập địa chỉ hoặc quốc gia!" }]}
         >
-          <Input prefix={<HomeOutlined />} placeholder="Nhập địa chỉ" />
+          <Input prefix={<HomeOutlined />} placeholder="Ví dụ: Hoa Kỳ (USA), Đức, Nhật Bản..." />
         </Form.Item>
       </Form>
     </Modal>

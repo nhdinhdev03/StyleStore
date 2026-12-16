@@ -1,62 +1,91 @@
-import React from 'react';
-import { Modal, Button, Typography, Row, Col, Table, Divider, Card } from 'antd';
+import React from "react";
+import { Modal, Button, Typography, Row, Col, Table, Divider, Card } from "antd";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPrint } from "@fortawesome/free-solid-svg-icons";
 import dayjs from "dayjs";
+import { formatVND } from "context/ShopContext";
 
 const { Title, Text } = Typography;
 
-const StyledCard = ({ children, ...props }) => (
-  <Card style={{ marginBottom: 20 }} {...props}>
-    {children}
-  </Card>
-);
-
-const HeaderTitle = ({ children, ...props }) => (
-  <Title style={{ textAlign: "center", marginBottom: 24 }} {...props}>
-    {children}
-  </Title>
-);
-
 const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => {
+  const items = Array.isArray(receipt?.receiptProducts) ? receipt.receiptProducts : [];
+
+  const totalQuantity = items.reduce(
+    (sum, item) => sum + (Number(item?.quantity) || 0),
+    0
+  );
+
+  const totalAmount = items.reduce((sum, item) => {
+    const lineTotal =
+      Number(item?.totalAmount) > 0
+        ? Number(item.totalAmount)
+        : (Number(item?.quantity) || 0) * (Number(item?.price) || 0);
+    return sum + lineTotal;
+  }, 0);
+
   const columns = [
-    { 
+    {
       title: "STT",
       key: "index",
       width: 60,
-      render: (_, __, index) => index + 1
+      align: "center",
+      render: (_, __, index) => index + 1,
     },
-    { 
-      title: "Tên Sản Phẩm",
+    {
+      title: "Mã SP",
+      dataIndex: "productId",
+      key: "productId",
+      width: 90,
+      render: (pid) => (
+        <span className="font-mono text-xs">
+          {pid ? `SP-${String(pid).padStart(4, "0")}` : "—"}
+        </span>
+      ),
+    },
+    {
+      title: "Tên sản phẩm",
       dataIndex: "productName",
-      key: "productName" 
+      key: "productName",
+      render: (name) => <Text strong>{name || "—"}</Text>,
     },
-    { 
-      title: "Số Lượng",
+    {
+      title: "Số lượng",
       dataIndex: "quantity",
       key: "quantity",
-      align: 'right'
+      width: 110,
+      align: "right",
+      render: (qty) => (
+        <span className="font-mono font-semibold tabular-nums">
+          {Number(qty || 0).toLocaleString("vi-VN")}
+        </span>
+      ),
     },
-    { 
-      title: "Đơn Giá",
+    {
+      title: "Đơn giá nhập",
       dataIndex: "price",
       key: "price",
-      align: 'right',
-      render: (price) => price.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })
+      width: 150,
+      align: "right",
+      render: (price) => (
+        <span className="font-mono tabular-nums">{formatVND(price)}</span>
+      ),
     },
-    { 
-      title: "Thành Tiền",
-      dataIndex: "totalAmount",
+    {
+      title: "Thành tiền",
       key: "totalAmount",
-      align: 'right',
-      render: (amount) => amount.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })
+      width: 165,
+      align: "right",
+      render: (_, item) => {
+        const line =
+          Number(item?.totalAmount) > 0
+            ? Number(item.totalAmount)
+            : (Number(item?.quantity) || 0) * (Number(item?.price) || 0);
+        return (
+          <span className="font-mono font-bold tabular-nums">{formatVND(line)}</span>
+        );
+      },
     },
   ];
-
-  const totalAmount = receipt?.receiptProducts?.reduce(
-    (sum, item) => sum + (item.quantity * item.price),
-    0
-  ) || 0;
 
   return (
     <Modal
@@ -65,57 +94,87 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
       onCancel={onClose}
       footer={[
         <Button key="print" type="primary" onClick={onPrint}>
-          <FontAwesomeIcon icon={faPrint} /> In Phiếu
+          <FontAwesomeIcon icon={faPrint} style={{ marginRight: 6 }} />
+          In phiếu nhập
         </Button>,
         <Button key="close" onClick={onClose}>
           Đóng
         </Button>,
       ]}
-      width={1000}
+      width={920}
     >
       {receipt && (
-        <div ref={printRef} style={{ padding: '20px' }}>
-          <HeaderTitle level={2}>PHIẾU NHẬP KHO</HeaderTitle>
-          
-          <StyledCard>
-            <Row gutter={[24, 16]}>
-              <Col span={12}>
-                <Text strong>Mã Phiếu: </Text>
-                <Text>{receipt.id}</Text>
+        <div ref={printRef} style={{ padding: "16px 20px" }}>
+          <div style={{ textAlign: "center", marginBottom: 20 }}>
+            <Text
+              style={{
+                fontSize: 11,
+                letterSpacing: "0.14em",
+                textTransform: "uppercase",
+                color: "#71717a",
+              }}
+            >
+              STYLESTORE WAREHOUSE · CHỨNG TỪ KHO HÀNG
+            </Text>
+            <Title level={3} style={{ margin: "4px 0 0" }}>
+              PHIẾU NHẬP KHO #{String(receipt.id).padStart(4, "0")}
+            </Title>
+          </div>
+
+          <Card size="small" style={{ marginBottom: 18, background: "#fafaf8" }}>
+            <Row gutter={[24, 12]}>
+              <Col xs={24} sm={12}>
+                <Text type="secondary">Mã phiếu nhập: </Text>
+                <Text strong className="font-mono">
+                  PNK-{String(receipt.id).padStart(4, "0")}
+                </Text>
               </Col>
-              <Col span={12}>
-                <Text strong>Ngày Nhập: </Text>
-                <Text>{receipt.orderDate ? dayjs(receipt.orderDate).format("DD/MM/YYYY") : "—"}</Text>
+              <Col xs={24} sm={12}>
+                <Text type="secondary">Ngày nhập kho: </Text>
+                <Text strong>
+                  {receipt.orderDate ? dayjs(receipt.orderDate).format("DD/MM/YYYY") : "—"}
+                </Text>
               </Col>
-              <Col span={12}>
-                <Text strong>Nhà Cung Cấp: </Text>
-                <Text>{receipt.supplierName}</Text>
+              <Col xs={24} sm={12}>
+                <Text type="secondary">Nhà cung cấp: </Text>
+                <Text strong>{receipt.supplierName || "—"}</Text>
               </Col>
-              <Col span={12}>
-                <Text strong>Thương Hiệu: </Text>
-                <Text>{receipt.brandName}</Text>
+              <Col xs={24} sm={12}>
+                <Text type="secondary">Thương hiệu: </Text>
+                <Text strong>{receipt.brandName || "—"}</Text>
               </Col>
-              {/* <Col span={24}>
-                <Text strong>Ghi Chú: </Text>
-                <Text>{receipt.notes || 'Không có'}</Text>
-              </Col> */}
             </Row>
-          </StyledCard>
+          </Card>
 
           <Table
             columns={columns}
-            dataSource={receipt.receiptProducts}
+            dataSource={items}
             pagination={false}
-            rowKey={(record) => `${record.productId}`}
+            size="middle"
+            bordered
+            rowKey={(record) => `${record.productId || record.productName}`}
             summary={() => (
               <Table.Summary fixed>
-                <Table.Summary.Row>
-                  <Table.Summary.Cell colSpan={4} align="right">
-                    <Text strong>Tổng Tiền:</Text>
+                <Table.Summary.Row style={{ background: "#fafaf8" }}>
+                  <Table.Summary.Cell index={0} colSpan={3} align="right">
+                    <Text strong>Tổng cộng phiếu nhập:</Text>
                   </Table.Summary.Cell>
-                  <Table.Summary.Cell align="right">
-                    <Text strong>
-                      {totalAmount.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' })}
+                  <Table.Summary.Cell index={1} align="right">
+                    <Text strong className="font-mono">
+                      {totalQuantity.toLocaleString("vi-VN")}
+                    </Text>
+                  </Table.Summary.Cell>
+                  <Table.Summary.Cell index={2} />
+                  <Table.Summary.Cell index={3} align="right">
+                    <Text
+                      strong
+                      style={{
+                        color: "#b83b23",
+                        fontSize: 15,
+                        fontFamily: "var(--ss-font-mono, monospace)",
+                      }}
+                    >
+                      {formatVND(totalAmount)}
                     </Text>
                   </Table.Summary.Cell>
                 </Table.Summary.Row>
@@ -124,22 +183,28 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
           />
 
           <Divider />
-          
-          <Row gutter={24} style={{ marginTop: '40px', textAlign: 'center' }}>
+
+          <Row gutter={24} style={{ marginTop: 28, textAlign: "center" }}>
             <Col span={8}>
-              <Text strong>Người Lập Phiếu</Text>
+              <Text strong>Người lập phiếu</Text>
               <br />
-              <Text>(Ký, họ tên)</Text>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                (Ký, ghi rõ họ tên)
+              </Text>
             </Col>
             <Col span={8}>
-              <Text strong>Người Giao Hàng</Text>
+              <Text strong>Đại diện giao hàng</Text>
               <br />
-              <Text>(Ký, họ tên)</Text>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                (Ký, ghi rõ họ tên)
+              </Text>
             </Col>
             <Col span={8}>
-              <Text strong>Thủ Kho</Text>
+              <Text strong>Thủ kho xác nhận</Text>
               <br />
-              <Text>(Ký, họ tên)</Text>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                (Ký, ghi rõ họ tên)
+              </Text>
             </Col>
           </Row>
         </div>

@@ -1,22 +1,43 @@
-import React from 'react';
-import { Tag, Tooltip, Space, Image } from 'antd';
-import { CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
+import React from "react";
+import { Tag, Tooltip, Space, Image } from "antd";
+import { CheckCircleOutlined, CloseCircleOutlined } from "@ant-design/icons";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { getUploadImageUrl } from "config/env";
+import { formatVND } from "context/ShopContext";
+
+const resolveTotalStock = (record) => {
+  if (Array.isArray(record?.sizes) && record.sizes.length > 0) {
+    return record.sizes.reduce((sum, s) => sum + Math.max(0, Number(s.quantity ?? 0)), 0);
+  }
+  return Math.max(0, Number(record?.quantity ?? record?.totalQuantity ?? 0));
+};
+
+const resolvePriceDisplay = (record) => {
+  const sizePrices = Array.isArray(record?.sizes)
+    ? record.sizes.map((s) => Number(s.price ?? 0)).filter((p) => p > 0)
+    : [];
+  if (sizePrices.length > 0) {
+    const min = Math.min(...sizePrices);
+    const max = Math.max(...sizePrices);
+    return min === max ? formatVND(min) : `${formatVND(min)} – ${formatVND(max)}`;
+  }
+  return formatVND(record?.price || 0);
+};
 
 const ProductColumns = (handleEditData, handleDelete) => [
-  { 
-    title: "ID", 
-    dataIndex: "id", 
-    key: "id" 
+  {
+    title: "ID",
+    dataIndex: "id",
+    key: "id",
+    width: 68,
   },
   {
     title: "Tên sản phẩm",
     dataIndex: "name",
     key: "name",
     render: (text) => (
-      <Tooltip title={text || "Không có mô tả"} placement="top">
-        <span className="ellipsis-text">
+      <Tooltip title={text || "Không có tên"} placement="top">
+        <span className="ellipsis-text font-semibold">
           {text?.length > 35
             ? `${text.substring(0, 32)}...`
             : text || "Không có tên sản phẩm"}
@@ -25,112 +46,100 @@ const ProductColumns = (handleEditData, handleDelete) => [
     ),
   },
   {
-    title: "Số lượng",
-    dataIndex: "totalQuantity",
-    key: "totalQuantity",
+    title: "Tổng tồn kho",
+    key: "quantity",
+    align: "right",
+    render: (_, record) => (
+      <span className="font-mono font-bold tabular-nums">
+        {resolveTotalStock(record)}
+      </span>
+    ),
   },
   {
     title: "Danh mục",
     dataIndex: ["categorie", "name"],
     key: "categorie",
     render: (text) => (
-      <Tooltip title={text || "Không có mô tả"} placement="top">
+      <Tooltip title={text || "Chưa phân loại"} placement="top">
         <span className="ellipsis-text">
           {text?.length > 25
-            ? `${text.substring(0, 15)}...`
-            : text || "Không có mô tả"}
-        </span>
-      </Tooltip>
-    ),
-  },
-  {
-    title: "Mô tả sản phẩm",
-    dataIndex: "description",
-    key: "description",
-    render: (text) => (
-      <Tooltip title={text || "Không có mô tả"} placement="top">
-        <span className="ellipsis-text">
-          {text?.length > 20
-            ? `${text.substring(0, 20)}...`
-            : text || "Không có mô tả"}
+            ? `${text.substring(0, 22)}...`
+            : text || "Chưa phân loại"}
         </span>
       </Tooltip>
     ),
   },
   {
     title: "Trạng thái",
-    dataIndex: "totalQuantity",
     key: "status",
-    render: (totalQuantity) => (
-      <Tag
-        icon={
-          totalQuantity > 0 ? (
-            <CheckCircleOutlined />
-          ) : (
-            <CloseCircleOutlined />
-          )
-        }
-        color={totalQuantity > 0 ? "green" : "red"}
-        style={{
-          borderRadius: "12px",
-          padding: "4px 12px",
-          transition: "all 0.3s ease",
-          cursor: "pointer",
-        }}
-        onMouseEnter={(e) => {
-          e.target.style.transform = "scale(1.1)";
-        }}
-        onMouseLeave={(e) => {
-          e.target.style.transform = "scale(1)";
-        }}
-      >
-        {totalQuantity > 0 ? "Còn sản phẩm" : "Hết sản phẩm"}
-      </Tag>
-    ),
+    render: (_, record) => {
+      const stock = resolveTotalStock(record);
+      const active = stock > 0 && record.status !== false;
+      return (
+        <Tag
+          icon={active ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
+          color={active ? "green" : "red"}
+          style={{ borderRadius: "6px", padding: "2px 10px" }}
+        >
+          {active ? "Còn hàng" : "Hết hàng"}
+        </Tag>
+      );
+    },
   },
   {
     title: "Ảnh sản phẩm",
     dataIndex: "images",
     key: "images",
     render: (_, record) => (
-      <Space size="middle">
+      <Space size="small">
         {record.images && record.images.length > 0 ? (
-          record.images.map((image, index) => (
+          record.images.slice(0, 3).map((image, index) => (
             <Image
               key={index}
-              width={64}
-              height={64}
+              width={52}
+              height={52}
               style={{ objectFit: "cover", borderRadius: 4 }}
               src={getUploadImageUrl(image.imageUrl)}
-              alt="Ảnh sản phẩm"
+              alt={record.name || "Ảnh sản phẩm"}
             />
           ))
         ) : (
-          <span>Không có ảnh</span>
+          <span className="text-xs text-ink-muted">Chưa có ảnh</span>
         )}
       </Space>
     ),
   },
   {
-    title: "Giá mặc định",
-    dataIndex: "price",
+    title: "Giá hiển thị",
     key: "price",
-    render: (price) => `${Number(price || 0).toLocaleString("vi-VN")}₫`,
+    align: "right",
+    render: (_, record) => (
+      <span className="font-mono font-bold tabular-nums">
+        {resolvePriceDisplay(record)}
+      </span>
+    ),
   },
   {
-    title: "Kích cỡ | Số lượng | Giá tiền",
+    title: "Kích cỡ · Tồn kho · Đơn giá",
     dataIndex: "sizes",
     key: "sizes",
-    render: (sizes) => (
-      <Space direction="vertical" size="small">
-        {(sizes || []).map((size, index) => (
-          <div key={index}>
-            <strong>{size.size?.name}</strong> - {size.quantity} SP -{" "}
-            {Number(size.price || 0).toLocaleString("vi-VN")}₫
-          </div>
-        ))}
-      </Space>
-    ),
+    render: (sizes, record) =>
+      Array.isArray(sizes) && sizes.length > 0 ? (
+        <Space direction="vertical" size={4}>
+          {sizes.map((size, index) => (
+            <div key={size.id || index} className="text-xs font-mono tabular-nums">
+              <strong>{size.size?.name || "Size"}</strong> · {size.quantity} SP ·{" "}
+              <span className="font-semibold">
+                {formatVND(size.price ?? record.price ?? 0)}
+              </span>
+            </div>
+          ))}
+        </Space>
+      ) : (
+        <span className="text-xs font-mono text-ink-muted">
+          Mặc định · {resolveTotalStock(record)} SP · {formatVND(record.price || 0)}
+        </span>
+      ),
   },
   ActionColumn(handleEditData, handleDelete),
 ];

@@ -111,7 +111,7 @@ export const ProductCard = ({
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line-subtle">
             <div className="flex items-baseline gap-2.5">
               <span className="text-lg font-mono font-bold text-ink tabular-nums">
-                {formatVND(discountedPrice)}
+                {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
               </span>
               {hasDiscount && (
                 <span className="text-xs font-mono text-ink-muted line-through tabular-nums">
@@ -277,7 +277,7 @@ export const ProductCard = ({
         <div className="flex items-end justify-between gap-2 pt-2 mt-auto border-t border-line-subtle">
           <div className="min-w-0">
             <div className="text-sm sm:text-base font-mono font-bold text-ink tabular-nums leading-tight">
-              {formatVND(discountedPrice)}
+              {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
             </div>
             {hasDiscount && (
               <div className="text-[11px] font-mono text-ink-muted line-through tabular-nums mt-0.5">

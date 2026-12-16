@@ -469,8 +469,9 @@ public class OrderCheckoutService {
     }
 
     private BigDecimal resolveAuthoritativePrice(Product product, ProductSize productSize) {
-        if (productSize != null && productSize.getPrice() != null && productSize.getPrice() > 0) {
-            return BigDecimal.valueOf(productSize.getPrice());
+        if (productSize != null && productSize.getPrice() != null
+                && productSize.getPrice().compareTo(BigDecimal.ZERO) > 0) {
+            return productSize.getPrice();
         }
         if (product.getPrice() != null && product.getPrice().compareTo(BigDecimal.ZERO) > 0) {
             return product.getPrice();

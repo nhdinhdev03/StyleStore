@@ -45,7 +45,7 @@ public class ReceiptProduct {
     @Column(name = "quantity", nullable = false)
     private int quantity;
 
-    @Column(name = "price", nullable = false, precision = 10, scale = 2)
+    @Column(name = "price", nullable = false, precision = 18, scale = 2)
     private BigDecimal price;
 
     @Column(name = "total_amount", insertable = false, updatable = false)

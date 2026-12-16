@@ -32,7 +32,7 @@ public class Brand {
     @Column(name = "name", nullable = false, length = 200, unique = true)
     private String name;
 
-    @Column(name = "phone_number", nullable = false, length = 10)
+    @Column(name = "phone_number", nullable = false, length = 15)
     private String phoneNumber;
 
     @Column(name = "email", length = 100)
@@ -42,6 +42,6 @@ public class Brand {
     private String address;
 
     @JsonIgnore
-    @OneToMany(mappedBy = "brand", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "brand")
     private List<StockReceipt> stockReceipts;
 }

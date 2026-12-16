@@ -81,7 +81,7 @@ class OrderCheckoutServiceTest {
         shoeSize42.setProduct(runningShoe);
         shoeSize42.setSize(size42);
         shoeSize42.setQuantity(5);
-        shoeSize42.setPrice(1000000);
+        shoeSize42.setPrice(new BigDecimal("1000000"));
     }
 
     @Test

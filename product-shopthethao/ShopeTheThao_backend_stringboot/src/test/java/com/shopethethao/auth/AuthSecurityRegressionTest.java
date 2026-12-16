@@ -65,7 +65,7 @@ class AuthSecurityRegressionTest {
 
         ProductSize ps = new ProductSize();
         ps.setId(1);
-        ps.setPrice(1500000);
+        ps.setPrice(new BigDecimal("1500000"));
         ps.setQuantity(10);
         ps.setSize(size);
         ps.setProduct(product);

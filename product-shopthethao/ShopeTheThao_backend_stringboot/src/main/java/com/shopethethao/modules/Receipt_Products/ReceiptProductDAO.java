@@ -13,7 +13,7 @@ public interface ReceiptProductDAO extends JpaRepository<ReceiptProduct, Receipt
     List<ReceiptProduct> findByStockReceiptId(int stockReceiptId);
     List<ReceiptProduct> findByProductId(int productId);
 
-     @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM ReceiptProduct rp WHERE rp.stockReceipt.id = :stockReceiptId")
     void deleteByStockReceiptId(@Param("stockReceiptId") Integer stockReceiptId);
 }

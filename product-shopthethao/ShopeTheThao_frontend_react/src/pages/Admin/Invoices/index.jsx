@@ -474,11 +474,8 @@ const commonColumns = {
     width: 180,
     align: 'right',
     render: (value) => (
-      <Text strong style={{ color: '#b83b23' }}>
-        {new Intl.NumberFormat("vi-VN", {
-          style: "currency",
-          currency: "VND",
-        }).format(value)}
+      <Text strong style={{ color: '#b83b23', fontFamily: 'var(--ss-font-mono, monospace)' }}>
+        {`${new Intl.NumberFormat("vi-VN").format(Math.round(Number(value || 0)))}₫`}
       </Text>
     ),
   },
@@ -861,11 +858,17 @@ const columnsCancelled = [
   const renderInvoiceDetails = () => {
     if (!invoiceDetails) return null;
 
-    const totalAmount =
+    const itemsSubtotal =
       invoiceDetails.detailedInvoices?.reduce(
-        (sum, item) => sum + item.unitPrice * item.quantity,
+        (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.quantity || 0),
         0
       ) || 0;
+    const authoritativeTotal =
+      Number(invoiceDetails.totalAmount) > 0
+        ? Number(invoiceDetails.totalAmount)
+        : itemsSubtotal;
+    const fmtVnd = (val) =>
+      `${new Intl.NumberFormat("vi-VN").format(Math.round(Number(val || 0)))}₫`;
 
     const getStatusBadge = (status) => {
       const statusConfig = {
@@ -1006,14 +1009,22 @@ const columnsCancelled = [
                     ),
                   },
                   {
+                    title: "Sản phẩm",
+                    dataIndex: "productName",
+                    key: "productName",
+                    render: (name) => <Text strong>{name || "Sản phẩm"}</Text>,
+                  },
+                  {
                     title: "Kích thước",
                     dataIndex: "productSizes",
                     render: (sizes, record) => {
+                      if (record.selectedSize) {
+                        return <Tag color="blue">{record.selectedSize}</Tag>;
+                      }
                       if (!sizes || sizes.length === 0) {
-                        return "Không có";
+                        return "Tiêu chuẩn";
                       }
 
-                      // Convert both prices to numbers for comparison
                       const selectedSize = sizes.find(
                         (size) =>
                           Number(size.price) === Number(record.unitPrice)
@@ -1021,18 +1032,12 @@ const columnsCancelled = [
 
                       if (selectedSize) {
                         return (
-                          <Tooltip
-                            title={`Giá: ${new Intl.NumberFormat("vi-VN", {
-                              style: "currency",
-                              currency: "VND",
-                            }).format(selectedSize.price)}`}
-                          >
+                          <Tooltip title={`Giá: ${fmtVnd(selectedSize.price)}`}>
                             <Tag color="blue">{selectedSize.name}</Tag>
                           </Tooltip>
                         );
                       }
 
-                      // If no exact match is found, show all available sizes
                       return (
                         <Tooltip title="Kích thước có sẵn">
                           <span>
@@ -1055,34 +1060,34 @@ const columnsCancelled = [
                     title: "Đơn giá",
                     dataIndex: "unitPrice",
                     align: "right",
-                    render: (value) =>
-                      new Intl.NumberFormat("vi-VN", {
-                        style: "currency",
-                        currency: "VND",
-                      }).format(value),
+                    render: (value) => fmtVnd(value),
                   },
                   {
                     title: "Thành tiền",
                     align: "right",
                     render: (_, record) =>
-                      new Intl.NumberFormat("vi-VN", {
-                        style: "currency",
-                        currency: "VND",
-                      }).format(record.unitPrice * record.quantity),
+                      fmtVnd(Number(record.unitPrice || 0) * Number(record.quantity || 0)),
                   },
                 ]}
                 summary={() => (
                   <Table.Summary fixed>
+                    {itemsSubtotal !== authoritativeTotal && (
+                      <Table.Summary.Row>
+                        <Table.Summary.Cell index={0} colSpan={5} align="right">
+                          <Text type="secondary">Tạm tính hàng hóa:</Text>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={1} align="right">
+                          <Text>{fmtVnd(itemsSubtotal)}</Text>
+                        </Table.Summary.Cell>
+                      </Table.Summary.Row>
+                    )}
                     <Table.Summary.Row>
                       <Table.Summary.Cell index={0} colSpan={5} align="right">
-                        <Text strong>Tổng tiền:</Text>
+                        <Text strong>Tổng thanh toán:</Text>
                       </Table.Summary.Cell>
                       <Table.Summary.Cell index={1} align="right">
                         <Text strong type="danger">
-                          {new Intl.NumberFormat("vi-VN", {
-                            style: "currency",
-                            currency: "VND",
-                          }).format(totalAmount)}
+                          {fmtVnd(authoritativeTotal)}
                         </Text>
                       </Table.Summary.Cell>
                     </Table.Summary.Row>

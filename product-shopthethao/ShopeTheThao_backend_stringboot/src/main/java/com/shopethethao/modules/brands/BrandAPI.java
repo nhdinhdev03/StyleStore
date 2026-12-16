@@ -100,6 +100,20 @@ public class BrandAPI {
                     "BRAND");
                 return new ResponseEntity<>(errorMessage, HttpStatus.BAD_REQUEST);
             }
+            if (brand.getPhoneNumber() == null || brand.getPhoneNumber().trim().isEmpty()) {
+                return new ResponseEntity<>("Số điện thoại thương hiệu không được để trống!", HttpStatus.BAD_REQUEST);
+            }
+            brand.setName(brand.getName().trim());
+            brand.setPhoneNumber(brand.getPhoneNumber().trim().replaceAll("\\s+", ""));
+            if (brand.getPhoneNumber().length() > 15) {
+                return new ResponseEntity<>("Số điện thoại không được vượt quá 15 ký tự!", HttpStatus.BAD_REQUEST);
+            }
+            if (brand.getEmail() != null) brand.setEmail(brand.getEmail().trim());
+            if (brand.getAddress() != null) brand.setAddress(brand.getAddress().trim());
+
+            if (brandsDAO.existsByNameIgnoreCase(brand.getName())) {
+                return new ResponseEntity<>("Thương hiệu '" + brand.getName() + "' đã tồn tại!", HttpStatus.CONFLICT);
+            }
 
             Brand savedBrand = brandsDAO.save(brand);
             
@@ -157,6 +171,24 @@ public class BrandAPI {
                     "CẬP NHẬT THẤT BẠI: " + errorMessage,
                     "BRAND");
                 return new ResponseEntity<>(errorMessage, HttpStatus.NOT_FOUND);
+            }
+
+            if (brand.getName() == null || brand.getName().trim().isEmpty()) {
+                return new ResponseEntity<>("Tên thương hiệu không được để trống!", HttpStatus.BAD_REQUEST);
+            }
+            if (brand.getPhoneNumber() == null || brand.getPhoneNumber().trim().isEmpty()) {
+                return new ResponseEntity<>("Số điện thoại không được để trống!", HttpStatus.BAD_REQUEST);
+            }
+            brand.setName(brand.getName().trim());
+            brand.setPhoneNumber(brand.getPhoneNumber().trim().replaceAll("\\s+", ""));
+            if (brand.getPhoneNumber().length() > 15) {
+                return new ResponseEntity<>("Số điện thoại không được vượt quá 15 ký tự!", HttpStatus.BAD_REQUEST);
+            }
+            if (brand.getEmail() != null) brand.setEmail(brand.getEmail().trim());
+            if (brand.getAddress() != null) brand.setAddress(brand.getAddress().trim());
+
+            if (brandsDAO.existsByNameIgnoreCaseAndIdNot(brand.getName(), id)) {
+                return new ResponseEntity<>("Thương hiệu '" + brand.getName() + "' đã tồn tại!", HttpStatus.CONFLICT);
             }
 
             Brand existingBrand = optionalBrand.get();
@@ -269,13 +301,13 @@ public class BrandAPI {
     private List<String> trackChanges(Brand existingBrand, Brand newBrand) {
         List<String> changes = new ArrayList<>();
         
-        if (!existingBrand.getName().equals(newBrand.getName())) {
+        if (!Objects.equals(existingBrand.getName(), newBrand.getName())) {
             changes.add(String.format("- Tên thương hiệu:%n  + Cũ: '%s'%n  + Mới: '%s'",
                 existingBrand.getName(), newBrand.getName()));
             existingBrand.setName(newBrand.getName());
         }
 
-        if (!existingBrand.getPhoneNumber().equals(newBrand.getPhoneNumber())) {
+        if (!Objects.equals(existingBrand.getPhoneNumber(), newBrand.getPhoneNumber())) {
             changes.add(String.format("- Số điện thoại:%n  + Cũ: '%s'%n  + Mới: '%s'",
                 existingBrand.getPhoneNumber(), newBrand.getPhoneNumber()));
             existingBrand.setPhoneNumber(newBrand.getPhoneNumber());

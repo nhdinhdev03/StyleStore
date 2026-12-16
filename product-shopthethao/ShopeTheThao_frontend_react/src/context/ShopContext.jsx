@@ -116,13 +116,21 @@ export const normalizeApiProduct = (raw) => {
   const totalSizeStock = sizeEntries.reduce((sum, s) => sum + Math.max(0, s.quantity), 0);
   const effectiveStock = sizeEntries.length > 0 ? totalSizeStock : Number(raw.quantity ?? 0);
 
+  const positiveVariantPrices = sizeEntries.map((s) => s.price).filter((p) => p > 0);
   const minVariantPrice =
-    sizeEntries.length > 0
-      ? Math.min(...sizeEntries.map((s) => s.price).filter((p) => p > 0))
+    positiveVariantPrices.length > 0
+      ? Math.min(...positiveVariantPrices)
+      : Number(raw.price ?? 0);
+  const maxVariantPrice =
+    positiveVariantPrices.length > 0
+      ? Math.max(...positiveVariantPrices)
       : Number(raw.price ?? 0);
   const price = Number.isFinite(minVariantPrice) && minVariantPrice > 0
     ? minVariantPrice
     : Number(raw.price ?? 0);
+  const maxPrice = Number.isFinite(maxVariantPrice) && maxVariantPrice >= price
+    ? maxVariantPrice
+    : price;
 
   const categoryName = raw.categorie?.name || raw.categoryName || raw.category || "Thể thao";
   const categoryId = raw.categorie?.id ?? raw.categoryId ?? null;
@@ -134,6 +142,8 @@ export const normalizeApiProduct = (raw) => {
     name: raw.name || "Sản phẩm thể thao",
     description: raw.description || "",
     price,
+    maxPrice,
+    hasPriceRange: maxPrice > price,
     discountPercentage: Number(raw.discountPercentage ?? 0),
     stock: effectiveStock,
     quantity: effectiveStock,
@@ -225,6 +235,52 @@ export const ShopProvider = ({ children }) => {
           .map(normalizeApiProduct)
           .filter(Boolean);
         setProducts(normalized);
+
+        // Live-sync cart items with authoritative Backend prices & stock so localStorage never drifts
+        const productById = new Map(normalized.map((p) => [String(p.id), p]));
+        setCartItems((prev) => {
+          if (!Array.isArray(prev) || prev.length === 0) return prev;
+          let changed = false;
+          const reconciled = prev.map((item) => {
+            const liveProd = productById.get(String(item.productId ?? item.id));
+            if (!liveProd) return item;
+            const variants = Array.isArray(liveProd.sizeVariants) ? liveProd.sizeVariants : [];
+            const matchedVariant =
+              (item.sizeId && variants.find((v) => String(v.sizeId) === String(item.sizeId))) ||
+              (item.size && variants.find((v) => v.name === item.size)) ||
+              null;
+            const authoritativePrice =
+              matchedVariant?.price > 0 ? matchedVariant.price : getDiscountedPrice(liveProd);
+            const authoritativeStock =
+              matchedVariant !== null
+                ? Number(matchedVariant.quantity ?? 0)
+                : Number(liveProd.stock ?? liveProd.quantity ?? 0);
+            const clampedQty =
+              authoritativeStock > 0
+                ? Math.min(Number(item.quantity) || 1, authoritativeStock)
+                : Number(item.quantity) || 1;
+            const resolvedSizeId = matchedVariant?.sizeId ?? item.sizeId ?? null;
+            if (
+              Number(item.price) !== Number(authoritativePrice) ||
+              Number(item.stock) !== Number(authoritativeStock) ||
+              Number(item.quantity) !== Number(clampedQty) ||
+              item.sizeId !== resolvedSizeId
+            ) {
+              changed = true;
+              return {
+                ...item,
+                name: liveProd.name,
+                price: authoritativePrice,
+                originalPrice: Number(liveProd.price) || authoritativePrice,
+                stock: authoritativeStock,
+                quantity: clampedQty,
+                sizeId: resolvedSizeId,
+              };
+            }
+            return item;
+          });
+          return changed ? reconciled : prev;
+        });
       } else {
         const errObj = prodRes.status === "rejected" ? prodRes.reason : null;
         const status = errObj?.response?.status;
@@ -461,12 +517,13 @@ export const ShopProvider = ({ children }) => {
     }
     const discountAmount = Math.round((subtotal * discountPercent) / 100);
     const afterDiscount = Math.max(0, subtotal - discountAmount);
+    // Match Backend OrderCheckoutService: free shipping threshold applies to subtotal >= 500,000₫
     const shippingFee =
-      selectedCartItems.length === 0 || afterDiscount >= FREE_SHIPPING_THRESHOLD
+      selectedCartItems.length === 0 || subtotal >= FREE_SHIPPING_THRESHOLD
         ? 0
         : STANDARD_SHIPPING_FEE;
     const total = afterDiscount + shippingFee;
-    const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - afterDiscount);
+    const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
 
     return {
       subtotal,

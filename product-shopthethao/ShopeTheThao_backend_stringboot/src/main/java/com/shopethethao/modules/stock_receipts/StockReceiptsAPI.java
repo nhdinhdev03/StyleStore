@@ -47,7 +47,6 @@ import com.shopethethao.modules.suppliers.SupplierDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.UserHistoryService;
 
-
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
@@ -76,9 +75,12 @@ public class StockReceiptsAPI {
     private UserHistoryService userHistoryService;
 
     @GetMapping("/get/all")
-    public ResponseEntity<List<StockReceipt>> findAll() {
-        List<StockReceipt> stockReceipts = stockReceiptsDAO.findAll();
-        return ResponseEntity.ok(stockReceipts);
+    public ResponseEntity<List<StockReceiptDTO>> findAll() {
+        List<StockReceiptDTO> dtos = stockReceiptsDAO.findAll(Sort.by(Sort.Order.desc("id")))
+                .stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(dtos);
     }
 
     @GetMapping
@@ -90,17 +92,16 @@ public class StockReceiptsAPI {
             if (pageNo.isPresent() && pageNo.get() == 0) {
                 return handleError("Trang không tồn tại", HttpStatus.NOT_FOUND);
             }
-            
+
             Pageable pageable = PageRequest.of(
-                pageNo.orElse(1) - 1, 
-                limit.orElse(10), 
-                Sort.by(Sort.Order.desc("id"))
-            );
-            
+                    pageNo.orElse(1) - 1,
+                    limit.orElse(10),
+                    Sort.by(Sort.Order.desc("id")));
+
             Page<StockReceipt> pageResult = search
-                .filter(s -> !s.trim().isEmpty())
-                .map(s -> stockReceiptsDAO.searchStockReceipts(s.trim(), pageable))
-                .orElseGet(() -> stockReceiptsDAO.findAll(pageable));
+                    .filter(s -> !s.trim().isEmpty())
+                    .map(s -> stockReceiptsDAO.searchStockReceipts(s.trim(), pageable))
+                    .orElseGet(() -> stockReceiptsDAO.findAll(pageable));
 
             ResponseDTO<StockReceiptDTO> responseDTO = new ResponseDTO<>();
             responseDTO.setData(pageResult.getContent().stream()
@@ -115,65 +116,88 @@ public class StockReceiptsAPI {
             return handleError("Lỗi máy chủ, vui lòng thử lại sau!", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
-    
 
-    // Phương thức chuyển đổi StockReceipt thành StockReceiptDTO
     private StockReceiptDTO convertToDTO(StockReceipt stockReceipt) {
         StockReceiptDTO dto = new StockReceiptDTO();
         dto.setId(stockReceipt.getId());
-        dto.setSupplierName(stockReceipt.getSupplier().getName());
-        dto.setSupplierId(stockReceipt.getSupplier().getId());
-        dto.setBrandId(stockReceipt.getBrand().getId());
-        dto.setBrandName(stockReceipt.getBrand().getName());
+        if (stockReceipt.getSupplier() != null) {
+            dto.setSupplierName(stockReceipt.getSupplier().getName());
+            dto.setSupplierId(stockReceipt.getSupplier().getId());
+        }
+        if (stockReceipt.getBrand() != null) {
+            dto.setBrandId(stockReceipt.getBrand().getId());
+            dto.setBrandName(stockReceipt.getBrand().getName());
+        }
         dto.setOrderDate(stockReceipt.getOrder_date());
 
-        // Chuyển đổi ReceiptProduct thành ReceiptProductDTO
-        List<ReceiptProductDTO> receiptProductDTOs = stockReceipt.getReceiptProducts().stream()
-                .map(this::convertReceiptProductToDTO)
-                .collect(Collectors.toList());
+        List<ReceiptProductDTO> receiptProductDTOs = stockReceipt.getReceiptProducts() != null
+                ? stockReceipt.getReceiptProducts().stream()
+                        .map(this::convertReceiptProductToDTO)
+                        .collect(Collectors.toList())
+                : new ArrayList<>();
 
         dto.setReceiptProducts(receiptProductDTOs);
         return dto;
     }
 
-    // Phương thức chuyển đổi ReceiptProduct thành ReceiptProductDTO
     private ReceiptProductDTO convertReceiptProductToDTO(ReceiptProduct receiptProduct) {
         ReceiptProductDTO dto = new ReceiptProductDTO();
-        dto.setProductId(receiptProduct.getProduct().getId());
-        dto.setProductName(receiptProduct.getProduct().getName());
+        if (receiptProduct.getProduct() != null) {
+            dto.setProductId(receiptProduct.getProduct().getId());
+            dto.setProductName(receiptProduct.getProduct().getName());
+        }
         dto.setQuantity(receiptProduct.getQuantity());
         dto.setPrice(receiptProduct.getPrice());
-        dto.setTotalAmount(receiptProduct.getTotal_amount());
+        BigDecimal resolvedTotal = receiptProduct.getTotal_amount() != null
+                ? receiptProduct.getTotal_amount()
+                : (receiptProduct.getPrice() != null
+                        ? receiptProduct.getPrice().multiply(BigDecimal.valueOf(receiptProduct.getQuantity()))
+                        : BigDecimal.ZERO);
+        dto.setTotalAmount(resolvedTotal);
         return dto;
     }
 
-    // ✅ Tạo phiếu nhập kho
     @Transactional
     @PostMapping
     public ResponseEntity<?> createStockReceipt(@RequestBody StockReceiptRequestDTO request,
             Authentication authentication,
             HttpServletRequest httpRequest) {
         try {
-            // Validate required fields
-            if (request.getSupplierId() == null || request.getBrandId() == null ||
-                    request.getOrderDate() == null || request.getReceiptProducts() == null ||
-                    request.getReceiptProducts().isEmpty()) {
-                return handleError("Thông tin supplier, brand, ngày đặt và danh sách sản phẩm là bắt buộc.",
+            if (request.getSupplierId() == null || request.getBrandId() == null
+                    || request.getOrderDate() == null || request.getReceiptProducts() == null
+                    || request.getReceiptProducts().isEmpty()) {
+                return handleError("Thông tin nhà cung cấp, thương hiệu, ngày nhập và danh sách sản phẩm là bắt buộc.",
                         HttpStatus.BAD_REQUEST);
             }
 
-            // Validate supplier and brand
-            Supplier supplier = supplierDAO.getReferenceById(request.getSupplierId());
-            Brand brand = brandDAO.getReferenceById(request.getBrandId());
+            Supplier supplier = supplierDAO.findById(request.getSupplierId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Không tìm thấy nhà cung cấp với ID: " + request.getSupplierId()));
+            Brand brand = brandDAO.findById(request.getBrandId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Không tìm thấy thương hiệu với ID: " + request.getBrandId()));
 
-            // Create and save StockReceipt
+            Set<Integer> processedProductIds = new HashSet<>();
+            for (ReceiptProductRequestDTO item : request.getReceiptProducts()) {
+                if (item.getProductId() == null || item.getQuantity() == null || item.getPrice() == null
+                        || item.getQuantity() <= 0 || item.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new IllegalArgumentException("Số lượng và đơn giá nhập của từng sản phẩm phải lớn hơn 0.");
+                }
+                if (!processedProductIds.add(item.getProductId())) {
+                    throw new IllegalArgumentException("Không được chọn trùng cùng một sản phẩm trong một phiếu nhập.");
+                }
+                if (!productsDAO.existsById(item.getProductId())) {
+                    throw new IllegalArgumentException("Sản phẩm không tồn tại với ID: " + item.getProductId());
+                }
+            }
+
             StockReceipt stockReceipt = new StockReceipt();
             stockReceipt.setSupplier(supplier);
             stockReceipt.setBrand(brand);
             stockReceipt.setOrder_date(request.getOrderDate());
             StockReceipt savedStockReceipt = stockReceiptsDAO.save(stockReceipt);
 
-            // Build detailed log message
+            List<ReceiptProduct> receiptProducts = new ArrayList<>();
             StringBuilder logMessage = new StringBuilder();
             logMessage.append(String.format("""
                     ADMIN: %s đã tạo phiếu nhập kho mới
@@ -191,47 +215,14 @@ public class StockReceiptsAPI {
                     brand.getName(),
                     request.getOrderDate()));
 
-            // Log each product detail using the helper method
-            request.getReceiptProducts().forEach(product -> {
-                Product productInfo = productsDAO.getReferenceById(product.getProductId());
-                BigDecimal totalAmount = product.getPrice().multiply(BigDecimal.valueOf(product.getQuantity()));
-                logMessage.append(formatProductDetail(
-                        productInfo.getName(),
-                        product.getQuantity(),
-                        product.getPrice(),
-                        totalAmount));
-            });
-
-            userHistoryService.logUserAction(
-                    authentication.getName(),
-                    UserActionType.CREATE_STOCK_RECEIPT,
-                    logMessage.toString(),
-                    getClientIp(httpRequest),
-                    getClientInfo(httpRequest));
-
-            // Process ReceiptProducts
-            Set<Integer> processedProductIds = new HashSet<>();
-            List<ReceiptProduct> receiptProducts = new ArrayList<>();
-
             for (ReceiptProductRequestDTO productRequest : request.getReceiptProducts()) {
-                // Validate product request
-                if (productRequest.getProductId() == null || productRequest.getQuantity() == null ||
-                        productRequest.getPrice() == null || productRequest.getQuantity() <= 0 ||
-                        productRequest.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
-                    throw new IllegalArgumentException("Thông tin sản phẩm không hợp lệ");
-                }
-
-                // Check for duplicate products
-                if (!processedProductIds.add(productRequest.getProductId())) {
-                    throw new IllegalArgumentException("Sản phẩm trùng lặp trong danh sách");
-                }
-
-                // Get and validate product
                 Product product = productsDAO.findById(productRequest.getProductId())
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "Sản phẩm không tồn tại với ID: " + productRequest.getProductId()));
 
-                // Create ReceiptProduct
+                BigDecimal totalAmount = productRequest.getPrice()
+                        .multiply(BigDecimal.valueOf(productRequest.getQuantity()));
+
                 ReceiptProduct receiptProduct = new ReceiptProduct();
                 ReceiptProductPK pk = new ReceiptProductPK();
                 pk.setReceiptId(savedStockReceipt.getId());
@@ -242,19 +233,27 @@ public class StockReceiptsAPI {
                 receiptProduct.setProduct(product);
                 receiptProduct.setQuantity(productRequest.getQuantity());
                 receiptProduct.setPrice(productRequest.getPrice());
-                receiptProduct.setTotal_amount(
-                        productRequest.getPrice().multiply(BigDecimal.valueOf(productRequest.getQuantity())));
+                receiptProduct.setTotal_amount(totalAmount);
 
                 receiptProducts.add(receiptProduct);
+                logMessage.append(formatProductDetail(
+                        product.getName(),
+                        productRequest.getQuantity(),
+                        productRequest.getPrice(),
+                        totalAmount));
             }
 
-            // Save all receipt products
             receiptProductDAO.saveAll(receiptProducts);
             savedStockReceipt.setReceiptProducts(receiptProducts);
 
-            // Return success response with created receipt
-            return ResponseEntity.ok(convertToDTO(savedStockReceipt));
+            userHistoryService.logUserAction(
+                    authentication.getName(),
+                    UserActionType.CREATE_STOCK_RECEIPT,
+                    logMessage.toString(),
+                    getClientIp(httpRequest),
+                    getClientInfo(httpRequest));
 
+            return ResponseEntity.ok(convertToDTO(savedStockReceipt));
         } catch (IllegalArgumentException e) {
             return handleError(e.getMessage(), HttpStatus.BAD_REQUEST);
         } catch (Exception e) {
@@ -270,6 +269,13 @@ public class StockReceiptsAPI {
             Authentication authentication,
             HttpServletRequest httpRequest) {
         try {
+            if (request.getSupplierId() == null || request.getBrandId() == null
+                    || request.getOrderDate() == null || request.getReceiptProducts() == null
+                    || request.getReceiptProducts().isEmpty()) {
+                return handleError("Thông tin nhà cung cấp, thương hiệu, ngày nhập và danh sách sản phẩm là bắt buộc.",
+                        HttpStatus.BAD_REQUEST);
+            }
+
             StockReceipt existingStockReceipt = stockReceiptsDAO.findById(id)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                             "Phiếu nhập không tồn tại với ID: " + id));
@@ -281,101 +287,107 @@ public class StockReceiptsAPI {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                             "Không tìm thấy thương hiệu với ID: " + request.getBrandId()));
 
-            existingStockReceipt.setSupplier(supplier);
-            existingStockReceipt.setBrand(brand);
-            existingStockReceipt.setOrder_date(request.getOrderDate());
+            Set<Integer> seenProductIds = new HashSet<>();
+            for (ReceiptProductRequestDTO productRequest : request.getReceiptProducts()) {
+                if (productRequest.getProductId() == null || productRequest.getQuantity() == null
+                        || productRequest.getPrice() == null || productRequest.getQuantity() <= 0
+                        || productRequest.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Số lượng và đơn giá nhập của từng sản phẩm phải lớn hơn 0.");
+                }
+                if (!seenProductIds.add(productRequest.getProductId())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Không được chọn trùng cùng một sản phẩm trong một phiếu nhập.");
+                }
+            }
 
-            // Track changes
+            // Track changes BEFORE mutating existingStockReceipt
             List<String> changes = new ArrayList<>();
-
-            // Check supplier changes
-            if (!existingStockReceipt.getSupplier().getId().equals(request.getSupplierId())) {
+            if (!existingStockReceipt.getSupplier().getId().equals(supplier.getId())) {
                 changes.add(String.format("- Nhà cung cấp:%n  + Cũ: '%s'%n  + Mới: '%s'",
                         existingStockReceipt.getSupplier().getName(),
-                        supplierDAO.findById(request.getSupplierId()).get().getName()));
+                        supplier.getName()));
             }
-
-            // Check brand changes
-            if (!existingStockReceipt.getBrand().getId().equals(request.getBrandId())) {
+            if (!existingStockReceipt.getBrand().getId().equals(brand.getId())) {
                 changes.add(String.format("- Thương hiệu:%n  + Cũ: '%s'%n  + Mới: '%s'",
                         existingStockReceipt.getBrand().getName(),
-                        brandDAO.findById(request.getBrandId()).get().getName()));
+                        brand.getName()));
             }
-
-            // Check date changes
             if (!existingStockReceipt.getOrder_date().equals(request.getOrderDate())) {
                 changes.add(String.format("- Ngày đặt:%n  + Cũ: '%s'%n  + Mới: '%s'",
                         existingStockReceipt.getOrder_date(),
                         request.getOrderDate()));
             }
 
-            // Clear existing receipt products
+            // Bulk delete old lines (flushes & clears context) then reload receipt header cleanly
             receiptProductDAO.deleteByStockReceiptId(existingStockReceipt.getId());
-            existingStockReceipt.getReceiptProducts().clear();
+            StockReceipt refreshedReceipt = stockReceiptsDAO.findById(id).orElse(existingStockReceipt);
+            refreshedReceipt.setSupplier(supplier);
+            refreshedReceipt.setBrand(brand);
+            refreshedReceipt.setOrder_date(request.getOrderDate());
 
-            // Add new receipt products
+            List<ReceiptProduct> updatedLines = new ArrayList<>();
+            StringBuilder productDetailsLog = new StringBuilder();
+
             for (ReceiptProductRequestDTO productRequest : request.getReceiptProducts()) {
                 Product product = productsDAO.findById(productRequest.getProductId())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                                 "Sản phẩm không tồn tại với ID: " + productRequest.getProductId()));
 
-                ReceiptProduct receiptProduct = new ReceiptProduct();
+                BigDecimal totalAmount = productRequest.getPrice()
+                        .multiply(BigDecimal.valueOf(productRequest.getQuantity()));
 
-                // Set the composite key
+                ReceiptProduct receiptProduct = new ReceiptProduct();
                 ReceiptProductPK productPK = new ReceiptProductPK();
-                productPK.setReceiptId(existingStockReceipt.getId());
+                productPK.setReceiptId(refreshedReceipt.getId());
                 productPK.setProductId(productRequest.getProductId());
                 receiptProduct.setId(productPK);
 
-                // Set other properties
-                receiptProduct.setStockReceipt(existingStockReceipt);
+                receiptProduct.setStockReceipt(refreshedReceipt);
                 receiptProduct.setProduct(product);
                 receiptProduct.setQuantity(productRequest.getQuantity());
                 receiptProduct.setPrice(productRequest.getPrice());
-                receiptProduct.setTotal_amount(
-                        receiptProduct.getPrice().multiply(BigDecimal.valueOf(receiptProduct.getQuantity())));
+                receiptProduct.setTotal_amount(totalAmount);
 
-                // Save the new receipt product
                 receiptProduct = receiptProductDAO.save(receiptProduct);
-                existingStockReceipt.getReceiptProducts().add(receiptProduct);
+                updatedLines.add(receiptProduct);
+                productDetailsLog.append(formatProductDetail(
+                        product.getName(),
+                        productRequest.getQuantity(),
+                        productRequest.getPrice(),
+                        totalAmount));
             }
 
-            // Save the updated stock receipt
-            stockReceiptsDAO.save(existingStockReceipt);
+            if (refreshedReceipt.getReceiptProducts() != null) {
+                refreshedReceipt.getReceiptProducts().clear();
+                refreshedReceipt.getReceiptProducts().addAll(updatedLines);
+            } else {
+                refreshedReceipt.setReceiptProducts(updatedLines);
+            }
 
-            // Create detailed change log
-            StringBuilder logMessage = new StringBuilder();
-            logMessage.append(String.format("""
+            StockReceipt savedUpdated = stockReceiptsDAO.save(refreshedReceipt);
+
+            String logMessage = String.format("""
                     ADMIN: %s đã cập nhật phiếu nhập kho #%d
 
                     Thay đổi thông tin cơ bản:
                     %s
 
                     Chi tiết sản phẩm mới:
-                    """,
+                    %s""",
                     authentication.getName(),
                     id,
-                    String.join("\n", changes)));
-
-            // Log new product details using the helper method
-            request.getReceiptProducts().forEach(product -> {
-                Product productInfo = productsDAO.getReferenceById(product.getProductId());
-                BigDecimal totalAmount = product.getPrice().multiply(BigDecimal.valueOf(product.getQuantity()));
-                logMessage.append(formatProductDetail(
-                        productInfo.getName(),
-                        product.getQuantity(),
-                        product.getPrice(),
-                        totalAmount));
-            });
+                    changes.isEmpty() ? "Không thay đổi" : String.join("\n", changes),
+                    productDetailsLog);
 
             userHistoryService.logUserAction(
                     authentication.getName(),
                     UserActionType.UPDATE_STOCK_RECEIPT,
-                    logMessage.toString(),
+                    logMessage,
                     getClientIp(httpRequest),
                     getClientInfo(httpRequest));
 
-            return ResponseEntity.ok(existingStockReceipt);
+            return ResponseEntity.ok(convertToDTO(savedUpdated));
         } catch (ResponseStatusException e) {
             return new ResponseEntity<>(e.getReason(), e.getStatusCode());
         } catch (Exception e) {
@@ -384,7 +396,7 @@ public class StockReceiptsAPI {
         }
     }
 
-    // ✅ Xóa phiếu nhập kho
+    @Transactional
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteStockReceipt(@PathVariable("id") Integer id,
             Authentication authentication,
@@ -394,7 +406,6 @@ public class StockReceiptsAPI {
             if (existingReceipt.isPresent()) {
                 StockReceipt receipt = existingReceipt.get();
 
-                // Create detailed log message before deletion
                 StringBuilder logMessage = new StringBuilder();
                 logMessage.append(String.format("""
                         ADMIN: %s đã xóa phiếu nhập kho
@@ -412,16 +423,20 @@ public class StockReceiptsAPI {
                         receipt.getBrand().getName(),
                         receipt.getOrder_date()));
 
-                // Log deleted products using the helper method
-                receipt.getReceiptProducts().forEach(product -> {
-                    logMessage.append(formatProductDetail(
-                            product.getProduct().getName(),
-                            product.getQuantity(),
-                            product.getPrice(),
-                            product.getTotal_amount()));
-                });
+                if (receipt.getReceiptProducts() != null) {
+                    receipt.getReceiptProducts().forEach(product -> {
+                        BigDecimal lineTotal = product.getTotal_amount() != null
+                                ? product.getTotal_amount()
+                                : product.getPrice().multiply(BigDecimal.valueOf(product.getQuantity()));
+                        logMessage.append(formatProductDetail(
+                                product.getProduct().getName(),
+                                product.getQuantity(),
+                                product.getPrice(),
+                                lineTotal));
+                    });
+                }
 
-                // Perform deletion
+                receiptProductDAO.deleteByStockReceiptId(id);
                 stockReceiptsDAO.deleteById(id);
 
                 userHistoryService.logUserAction(
@@ -448,7 +463,6 @@ public class StockReceiptsAPI {
               Thành tiền: %,.0f
             """;
 
-    // Helper method to format product details
     private String formatProductDetail(String productName, int quantity, BigDecimal price, BigDecimal totalAmount) {
         return String.format(PRODUCT_DETAIL_FORMAT,
                 productName,
@@ -457,7 +471,6 @@ public class StockReceiptsAPI {
                 totalAmount.doubleValue());
     }
 
-    // Helper method to handle errors uniformly
     private ResponseEntity<String> handleError(String message, HttpStatus status) {
         logger.error(message);
         return new ResponseEntity<>(message, status);

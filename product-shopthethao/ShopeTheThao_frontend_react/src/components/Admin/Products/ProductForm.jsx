@@ -1,6 +1,10 @@
-import React from 'react';
-import { Form, Input, Select, Row, Col, Upload } from 'antd';
-import SizeFields from './FormFields/SizeFields';
+import React from "react";
+import { Form, Input, InputNumber, Select, Row, Col, Upload } from "antd";
+import SizeFields from "./FormFields/SizeFields";
+
+const vndFormatter = (value) =>
+  `${value ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const vndParser = (value) => (value ? value.replace(/\./g, "").replace(/[^\d]/g, "") : "");
 
 const ProductForm = ({ 
   form, 
@@ -113,23 +117,21 @@ const ProductForm = ({
         <Col span={24}>
           <Form.Item
             name="price"
-            label="Giá sản phẩm"
+            label="Giá bán gốc / mặc định (₫)"
+            extra="Khi thêm kích cỡ mới, giá này sẽ tự động điền sẵn. Giá hiển thị trên cửa hàng luôn đồng bộ theo mức giá thấp nhất của các kích cỡ."
             rules={[
               { required: true, message: "Vui lòng nhập giá sản phẩm!" },
               {
                 validator: (_, value) => {
-                  if (!value || isNaN(value) || value < 1000) {
+                  const num = Number(value);
+                  if (!num || isNaN(num) || num < 1000) {
                     return Promise.reject(
-                      new Error(
-                        "Giá sản phẩm không thể nhỏ hơn 1,000 VND!"
-                      )
+                      new Error("Giá sản phẩm không thể nhỏ hơn 1.000₫!")
                     );
                   }
-                  if (value > 1000000000) {
+                  if (num > 1000000000) {
                     return Promise.reject(
-                      new Error(
-                        "Giá sản phẩm không thể vượt quá 1 tỷ VND!"
-                      )
+                      new Error("Giá sản phẩm không thể vượt quá 1.000.000.000₫!")
                     );
                   }
                   return Promise.resolve();
@@ -137,19 +139,22 @@ const ProductForm = ({
               },
             ]}
           >
-            <Input
-              type="number"
+            <InputNumber
               min={1000}
               max={1000000000}
               step={1000}
-              placeholder="Nhập giá sản phẩm (VND)"
+              style={{ width: "100%" }}
+              formatter={vndFormatter}
+              parser={vndParser}
+              placeholder="Nhập giá bán (₫)"
             />
           </Form.Item>
         </Col>
       </Row>
 
-      <SizeFields 
-        sizes={sizes} 
+      <SizeFields
+        form={form}
+        sizes={sizes}
         handleSizeChange={handleSizeChange}
         handleSizeQuantityChange={handleSizeQuantityChange}
       />

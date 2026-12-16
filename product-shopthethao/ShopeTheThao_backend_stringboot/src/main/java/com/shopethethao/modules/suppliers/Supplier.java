@@ -25,7 +25,7 @@ public class Supplier {
     @Column(name = "name", nullable = false, length = 200)
     private String name;
     
-    @Column(name = "phone_number", nullable = false, length = 10)
+    @Column(name = "phone_number", nullable = false, length = 15)
     private String phoneNumber;
 
     @Column(name = "email", length = 100)

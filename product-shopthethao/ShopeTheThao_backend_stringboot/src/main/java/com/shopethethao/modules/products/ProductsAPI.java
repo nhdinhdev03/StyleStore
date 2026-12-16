@@ -196,33 +196,56 @@ public class ProductsAPI {
             //     }
             // }
 
-            // Save product first
-            Product savedProduct = productsDAO.save(product);
+            // Validate and wire sizes + images before cascade save, and sync base price & total quantity
+            BigDecimal baseFallbackPrice = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
+            int totalQty = 0;
+            BigDecimal minVariantPrice = null;
 
-            // Gửi email thông báo sau khi lưu sản phẩm thành công
-            productEmailService.notifyUsersAboutNewProduct(savedProduct);
-
-            // Save sizes
             for (ProductSize size : product.getSizes()) {
                 Optional<Size> existingSize = sizeDAO.findById(size.getSize().getId());
-                if (!existingSize.isPresent()) {
+                if (existingSize.isEmpty()) {
                     return new ResponseEntity<>("Kích cỡ không tồn tại trong hệ thống!", HttpStatus.BAD_REQUEST);
                 }
+                BigDecimal resolvedSizePrice = (size.getPrice() != null && size.getPrice().compareTo(BigDecimal.ZERO) > 0)
+                        ? size.getPrice()
+                        : baseFallbackPrice;
+                if (resolvedSizePrice.compareTo(BigDecimal.ZERO) <= 0) {
+                    return new ResponseEntity<>("Giá bán theo kích cỡ phải lớn hơn 0!", HttpStatus.BAD_REQUEST);
+                }
+                int safeQty = Math.max(0, size.getQuantity());
+                size.setQuantity(safeQty);
+                size.setPrice(resolvedSizePrice);
                 size.setSize(existingSize.get());
-                size.setProduct(savedProduct);
-                productSizeDAO.save(size);
+                size.setProduct(product);
+
+                totalQty += safeQty;
+                if (minVariantPrice == null || resolvedSizePrice.compareTo(minVariantPrice) < 0) {
+                    minVariantPrice = resolvedSizePrice;
+                }
             }
 
-            // Save images if present
             if (product.getImages() != null && !product.getImages().isEmpty()) {
                 for (ProductImages img : product.getImages()) {
                     if (img.getImageUrl() == null || img.getImageUrl().trim().isEmpty()) {
                         return new ResponseEntity<>("URL hình ảnh không hợp lệ!", HttpStatus.BAD_REQUEST);
                     }
-                    img.setProduct(savedProduct);
-                    productImagesDAO.save(img);
+                    img.setProduct(product);
                 }
             }
+
+            // Authoritative synchronization: Product.quantity = sum(sizes.quantity), Product.price = min(sizes.price)
+            product.setQuantity(totalQty);
+            if (minVariantPrice != null && minVariantPrice.compareTo(BigDecimal.ZERO) > 0) {
+                product.setPrice(minVariantPrice);
+            }
+            if (product.getStatus() == null) {
+                product.setStatus(totalQty > 0);
+            }
+
+            Product savedProduct = productsDAO.save(product);
+
+            // Gửi email thông báo sau khi lưu sản phẩm thành công
+            productEmailService.notifyUsersAboutNewProduct(savedProduct);
 
             try {
                 // Create log message with admin username
@@ -342,8 +365,15 @@ public class ProductsAPI {
                     }
                 }
 
-                // Clear existing sizes
+                // Clear existing sizes and flush to prevent unique constraint (product_id, size_id) collision
                 oldProduct.clearSizes();
+                productsDAO.flush();
+
+                BigDecimal fallbackBasePrice = product.getPrice() != null && product.getPrice().compareTo(BigDecimal.ZERO) > 0
+                        ? product.getPrice()
+                        : (oldProduct.getPrice() != null ? oldProduct.getPrice() : BigDecimal.ZERO);
+                int computedTotalQty = 0;
+                BigDecimal minVariantPrice = null;
 
                 // Add new sizes
                 for (ProductSize newSize : product.getSizes()) {
@@ -352,11 +382,34 @@ public class ProductsAPI {
                         return new ResponseEntity<>("Kích cỡ không tồn tại!", HttpStatus.BAD_REQUEST);
                     }
 
+                    BigDecimal resolvedSizePrice = (newSize.getPrice() != null
+                            && newSize.getPrice().compareTo(BigDecimal.ZERO) > 0)
+                            ? newSize.getPrice()
+                            : fallbackBasePrice;
+                    if (resolvedSizePrice.compareTo(BigDecimal.ZERO) <= 0) {
+                        return new ResponseEntity<>("Giá bán theo kích cỡ phải lớn hơn 0!", HttpStatus.BAD_REQUEST);
+                    }
+
+                    int safeQty = Math.max(0, newSize.getQuantity());
                     ProductSize size = new ProductSize();
                     size.setSize(existingSize.get());
-                    size.setQuantity(newSize.getQuantity());
-                    size.setPrice(newSize.getPrice());
+                    size.setQuantity(safeQty);
+                    size.setPrice(resolvedSizePrice);
                     oldProduct.addSize(size);
+
+                    computedTotalQty += safeQty;
+                    if (minVariantPrice == null || resolvedSizePrice.compareTo(minVariantPrice) < 0) {
+                        minVariantPrice = resolvedSizePrice;
+                    }
+                }
+
+                // Authoritative synchronization between Product and Product_Sizes
+                oldProduct.setQuantity(computedTotalQty);
+                if (minVariantPrice != null && minVariantPrice.compareTo(BigDecimal.ZERO) > 0) {
+                    oldProduct.setPrice(minVariantPrice);
+                }
+                if (product.getStatus() == null) {
+                    oldProduct.setStatus(computedTotalQty > 0);
                 }
             }
             // Save the updated product (managed Categorie already set above)
@@ -545,15 +598,17 @@ public class ProductsAPI {
                     .mapToInt(ProductSize::getQuantity)
                     .sum();
 
-            Integer minPrice = savedProduct.getSizes().stream()
+            BigDecimal minPrice = savedProduct.getSizes().stream()
                     .map(ProductSize::getPrice)
-                    .min(Integer::compareTo)
-                    .orElse(0);
+                    .filter(Objects::nonNull)
+                    .min(BigDecimal::compareTo)
+                    .orElse(BigDecimal.ZERO);
 
-            Integer maxPrice = savedProduct.getSizes().stream()
+            BigDecimal maxPrice = savedProduct.getSizes().stream()
                     .map(ProductSize::getPrice)
-                    .max(Integer::compareTo)
-                    .orElse(0);
+                    .filter(Objects::nonNull)
+                    .max(BigDecimal::compareTo)
+                    .orElse(BigDecimal.ZERO);
 
             logMessage.append(String.format("""
 
@@ -754,8 +809,9 @@ public class ProductsAPI {
                            - Giá bán: %s""",
                         sizeName, newSize.getQuantity(), formatPrice(newSize.getPrice())));
                 hasSizeChanges = true;
+                BigDecimal newLinePrice = newSize.getPrice() != null ? newSize.getPrice() : BigDecimal.ZERO;
                 newTotalQty += newSize.getQuantity();
-                newTotalValue = newTotalValue.add(BigDecimal.valueOf(newSize.getPrice() * newSize.getQuantity()));
+                newTotalValue = newTotalValue.add(newLinePrice.multiply(BigDecimal.valueOf(newSize.getQuantity())));
             } else if (oldSize != null && newSize == null) {
                 logMessage.append(String.format("""
 
@@ -764,11 +820,17 @@ public class ProductsAPI {
                            - Giá bán: %s""",
                         sizeName, oldSize.getQuantity(), formatPrice(oldSize.getPrice())));
                 hasSizeChanges = true;
+                BigDecimal oldLinePrice = oldSize.getPrice() != null ? oldSize.getPrice() : BigDecimal.ZERO;
                 oldTotalQty += oldSize.getQuantity();
-                oldTotalValue = oldTotalValue.add(BigDecimal.valueOf(oldSize.getPrice() * oldSize.getQuantity()));
+                oldTotalValue = oldTotalValue.add(oldLinePrice.multiply(BigDecimal.valueOf(oldSize.getQuantity())));
             } else if (oldSize != null && newSize != null &&
                     (!Objects.equals(oldSize.getQuantity(), newSize.getQuantity()) ||
-                            !Objects.equals(oldSize.getPrice(), newSize.getPrice()))) {
+                            (oldSize.getPrice() != null && newSize.getPrice() != null
+                                    ? oldSize.getPrice().compareTo(newSize.getPrice()) != 0
+                                    : !Objects.equals(oldSize.getPrice(), newSize.getPrice())))) {
+
+                BigDecimal oldPriceVal = oldSize.getPrice() != null ? oldSize.getPrice() : BigDecimal.ZERO;
+                BigDecimal newPriceVal = newSize.getPrice() != null ? newSize.getPrice() : BigDecimal.ZERO;
 
                 StringBuilder changes = new StringBuilder();
                 if (!Objects.equals(oldSize.getQuantity(), newSize.getQuantity())) {
@@ -777,11 +839,11 @@ public class ProductsAPI {
                             oldSize.getQuantity(), newSize.getQuantity(),
                             diff > 0 ? "+" : "", diff));
                 }
-                if (!Objects.equals(oldSize.getPrice(), newSize.getPrice())) {
-                    int diff = newSize.getPrice() - oldSize.getPrice();
+                if (oldPriceVal.compareTo(newPriceVal) != 0) {
+                    BigDecimal diff = newPriceVal.subtract(oldPriceVal);
                     changes.append(String.format("       - Giá bán: %s → %s (%s%s)",
-                            formatPrice(oldSize.getPrice()), formatPrice(newSize.getPrice()),
-                            diff > 0 ? "+" : "", formatPrice(Math.abs(diff))));
+                            formatPrice(oldPriceVal), formatPrice(newPriceVal),
+                            diff.compareTo(BigDecimal.ZERO) > 0 ? "+" : "-", formatPrice(diff.abs())));
                 }
 
                 if (changes.length() > 0) {
@@ -794,8 +856,8 @@ public class ProductsAPI {
 
                 oldTotalQty += oldSize.getQuantity();
                 newTotalQty += newSize.getQuantity();
-                oldTotalValue = oldTotalValue.add(BigDecimal.valueOf(oldSize.getPrice() * oldSize.getQuantity()));
-                newTotalValue = newTotalValue.add(BigDecimal.valueOf(newSize.getPrice() * newSize.getQuantity()));
+                oldTotalValue = oldTotalValue.add(oldPriceVal.multiply(BigDecimal.valueOf(oldSize.getQuantity())));
+                newTotalValue = newTotalValue.add(newPriceVal.multiply(BigDecimal.valueOf(newSize.getQuantity())));
             }
         }
 
