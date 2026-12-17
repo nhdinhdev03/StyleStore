@@ -160,8 +160,8 @@ public class ProductsAPI {
             if (product.getSizes() == null || product.getSizes().isEmpty()) {
                 return new ResponseEntity<>("Phải có ít nhất một biến thể kích cỡ cho sản phẩm!", HttpStatus.BAD_REQUEST);
             }
-            if (product.getImages() != null && product.getImages().size() > 5) {
-                return new ResponseEntity<>("Số lượng hình ảnh không được vượt quá 5!", HttpStatus.BAD_REQUEST);
+            if (product.getImages() != null && product.getImages().size() > 12) {
+                return new ResponseEntity<>("Số lượng hình ảnh không được vượt quá 12!", HttpStatus.BAD_REQUEST);
             }
 
             Categorie managedCat = categorieDAO.findById(product.getCategorie().getId())
@@ -228,7 +228,7 @@ public class ProductsAPI {
                 variant.setProduct(product);
             }
 
-            // Wire images cleanly with single primary image (UX_ProductImages_Primary)
+            // Wire images cleanly with single primary image (UX_ProductImages_Primary) and optional color mapping
             if (product.getImages() != null && !product.getImages().isEmpty()) {
                 int idx = 0;
                 for (ProductImages img : product.getImages()) {
@@ -238,6 +238,11 @@ public class ProductsAPI {
                     img.setImageUrl(img.getImageUrl().trim());
                     img.setSortOrder(idx);
                     img.setIsPrimary(idx == 0);
+                    if (img.getColor() != null && img.getColor().getId() != null) {
+                        img.setColor(colorDAO.findById(img.getColor().getId()).orElse(null));
+                    } else {
+                        img.setColor(null);
+                    }
                     img.setProduct(product);
                     idx++;
                 }
@@ -282,8 +287,8 @@ public class ProductsAPI {
             if (product.getSizes() == null || product.getSizes().isEmpty()) {
                 return new ResponseEntity<>("Phải có ít nhất một biến thể kích cỡ cho sản phẩm!", HttpStatus.BAD_REQUEST);
             }
-            if (product.getImages() != null && product.getImages().size() > 5) {
-                return new ResponseEntity<>("Số lượng hình ảnh không được vượt quá 5!", HttpStatus.BAD_REQUEST);
+            if (product.getImages() != null && product.getImages().size() > 12) {
+                return new ResponseEntity<>("Số lượng hình ảnh không được vượt quá 12!", HttpStatus.BAD_REQUEST);
             }
 
             Optional<Product> existingProductOpt = productsDAO.findByIdWithSizes(id);
@@ -329,6 +334,11 @@ public class ProductsAPI {
                     newImage.setImageUrl(img.getImageUrl().trim());
                     newImage.setSortOrder(idx);
                     newImage.setIsPrimary(idx == 0);
+                    if (img.getColor() != null && img.getColor().getId() != null) {
+                        newImage.setColor(colorDAO.findById(img.getColor().getId()).orElse(null));
+                    } else {
+                        newImage.setColor(null);
+                    }
                     newImage.setProduct(oldProduct);
                     oldProduct.getImages().add(newImage);
                     idx++;

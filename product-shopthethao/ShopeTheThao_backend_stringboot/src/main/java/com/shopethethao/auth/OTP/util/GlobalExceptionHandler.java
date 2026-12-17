@@ -6,12 +6,17 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.server.ResponseStatusException;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
 import com.shopethethao.auth.security.token.TokenRefreshException;
@@ -95,8 +100,19 @@ public class GlobalExceptionHandler {
                 .body(new MessageResponse(ex.getReason() != null ? ex.getReason() : ex.getMessage()));
     }
 
+    @ExceptionHandler({AsyncRequestNotUsableException.class, AsyncRequestTimeoutException.class})
+    public void handleAsyncDisconnect(Exception ex) {
+        // Normal when SSE client closes tab, reloads, or stream times out — do not write JSON to text/event-stream
+        logger.debug("SSE/Async connection closed or timed out: {}", ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<MessageResponse> handleGeneralException(Exception ex) {
+    public ResponseEntity<MessageResponse> handleGeneralException(Exception ex, HttpServletResponse response) {
+        if (response != null && (response.isCommitted()
+                || (response.getContentType() != null && response.getContentType().contains(MediaType.TEXT_EVENT_STREAM_VALUE)))) {
+            logger.debug("Ignoring exception on already-committed or SSE response: {}", ex.getMessage());
+            return null;
+        }
         logger.error("Unhandled server exception: ", ex);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)

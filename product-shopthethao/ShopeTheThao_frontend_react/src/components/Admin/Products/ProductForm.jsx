@@ -17,6 +17,7 @@ const ProductForm = ({
   FileList, 
   handleUploadChange,
   handleSetPrimaryImage,
+  handleImageColorChange,
   handlePreviewImage,
   handleSizeChange, 
   handleSizeQuantityChange,
@@ -126,9 +127,9 @@ const ProductForm = ({
       <Row gutter={16}>
         <Col span={24}>
           <Form.Item
-            label="Hình ảnh sản phẩm (Tối đa 5 ảnh)"
+            label="Hình ảnh sản phẩm (Tối đa 10 ảnh — có thể gắn từng ảnh theo Màu sắc)"
             name="images"
-            extra="Ảnh Vị trí #1 (Ảnh đại diện) sẽ hiển thị bên ngoài thẻ sản phẩm, giỏ hàng & thanh toán. Ảnh Vị trí #2 tự động hiển thị khi khách rê chuột (Hover) vào sản phẩm. Các ảnh còn lại hiển thị trong Gallery chi tiết."
+            extra="Ảnh Vị trí #1 hiển thị mặc định bên ngoài. Gắn Màu sắc cho từng ảnh để khi khách chọn size & màu trên cửa hàng, ảnh sẽ tự động chuyển đúng màu sản phẩm đó."
             rules={[
               {
                 validator: () =>
@@ -147,7 +148,7 @@ const ProductForm = ({
               onPreview={handlePreviewImage}
               multiple
             >
-              {FileList.length < 5 && "+ Upload"}
+              {FileList.length < 10 && "+ Upload"}
             </Upload>
           </Form.Item>
 
@@ -175,8 +176,8 @@ const ProductForm = ({
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 8,
-                      padding: "6px 10px",
+                      gap: 10,
+                      padding: "8px 10px",
                       borderRadius: 6,
                       background: "#ffffff",
                       border: isCover ? "1.5px solid #b83b23" : "1px solid #e5e7eb",
@@ -187,14 +188,14 @@ const ProductForm = ({
                         src={thumbSrc}
                         alt={`Ảnh ${idx + 1}`}
                         style={{
-                          width: 34,
-                          height: 34,
+                          width: 40,
+                          height: 40,
                           objectFit: "cover",
                           borderRadius: 4,
                         }}
                       />
                     )}
-                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                       <span style={{ fontSize: 12, fontWeight: 700, color: isCover ? "#b83b23" : "#18181b" }}>
                         {isCover ? (
                           <>
@@ -207,17 +208,31 @@ const ProductForm = ({
                           `Ảnh #${idx + 1} · Gallery chi tiết`
                         )}
                       </span>
-                      {!isCover && handleSetPrimaryImage && (
-                        <Button
-                          type="link"
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <Select
                           size="small"
-                          icon={<StarOutlined />}
-                          onClick={() => handleSetPrimaryImage(idx)}
-                          style={{ padding: 0, height: "auto", fontSize: 11, textAlign: "left" }}
-                        >
-                          Đặt làm ảnh hiển thị ngoài
-                        </Button>
-                      )}
+                          allowClear
+                          placeholder="Màu chung"
+                          value={file.colorId ?? undefined}
+                          onChange={(val) => handleImageColorChange?.(idx, val)}
+                          style={{ width: 128 }}
+                          options={(colors || []).map((c) => ({
+                            value: c.id,
+                            label: c.name,
+                          }))}
+                        />
+                        {!isCover && handleSetPrimaryImage && (
+                          <Button
+                            type="link"
+                            size="small"
+                            icon={<StarOutlined />}
+                            onClick={() => handleSetPrimaryImage(idx)}
+                            style={{ padding: 0, height: "auto", fontSize: 11 }}
+                          >
+                            Đặt ảnh bìa
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

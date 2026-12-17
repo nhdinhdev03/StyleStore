@@ -108,6 +108,7 @@ const Products = () => {
         status: "done",
         url: fullUrl,
         imageUrl: imageUrl,
+        colorId: img.color?.id ?? null,
         isPrimary: index === 0,
       };
     });
@@ -161,6 +162,7 @@ const Products = () => {
       const currUrl = currImg.imageUrl || currImg.url?.split("/").pop();
       const origUrl = originalImages[i]?.imageUrl;
       if (currUrl !== origUrl) return true;
+      if ((currImg.colorId ?? null) !== (originalImages[i]?.colorId ?? null)) return true;
     }
 
     return false; // Không có thay đổi
@@ -217,6 +219,7 @@ const Products = () => {
               const imageUrl = file.imageUrl || file.url.split("/").pop();
               return {
                 imageUrl: imageUrl,
+                colorId: file.colorId ?? null,
                 isExisting: true,
               };
             }
@@ -225,6 +228,7 @@ const Products = () => {
               const uploadedUrl = await uploadApi.post(file.originFileObj);
               return {
                 imageUrl: uploadedUrl,
+                colorId: file.colorId ?? null,
                 isExisting: false,
               };
             }
@@ -239,6 +243,7 @@ const Products = () => {
               const uploadedUrl = await uploadApi.post(file.originFileObj);
               return {
                 imageUrl: uploadedUrl,
+                colorId: file.colorId ?? null,
                 isExisting: false,
               };
             }
@@ -296,6 +301,7 @@ const Products = () => {
           imageUrl: img.imageUrl,
           isPrimary: idx === 0,
           sortOrder: idx,
+          color: img.colorId ? { id: img.colorId } : null,
         })),
         price: authoritativeBasePrice,
         sizes: normalizedSizes,
@@ -446,6 +452,15 @@ const Products = () => {
     message.success("Đã đặt làm ảnh đại diện hiển thị ngoài cửa hàng (bấm Cập nhật để lưu).");
   };
 
+  const handleImageColorChange = (targetIndex, colorId) => {
+    const nextFiles = FileList.map((item, idx) =>
+      idx === targetIndex ? { ...item, colorId: colorId ?? null } : item
+    );
+    setFileList(nextFiles);
+    form.setFieldsValue({ images: { fileList: nextFiles } });
+    setIsFormChanged(true);
+  };
+
   const handlePreviewImage = (file) => {
     const src = file.url || file.preview || (file.originFileObj ? URL.createObjectURL(file.originFileObj) : "");
     if (src) {
@@ -564,6 +579,7 @@ const Products = () => {
             FileList={FileList}
             handleUploadChange={handleUploadChange}
             handleSetPrimaryImage={handleSetPrimaryImage}
+            handleImageColorChange={handleImageColorChange}
             handlePreviewImage={handlePreviewImage}
             handleSizeChange={handleSizeChange}
             handleSizeQuantityChange={handleSizeQuantityChange}

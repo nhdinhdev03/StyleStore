@@ -106,13 +106,24 @@ export const normalizeApiProduct = (raw) => {
       })
     : [];
 
-  const rawImages = sortedRawImages
-    .map((img) => (typeof img === "string" ? img : img?.imageUrl))
+  const imageObjects = sortedRawImages
+    .map((img, idx) => {
+      const rawUrl = typeof img === "string" ? img : img?.imageUrl;
+      const resolvedUrl = resolveProductImage(rawUrl);
+      if (!resolvedUrl || resolvedUrl === PRODUCT_PLACEHOLDER_SVG) return null;
+      return {
+        id: typeof img === "object" ? img?.id ?? idx : idx,
+        url: resolvedUrl,
+        isPrimary: typeof img === "object" ? Boolean(img?.isPrimary) : idx === 0,
+        sortOrder: typeof img === "object" ? Number(img?.sortOrder ?? idx) : idx,
+        colorId: typeof img === "object" ? img?.color?.id ?? null : null,
+        colorName: typeof img === "object" ? img?.color?.name ?? null : null,
+        colorHex: typeof img === "object" ? img?.color?.hexCode ?? null : null,
+      };
+    })
     .filter(Boolean);
 
-  const resolvedImages = rawImages
-    .map((src) => resolveProductImage(src))
-    .filter((src) => src && src !== PRODUCT_PLACEHOLDER_SVG);
+  const resolvedImages = imageObjects.map((img) => img.url);
 
   const rawVariants = Array.isArray(raw.sizes)
     ? raw.sizes.filter((ps) => ps && ps.isActive !== false)
@@ -234,6 +245,7 @@ export const normalizeApiProduct = (raw) => {
     thumbnail: resolvedImages[0] || PRODUCT_PLACEHOLDER_SVG,
     alternateThumbnail: resolvedImages[1] || null,
     images: resolvedImages.length > 0 ? resolvedImages : [PRODUCT_PLACEHOLDER_SVG],
+    imageObjects,
     sizes: sizeEntries.map((s) => s.name),
     sizeVariants: sizeEntries,
     attributes: normalizedAttributes,
@@ -244,6 +256,30 @@ export const normalizeApiProduct = (raw) => {
 
 const buildCartKey = (productId, sizeName, variantId = null) =>
   variantId ? `${productId}__v${variantId}` : `${productId}__${sizeName || "Tiêu chuẩn"}`;
+
+export const getImagesForColor = (product, colorId) => {
+  if (!product) return [PRODUCT_PLACEHOLDER_SVG];
+  const allObjects = Array.isArray(product.imageObjects) ? product.imageObjects : [];
+  if (colorId !== null && colorId !== undefined && allObjects.length > 0) {
+    const exactColor = allObjects
+      .filter((img) => img.colorId !== null && String(img.colorId) === String(colorId))
+      .map((img) => img.url);
+    if (exactColor.length > 0) {
+      const generalImages = allObjects
+        .filter((img) => img.colorId === null || img.colorId === undefined)
+        .map((img) => img.url);
+      return [...exactColor, ...generalImages];
+    }
+  }
+  return Array.isArray(product.images) && product.images.length > 0
+    ? product.images
+    : [PRODUCT_PLACEHOLDER_SVG];
+};
+
+export const getVariantThumbnail = (product, variant) => {
+  const colorImages = getImagesForColor(product, variant?.colorId);
+  return colorImages[0] || product?.thumbnail || PRODUCT_PLACEHOLDER_SVG;
+};
 
 const ShopContext = createContext(null);
 
@@ -589,7 +625,11 @@ export const ShopProvider = ({ children }) => {
           stock: maxStock,
           size: sizeName,
           sizeId,
-          image: resolveProductImage(product.thumbnail || product.images?.[0]),
+          image: resolveProductImage(
+            getVariantThumbnail(product, chosenVariant) ||
+              product.thumbnail ||
+              product.images?.[0]
+          ),
         },
       ];
     });

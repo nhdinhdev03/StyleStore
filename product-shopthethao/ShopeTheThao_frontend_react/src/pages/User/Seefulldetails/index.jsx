@@ -22,6 +22,7 @@ import {
   normalizeApiProduct,
   formatVND,
   getDiscountedPrice,
+  getImagesForColor,
 } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES } from "constants/routeConstants";
@@ -172,6 +173,11 @@ const Seefulldetails = () => {
     return [...sameCat, ...others].slice(0, 4);
   }, [product, products]);
 
+  const galleryImages = useMemo(
+    () => getImagesForColor(product, selectedVariant?.colorId),
+    [product, selectedVariant?.colorId]
+  );
+
   if (loading) {
     return <DetailSkeleton />;
   }
@@ -304,7 +310,7 @@ const Seefulldetails = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Gallery */}
           <div className="lg:col-span-7">
-            <ProductGallery images={product.images} productName={product.name} />
+            <ProductGallery images={galleryImages} productName={product.name} />
           </div>
 
           {/* Purchase Panel */}
@@ -403,7 +409,7 @@ const Seefulldetails = () => {
                           setQuantity(1);
                         }}
                         className={[
-                          "min-w-[52px] min-h-[44px] px-3.5 rounded-sm text-sm font-mono font-semibold border transition-all duration-fast",
+                          "inline-flex items-center justify-center gap-2 min-w-[52px] min-h-[44px] px-3.5 rounded-sm text-sm font-mono font-semibold border transition-all duration-fast",
                           isSelected
                             ? "bg-brand text-ink-inverse border-brand shadow-ss-xs"
                             : soldOut
@@ -411,7 +417,14 @@ const Seefulldetails = () => {
                             : "bg-surface text-ink border-line hover:border-brand",
                         ].join(" ")}
                       >
-                        {variant.name}
+                        {variant.colorHex && (
+                          <span
+                            className="w-3 h-3 rounded-full border border-black/20 shrink-0"
+                            style={{ backgroundColor: variant.colorHex }}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{variant.name}</span>
                       </button>
                     );
                   })}

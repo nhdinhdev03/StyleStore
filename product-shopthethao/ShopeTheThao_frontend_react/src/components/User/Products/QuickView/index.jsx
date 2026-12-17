@@ -1,7 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Minus, Plus, ShoppingBag, Heart, ArrowUpRight, CheckCircle2, XCircle } from "lucide-react";
-import { useShop, formatVND, getDiscountedPrice } from "context/ShopContext";
+import {
+  useShop,
+  formatVND,
+  getDiscountedPrice,
+  getVariantThumbnail,
+} from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
 import { Modal, Button, ProductImage } from "components/ui";
 
@@ -38,6 +43,7 @@ const QuickView = ({ product, onClose }) => {
       : Number(product.compareAtPrice) > activePrice
       ? Number(product.compareAtPrice)
       : 0;
+  const activeImage = getVariantThumbnail(product, selectedVariant);
   const isOutOfStock = activeStock <= 0 || product.status === false;
   const liked = isInWishlist(product.id);
 
@@ -64,7 +70,7 @@ const QuickView = ({ product, onClose }) => {
         <div className="md:col-span-6">
           <div className="aspect-[4/5] rounded-md overflow-hidden bg-surface-subtle border border-line-subtle">
             <ProductImage
-              src={product.thumbnail || product.images?.[0]}
+              src={activeImage}
               alt={product.name}
               loading="eager"
               className="w-full h-full object-cover"
@@ -143,7 +149,7 @@ const QuickView = ({ product, onClose }) => {
                         setQuantity(1);
                       }}
                       className={[
-                        "min-w-[46px] min-h-[40px] px-3 rounded-xs text-xs font-mono font-semibold border transition-colors",
+                        "inline-flex items-center justify-center gap-1.5 min-w-[46px] min-h-[40px] px-3 rounded-xs text-xs font-mono font-semibold border transition-colors",
                         selected
                           ? "bg-brand text-ink-inverse border-brand"
                           : soldOut
@@ -151,7 +157,14 @@ const QuickView = ({ product, onClose }) => {
                           : "bg-surface text-ink border-line hover:border-brand",
                       ].join(" ")}
                     >
-                      {v.name}
+                      {v.colorHex && (
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                          style={{ backgroundColor: v.colorHex }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{v.name}</span>
                     </button>
                   );
                 })}
