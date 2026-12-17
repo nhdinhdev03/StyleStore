@@ -83,7 +83,7 @@ public class WebSecurityConfig {
             .authorizeHttpRequests(auth -> {
                 auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll();
                 auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
-                auth.requestMatchers("/error/**", "/oauth2/**", "/login/oauth2/**").permitAll();
+                auth.requestMatchers("/error/**", "/oauth2/**", "/login/oauth2/**", "/api/security/turnstile/**").permitAll();
 
                 // Public authentication endpoints
                 auth.requestMatchers(
@@ -193,7 +193,7 @@ public class WebSecurityConfig {
         config.setAllowedOrigins(origins);
         
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Idempotency-Key", "Accept", "Origin", "X-Requested-With"));
+        config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Idempotency-Key", "X-Human-Verification", "Accept", "Origin", "X-Requested-With"));
         config.setExposedHeaders(Arrays.asList("Authorization", "Content-Disposition"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);

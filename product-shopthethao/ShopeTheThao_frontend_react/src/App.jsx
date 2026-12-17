@@ -15,6 +15,7 @@ import PrivateRoute from "./components/User/Auth/PrivateRoute/PrivateRoute";
 import Unauthorized from "./pages/NotFound/Unauthorized";
 import Loading from "./pages/Loading/loading";
 import ErrorBoundary from "./components/ErrorBoundary";
+import SecurityGate from "./components/SecurityGate";
 import { ToastProvider } from "./components/ui";
 import { ShopProvider } from "./context/ShopContext";
 
@@ -84,7 +85,8 @@ function PublicRouteGuard({
 const App = () => {
   return (
     <ErrorBoundary>
-      <MotionConfig reducedMotion="user">
+      <SecurityGate>
+        <MotionConfig reducedMotion="user">
         <ToastProvider>
           <ShopProvider>
             <Router>
@@ -150,7 +152,8 @@ const App = () => {
             </Router>
           </ShopProvider>
         </ToastProvider>
-      </MotionConfig>
+        </MotionConfig>
+      </SecurityGate>
     </ErrorBoundary>
   );
 };

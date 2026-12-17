@@ -6,6 +6,9 @@ export const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, "");
 export const GOOGLE_CLIENT_ID =
   (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
 
+export const TURNSTILE_SITE_KEY =
+  (import.meta.env.VITE_TURNSTILE_SITE_KEY || "").trim();
+
 export const getUploadImageUrl = (imageName, fallback = "") => {
   if (!imageName) return fallback;
   if (
