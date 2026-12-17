@@ -815,6 +815,7 @@ export const ShopProvider = ({ children }) => {
       const body = {
         recipientName: checkoutPayload.fullName || null,
         recipientPhone: checkoutPayload.phone || null,
+        recipientEmail: checkoutPayload.email || null,
         address: [
           checkoutPayload.address,
           checkoutPayload.ward,

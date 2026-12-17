@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -25,6 +26,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import com.shopethethao.auth.otp.util.EmailUtil;
 
 import com.shopethethao.dto.CreateInvoiceRequest;
 import com.shopethethao.dto.DetailedInvoicesDTO;
@@ -102,9 +105,15 @@ public class OrderCheckoutService {
     @Autowired
     private TransactionTemplate transactionTemplate;
 
+    @Autowired(required = false)
+    private EmailUtil emailUtil;
+
     public InvoiceAllDTO createOrderIdempotent(String userId, CreateInvoiceRequest request, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.trim().isEmpty()) {
-            return transactionTemplate.execute(status -> createOrderInternal(userId, request, UUID.randomUUID()));
+            InvoiceAllDTO created = transactionTemplate.execute(
+                    status -> createOrderInternal(userId, request, UUID.randomUUID()));
+            dispatchOrderConfirmationEmailAsync(userId, request, created);
+            return created;
         }
 
         String normalizedKey = userId + "::" + idempotencyKey.trim();
@@ -139,6 +148,7 @@ public class OrderCheckoutService {
                 }
                 idempotencyCache.put(normalizedKey, new IdempotencyRecord(created,
                         Instant.now().toEpochMilli() + IDEMPOTENCY_TTL_MILLIS));
+                dispatchOrderConfirmationEmailAsync(userId, request, created);
                 return created;
             } finally {
                 idempotencyLocks.remove(normalizedKey, lock);
@@ -717,6 +727,41 @@ public class OrderCheckoutService {
     private void evictExpiredIdempotencyRecords() {
         long now = Instant.now().toEpochMilli();
         idempotencyCache.entrySet().removeIf(entry -> entry.getValue().expiresAtMillis <= now);
+    }
+
+    private void dispatchOrderConfirmationEmailAsync(
+            String userId,
+            CreateInvoiceRequest request,
+            InvoiceAllDTO order) {
+        if (emailUtil == null || order == null) {
+            return;
+        }
+        String targetEmail = null;
+        if (request != null && request.getRecipientEmail() != null
+                && !request.getRecipientEmail().trim().isEmpty()) {
+            targetEmail = request.getRecipientEmail().trim();
+        } else if (userId != null) {
+            targetEmail = accountDAO.findById(userId)
+                    .map(Account::getEmail)
+                    .filter(e -> e != null && !e.trim().isEmpty())
+                    .map(String::trim)
+                    .orElse(null);
+        }
+
+        if (targetEmail == null || !targetEmail.contains("@")) {
+            return;
+        }
+
+        final String finalEmail = targetEmail;
+        CompletableFuture.runAsync(() -> {
+            try {
+                emailUtil.sendOrderConfirmationEmail(finalEmail, order);
+                logger.info("Sent order confirmation email for invoice #{} to {}", order.getId(), finalEmail);
+            } catch (Exception e) {
+                logger.error("Failed to send order confirmation email for invoice #{} to {}: {}",
+                        order.getId(), finalEmail, e.getMessage());
+            }
+        });
     }
 
     private record AppliedVoucherResult(Voucher voucher, BigDecimal discount) {}

@@ -176,10 +176,12 @@ public class AuthController {
                     .status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse(e.getMessage()));
         } catch (AccountLockedException e) {
+            logFailedLoginSafely(loginRequest.getId(), "Tài khoản bị khóa: " + e.getMessage(), request);
             return ResponseEntity
                     .status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse(e.getMessage()));
         } catch (InvalidCredentialsException e) {
+            logFailedLoginSafely(loginRequest.getId(), "Sai thông tin đăng nhập: " + e.getMessage(), request);
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
                     .body(new MessageResponse(e.getMessage()));
@@ -188,6 +190,28 @@ public class AuthController {
             return ResponseEntity
                     .status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new MessageResponse("Có lỗi xảy ra trong quá trình đăng nhập. Vui lòng thử lại sau."));
+        }
+    }
+
+    private void logFailedLoginSafely(String identifier, String reason, HttpServletRequest request) {
+        if (identifier == null || identifier.trim().isEmpty()) {
+            return;
+        }
+        try {
+            String trimmed = identifier.trim();
+            Optional<Account> accOpt = accountDAO.findById(trimmed);
+            if (accOpt.isEmpty()) {
+                accOpt = accountDAO.findByEmail(trimmed.toLowerCase());
+            }
+            accOpt.ifPresent(acc -> userHistoryService.logUserActionSafely(
+                    acc.getId(),
+                    UserActionType.LOGIN_FAILED,
+                    "Đăng nhập thất bại — " + reason,
+                    request.getRemoteAddr(),
+                    request.getHeader("User-Agent"),
+                    0));
+        } catch (Exception e) {
+            logger.debug("Skipped failed login audit log for {}: {}", identifier, e.getMessage());
         }
     }
 
@@ -524,7 +548,9 @@ public class AuthController {
     }
 
     @PutMapping("/change-password")
-    public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequest changePasswordRequest) {
+    public ResponseEntity<?> changePassword(
+            @RequestBody ChangePasswordRequest changePasswordRequest,
+            HttpServletRequest request) {
         try {
             logger.info("Change password request received: {}", changePasswordRequest.getId());
             logger.debug(
@@ -608,6 +634,14 @@ public class AuthController {
 
             securityAccount.setPassword(encoder.encode(changePasswordRequest.getNewPassword()));
             accountDAO.save(securityAccount);
+
+            userHistoryService.logUserActionSafely(
+                    securityAccount.getId(),
+                    UserActionType.CHANGE_PASSWORD,
+                    accountHasPassword ? "Đổi mật khẩu tài khoản thành công" : "Tạo mật khẩu mới cho tài khoản OTP",
+                    request.getRemoteAddr(),
+                    request.getHeader("User-Agent"),
+                    1);
 
             String successMsg = accountHasPassword
                     ? "Đổi mật khẩu thành công"
@@ -880,7 +914,9 @@ public class AuthController {
     }
 
     @PutMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody ForgotPassword forgotPassword) {
+    public ResponseEntity<?> resetPassword(
+            @RequestBody ForgotPassword forgotPassword,
+            HttpServletRequest request) {
         if (forgotPassword.getCode() == null || forgotPassword.getCode().trim().isEmpty()) {
             return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập mã OTP."));
         }
@@ -921,6 +957,14 @@ public class AuthController {
         verification.setUsedAt(LocalDateTime.now());
         verificationDAO.save(verification);
         cleanupUserTokens(user.getId());
+
+        userHistoryService.logUserActionSafely(
+                user.getId(),
+                UserActionType.RESET_PASSWORD,
+                "Đặt lại mật khẩu thành công qua mã OTP email",
+                request.getRemoteAddr(),
+                request.getHeader("User-Agent"),
+                1);
 
         return ResponseEntity.ok(new MessageResponse("Mật khẩu đã được cập nhật thành công."));
     }

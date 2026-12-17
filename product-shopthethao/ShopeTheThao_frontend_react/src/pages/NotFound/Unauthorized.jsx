@@ -5,11 +5,11 @@ import { ROUTES } from "constants/routeConstants";
 
 const Unauthorized = () => (
   <div className="min-h-[65dvh] flex items-center justify-center px-4 py-16 bg-canvas">
-    <div className="max-w-md w-full text-center bg-surface border border-line rounded-lg p-8 sm:p-10">
+    <div className="max-w-md w-full text-center bg-surface border border-line rounded-lg p-8 sm:p-10 shadow-ss-xs">
       <div className="w-12 h-12 mx-auto rounded-full bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] flex items-center justify-center mb-4">
         <ShieldAlert className="w-6 h-6" aria-hidden="true" />
       </div>
-      <p className="text-xs font-mono font-bold uppercase tracking-[0.16em] text-[var(--ss-danger)]">
+      <p className="text-xs font-mono font-bold uppercase tracking-[0.16em] text-accent">
         Lỗi 403 · Không đủ quyền truy cập
       </p>
       <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink mt-1.5">

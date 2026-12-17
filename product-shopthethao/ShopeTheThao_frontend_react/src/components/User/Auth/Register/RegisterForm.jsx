@@ -6,7 +6,7 @@ import authApi from "api/Admin/Auth/auth";
 import { ROUTES } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 
-const RegisterForm = ({ onLoginClick, onAuthSuccessStart, onAuthSuccessFail }) => {
+const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSuccessFail }) => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1); // 1: Nhập Email -> 2: Nhập OTP & tự động đăng nhập
   const [loading, setLoading] = useState(false);
@@ -75,12 +75,17 @@ const RegisterForm = ({ onLoginClick, onAuthSuccessStart, onAuthSuccessFail }) =
         otp: cleanOtp,
       });
       const displayName = result?.fullname || email.trim().toLowerCase();
+      const target =
+        redirectTo || sessionStorage.getItem("postLoginRedirect") || ROUTES.HOME;
+      sessionStorage.removeItem("postLoginRedirect");
       message.success(
         "Đăng ký thành công!",
-        `Chào mừng ${displayName} đến với StyleStore. Tài khoản của bạn đã được đăng nhập tự động.`,
+        target === ROUTES.USER.CHECKOUT || target === "/checkout"
+          ? `Chào mừng ${displayName}! Đang chuyển bạn quay lại trang thanh toán.`
+          : `Chào mừng ${displayName} đến với StyleStore. Tài khoản của bạn đã được đăng nhập tự động.`,
         5500
       );
-      navigate(ROUTES.HOME, { replace: true });
+      navigate(target, { replace: true });
     } catch (err) {
       onAuthSuccessFail?.();
       const serverMsg =

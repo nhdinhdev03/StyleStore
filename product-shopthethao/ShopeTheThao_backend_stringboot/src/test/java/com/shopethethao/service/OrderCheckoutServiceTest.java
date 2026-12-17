@@ -19,6 +19,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.shopethethao.auth.otp.util.EmailUtil;
 import com.shopethethao.dto.CreateInvoiceRequest;
 import com.shopethethao.dto.InvoiceAllDTO;
 import com.shopethethao.dto.UpdateStatusRequest;
@@ -49,6 +50,7 @@ class OrderCheckoutServiceTest {
     @Mock private CancelReasonDAO cancelReasonDAO;
     @Mock private SizeDAO sizeDAO;
     @Mock private TransactionTemplate transactionTemplate;
+    @Mock private EmailUtil emailUtil;
 
     @InjectMocks
     private OrderCheckoutService checkoutService;
@@ -63,6 +65,7 @@ class OrderCheckoutServiceTest {
         activeCustomer = new Account();
         activeCustomer.setId("user1");
         activeCustomer.setFullname("Nguyen Van Test");
+        activeCustomer.setEmail("customer@stylestore.vn");
         activeCustomer.setStatus(1);
 
         runningShoe = new Product();
@@ -116,7 +119,7 @@ class OrderCheckoutServiceTest {
     }
 
     @Test
-    void createOrderIdempotent_reusesResultAndPreventsDuplicateOrders() {
+    void createOrderIdempotent_reusesResultAndPreventsDuplicateOrders() throws Exception {
         CreateInvoiceRequest req = buildRequest(1, 1, 2, "SPORT10");
         when(transactionTemplate.execute(any())).thenAnswer(inv -> {
             @SuppressWarnings("unchecked")
@@ -145,6 +148,8 @@ class OrderCheckoutServiceTest {
         assertEquals(new BigDecimal("1800000.00"), first.getTotalAmount());
         assertEquals(3, shoeSize42.getQuantity());
         verify(invoiceDAO, times(1)).save(any(Invoice.class));
+        verify(emailUtil, timeout(2000).times(1))
+                .sendOrderConfirmationEmail(eq("customer@stylestore.vn"), any(InvoiceAllDTO.class));
     }
 
     @Test

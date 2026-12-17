@@ -1,18 +1,22 @@
 package com.shopethethao.auth.otp.util;
 
 import java.io.UnsupportedEncodingException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
+import com.shopethethao.dto.DetailedInvoicesDTO;
+import com.shopethethao.dto.InvoiceAllDTO;
 import com.shopethethao.modules.products.Product;
 
 import jakarta.mail.MessagingException;
@@ -219,6 +223,276 @@ public class EmailUtil {
     String subject = "[StyleStore] Sản phẩm mới ra mắt: " + (product.getName() != null ? product.getName() : "");
     String htmlContent = createNewProductEmailContent(product);
     sendEmail(to, subject, htmlContent);
+  }
+
+  public void sendOrderConfirmationEmail(String to, InvoiceAllDTO order) throws MessagingException {
+    if (to == null || to.isBlank() || order == null) {
+      return;
+    }
+    String orderCode = order.getId() != null ? "#" + order.getId() : "Mới";
+    String subject = String.format("[StyleStore] Xác nhận đơn hàng %s — Cảm ơn bạn đã đặt hàng", orderCode);
+    String htmlContent = createOrderConfirmationHtml(order);
+    sendEmail(to.trim(), subject, htmlContent);
+  }
+
+  private static String formatVnd(BigDecimal amount) {
+    if (amount == null) {
+      return "0";
+    }
+    return String.format(Locale.US, "%,.0f", amount.doubleValue()).replace(',', '.');
+  }
+
+  private static String formatPaymentMethodLabel(String method) {
+    if (method == null || method.isBlank()) {
+      return "Thanh toán khi nhận hàng (COD)";
+    }
+    return switch (method.trim().toUpperCase(Locale.ROOT)) {
+      case "COD" -> "Thanh toán khi nhận hàng (COD)";
+      case "CARD" -> "Thẻ tín dụng / Ghi nợ";
+      case "VNPAY" -> "Ví điện tử & Chuyển khoản VNPay QR";
+      case "MOMO" -> "Ví điện tử MoMo";
+      case "ZALOPAY" -> "Ví điện tử ZaloPay";
+      case "BANK_TRANSFER" -> "Chuyển khoản ngân hàng";
+      default -> escapeHtml(method);
+    };
+  }
+
+  private static String formatPaymentStatusLabel(String status) {
+    if (status == null || status.isBlank()) {
+      return "Chờ thanh toán khi nhận hàng";
+    }
+    return switch (status.trim().toUpperCase(Locale.ROOT)) {
+      case "PAID" -> "Đã thanh toán";
+      case "PENDING" -> "Thanh toán khi nhận hàng";
+      case "CANCELLED" -> "Đã hủy";
+      case "REFUNDED" -> "Đã hoàn tiền";
+      default -> escapeHtml(status);
+    };
+  }
+
+  private String createOrderConfirmationHtml(InvoiceAllDTO order) {
+    String orderCode = order.getId() != null ? "#" + order.getId() : "Mới";
+    String orderDateStr = order.getOrderDate() != null
+        ? order.getOrderDate().format(DATE_TIME_FMT) + " (GMT+7)"
+        : ZonedDateTime.now(VIETNAM_ZONE).format(DATE_TIME_FMT) + " (GMT+7)";
+
+    String recipientName = escapeHtml(
+        order.getRecipientName() != null && !order.getRecipientName().isBlank()
+            ? order.getRecipientName()
+            : (order.getFullnames() != null ? order.getFullnames() : "Quý khách"));
+    String recipientPhone = escapeHtml(
+        order.getRecipientPhone() != null && !order.getRecipientPhone().isBlank()
+            ? order.getRecipientPhone()
+            : "Đang cập nhật");
+    String shippingAddress = escapeHtml(
+        order.getAddress() != null && !order.getAddress().isBlank()
+            ? order.getAddress()
+            : "Đang cập nhật");
+    String paymentMethodLabel = formatPaymentMethodLabel(order.getPaymentMethod());
+    String paymentStatusLabel = formatPaymentStatusLabel(order.getPaymentStatus());
+
+    StringBuilder itemsRows = new StringBuilder();
+    List<DetailedInvoicesDTO> items = order.getDetailedInvoices();
+    if (items != null && !items.isEmpty()) {
+      for (DetailedInvoicesDTO item : items) {
+        String prodName = escapeHtml(item.getProductName() != null ? item.getProductName() : "Sản phẩm StyleStore");
+        List<String> metaParts = new ArrayList<>();
+        if (item.getSelectedSize() != null && !item.getSelectedSize().isBlank()) {
+          metaParts.add("Size: " + escapeHtml(item.getSelectedSize()));
+        }
+        if (item.getColorName() != null && !item.getColorName().isBlank()) {
+          metaParts.add("Màu: " + escapeHtml(item.getColorName()));
+        }
+        if (item.getSku() != null && !item.getSku().isBlank()) {
+          metaParts.add("SKU: " + escapeHtml(item.getSku()));
+        }
+        String metaLine = metaParts.isEmpty() ? "" : String.join(" • ", metaParts);
+
+        int qty = item.getQuantity();
+        BigDecimal unitPrice = item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO;
+        BigDecimal lineTotal = item.getLineTotal() != null
+            ? item.getLineTotal()
+            : unitPrice.multiply(BigDecimal.valueOf(qty));
+
+        itemsRows.append(String.format("""
+            <tr>
+              <td style="padding:12px 14px;border-bottom:1px solid #F3F4F6;vertical-align:top;">
+                <div style="font-size:13px;font-weight:700;color:#111111;line-height:1.4;">%s</div>
+                %s
+              </td>
+              <td style="padding:12px 10px;border-bottom:1px solid #F3F4F6;text-align:center;font-size:13px;color:#374151;vertical-align:top;white-space:nowrap;">%d</td>
+              <td style="padding:12px 10px;border-bottom:1px solid #F3F4F6;text-align:right;font-size:13px;color:#4B5563;vertical-align:top;white-space:nowrap;">%s ₫</td>
+              <td style="padding:12px 14px;border-bottom:1px solid #F3F4F6;text-align:right;font-size:13px;font-weight:700;color:#111111;vertical-align:top;white-space:nowrap;">%s ₫</td>
+            </tr>
+            """,
+            prodName,
+            metaLine.isEmpty()
+                ? ""
+                : "<div style='font-size:11px;color:#6B7280;margin-top:3px;'>" + metaLine + "</div>",
+            qty,
+            formatVnd(unitPrice),
+            formatVnd(lineTotal)));
+      }
+    }
+
+    BigDecimal subtotal = order.getSubtotal() != null ? order.getSubtotal() : BigDecimal.ZERO;
+    BigDecimal discount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
+    BigDecimal shippingFee = order.getShippingFee() != null ? order.getShippingFee() : BigDecimal.ZERO;
+    BigDecimal totalAmount = order.getTotalAmount() != null ? order.getTotalAmount() : subtotal;
+
+    String discountRow = "";
+    if (discount.compareTo(BigDecimal.ZERO) > 0) {
+      String voucherLabel = (order.getVoucherCode() != null && !order.getVoucherCode().isBlank())
+          ? "Giảm giá (" + escapeHtml(order.getVoucherCode()) + ")"
+          : "Giảm giá khuyến mãi";
+      discountRow = String.format("""
+          <tr>
+            <td style="padding:6px 0;font-size:13px;color:#15803D;">%s</td>
+            <td style="padding:6px 0;font-size:13px;font-weight:700;color:#15803D;text-align:right;">-%s ₫</td>
+          </tr>
+          """, voucherLabel, formatVnd(discount));
+    }
+
+    String shippingFeeStr = shippingFee.compareTo(BigDecimal.ZERO) == 0
+        ? "<span style='color:#15803D;font-weight:700;'>Miễn phí</span>"
+        : formatVnd(shippingFee) + " ₫";
+
+    String noteRow = "";
+    if (order.getNote() != null && !order.getNote().isBlank()) {
+      noteRow = String.format("""
+          <tr>
+            <td style="padding:9px 16px;font-size:13px;color:#6B7280;border-top:1px solid #F3F4F6;">Ghi chú</td>
+            <td style="padding:9px 16px;font-size:13px;color:#111111;border-top:1px solid #F3F4F6;">%s</td>
+          </tr>
+          """, escapeHtml(order.getNote()));
+    }
+
+    String trackUrl = getFrontendBaseUrl() + "/checkorders";
+    String preheader = String.format("StyleStore đã tiếp nhận đơn hàng %s trị giá %s ₫.",
+        orderCode, formatVnd(totalAmount));
+
+    String bodyHtml = String.format("""
+        <p style="margin:0 0 8px 0;font-size:15px;line-height:1.6;color:#111111;">Xin chào <strong>%s</strong>,</p>
+        <p style="margin:0 0 20px 0;font-size:14px;line-height:1.65;color:#4B5563;">
+          Cảm ơn bạn đã đặt hàng tại <strong>StyleStore Vietnam</strong>. Đơn hàng của bạn đã được hệ thống tiếp nhận thành công và đang chờ xác nhận xuất kho.
+        </p>
+
+        <!-- Order Meta Summary -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#F7F6F3;border:1px solid #E4E2DC;border-radius:10px;margin:0 0 22px 0;">
+          <tr>
+            <td style="padding:18px 20px;">
+              <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding:4px 0;font-size:12px;color:#6B7280;">Mã đơn hàng</td>
+                  <td style="padding:4px 0;font-size:14px;font-weight:800;color:#111111;text-align:right;font-family:'Courier New',Consolas,monospace;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:12px;color:#6B7280;">Thời gian đặt hàng</td>
+                  <td style="padding:4px 0;font-size:13px;color:#111111;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:12px;color:#6B7280;">Phương thức thanh toán</td>
+                  <td style="padding:4px 0;font-size:13px;font-weight:600;color:#111111;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:12px;color:#6B7280;">Trạng thái thanh toán</td>
+                  <td style="padding:4px 0;font-size:13px;font-weight:600;color:#B83B23;text-align:right;">%s</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Product Items Table -->
+        <p style="margin:0 0 10px 0;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#374151;">
+          Chi tiết sản phẩm
+        </p>
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:8px;border-collapse:separate;margin:0 0 20px 0;">
+          <tr style="background-color:#FAFAFA;">
+            <th style="padding:10px 14px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B7280;border-bottom:1px solid #E5E7EB;">Sản phẩm</th>
+            <th style="padding:10px 10px;text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B7280;border-bottom:1px solid #E5E7EB;">SL</th>
+            <th style="padding:10px 10px;text-align:right;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B7280;border-bottom:1px solid #E5E7EB;">Đơn giá</th>
+            <th style="padding:10px 14px;text-align:right;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B7280;border-bottom:1px solid #E5E7EB;">Thành tiền</th>
+          </tr>
+          %s
+        </table>
+
+        <!-- Financial Totals -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#FAFAFA;border:1px solid #E5E7EB;border-radius:8px;margin:0 0 22px 0;">
+          <tr>
+            <td style="padding:16px 18px;">
+              <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding:6px 0;font-size:13px;color:#4B5563;">Tạm tính</td>
+                  <td style="padding:6px 0;font-size:13px;font-weight:600;color:#111111;text-align:right;">%s ₫</td>
+                </tr>
+                %s
+                <tr>
+                  <td style="padding:6px 0;font-size:13px;color:#4B5563;">Phí vận chuyển</td>
+                  <td style="padding:6px 0;font-size:13px;font-weight:600;color:#111111;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:12px 0 2px 0;border-top:1px solid #E5E7EB;font-size:15px;font-weight:800;color:#111111;">Tổng thanh toán</td>
+                  <td style="padding:12px 0 2px 0;border-top:1px solid #E5E7EB;font-size:18px;font-weight:800;color:#B83B23;text-align:right;font-family:'Courier New',Consolas,monospace;">%s ₫</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Shipping Address Box -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:8px;border-collapse:separate;margin:0 0 24px 0;">
+          <tr>
+            <td colspan="2" style="background-color:#FAFAFA;padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#374151;border-radius:8px 8px 0 0;">
+              Thông tin giao hàng
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:9px 16px;font-size:13px;color:#6B7280;width:36%%;border-bottom:1px solid #F3F4F6;">Người nhận</td>
+            <td style="padding:9px 16px;font-size:13px;color:#111111;font-weight:600;border-bottom:1px solid #F3F4F6;">%s</td>
+          </tr>
+          <tr>
+            <td style="padding:9px 16px;font-size:13px;color:#6B7280;border-bottom:1px solid #F3F4F6;">Số điện thoại</td>
+            <td style="padding:9px 16px;font-size:13px;color:#111111;font-weight:600;border-bottom:1px solid #F3F4F6;">%s</td>
+          </tr>
+          <tr>
+            <td style="padding:9px 16px;font-size:13px;color:#6B7280;vertical-align:top;">Địa chỉ nhận hàng</td>
+            <td style="padding:9px 16px;font-size:13px;color:#111111;line-height:1.5;">%s</td>
+          </tr>
+          %s
+        </table>
+
+        <!-- Track Order CTA -->
+        <div style="text-align:center;margin:24px 0 8px 0;">
+          <a href="%s" style="display:inline-block;background-color:#111111;color:#FFFFFF;font-weight:700;padding:13px 28px;text-decoration:none;border-radius:6px;font-size:14px;">
+            Theo dõi trạng thái đơn hàng
+          </a>
+        </div>
+        <p style="margin:14px 0 0 0;text-align:center;font-size:12px;color:#6B7280;">
+          Dự kiến giao hàng trong 2 – 4 ngày làm việc. Nếu cần điều chỉnh địa chỉ, vui lòng liên hệ hotline <strong>1900 6868</strong>.
+        </p>
+        """,
+        recipientName,
+        orderCode,
+        orderDateStr,
+        paymentMethodLabel,
+        paymentStatusLabel,
+        itemsRows.toString(),
+        formatVnd(subtotal),
+        discountRow,
+        shippingFeeStr,
+        formatVnd(totalAmount),
+        recipientName,
+        recipientPhone,
+        shippingAddress,
+        noteRow,
+        escapeHtml(trackUrl));
+
+    return wrapBrandEmailLayout(
+        "XÁC NHẬN ĐƠN HÀNG",
+        "Đặt hàng thành công · Mã đơn " + orderCode,
+        preheader,
+        bodyHtml);
   }
 
   private String createOtpEmailHtml(String recipientEmail, String otp, OtpEmailType type) {

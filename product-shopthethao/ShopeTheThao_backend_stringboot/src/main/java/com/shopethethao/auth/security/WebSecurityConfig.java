@@ -127,6 +127,13 @@ public class WebSecurityConfig {
                 auth.requestMatchers(HttpMethod.PUT, "/api/invoice/*/status", "/api/upload/**").authenticated();
                 auth.requestMatchers(HttpMethod.DELETE, "/api/comment/**", "/api/upload/**").authenticated();
 
+                // Strict ADMIN-only detailed system/operation activity logs & SSE stream
+                auth.requestMatchers(
+                        "/api/userhistory-sse/admin-activities",
+                        "/api/userhistory-sse/stream/admin-activities",
+                        "/api/userhistory-sse/mark-all-admin-as-read",
+                        "/api/userhistory-sse/status").hasRole("ADMIN");
+
                 // Admin / Manager / Staff / Supplier back-office endpoints
                 auth.requestMatchers(
                         "/api/invoice/**",

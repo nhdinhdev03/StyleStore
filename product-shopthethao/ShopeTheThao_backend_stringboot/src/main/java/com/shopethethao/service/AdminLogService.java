@@ -34,15 +34,26 @@ public class AdminLogService {
     }
 
     private UserActionType determineActionType(String action, String modulePrefix) {
-        if (action.startsWith("CẬP NHẬT")) {
-            return UserActionType.valueOf("UPDATE_" + modulePrefix);
-        } else if (action.startsWith("XÓA")) {
-            return UserActionType.valueOf("DELETE_" + modulePrefix);
-        } else if (action.startsWith("THÊM")) {
-            return UserActionType.valueOf("CREATE_" + modulePrefix);
-        } else {
+        if (action == null || modulePrefix == null || modulePrefix.isBlank()) {
             return UserActionType.ADMIN_ACTION;
         }
+        String upperPrefix = modulePrefix.trim().toUpperCase();
+        String candidate = null;
+        if (action.startsWith("CẬP NHẬT")) {
+            candidate = "UPDATE_" + upperPrefix;
+        } else if (action.startsWith("XÓA")) {
+            candidate = "DELETE_" + upperPrefix;
+        } else if (action.startsWith("THÊM") || action.startsWith("TẠO")) {
+            candidate = "CREATE_" + upperPrefix;
+        }
+        if (candidate != null) {
+            try {
+                return UserActionType.valueOf(candidate);
+            } catch (IllegalArgumentException ignored) {
+                return UserActionType.ADMIN_ACTION;
+            }
+        }
+        return UserActionType.ADMIN_ACTION;
     }
 
     public String getClientIp(HttpServletRequest request) {

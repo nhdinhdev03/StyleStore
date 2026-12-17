@@ -1,5 +1,6 @@
 import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import UserLayout from "layouts/User";
 import UserNotFound from "pages/NotFound/UserNotFound";
 import { hasPermission, isAdminRole } from "utils/roleManager";
 import { ADMIN_PREFIX, ROUTES } from "constants/routeConstants";
@@ -33,11 +34,19 @@ const PrivateRoute = ({ children, requiredPermission }) => {
   }
 
   if (isAdminPath && !isAdminRole(userRoles)) {
-    return <UserNotFound />;
+    return (
+      <UserLayout>
+        <UserNotFound />
+      </UserLayout>
+    );
   }
 
   if (requiredPermission && !hasPermission(userRoles, requiredPermission)) {
-    return <UserNotFound />;
+    return (
+      <UserLayout>
+        <UserNotFound />
+      </UserLayout>
+    );
   }
 
   return children;

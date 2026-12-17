@@ -11,12 +11,9 @@ import {
   X,
   ShieldCheck,
 } from "lucide-react";
-import {
-  useShop,
-  formatVND,
-  VALID_COUPONS,
-  FREE_SHIPPING_THRESHOLD,
-} from "context/ShopContext";
+import { useShop, formatVND, VALID_COUPONS, FREE_SHIPPING_THRESHOLD } from "context/ShopContext";
+import { useAuth } from "hooks/useAuth";
+import { toast } from "components/ui/Toast";
 import { ROUTES } from "constants/routeConstants";
 import {
   Breadcrumb,
@@ -29,6 +26,7 @@ import {
 
 function Cart() {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const {
     cartItems,
     selectedCartKeys,
@@ -397,7 +395,20 @@ function Cart() {
                     size="lg"
                     fullWidth
                     disabled={selectedCartItems.length === 0}
-                    onClick={() => navigate(ROUTES.USER.CHECKOUT)}
+                    onClick={() => {
+                      if (!isAuthenticated) {
+                        sessionStorage.setItem("postLoginRedirect", ROUTES.USER.CHECKOUT);
+                        toast.info(
+                          "Vui lòng đăng nhập để thanh toán",
+                          "Sau khi đăng nhập thành công, hệ thống sẽ tự động đưa bạn quay lại trang thanh toán."
+                        );
+                        navigate(ROUTES.AUTH.LOGIN, {
+                          state: { from: ROUTES.USER.CHECKOUT },
+                        });
+                        return;
+                      }
+                      navigate(ROUTES.USER.CHECKOUT);
+                    }}
                     rightIcon={<ArrowRight className="w-4 h-4" />}
                   >
                     Tiến hành thanh toán

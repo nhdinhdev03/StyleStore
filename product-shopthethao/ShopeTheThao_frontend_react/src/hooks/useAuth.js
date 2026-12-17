@@ -7,9 +7,13 @@ export const useAuth = () => {
   const [authenticated, setAuthenticated] = useState(() =>
     authApi.isAuthenticated()
   );
+  const [user, setUser] = useState(() => authApi.getUserData());
 
   useEffect(() => {
-    const syncAuth = () => setAuthenticated(authApi.isAuthenticated());
+    const syncAuth = () => {
+      setAuthenticated(authApi.isAuthenticated());
+      setUser(authApi.getUserData());
+    };
     window.addEventListener("auth-change", syncAuth);
     window.addEventListener("storage", syncAuth);
     return () => {
@@ -24,6 +28,7 @@ export const useAuth = () => {
       setError(null);
       const result = await authApi.login(credentials);
       setAuthenticated(authApi.isAuthenticated());
+      setUser(authApi.getUserData());
       return result;
     } catch (err) {
       setError(err.message);
@@ -36,6 +41,7 @@ export const useAuth = () => {
   const logout = useCallback(async () => {
     await authApi.logout();
     setAuthenticated(false);
+    setUser(null);
   }, []);
 
   const hasRole = useCallback((role) => authApi.hasRole(role), []);
@@ -47,6 +53,7 @@ export const useAuth = () => {
     logout,
     loading,
     error,
+    user,
     isAuthenticated: authenticated,
     hasRole,
     getUserData,

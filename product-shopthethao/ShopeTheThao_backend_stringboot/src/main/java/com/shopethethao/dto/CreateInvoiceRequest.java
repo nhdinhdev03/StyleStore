@@ -16,6 +16,8 @@ public class CreateInvoiceRequest {
 
     private String recipientPhone;
 
+    private String recipientEmail;
+
     private String address;
 
     private String note;

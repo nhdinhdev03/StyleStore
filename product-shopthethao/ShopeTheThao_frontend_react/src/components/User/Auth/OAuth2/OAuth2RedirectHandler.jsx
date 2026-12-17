@@ -60,9 +60,11 @@ const OAuth2RedirectHandler = () => {
           5000
         );
         
-        // Determine redirect path based on roles and navigate
-        const redirectPath = getRedirectPath(roles);
-        navigate(redirectPath);
+        // Determine redirect path based on saved checkout redirect or roles
+        const savedRedirect = sessionStorage.getItem('postLoginRedirect');
+        sessionStorage.removeItem('postLoginRedirect');
+        const redirectPath = savedRedirect || getRedirectPath(roles);
+        navigate(redirectPath, { replace: true });
       } catch (error) {
         console.error('OAuth2 Login Error:', error);
         setError('Đã xảy ra lỗi trong quá trình đăng nhập. Vui lòng thử lại.');

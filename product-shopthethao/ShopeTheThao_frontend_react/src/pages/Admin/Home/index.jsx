@@ -16,9 +16,19 @@ import axiosClient from "api/global/axiosClient";
 import userHistoryApi from "api/Admin/UserHistory/userHistoryApi";
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import { formatVND } from "context/ShopContext";
+import { useAuth } from "hooks/useAuth";
+import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { Button, StatusBadge, Skeleton, ErrorState } from "components/ui";
 
 const AdminIndex = () => {
+  const { user } = useAuth();
+  const isAdmin = useMemo(() => {
+    const roles =
+      Array.isArray(user?.roles) && user.roles.length > 0
+        ? user.roles
+        : getStoredRoles();
+    return isStrictAdmin(roles);
+  }, [user?.roles]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [partialWarning, setPartialWarning] = useState(null);
@@ -56,7 +66,9 @@ const AdminIndex = () => {
         axiosClient.get("/invoice/cancelled?page=1&limit=50"),
         axiosClient.get("/products/get/all"),
         axiosClient.get("/accounts?page=1&limit=1&role=USER"),
-        userHistoryApi.getAlladminactivities(),
+        isAdmin
+          ? userHistoryApi.getAlladminactivities()
+          : userHistoryApi.getAllauthactivities(),
       ]);
 
       const coreResults = [
@@ -84,7 +96,9 @@ const AdminIndex = () => {
       }
       if (productsRes.status === "rejected") failedParts.push("sản phẩm");
       if (accountsRes.status === "rejected") failedParts.push("tài khoản");
-      if (adminActRes.status === "rejected") failedParts.push("nhật ký quản trị");
+      if (adminActRes.status === "rejected") {
+        failedParts.push(isAdmin ? "nhật ký quản trị" : "lịch sử đăng nhập");
+      }
       if (failedParts.length > 0) {
         setPartialWarning(`Một số nguồn dữ liệu chưa đồng bộ được (${failedParts.join(", ")}).`);
       }
@@ -164,7 +178,7 @@ const AdminIndex = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     loadDashboard();
@@ -424,13 +438,13 @@ const AdminIndex = () => {
         <div className="xl:col-span-5 p-5 rounded-md border border-line bg-surface">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-display font-bold text-ink">
-              Hoạt động quản trị gần nhất
+              {isAdmin ? "Hoạt động quản trị gần nhất" : "Lịch sử đăng nhập gần nhất"}
             </h2>
             <Link
               to={ADMIN_ROUTES.USERS.HISTORY}
               className="text-xs font-semibold text-ink-secondary hover:text-ink"
             >
-              Nhật ký →
+              {isAdmin ? "Nhật ký →" : "Lịch sử →"}
             </Link>
           </div>
           {activities.length === 0 ? (

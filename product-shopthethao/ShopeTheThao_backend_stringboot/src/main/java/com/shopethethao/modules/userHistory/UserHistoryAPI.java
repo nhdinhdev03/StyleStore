@@ -1,32 +1,42 @@
 package com.shopethethao.modules.userHistory;
 
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import com.shopethethao.auth.payload.response.MessageResponse;
 import com.shopethethao.dto.UserHistoryDTO;
 import com.shopethethao.service.UserHistorySSEService;
 import com.shopethethao.service.UserHistoryService;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Sort;
-
 import jakarta.servlet.http.HttpServletRequest;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/userhistory-sse")
 public class UserHistoryAPI {
-    @Autowired
-    UserHistoryDAO userHistoriesDAO;
+
+    private static final Logger logger = LoggerFactory.getLogger(UserHistoryAPI.class);
+
+    private final UserHistoryService userHistoryService;
+    private final UserHistorySSEService sseService;
 
     @Autowired
     public UserHistoryAPI(UserHistoryService userHistoryService, UserHistorySSEService sseService) {
@@ -34,39 +44,42 @@ public class UserHistoryAPI {
         this.sseService = sseService;
     }
 
-    private static final Logger logger = LoggerFactory.getLogger(UserHistoryAPI.class);
-    private final UserHistoryService userHistoryService;
-    private final UserHistorySSEService sseService;
+    private boolean isAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getAuthorities() == null) {
+            return false;
+        }
+        return auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
 
+    /**
+     * ADMIN: toàn bộ nhật ký hoạt động (thao tác hệ thống + lịch sử đăng nhập).
+     * Các role khác (MANAGER, STAFF, SUPPLIER): chỉ trả về lịch sử đăng nhập/đăng xuất.
+     */
     @GetMapping("/get/all")
     public ResponseEntity<List<UserHistoryDTO>> findAll() {
         try {
-            Sort sort = Sort.by(Sort.Direction.DESC, "historyDateTime");
-            List<UserHistory> histories = userHistoriesDAO.findAll(sort);
-            List<UserHistoryDTO> dtos = histories.stream()
-                    .map(this::convertToDTO)
-                    .collect(Collectors.toList());
-            return ResponseEntity.ok(dtos);
+            return ResponseEntity.ok(userHistoryService.getAllHistories(isAdmin()));
         } catch (Exception e) {
             logger.error("Error fetching user histories: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
-    private UserHistoryDTO convertToDTO(UserHistory history) {
-        UserHistoryDTO dto = new UserHistoryDTO();
-        dto.setIdHistory(history.getIdHistory());
-        dto.setUserId(history.getUserId());
-        dto.setUsername(history.getUsername());
-        dto.setUserRole(history.getUserRole());
-        dto.setNote(history.getNote());
-        dto.setHistoryDateTime(history.getHistoryDateTime());
-        dto.setActionType(history.getActionType());
-        dto.setIpAddress(history.getIpAddress());
-        dto.setDeviceInfo(history.getDeviceInfo());
-        dto.setStatus(history.getStatus());
-        dto.setReadStatus(history.getReadStatus());
-        return dto;
+    @GetMapping("/{historyId:\\d+}")
+    public ResponseEntity<?> getById(@PathVariable Long historyId) {
+        try {
+            Optional<UserHistoryDTO> dtoOpt = userHistoryService.getHistoryById(historyId, isAdmin());
+            return dtoOpt.<ResponseEntity<?>>map(ResponseEntity::ok)
+                    .orElseGet(() -> ResponseEntity.notFound().build());
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse(e.getMessage()));
+        } catch (Exception e) {
+            logger.error("Error fetching history {}: {}", historyId, e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     @GetMapping(path = "/stream/auth-activities", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -77,7 +90,7 @@ public class UserHistoryAPI {
         SseEmitter emitter = sseService.createAuthEmitter();
         if (emitter == null) {
             logger.debug("Failed to create auth emitter for {}, client may have disconnected", clientIp);
-            return new SseEmitter(0L); // Trả về emitter rỗng để kết thúc ngay
+            return new SseEmitter(0L);
         }
 
         try {
@@ -91,6 +104,7 @@ public class UserHistoryAPI {
         return emitter;
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping(path = "/stream/admin-activities", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamAdminActivities(HttpServletRequest request) {
         String clientIp = request.getRemoteAddr();
@@ -99,7 +113,7 @@ public class UserHistoryAPI {
         SseEmitter emitter = sseService.createAdminEmitter();
         if (emitter == null) {
             logger.debug("Failed to create admin emitter for {}, client may have disconnected", clientIp);
-            return new SseEmitter(0L); // Trả về emitter rỗng để kết thúc ngay
+            return new SseEmitter(0L);
         }
 
         try {
@@ -125,6 +139,7 @@ public class UserHistoryAPI {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/admin-activities")
     public ResponseEntity<?> getAdminActivities() {
         try {
@@ -137,11 +152,14 @@ public class UserHistoryAPI {
         }
     }
 
-    @PostMapping("/{historyId}/mark-as-read")
+    @PostMapping("/{historyId:\\d+}/mark-as-read")
     public ResponseEntity<?> markAsRead(@PathVariable Long historyId) {
         try {
-            boolean success = userHistoryService.markAsRead(historyId);
+            boolean success = userHistoryService.markAsRead(historyId, isAdmin());
             return success ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse(e.getMessage()));
         } catch (Exception e) {
             logger.error("Error marking history {} as read: {}", historyId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -159,6 +177,7 @@ public class UserHistoryAPI {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/mark-all-admin-as-read")
     public ResponseEntity<?> markAllAdminAsRead() {
         try {
@@ -173,7 +192,7 @@ public class UserHistoryAPI {
     @GetMapping("/unread-count")
     public ResponseEntity<?> getUnreadCount() {
         try {
-            Map<String, Integer> counts = userHistoryService.getUnreadCounts();
+            Map<String, Integer> counts = userHistoryService.getUnreadCounts(isAdmin());
             return ResponseEntity.ok(counts);
         } catch (Exception e) {
             logger.error("Error fetching unread counts: {}", e.getMessage(), e);
@@ -181,6 +200,7 @@ public class UserHistoryAPI {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/status")
     public ResponseEntity<?> getSseStatus() {
         try {

@@ -33,8 +33,11 @@ import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.dto.UpdateStatusRequest;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoices;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoicesDAO;
+import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.OrderCheckoutService;
+import com.shopethethao.service.UserHistoryService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -52,16 +55,32 @@ public class InvoiceAPI {
     @Autowired
     private OrderCheckoutService orderCheckoutService;
 
+    @Autowired
+    private UserHistoryService userHistoryService;
+
     @PostMapping
     public ResponseEntity<?> createInvoice(
             @Valid @RequestBody CreateInvoiceRequest request,
-            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey) {
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey,
+            HttpServletRequest httpRequest) {
         String currentUserId = getAuthenticatedUserId();
         if (currentUserId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new MessageResponse("Vui lòng đăng nhập để đặt hàng."));
         }
         InvoiceAllDTO created = orderCheckoutService.createOrderIdempotent(currentUserId, request, idempotencyKey);
+        String orderNote = String.format(
+                "Đặt đơn hàng mới #%d — Tổng tiền: %s₫ — Thanh toán: %s",
+                created != null ? created.getId() : 0,
+                created != null && created.getTotalAmount() != null ? created.getTotalAmount().toPlainString() : "0",
+                created != null && created.getPaymentMethod() != null ? created.getPaymentMethod() : "COD");
+        userHistoryService.logUserActionSafely(
+                currentUserId,
+                UserActionType.CREATE_ORDER,
+                orderNote,
+                httpRequest.getRemoteAddr(),
+                httpRequest.getHeader("User-Agent"),
+                1);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -223,7 +242,8 @@ public class InvoiceAPI {
     @PutMapping("/{id}/status")
     public ResponseEntity<?> updateInvoiceStatus(
             @PathVariable Integer id,
-            @RequestBody UpdateStatusRequest request) {
+            @RequestBody UpdateStatusRequest request,
+            HttpServletRequest httpRequest) {
         String currentUserId = getAuthenticatedUserId();
         if (currentUserId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -231,6 +251,19 @@ public class InvoiceAPI {
         }
 
         orderCheckoutService.updateInvoiceStatus(id, request, currentUserId, isStaffOrAdmin());
+        UserActionType actionType = request != null && request.getStatus() == InvoiceStatus.CANCELLED
+                ? UserActionType.CANCEL_ORDER
+                : UserActionType.UPDATE_ORDER_STATUS;
+        String statusLabel = request != null && request.getStatus() != null
+                ? request.getStatus().name()
+                : "UNKNOWN";
+        userHistoryService.logUserActionSafely(
+                currentUserId,
+                actionType,
+                String.format("Cập nhật đơn hàng #%d sang trạng thái %s", id, statusLabel),
+                httpRequest.getRemoteAddr(),
+                httpRequest.getHeader("User-Agent"),
+                1);
         return ResponseEntity.ok(new MessageResponse("Cập nhật trạng thái hóa đơn thành công."));
     }
 

@@ -23,6 +23,8 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { ADMIN_ROUTES, ROUTES } from "constants/routeConstants";
+import { useAuth } from "hooks/useAuth";
+import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 
 const NAV_GROUPS = [
   {
@@ -68,7 +70,15 @@ const NAV_GROUPS = [
 
 const Sidebar = ({ collapsed = false, onNavigate = null }) => {
   const location = useLocation();
+  const { user } = useAuth();
   const activePath = useMemo(() => location.pathname, [location.pathname]);
+  const isAdmin = useMemo(() => {
+    const roles =
+      Array.isArray(user?.roles) && user.roles.length > 0
+        ? user.roles
+        : getStoredRoles();
+    return isStrictAdmin(roles);
+  }, [user?.roles]);
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
@@ -112,13 +122,17 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
               </p>
             )}
             {group.items.map(({ label, to, Icon }) => {
+              const displayLabel =
+                to === ADMIN_ROUTES.USERS.HISTORY && !isAdmin
+                  ? "Lịch sử đăng nhập"
+                  : label;
               const isActive = activePath === to;
               return (
                 <Link
                   key={to}
                   to={to}
                   onClick={onNavigate}
-                  title={collapsed ? label : undefined}
+                  title={collapsed ? displayLabel : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={[
                     "flex items-center gap-3 min-h-[38px] px-2.5 rounded-sm text-xs sm:text-[13px] font-medium transition-colors",
@@ -129,7 +143,7 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
                   ].join(" ")}
                 >
                   <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {!collapsed && <span className="truncate">{label}</span>}
+                  {!collapsed && <span className="truncate">{displayLabel}</span>}
                 </Link>
               );
             })}

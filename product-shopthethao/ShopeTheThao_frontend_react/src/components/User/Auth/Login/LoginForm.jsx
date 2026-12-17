@@ -37,6 +37,22 @@ const LoginForm = () => {
   const [otpCountdown, setOtpCountdown] = useState(0);
   const manualRedirectRef = useRef(false);
 
+  const savedRedirect =
+    location.state?.from || sessionStorage.getItem("postLoginRedirect") || null;
+  const isReturningToCheckout =
+    savedRedirect === ROUTES.USER.CHECKOUT || savedRedirect === "/checkout";
+
+  const resolvePostAuthTarget = (roles) => {
+    const defaultRedirect = getRedirectPath(roles);
+    const from =
+      location.state?.from || sessionStorage.getItem("postLoginRedirect") || null;
+    sessionStorage.removeItem("postLoginRedirect");
+    if (from && (from === ROUTES.USER.CHECKOUT || from === "/checkout" || !defaultRedirect.startsWith("/nhdinh"))) {
+      return from;
+    }
+    return defaultRedirect;
+  };
+
   useEffect(() => {
     if (otpCountdown <= 0) return;
     const timer = setInterval(() => setOtpCountdown((c) => Math.max(0, c - 1)), 1000);
@@ -45,10 +61,11 @@ const LoginForm = () => {
 
   useEffect(() => {
     if (isAuthenticated && !manualRedirectRef.current) {
-      const target = location.state?.from || ROUTES.HOME;
+      const target = savedRedirect || ROUTES.HOME;
+      sessionStorage.removeItem("postLoginRedirect");
       navigate(target, { replace: true });
     }
-  }, [isAuthenticated, navigate, location.state?.from]);
+  }, [isAuthenticated, navigate, savedRedirect]);
 
   useEffect(() => {
     if (location.state?.activeTab === "register") {
@@ -81,10 +98,7 @@ const LoginForm = () => {
         password: formData.password,
       });
 
-      const defaultRedirect = getRedirectPath(response.roles);
-      const from = location.state?.from;
-      const target =
-        from && !defaultRedirect.startsWith("/nhdinh") ? from : defaultRedirect;
+      const target = resolvePostAuthTarget(response.roles);
       const displayName = response?.fullname || response?.email || response?.id || "";
 
       message.success(
@@ -150,10 +164,7 @@ const LoginForm = () => {
         email: otpEmail.trim().toLowerCase(),
         otp: cleanOtp,
       });
-      const defaultRedirect = getRedirectPath(response.roles);
-      const from = location.state?.from;
-      const target =
-        from && !defaultRedirect.startsWith("/nhdinh") ? from : defaultRedirect;
+      const target = resolvePostAuthTarget(response.roles);
       const displayName = response?.fullname || response?.email || otpEmail.trim();
       message.success(
         "Đăng nhập thành công!",
@@ -172,6 +183,9 @@ const LoginForm = () => {
   };
 
   const handleGoogleLogin = () => {
+    if (savedRedirect) {
+      sessionStorage.setItem("postLoginRedirect", savedRedirect);
+    }
     window.location.href = `${BACKEND_ORIGIN}/oauth2/authorization/google`;
   };
 
@@ -252,6 +266,14 @@ const LoginForm = () => {
           </div>
 
           <div className="bg-surface border border-line rounded-lg p-6 sm:p-8 shadow-ss-xs">
+            {isReturningToCheckout && (
+              <div className="mb-5 px-3.5 py-2.5 rounded-sm bg-canvas border border-line-subtle text-xs text-ink-secondary flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Đăng nhập hoặc đăng ký để tiếp tục <strong>thanh toán</strong> — hệ thống sẽ tự động đưa bạn quay lại đơn hàng và điền sẵn thông tin giao hàng.
+                </span>
+              </div>
+            )}
             {/* Mode Switch Tabs */}
             {mode !== "forgot" && (
               <div
@@ -503,6 +525,7 @@ const LoginForm = () => {
             {mode === "register" && (
               <RegisterForm
                 onLoginClick={() => setMode("login")}
+                redirectTo={savedRedirect}
                 onAuthSuccessStart={() => {
                   manualRedirectRef.current = true;
                 }}

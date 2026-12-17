@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Badge,
   Dropdown,
@@ -22,6 +22,8 @@ import { toast } from "react-toastify";
 import "./NotificationDropdown.css";
 import NotificationDetailModal from "./NotificationDetailModal";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import { useAuth } from "hooks/useAuth";
+import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 
 const { Text, Title } = Typography;
 
@@ -31,6 +33,15 @@ const CACHE_KEY_ADMIN = "shopethethao_admin_notifications";
 const CACHE_EXPIRY = "shopethethao_notifications_expiry";
 
 const NotificationDropdown = () => {
+  const { user } = useAuth();
+  const isAdmin = useMemo(() => {
+    const roles =
+      Array.isArray(user?.roles) && user.roles.length > 0
+        ? user.roles
+        : getStoredRoles();
+    return isStrictAdmin(roles);
+  }, [user?.roles]);
+
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [authActivities, setAuthActivities] = useState([]);
@@ -69,24 +80,28 @@ const NotificationDropdown = () => {
       const expiryTime = localStorage.getItem(CACHE_EXPIRY);
 
       // Check if cache is still valid
-      if (cachedAuthData && cachedAdminData && expiryTime) {
+      if (cachedAuthData && expiryTime) {
         const now = Date.now();
         if (now < parseInt(expiryTime)) {
           const authData = JSON.parse(cachedAuthData);
-          const adminData = JSON.parse(cachedAdminData);
           setAuthActivities(authData);
-          setAdminActivities(adminData);
 
-          // Calculate unread counts from cached data
           const authUnread = authData.filter(
             (item) => item.readStatus === 0
           ).length;
-          const adminUnread = adminData.filter(
-            (item) => item.readStatus === 0
-          ).length;
-
           setUnreadAuthCount(authUnread);
-          setUnreadAdminCount(adminUnread);
+
+          if (isAdmin && cachedAdminData) {
+            const adminData = JSON.parse(cachedAdminData);
+            setAdminActivities(adminData);
+            const adminUnread = adminData.filter(
+              (item) => item.readStatus === 0
+            ).length;
+            setUnreadAdminCount(adminUnread);
+          } else {
+            setAdminActivities([]);
+            setUnreadAdminCount(0);
+          }
           hasInitializedRef.current = true;
         }
       }
@@ -94,7 +109,7 @@ const NotificationDropdown = () => {
       console.error("Error loading cached notifications:", error);
       // If there's an error with cached data, we'll just fetch fresh data
     }
-  }, []);
+  }, [isAdmin]);
 
   // Update refs when state changes
   // useEffect(() => {
@@ -154,14 +169,14 @@ const NotificationDropdown = () => {
       const response = await userHistoryApi.getUnreadCount();
       if (response && response.data) {
         const authCount = response.data.authCount || 0;
-        const adminCount = response.data.adminCount || 0;
+        const adminCount = isAdmin ? response.data.adminCount || 0 : 0;
         setUnreadAuthCount(authCount);
         setUnreadAdminCount(adminCount);
       }
     } catch (error) {
       console.error("Error fetching unread counts:", error);
     }
-  }, []);
+  }, [isAdmin]);
 
   // Fetch initial notifications without dependency loops
   const fetchNotifications = useCallback(async () => {
@@ -173,9 +188,14 @@ const NotificationDropdown = () => {
     }, 300);
 
     try {
+      const authPromise = userHistoryApi.getAllauthactivities();
+      const adminPromise = isAdmin
+        ? userHistoryApi.getAlladminactivities()
+        : Promise.resolve({ data: { content: [] } });
+
       const [authResponse, adminResponse] = await Promise.all([
-        userHistoryApi.getAllauthactivities(),
-        userHistoryApi.getAlladminactivities(),
+        authPromise,
+        adminPromise,
       ]);
 
       if (loadingTimeoutRef.current) {
@@ -187,8 +207,11 @@ const NotificationDropdown = () => {
         setAuthActivities(authResponse.data.content);
       }
 
-      if (adminResponse?.data?.content) {
+      if (isAdmin && adminResponse?.data?.content) {
         setAdminActivities(adminResponse.data.content);
+      } else if (!isAdmin) {
+        setAdminActivities([]);
+        setUnreadAdminCount(0);
       }
 
       hasInitializedRef.current = true;
@@ -203,7 +226,7 @@ const NotificationDropdown = () => {
       isFetchingRef.current = false;
       setLoading(false);
     }
-  }, [fetchUnreadCounts]);
+  }, [fetchUnreadCounts, isAdmin]);
 
   // Initial load once on mount
   useEffect(() => {
@@ -255,48 +278,48 @@ const NotificationDropdown = () => {
       }
     });
 
-    const adminUnsubscribe = userHistorySSE.subscribeToAdminActivities(
-      (data) => {
-        if (data && data.content) {
-          const updatedContent = data.content.map((newItem) => {
-            const existingItem = adminActivitiesRef.current.find(
-              (item) => item.idHistory === newItem.idHistory
-            );
-            if (existingItem && existingItem.readStatus === 1) {
-              return { ...newItem, readStatus: 1 };
-            }
-            return newItem;
-          });
-
-          setAdminActivities(updatedContent);
-
-          if (!dropdownOpenRef.current) {
-            const newItems = updatedContent.filter(
-              (item) =>
-                !adminActivitiesRef.current.some(
-                  (existing) => existing.idHistory === item.idHistory
-                )
-            );
-            if (newItems.length > 0) {
-              toast.info(
-                `Bạn có ${newItems.length} thông báo mới về hoạt động quản trị`,
-                { position: "bottom-right", autoClose: 3000 }
+    const adminUnsubscribe = isAdmin
+      ? userHistorySSE.subscribeToAdminActivities((data) => {
+          if (data && data.content) {
+            const updatedContent = data.content.map((newItem) => {
+              const existingItem = adminActivitiesRef.current.find(
+                (item) => item.idHistory === newItem.idHistory
               );
-            }
-          }
+              if (existingItem && existingItem.readStatus === 1) {
+                return { ...newItem, readStatus: 1 };
+              }
+              return newItem;
+            });
 
-          setUnreadAdminCount(
-            updatedContent.filter((item) => item.readStatus === 0).length
-          );
-        }
-      }
-    );
+            setAdminActivities(updatedContent);
+
+            if (!dropdownOpenRef.current) {
+              const newItems = updatedContent.filter(
+                (item) =>
+                  !adminActivitiesRef.current.some(
+                    (existing) => existing.idHistory === item.idHistory
+                  )
+              );
+              if (newItems.length > 0) {
+                toast.info(
+                  `Bạn có ${newItems.length} thông báo mới về hoạt động quản trị`,
+                  { position: "bottom-right", autoClose: 3000 }
+                );
+              }
+            }
+
+            setUnreadAdminCount(
+              updatedContent.filter((item) => item.readStatus === 0).length
+            );
+          }
+        })
+      : () => {};
 
     return () => {
       authUnsubscribe();
       adminUnsubscribe();
     };
-  }, []);
+  }, [isAdmin]);
 
   // Add event listener for notification reads from UserHistory
   useEffect(() => {
@@ -435,6 +458,7 @@ const NotificationDropdown = () => {
         setUnreadAuthCount(0);
         console.log(type);
       } else if (type === "admin") {
+        if (!isAdmin) return;
         await userHistoryApi.markAllAdminAsRead();
         setAdminActivities((prev) =>
           prev.map((item) => ({ ...item, readStatus: 1 }))
@@ -685,45 +709,49 @@ const NotificationDropdown = () => {
         </>
       ),
     },
-    {
-      key: "2",
-      label: (
-        <Badge count={unreadAdminCount} size="small" offset={[8, 0]}>
-          Hoạt động
-        </Badge>
-      ),
-      children: (
-        <>
-          <div className="notification-header">
-            <Title level={5}>Hoạt động quản trị chưa đọc</Title>
-            <Button
-              type="link"
-              size="small"
-              icon={<CheckCircleOutlined />}
-              onClick={() => markAllAsRead("admin")}
-              disabled={unreadAdminCount === 0}
-            >
-              Đánh dấu đã đọc
-            </Button>
-          </div>
+    ...(isAdmin
+      ? [
+          {
+            key: "2",
+            label: (
+              <Badge count={unreadAdminCount} size="small" offset={[8, 0]}>
+                Hoạt động
+              </Badge>
+            ),
+            children: (
+              <>
+                <div className="notification-header">
+                  <Title level={5}>Hoạt động quản trị chưa đọc</Title>
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<CheckCircleOutlined />}
+                    onClick={() => markAllAsRead("admin")}
+                    disabled={unreadAdminCount === 0}
+                  >
+                    Đánh dấu đã đọc
+                  </Button>
+                </div>
 
-          {showLoading && activeTabKey === "2" ? (
-            <div style={{ textAlign: "center", padding: "20px" }}>
-              <Spin />
-            </div>
-          ) : unreadAdminCount > 0 ? (
-            <List
-              className="notification-list"
-              itemLayout="horizontal"
-              dataSource={filterUnreadNotifications(adminActivities)}
-              renderItem={renderNotificationItem}
-            />
-          ) : (
-            <Empty description="Không có thông báo chưa đọc" />
-          )}
-        </>
-      ),
-    },
+                {showLoading && activeTabKey === "2" ? (
+                  <div style={{ textAlign: "center", padding: "20px" }}>
+                    <Spin />
+                  </div>
+                ) : unreadAdminCount > 0 ? (
+                  <List
+                    className="notification-list"
+                    itemLayout="horizontal"
+                    dataSource={filterUnreadNotifications(adminActivities)}
+                    renderItem={renderNotificationItem}
+                  />
+                ) : (
+                  <Empty description="Không có thông báo chưa đọc" />
+                )}
+              </>
+            ),
+          },
+        ]
+      : []),
   ];
 
   const notificationDropdownContent = (
@@ -767,10 +795,10 @@ const NotificationDropdown = () => {
       >
         <div className="notification-trigger">
           <Badge
-            count={unreadAuthCount + unreadAdminCount}
+            count={isAdmin ? unreadAuthCount + unreadAdminCount : unreadAuthCount}
             size="small"
             className={
-              unreadAuthCount + unreadAdminCount > 0
+              (isAdmin ? unreadAuthCount + unreadAdminCount : unreadAuthCount) > 0
                 ? "notification-badge-animated"
                 : ""
             }

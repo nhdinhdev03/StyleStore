@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   CheckCircle2,
   AlertCircle,
@@ -8,14 +8,17 @@ import {
   QrCode,
   ShieldCheck,
   ArrowLeft,
-  Lock,
   Tag,
   X,
   Truck,
   RefreshCw,
+  UserCheck,
 } from "lucide-react";
 import { useShop, formatVND } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
+import authApi from "api/Admin/Auth/auth";
+import axiosClient from "api/global/axiosClient";
+import { toast } from "components/ui/Toast";
 import { ROUTES } from "constants/routeConstants";
 import { VIETNAM_LOCATIONS } from "constants/vietnamLocations";
 import {
@@ -27,6 +30,7 @@ import {
   RadioGroup,
   ProductImage,
   EmptyState,
+  LoadingState,
 } from "components/ui";
 
 const PAYMENT_OPTIONS = [
@@ -57,8 +61,121 @@ const generateIdempotencyKey = () => {
   return `ss-ord-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
+const normalizeGeoText = (str) =>
+  String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase()
+    .replace(/\b(tp\.?|thanh pho|tinh|quan|huyen|phuong|xa)\b/g, "")
+    .replace(/[^a-z0-9]/g, "")
+    .trim();
+
+const parseVietnameseAddress = (rawAddress) => {
+  const full = String(rawAddress || "").trim();
+  if (!full) {
+    return { street: "", province: "", district: "", ward: "" };
+  }
+  const segments = full
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  let matchedProvince = "";
+  let matchedDistrict = "";
+  let matchedWard = "";
+  const usedIndexes = new Set();
+
+  const provinceNames = Object.keys(VIETNAM_LOCATIONS);
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const segNorm = normalizeGeoText(segments[i]);
+    if (!segNorm) continue;
+    const found = provinceNames.find((p) => {
+      const pNorm = normalizeGeoText(p);
+      return segNorm === pNorm || segNorm.includes(pNorm) || pNorm.includes(segNorm);
+    });
+    if (found) {
+      matchedProvince = found;
+      usedIndexes.add(i);
+      break;
+    }
+  }
+
+  if (matchedProvince) {
+    const districtNames = Object.keys(VIETNAM_LOCATIONS[matchedProvince] || {});
+    for (let i = segments.length - 1; i >= 0; i--) {
+      if (usedIndexes.has(i)) continue;
+      const segNorm = normalizeGeoText(segments[i]);
+      if (!segNorm) continue;
+      const found = districtNames.find((d) => {
+        const dNorm = normalizeGeoText(d);
+        return segNorm === dNorm || segNorm.includes(dNorm) || dNorm.includes(segNorm);
+      });
+      if (found) {
+        matchedDistrict = found;
+        usedIndexes.add(i);
+        break;
+      }
+    }
+  }
+
+  if (matchedProvince && matchedDistrict) {
+    const wardNames = VIETNAM_LOCATIONS[matchedProvince]?.[matchedDistrict] || [];
+    for (let i = segments.length - 1; i >= 0; i--) {
+      if (usedIndexes.has(i)) continue;
+      const segNorm = normalizeGeoText(segments[i]);
+      if (!segNorm) continue;
+      const found = wardNames.find((w) => {
+        const wNorm = normalizeGeoText(w);
+        return segNorm === wNorm || segNorm.includes(wNorm) || wNorm.includes(segNorm);
+      });
+      if (found) {
+        matchedWard = found;
+        usedIndexes.add(i);
+        break;
+      }
+    }
+  }
+
+  const remainingStreet = segments
+    .filter((_, idx) => !usedIndexes.has(idx))
+    .join(", ");
+
+  return {
+    street: remainingStreet || full,
+    province: matchedProvince,
+    district: matchedDistrict,
+    ward: matchedWard,
+  };
+};
+
+const getShippingPrefsKey = (userId) =>
+  userId ? `ss_checkout_shipping_${userId}` : null;
+
+const readShippingPrefs = (userId) => {
+  const key = getShippingPrefsKey(userId);
+  if (!key) return null;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const saveShippingPrefs = (userId, prefs) => {
+  const key = getShippingPrefsKey(userId);
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
 const Checkout = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isAuthenticated } = useAuth();
   const {
     cartItems,
@@ -91,21 +208,116 @@ const Checkout = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [createdOrder, setCreatedOrder] = useState(null);
+  const [profileSynced, setProfileSynced] = useState(false);
 
   const idempotencyKeyRef = useRef(generateIdempotencyKey());
   const errorSummaryRef = useRef(null);
+  const dirtyFieldsRef = useRef(new Set());
+  const redirectedRef = useRef(false);
 
-  // Pre-fill user details when authenticated
+  // Automatically redirect to Login if user is not authenticated
   useEffect(() => {
-    if (!user) return;
-    setFormData((prev) => ({
-      ...prev,
-      fullName: prev.fullName || user.fullname || "",
-      email: prev.email || user.email || "",
-      phone: prev.phone || user.phone || "",
-      address: prev.address || user.address || "",
-    }));
-  }, [user]);
+    if (!isAuthenticated && !redirectedRef.current) {
+      redirectedRef.current = true;
+      const returnPath = `${location.pathname}${location.search || ""}` || ROUTES.USER.CHECKOUT;
+      sessionStorage.setItem("postLoginRedirect", returnPath);
+      toast.info(
+        "Vui lòng đăng nhập để thanh toán",
+        "Sau khi đăng nhập, hệ thống sẽ tự động quay lại trang thanh toán và điền sẵn thông tin của bạn."
+      );
+      navigate(ROUTES.AUTH.LOGIN, {
+        replace: true,
+        state: { from: returnPath },
+      });
+    }
+  }, [isAuthenticated, navigate, location.pathname, location.search]);
+
+  // Apply profile data to form without overwriting fields edited during this session
+  const applyProfileToForm = (profileData) => {
+    if (!profileData) return;
+    const savedPrefs = readShippingPrefs(profileData.id);
+    const parsedAddr = parseVietnameseAddress(profileData.address);
+
+    // Prefer parsed address from latest DB profile; fall back to saved checkout geo prefs
+    const nextProvince = parsedAddr.province || savedPrefs?.province || "";
+    const nextDistrict =
+      parsedAddr.district ||
+      (nextProvince && nextProvince === savedPrefs?.province ? savedPrefs?.district || "" : "");
+    const nextWard =
+      parsedAddr.ward ||
+      (nextDistrict && nextDistrict === savedPrefs?.district ? savedPrefs?.ward || "" : "");
+    const nextStreet = parsedAddr.street || savedPrefs?.address || "";
+
+    setFormData((prev) => {
+      const dirty = dirtyFieldsRef.current;
+      return {
+        ...prev,
+        fullName: dirty.has("fullName")
+          ? prev.fullName
+          : profileData.fullname || prev.fullName || "",
+        email: dirty.has("email")
+          ? prev.email
+          : profileData.email || prev.email || "",
+        phone: dirty.has("phone")
+          ? prev.phone
+          : profileData.phone || prev.phone || "",
+        address: dirty.has("address")
+          ? prev.address
+          : nextStreet || prev.address || "",
+        province: dirty.has("province")
+          ? prev.province
+          : nextProvince || prev.province || "",
+        district: dirty.has("district")
+          ? prev.district
+          : nextDistrict || prev.district || "",
+        ward: dirty.has("ward")
+          ? prev.ward
+          : nextWard || prev.ward || "",
+        note: dirty.has("note")
+          ? prev.note
+          : savedPrefs?.note || prev.note || "",
+      };
+    });
+    setProfileSynced(true);
+  };
+
+  // Pre-fill immediately from cached user AND fetch latest profile from Backend (/accounts/me)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+
+    const cachedUser = user || authApi.getUserData();
+    if (cachedUser) {
+      applyProfileToForm(cachedUser);
+    }
+
+    const fetchLatestProfile = async () => {
+      try {
+        const res = await axiosClient.get("/accounts/me");
+        if (!active || !res?.data || typeof res.data !== "object") return;
+        const fresh = res.data;
+        authApi.updateStoredUser({
+          fullname: fresh.fullname,
+          email: fresh.email,
+          phone: fresh.phone,
+          address: fresh.address,
+          birthday: fresh.birthday,
+          gender: fresh.gender,
+          image: fresh.image,
+          hasPassword: fresh.hasPassword !== false,
+        });
+        applyProfileToForm(fresh);
+      } catch {
+        // Fallback already applied from cachedUser
+      }
+    };
+
+    fetchLatestProfile();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, user?.id]);
 
   const provinces = useMemo(() => Object.keys(VIETNAM_LOCATIONS), []);
   const districts = useMemo(
@@ -162,12 +374,16 @@ const Checkout = () => {
   };
 
   const handleFieldChange = (name, value) => {
+    dirtyFieldsRef.current.add(name);
     setFormData((prev) => {
       const next = { ...prev, [name]: value };
       if (name === "province") {
+        dirtyFieldsRef.current.add("district");
+        dirtyFieldsRef.current.add("ward");
         next.district = "";
         next.ward = "";
       } else if (name === "district") {
+        dirtyFieldsRef.current.add("ward");
         next.ward = "";
       }
       return next;
@@ -232,6 +448,15 @@ const Checkout = () => {
         },
         idempotencyKeyRef.current
       );
+      if (user?.id) {
+        saveShippingPrefs(user.id, {
+          province: formData.province,
+          district: formData.district,
+          ward: formData.ward,
+          address: formData.address,
+          note: formData.note,
+        });
+      }
       setCreatedOrder(response);
       // Generate fresh idempotency key for any subsequent order
       idempotencyKeyRef.current = generateIdempotencyKey();
@@ -246,6 +471,11 @@ const Checkout = () => {
       setSubmitting(false);
     }
   };
+
+  // While redirecting unauthenticated user to Login
+  if (!isAuthenticated) {
+    return <LoadingState fullPage label="Đang chuyển hướng đến trang đăng nhập..." />;
+  }
 
   // Order Confirmation State
   if (createdOrder) {
@@ -269,6 +499,12 @@ const Checkout = () => {
             </h1>
             <p className="text-sm text-ink-secondary mt-2 leading-relaxed">
               Đơn hàng của bạn đã được hệ thống ghi nhận và đang chờ xác nhận xuất kho.
+              {formData.email && (
+                <>
+                  {" "}Email xác nhận chi tiết đã được gửi tới{" "}
+                  <strong className="text-ink">{formData.email}</strong>.
+                </>
+              )}
             </p>
 
             <dl className="mt-6 p-4 rounded-md bg-canvas border border-line-subtle text-sm flex flex-col gap-2.5 text-left">
@@ -358,27 +594,6 @@ const Checkout = () => {
       </div>
 
       <div className="ss-container pt-8">
-        {/* Auth requirement notice */}
-        {!isAuthenticated && (
-          <div className="mb-6 p-4 rounded-md bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 text-sm text-ink">
-              <Lock className="w-4 h-4 text-[var(--ss-warning)] mt-0.5 shrink-0" aria-hidden="true" />
-              <span>
-                Vui lòng <strong>đăng nhập</strong> để hoàn tất đặt hàng và đồng bộ lịch sử đơn hàng với tài khoản của bạn.
-              </span>
-            </div>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() =>
-                navigate(ROUTES.AUTH.LOGIN, { state: { from: ROUTES.USER.CHECKOUT } })
-              }
-            >
-              Đăng nhập ngay
-            </Button>
-          </div>
-        )}
-
         {/* Focusable Error Summary (WCAG 2.2 AA) */}
         {errorEntries.length > 0 && (
           <div
@@ -437,9 +652,17 @@ const Checkout = () => {
           <div className="lg:col-span-7 flex flex-col gap-6">
             {/* Shipping Info */}
             <section className="p-5 sm:p-7 rounded-md bg-surface border border-line flex flex-col gap-5">
-              <h2 className="text-lg font-display font-bold text-ink">
-                1. Thông tin giao hàng
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-display font-bold text-ink">
+                  1. Thông tin giao hàng
+                </h2>
+                {profileSynced && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ss-success)] bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] px-2.5 py-1 rounded-full">
+                    <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Đã tự động điền từ hồ sơ mới nhất</span>
+                  </span>
+                )}
+              </div>
 
               <Input
                 id="checkout-fullName"

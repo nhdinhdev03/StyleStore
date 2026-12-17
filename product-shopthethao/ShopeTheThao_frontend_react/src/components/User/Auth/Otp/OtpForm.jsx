@@ -65,12 +65,17 @@ const OtpForm = () => {
       localStorage.removeItem("pendingVerification");
       if (result?.token) {
         const displayName = result?.fullname || email.trim() || userId;
+        const target =
+          location.state?.from ||
+          sessionStorage.getItem("postLoginRedirect") ||
+          ROUTES.HOME;
+        sessionStorage.removeItem("postLoginRedirect");
         message.success(
           "Đăng ký & Xác thực thành công!",
           `Chào mừng ${displayName} đến với StyleStore. Bạn đã được đăng nhập tự động.`,
           5500
         );
-        navigate(ROUTES.HOME, { replace: true });
+        navigate(target, { replace: true });
       } else {
         message.success(
           "Xác thực tài khoản thành công!",

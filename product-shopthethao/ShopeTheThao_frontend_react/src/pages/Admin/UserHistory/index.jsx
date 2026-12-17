@@ -1,51 +1,97 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Table,
-  message,
   Space,
   Tag,
-  Row,
-  Col,
   Input,
   DatePicker,
-  Select
+  Select,
+  Tabs,
+  Button as AntButton,
 } from "antd";
-import moment from 'moment';
-import { SearchOutlined, ClockCircleOutlined, EyeOutlined } from "@ant-design/icons";
+import dayjs from "dayjs";
+import {
+  SearchOutlined,
+  ClockCircleOutlined,
+  EyeOutlined,
+  ReloadOutlined,
+  CheckOutlined,
+} from "@ant-design/icons";
+import { ShieldAlert, ShieldCheck, Activity, LogIn, BellRing } from "lucide-react";
 import "./user_historis.scss";
 import { userHistoryApi } from "api/Admin";
-import UserHistoryDetailModal from './UserHistoryDetailModal';
+import { useAuth } from "hooks/useAuth";
+import { getHighestRole, getStoredRoles, isStrictAdmin } from "utils/roleManager";
+import { toast as message } from "components/ui/Toast";
+import UserHistoryDetailModal from "./UserHistoryDetailModal";
 import PaginationComponent from "components/User/PaginationComponent";
+import {
+  ACTION_META,
+  AUTH_ACTION_KEYS,
+  getActionMeta,
+  isAuthActionType,
+} from "./actionMeta";
 
 const { RangePicker } = DatePicker;
 
 const UserHistory = () => {
+  const { user } = useAuth();
+  const effectiveRoles = useMemo(
+    () => (Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : getStoredRoles()),
+    [user?.roles]
+  );
+  const isAdmin = useMemo(() => isStrictAdmin(effectiveRoles), [effectiveRoles]);
+  const currentRoleLabel = useMemo(() => getHighestRole(effectiveRoles), [effectiveRoles]);
+
   const [loading, setLoading] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
   const [histories, setHistories] = useState([]);
-  const [searchText, setSearchText] = useState('');
+  const [activeTab, setActiveTab] = useState(isAdmin ? "all" : "auth");
+  const [searchText, setSearchText] = useState("");
+  const [actionFilter, setActionFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [dateRange, setDateRange] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [dateRange, setDateRange] = useState(null);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
-  const [, setTotalItems] = useState(0);
-  
-  useEffect(() => {
-    fetchHistories();
-  }, []);
 
-  const fetchHistories = async () => {
+  useEffect(() => {
+    if (!isAdmin && activeTab !== "auth") {
+      setActiveTab("auth");
+    }
+  }, [isAdmin, activeTab]);
+
+  const fetchHistories = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await userHistoryApi.getAll();
-      const list = Array.isArray(response?.data) ? response.data : [];
-      setHistories(list);
-      setTotalItems(list.length);
+      if (isAdmin) {
+        const response = await userHistoryApi.getAll();
+        const list = Array.isArray(response?.data) ? response.data : [];
+        setHistories(list);
+      } else {
+        const response = await userHistoryApi.getAllauthactivities();
+        const list = Array.isArray(response?.data?.content)
+          ? response.data.content
+          : Array.isArray(response?.data)
+          ? response.data
+          : [];
+        setHistories(list);
+      }
     } catch (error) {
-      message.error("Không thể tải lịch sử người dùng!");
+      message.error(
+        isAdmin
+          ? "Không thể tải nhật ký hoạt động người dùng."
+          : "Không thể tải lịch sử đăng nhập."
+      );
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  };
+  }, [isAdmin]);
+
+  useEffect(() => {
+    fetchHistories();
+  }, [fetchHistories]);
 
   const handleRowClick = (record) => {
     setSelectedRecord(record);
@@ -56,221 +102,423 @@ const UserHistory = () => {
     if (selectedRecord?.readStatus === 0) {
       try {
         await userHistoryApi.markAsRead(selectedRecord.idHistory);
-        setHistories(histories.map(item => 
-          item.idHistory === selectedRecord.idHistory 
-            ? { ...item, readStatus: 1 } 
-            : item
-        ));
-      } catch (error) {
-        message.error('Không thể cập nhật trạng thái xem');
+        setHistories((prev) =>
+          prev.map((item) =>
+            item.idHistory === selectedRecord.idHistory
+              ? { ...item, readStatus: 1 }
+              : item
+          )
+        );
+      } catch {
+        message.error("Không thể cập nhật trạng thái đã xem.");
       }
     }
     setIsModalVisible(false);
     setSelectedRecord(null);
   };
 
-  // Handle search input change
-  const handleSearch = (value) => {
-    setSearchText(value);
-    setCurrentPage(1); // Reset to first page when searching
-  };
-
-  // Handle date range change
-  const handleDateRangeChange = (dates) => {
-    setDateRange(dates);
-    setCurrentPage(1); // Reset to first page when changing date filter
-  };
-
-  // Handle page size change
-  const handlePageSizeChange = (value) => {
-    setPageSize(value);
-    setCurrentPage(1); // Reset to first page when changing page size
-  };
-
-  // Filter histories based on search text and date range
-  const getFilteredHistories = () => {
-    let filtered = [...histories];
-    
-    // Apply search text filter
-    if (searchText) {
-      filtered = filtered.filter(item => 
-        item.username?.toLowerCase().includes(searchText.toLowerCase()) ||
-        item.userId?.toString().includes(searchText) ||
-        item.userRole?.toLowerCase().includes(searchText.toLowerCase()) ||
-        item.actionType?.toLowerCase().includes(searchText.toLowerCase()) ||
-        item.note?.toLowerCase().includes(searchText.toLowerCase()) ||
-        item.deviceInfo?.toLowerCase().includes(searchText.toLowerCase()) ||
-        item.ipAddress?.includes(searchText)
-      );
+  const handleMarkAllRead = async () => {
+    setMarkingAll(true);
+    try {
+      if (!isAdmin || activeTab === "auth") {
+        await userHistoryApi.markAllAuthAsRead();
+        setHistories((prev) =>
+          prev.map((item) =>
+            isAuthActionType(item.actionType) ? { ...item, readStatus: 1 } : item
+          )
+        );
+      } else if (activeTab === "system") {
+        await userHistoryApi.markAllAdminAsRead();
+        setHistories((prev) =>
+          prev.map((item) =>
+            !isAuthActionType(item.actionType) ? { ...item, readStatus: 1 } : item
+          )
+        );
+      } else {
+        await Promise.all([
+          userHistoryApi.markAllAuthAsRead(),
+          userHistoryApi.markAllAdminAsRead(),
+        ]);
+        setHistories((prev) => prev.map((item) => ({ ...item, readStatus: 1 })));
+      }
+      message.success("Đã đánh dấu tất cả bản ghi là đã xem.");
+    } catch {
+      message.error("Không thể đánh dấu tất cả đã xem.");
+    } finally {
+      setMarkingAll(false);
     }
-    
-    // Apply date range filter
-    if (dateRange && dateRange[0] && dateRange[1]) {
-      const startMs = dateRange[0].startOf("day").valueOf();
-      const endMs = dateRange[1].endOf("day").valueOf();
+  };
 
-      filtered = filtered.filter((item) => {
+  // Metrics summary
+  const summaryStats = useMemo(() => {
+    const total = histories.length;
+    const authCount = histories.filter((h) => isAuthActionType(h.actionType)).length;
+    const systemCount = total - authCount;
+    const unreadCount = histories.filter((h) => h.readStatus === 0).length;
+    const successCount = histories.filter((h) => h.status === 1).length;
+    const failedCount = histories.filter((h) => h.status !== 1).length;
+    return { total, authCount, systemCount, unreadCount, successCount, failedCount };
+  }, [histories]);
+
+  // Action dropdown options scoped by role & active tab
+  const actionOptions = useMemo(() => {
+    const entries = Object.entries(ACTION_META).filter(([key, meta]) => {
+      if (!isAdmin || activeTab === "auth") {
+        return AUTH_ACTION_KEYS.includes(key);
+      }
+      if (activeTab === "system") {
+        return meta.group === "system";
+      }
+      return true;
+    });
+    return [
+      { value: "ALL", label: "Tất cả hành động" },
+      ...entries.map(([key, meta]) => ({
+        value: key,
+        label: meta.label,
+      })),
+    ];
+  }, [isAdmin, activeTab]);
+
+  // Filtered list
+  const filteredHistories = useMemo(() => {
+    const query = searchText.trim().toLowerCase();
+    return histories.filter((item) => {
+      const isAuth = isAuthActionType(item.actionType);
+      if (!isAdmin && !isAuth) return false;
+      if (isAdmin && activeTab === "auth" && !isAuth) return false;
+      if (isAdmin && activeTab === "system" && isAuth) return false;
+
+      if (actionFilter !== "ALL" && item.actionType !== actionFilter) {
+        return false;
+      }
+
+      if (statusFilter === "1" && item.status !== 1) return false;
+      if (statusFilter === "0" && item.status === 1) return false;
+
+      if (query) {
+        const meta = getActionMeta(item.actionType);
+        const hit =
+          item.username?.toLowerCase().includes(query) ||
+          item.userId?.toString().toLowerCase().includes(query) ||
+          item.userRole?.toLowerCase().includes(query) ||
+          item.actionType?.toLowerCase().includes(query) ||
+          meta.label.toLowerCase().includes(query) ||
+          item.note?.toLowerCase().includes(query) ||
+          item.deviceInfo?.toLowerCase().includes(query) ||
+          item.ipAddress?.toLowerCase().includes(query);
+        if (!hit) return false;
+      }
+
+      if (dateRange && dateRange[0] && dateRange[1]) {
         if (!item.historyDateTime) return false;
-        const ts = new Date(item.historyDateTime).getTime();
-        return ts >= startMs && ts <= endMs;
-      });
-    }
-    
-    return filtered;
-  };
-  
-  const filteredHistories = getFilteredHistories();
-  
-  // Calculate pagination
-  const totalPages = Math.ceil(filteredHistories.length / pageSize);
-  const paginatedHistories = filteredHistories.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
+        const ts = dayjs(item.historyDateTime).valueOf();
+        const startMs = dateRange[0].startOf("day").valueOf();
+        const endMs = dateRange[1].endOf("day").valueOf();
+        if (ts < startMs || ts > endMs) return false;
+      }
+
+      return true;
+    });
+  }, [histories, isAdmin, activeTab, actionFilter, statusFilter, searchText, dateRange]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredHistories.length / pageSize));
+  const paginatedHistories = useMemo(
+    () =>
+      filteredHistories.slice(
+        (currentPage - 1) * pageSize,
+        currentPage * pageSize
+      ),
+    [filteredHistories, currentPage, pageSize]
   );
-
-  const getActionTypeColor = (type) => {
-    const colors = {
-      UPDATE_ACCOUNT: 'blue',
-      LOGIN: 'green',
-      LOGOUT: 'orange',
-      LOGIN_FAILED: 'red',
-      // Add more action types as needed
-    };
-    return colors[type] || 'default';
-  };
-
-  const formatDateTime = (dateTime) => {
-    return moment(dateTime).format('HH:mm:ss DD/MM/YYYY');
-  };
 
   const columns = [
     {
       title: "ID",
-      dataIndex: 'idHistory',
-      key: 'idHistory',
-      width: 80,
+      dataIndex: "idHistory",
+      key: "idHistory",
+      width: 78,
+      render: (id) => <span className="font-mono text-xs text-ink-secondary">#{id}</span>,
     },
     {
       title: "Người dùng",
-      dataIndex: 'username',
-      key: 'username',
+      dataIndex: "username",
+      key: "username",
+      width: 210,
       render: (text, record) => (
-        <Space direction="vertical" size="small">
-          <span>{text || "—"}</span>
-          <Tag color="purple">{record.userId}</Tag>
-          {record.userRole && <Tag color="cyan">{record.userRole}</Tag>}
+        <Space direction="vertical" size={2}>
+          <span className="font-semibold text-ink">{text || "—"}</span>
+          <Space size={4} wrap>
+            <Tag color="purple" style={{ margin: 0 }}>
+              {record.userId}
+            </Tag>
+            {record.userRole && (
+              <Tag color="cyan" style={{ margin: 0 }}>
+                {record.userRole}
+              </Tag>
+            )}
+          </Space>
         </Space>
       ),
     },
     {
       title: "Hành động",
-      dataIndex: 'actionType',
-      key: 'actionType',
-      render: (text) => (
-        <Tag color={getActionTypeColor(text)}>
-          {(text || "SYSTEM").replace(/_/g, ' ')}
-        </Tag>
+      dataIndex: "actionType",
+      key: "actionType",
+      width: 195,
+      render: (text) => {
+        const meta = getActionMeta(text);
+        return (
+          <Tag color={meta.color} style={{ fontWeight: 500 }}>
+            {meta.label}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: "Chi tiết thao tác",
+      dataIndex: "note",
+      key: "note",
+      width: 300,
+      render: (note) => (
+        <span className="line-clamp-2 text-xs text-ink-secondary">
+          {note || "—"}
+        </span>
       ),
     },
     {
-      title: "Ghi chú",
-      dataIndex: 'note',
-      key: 'note',
-      width: 220,
-    },
-    {
       title: "Thời gian",
-      dataIndex: 'historyDateTime',
-      key: 'historyDateTime',
+      dataIndex: "historyDateTime",
+      key: "historyDateTime",
+      width: 170,
       render: (text) => (
-        <Space>
-          <ClockCircleOutlined />
-          {text ? formatDateTime(text) : "—"}
+        <Space size={6}>
+          <ClockCircleOutlined className="text-ink-muted" />
+          <span className="font-mono text-xs">
+            {text ? dayjs(text).format("HH:mm:ss DD/MM/YYYY") : "—"}
+          </span>
         </Space>
       ),
     },
     {
-      title: "Thiết bị",
-      dataIndex: 'deviceInfo',
-      key: 'deviceInfo',
+      title: "Thiết bị & IP",
+      dataIndex: "deviceInfo",
+      key: "deviceInfo",
+      width: 160,
       render: (text, record) => {
-        const browser = (text || "").match(/Chrome|Firefox|Safari|Edge/i)?.[0] || 'Khác';
+        const browser =
+          (text || "").match(/Edg|Chrome|Firefox|Safari|Postman/i)?.[0] || "Trình duyệt";
         return (
-          <Space direction="vertical" size="small">
-            <Tag>{browser}</Tag>
-            <span className="ip-address">{`IP: ${record.ipAddress || 'N/A'}`}</span>
+          <Space direction="vertical" size={2}>
+            <Tag style={{ margin: 0 }}>{browser === "Edg" ? "Edge" : browser}</Tag>
+            <span className="text-[11px] font-mono text-ink-muted">
+              IP: {record.ipAddress || "N/A"}
+            </span>
           </Space>
         );
       },
     },
     {
+      title: "Kết quả",
+      dataIndex: "status",
+      key: "status",
+      width: 110,
+      render: (status) => (
+        <Tag color={status === 1 ? "success" : "error"}>
+          {status === 1 ? "Thành công" : "Thất bại"}
+        </Tag>
+      ),
+    },
+    {
       title: "Trạng thái",
-      dataIndex: 'status',
-      key: 'status',
+      dataIndex: "readStatus",
+      key: "readStatus",
+      width: 105,
       render: (status) => (
-        <Tag color={status === 1 ? 'success' : 'error'}>
-          {status === 1 ? 'Thành công' : 'Thất bại'}
+        <Tag color={status === 1 ? "default" : "gold"}>
+          {status === 1 ? "Đã xem" : "Chưa xem"}
         </Tag>
       ),
     },
     {
-      title: "Trạng thái xem",
-      dataIndex: 'readStatus',
-      key: 'readStatus',
-      render: (status) => (
-        <Tag color={status === 1 ? 'green' : 'gold'}>
-          {status === 1 ? 'Đã xem' : 'Chưa xem'}
-        </Tag>
-      ),
-    },
-    {
-      title: "Thao tác",
-      key: 'actions',
-      width: 80,
+      title: "Xem",
+      key: "actions",
+      width: 68,
+      align: "center",
       render: (_, record) => (
-        <Space size="middle">
-          <EyeOutlined 
-            style={{ 
-              color: record.readStatus === 0 ? '#1890ff' : '#8c8c8c',
-              fontSize: '16px',
-              cursor: 'pointer'
-            }}
-            onClick={(e) => {
-              e.stopPropagation(); // Prevent row click event
-              handleRowClick(record);
-            }}
-          />
-        </Space>
+        <EyeOutlined
+          style={{
+            color: record.readStatus === 0 ? "#B83B23" : "#71717A",
+            fontSize: "16px",
+            cursor: "pointer",
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleRowClick(record);
+          }}
+        />
       ),
-    }
+    },
   ];
+
+  const kpiItems = isAdmin
+    ? [
+        { label: "Tổng bản ghi", value: summaryStats.total, Icon: Activity },
+        { label: "Thao tác hệ thống", value: summaryStats.systemCount, Icon: ShieldCheck },
+        { label: "Lịch sử đăng nhập", value: summaryStats.authCount, Icon: LogIn },
+        { label: "Chưa xem", value: summaryStats.unreadCount, Icon: BellRing },
+      ]
+    : [
+        { label: "Tổng lượt đăng nhập", value: summaryStats.total, Icon: LogIn },
+        { label: "Thành công", value: summaryStats.successCount, Icon: ShieldCheck },
+        { label: "Thất bại", value: summaryStats.failedCount, Icon: ShieldAlert },
+        { label: "Chưa xem", value: summaryStats.unreadCount, Icon: BellRing },
+      ];
 
   return (
     <div className="size-page">
-      <div className="content-wrapper">
-        <h2 className="page-title">Lịch sử hoạt động người dùng</h2>
-        
-        <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} md={12} lg={12}>
+      <div className="content-wrapper flex flex-col gap-5">
+        {/* Page Header */}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="page-title !mb-1">
+              {isAdmin ? "Nhật ký hoạt động hệ thống" : "Lịch sử đăng nhập"}
+            </h2>
+            <p className="text-xs text-ink-muted m-0">
+              {isAdmin
+                ? "Theo dõi toàn bộ thao tác người dùng, thay đổi dữ liệu quản trị và lịch sử đăng nhập theo thời gian thực."
+                : "Theo dõi lịch sử đăng nhập, đăng xuất và xác thực tài khoản trên hệ thống."}
+            </p>
+          </div>
+          <Space wrap>
+            <AntButton
+              icon={<ReloadOutlined />}
+              onClick={fetchHistories}
+              loading={loading}
+            >
+              Làm mới
+            </AntButton>
+            <AntButton
+              type="primary"
+              icon={<CheckOutlined />}
+              onClick={handleMarkAllRead}
+              loading={markingAll}
+              disabled={summaryStats.unreadCount === 0}
+            >
+              Đánh dấu tất cả đã xem
+            </AntButton>
+          </Space>
+        </div>
+
+        {/* Non-Admin Role Scope Banner */}
+        {!isAdmin && (
+          <div className="px-4 py-3 rounded-md bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] flex items-start gap-2.5 text-xs text-ink">
+            <ShieldAlert
+              className="w-4 h-4 text-[var(--ss-warning)] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <span>
+              Chế độ giới hạn quyền (<strong>{currentRoleLabel}</strong>): Bạn chỉ có quyền xem{" "}
+              <strong>Lịch sử đăng nhập / đăng xuất</strong>. Nhật ký thao tác hệ thống chi tiết chỉ dành cho{" "}
+              <strong>Quản trị viên (ADMIN)</strong>.
+            </span>
+          </div>
+        )}
+
+        {/* KPI Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {kpiItems.map(({ label, value, Icon }) => (
+            <div
+              key={label}
+              className="p-4 rounded-md bg-surface border border-line flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-ink-muted m-0">
+                  {label}
+                </p>
+                <p className="text-2xl font-display font-extrabold text-ink tabular-nums mt-1 mb-0">
+                  {value.toLocaleString("vi-VN")}
+                </p>
+              </div>
+              <div className="w-9 h-9 rounded-sm bg-canvas border border-line-subtle flex items-center justify-center text-ink-secondary shrink-0">
+                <Icon className="w-4 h-4" aria-hidden="true" />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Role-gated Tabs (Admin gets All / System / Auth; Non-Admin only sees Login History) */}
+        {isAdmin && (
+          <Tabs
+            activeKey={activeTab}
+            onChange={(key) => {
+              setActiveTab(key);
+              setActionFilter("ALL");
+              setCurrentPage(1);
+            }}
+            items={[
+              { key: "all", label: `Tất cả hoạt động (${summaryStats.total})` },
+              { key: "system", label: `Thao tác hệ thống (${summaryStats.systemCount})` },
+              { key: "auth", label: `Lịch sử đăng nhập (${summaryStats.authCount})` },
+            ]}
+          />
+        )}
+
+        {/* Filters */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div className="md:col-span-4">
             <Input
-              placeholder="Tìm kiếm theo tên, hành động, thiết bị..."
+              placeholder="Tìm tên, ID, vai trò, hành động, IP..."
               prefix={<SearchOutlined />}
               value={searchText}
-              onChange={e => handleSearch(e.target.value)}
-              className="search-input"
+              onChange={(e) => {
+                setSearchText(e.target.value);
+                setCurrentPage(1);
+              }}
               allowClear
             />
-          </Col>
-          <Col xs={24} md={12} lg={12}>
-            <RangePicker
-              showTime
-              format="DD/MM/YYYY HH:mm:ss"
-              onChange={handleDateRangeChange}
-              className="date-range-picker"
+          </div>
+          <div className="md:col-span-3">
+            <Select
+              style={{ width: "100%" }}
+              value={actionFilter}
+              options={actionOptions}
+              onChange={(val) => {
+                setActionFilter(val);
+                setCurrentPage(1);
+              }}
+              showSearch
+              optionFilterProp="label"
             />
-          </Col>
-        </Row>
-        
+          </div>
+          <div className="md:col-span-2">
+            <Select
+              style={{ width: "100%" }}
+              value={statusFilter}
+              onChange={(val) => {
+                setStatusFilter(val);
+                setCurrentPage(1);
+              }}
+              options={[
+                { value: "ALL", label: "Mọi kết quả" },
+                { value: "1", label: "Thành công" },
+                { value: "0", label: "Thất bại" },
+              ]}
+            />
+          </div>
+          <div className="md:col-span-3">
+            <RangePicker
+              style={{ width: "100%" }}
+              format="DD/MM/YYYY"
+              placeholder={["Từ ngày", "Đến ngày"]}
+              onChange={(dates) => {
+                setDateRange(dates);
+                setCurrentPage(1);
+              }}
+            />
+          </div>
+        </div>
+
         <Table
           columns={columns}
           dataSource={paginatedHistories}
@@ -278,12 +526,12 @@ const UserHistory = () => {
           rowKey="idHistory"
           onRow={(record) => ({
             onClick: () => handleRowClick(record),
-            className: record.readStatus === 0 ? 'unread-row' : ''
+            className: record.readStatus === 0 ? "unread-row" : "",
           })}
-          scroll={{ x: 1200 }}
+          scroll={{ x: 1150 }}
           pagination={false}
         />
-        
+
         <div className="pagination-container">
           <PaginationComponent
             totalPages={totalPages}
@@ -293,7 +541,10 @@ const UserHistory = () => {
           <Select
             value={pageSize}
             style={{ width: 120, marginTop: 20 }}
-            onChange={handlePageSizeChange}
+            onChange={(value) => {
+              setPageSize(value);
+              setCurrentPage(1);
+            }}
           >
             <Select.Option value={5}>5 hàng</Select.Option>
             <Select.Option value={10}>10 hàng</Select.Option>

@@ -41,6 +41,30 @@ export const getLoginMessage = (roles) => {
   return ROLE_MESSAGES[highestRole] || "Đăng nhập thành công!";
 };
 
+export const getStoredRoles = () => {
+  try {
+    const raw = localStorage.getItem("roles");
+    if (raw && raw !== "undefined" && raw !== "null") {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+    const rawUser = localStorage.getItem("user");
+    if (rawUser && rawUser !== "undefined" && rawUser !== "null") {
+      const parsedUser = JSON.parse(rawUser);
+      if (Array.isArray(parsedUser?.roles)) return parsedUser.roles;
+    }
+  } catch {
+    // Ignore storage parse error
+  }
+  return [];
+};
+
+export const isStrictAdmin = (userRoles) => {
+  const effectiveRoles =
+    Array.isArray(userRoles) && userRoles.length > 0 ? userRoles : getStoredRoles();
+  return getHighestRole(effectiveRoles) === ROLES.ADMIN;
+};
+
 export const isAdminRole = (userRoles) => {
   const adminRoles = [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPPLIER, ROLES.STAFF];
   const highestRole = getHighestRole(userRoles);

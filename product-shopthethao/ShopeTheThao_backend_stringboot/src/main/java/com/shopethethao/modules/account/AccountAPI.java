@@ -96,7 +96,9 @@ public class AccountAPI {
 
     //  Người dùng tự cập nhật thông tin cá nhân (không cho phép thay đổi role/status/password/points)
     @PutMapping("/me")
-    public ResponseEntity<?> updateMyProfile(@RequestBody java.util.Map<String, Object> payload) {
+    public ResponseEntity<?> updateMyProfile(
+            @RequestBody java.util.Map<String, Object> payload,
+            HttpServletRequest request) {
         String userId = getCurrentUserId();
         if (userId == null || "anonymousUser".equals(userId)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -159,6 +161,13 @@ public class AccountAPI {
         }
 
         Account saved = accountDao.save(account);
+        userHistoryService.logUserActionSafely(
+                userId,
+                UserActionType.UPDATE_PROFILE,
+                String.format("Người dùng %s tự cập nhật thông tin hồ sơ cá nhân", saved.getFullname()),
+                request.getRemoteAddr(),
+                request.getHeader("User-Agent"),
+                1);
         return ResponseEntity.ok(saved);
     }
 
