@@ -530,7 +530,12 @@ public class ProductsAPI {
         safeLogUserAction(userId, UserActionType.DELETE_PRODUCT,
                 String.format("ADMIN đã chuyển sản phẩm #%d (%s) vào Thùng rác (trạng thái trước: %s).",
                         product.getId(), product.getName(), product.getPreviousStatus()));
-        return ResponseEntity.ok("Đã chuyển sản phẩm vào Thùng rác (có thể khôi phục)!");
+        boolean isAdmin = SecurityContextHolder.getContext().getAuthentication() != null
+                && SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                        .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        return ResponseEntity.ok(isAdmin
+                ? "Đã chuyển sản phẩm vào Thùng rác (có thể khôi phục)!"
+                : "Xóa sản phẩm thành công!");
     }
 
     @GetMapping("/details/{productId}")

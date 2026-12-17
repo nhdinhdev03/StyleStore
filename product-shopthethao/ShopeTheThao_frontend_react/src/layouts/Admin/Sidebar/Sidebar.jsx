@@ -123,7 +123,9 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
                 {group.title}
               </p>
             )}
-            {group.items.map(({ label, to, Icon }) => {
+            {group.items
+              .filter(({ to }) => to !== ADMIN_ROUTES.USERS.TRASH || isAdmin)
+              .map(({ label, to, Icon }) => {
               const displayLabel =
                 to === ADMIN_ROUTES.USERS.HISTORY && !isAdmin
                   ? "Lịch sử đăng nhập"

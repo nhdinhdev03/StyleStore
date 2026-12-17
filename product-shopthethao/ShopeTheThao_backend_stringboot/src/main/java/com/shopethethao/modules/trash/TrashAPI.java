@@ -104,6 +104,10 @@ public class TrashAPI {
     public ResponseEntity<?> listTrash(
             @RequestParam(value = "module", defaultValue = "ALL") String module,
             @RequestParam(value = "search", required = false) String search) {
+        if (!isStrictAdmin()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Chỉ Quản trị viên (ADMIN) mới có quyền truy cập Thùng rác."));
+        }
         try {
             List<TrashItemDTO> allItems = new ArrayList<>();
             Map<String, Integer> counts = new LinkedHashMap<>();
@@ -310,6 +314,10 @@ public class TrashAPI {
             @PathVariable String module,
             @PathVariable String id,
             HttpServletRequest request) {
+        if (!isStrictAdmin()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Chỉ Quản trị viên (ADMIN) mới có quyền khôi phục dữ liệu từ Thùng rác."));
+        }
         String mod = module != null ? module.trim().toUpperCase() : "";
         String actor = getCurrentUserId();
 

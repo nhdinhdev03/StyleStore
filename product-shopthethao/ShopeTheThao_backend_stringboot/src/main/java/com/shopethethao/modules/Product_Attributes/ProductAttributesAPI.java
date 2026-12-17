@@ -258,8 +258,12 @@ public class ProductAttributesAPI {
                             logMessage,
                             "PRODUCTATTRIBUTES");
 
+                        boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
                         Map<String, Object> response = new HashMap<>();
-                        response.put("message", "Đã chuyển thuộc tính vào Thùng rác (có thể khôi phục)");
+                        response.put("message", isAdmin
+                                ? "Đã chuyển thuộc tính vào Thùng rác (có thể khôi phục)"
+                                : "Xóa thuộc tính thành công");
                         response.put("deletedBy", authentication.getName());
                         response.put("deletedAt", now);
                         response.put("attributeInfo", Map.of(

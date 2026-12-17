@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Table,
   Input,
@@ -14,11 +14,12 @@ import {
   message,
 } from "antd";
 import { SearchOutlined, ReloadOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
-import { RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw, Trash2, ShieldAlert } from "lucide-react";
 import dayjs from "dayjs";
 import trashApi from "api/Admin/Trash/trashApi";
 import { useAuth } from "hooks/useAuth";
 import { useShop } from "context/ShopContext";
+import { ADMIN_ROUTES } from "constants/routeConstants";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
@@ -72,6 +73,7 @@ const renderPreviousStatusTag = (module, prevStatus) => {
 };
 
 const AdminTrash = () => {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const { refreshCatalog } = useShop();
@@ -117,8 +119,10 @@ const AdminTrash = () => {
   }, [activeModule]);
 
   useEffect(() => {
-    fetchTrash();
-  }, [fetchTrash]);
+    if (isAdmin) {
+      fetchTrash();
+    }
+  }, [fetchTrash, isAdmin]);
 
   const handleTabChange = (key) => {
     setActiveModule(key);
@@ -255,7 +259,30 @@ const AdminTrash = () => {
         const rowKey = `${record.module}-${record.id}`;
         const isBusy = busyKey === rowKey;
 
-        return (
+        if (!isAdmin) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+        <div className="w-14 h-14 rounded-full bg-[#fef2f2] text-[#b91c1c] inline-flex items-center justify-center mb-4">
+          <ShieldAlert size={26} strokeWidth={2} aria-hidden="true" />
+        </div>
+        <h2 className="text-lg font-display font-bold text-ink m-0">
+          Không có quyền truy cập Thùng rác
+        </h2>
+        <p className="text-sm text-ink-muted mt-2 max-w-md">
+          Chỉ Quản trị viên (ADMIN) mới có quyền xem, khôi phục hoặc xóa vĩnh viễn dữ liệu trong Thùng rác hệ thống.
+        </p>
+        <Button
+          type="primary"
+          className="mt-5"
+          onClick={() => navigate(ADMIN_ROUTES.PORTAL)}
+        >
+          Về Bảng điều khiển
+        </Button>
+      </div>
+    );
+  }
+
+  return (
           <Space size={8}>
             <Popconfirm
               title="Khôi phục bản ghi?"
@@ -329,6 +356,29 @@ const AdminTrash = () => {
       ),
     };
   });
+
+  if (!isAdmin) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+        <div className="w-14 h-14 rounded-full bg-[#fef2f2] text-[#b91c1c] inline-flex items-center justify-center mb-4">
+          <ShieldAlert size={26} strokeWidth={2} aria-hidden="true" />
+        </div>
+        <h2 className="text-lg font-display font-bold text-ink m-0">
+          Không có quyền truy cập Thùng rác
+        </h2>
+        <p className="text-sm text-ink-muted mt-2 max-w-md">
+          Chỉ Quản trị viên (ADMIN) mới có quyền xem, khôi phục hoặc xóa vĩnh viễn dữ liệu trong Thùng rác hệ thống.
+        </p>
+        <Button
+          type="primary"
+          className="mt-5"
+          onClick={() => navigate(ADMIN_ROUTES.PORTAL)}
+        >
+          Về Bảng điều khiển
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">

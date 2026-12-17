@@ -241,9 +241,12 @@ public class SizeAPI {
                     authentication.getName(), id, size.getName());
             adminLogService.logAdminAction(authentication.getName(), request, logMessage, "SIZE");
 
+            boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
             Map<String, Object> response = new HashMap<>();
-            response.put("message", String.format("Đã chuyển size '%s' vào Thùng rác (có thể khôi phục)!",
-                    size.getName()));
+            response.put("message", isAdmin
+                    ? String.format("Đã chuyển size '%s' vào Thùng rác (có thể khôi phục)!", size.getName())
+                    : String.format("Xóa size '%s' thành công!", size.getName()));
             response.put("deletedBy", authentication.getName());
             response.put("deletedAt", now);
             response.put("sizeInfo", size);

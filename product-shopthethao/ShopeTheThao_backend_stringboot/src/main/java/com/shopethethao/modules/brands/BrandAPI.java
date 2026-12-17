@@ -292,8 +292,12 @@ public class BrandAPI {
                 logMessage,
                 "BRAND");
 
+            boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
             Map<String, Object> response = new HashMap<>();
-            response.put("message", "Đã chuyển thương hiệu vào Thùng rác (có thể khôi phục)");
+            response.put("message", isAdmin
+                    ? "Đã chuyển thương hiệu vào Thùng rác (có thể khôi phục)"
+                    : "Xóa thương hiệu thành công");
             response.put("deletedBy", authentication.getName());
             response.put("deletedAt", now);
             response.put("brandInfo", brand);

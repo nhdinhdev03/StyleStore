@@ -533,7 +533,11 @@ public class StockReceiptsAPI {
                     getClientIp(httpRequest),
                     getClientInfo(httpRequest));
 
-            return ResponseEntity.ok("Đã chuyển phiếu nhập kho vào Thùng rác và hoàn trả tồn kho!");
+            boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            return ResponseEntity.ok(isAdmin
+                    ? "Đã chuyển phiếu nhập kho vào Thùng rác và hoàn trả tồn kho!"
+                    : "Xóa phiếu nhập kho và hoàn trả tồn kho thành công!");
         } catch (Exception e) {
             logger.error("Error deleting stock receipt", e);
             return handleError("Lỗi khi xóa phiếu nhập kho: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);

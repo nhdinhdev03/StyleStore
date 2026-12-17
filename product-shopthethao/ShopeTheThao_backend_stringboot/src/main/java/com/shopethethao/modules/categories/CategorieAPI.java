@@ -307,8 +307,11 @@ public class CategorieAPI {
                     logMessage,
                     MODULE_PREFIX);
 
-            return ResponseEntity.ok(String.format("Đã chuyển danh mục '%s' vào Thùng rác (có thể khôi phục)!",
-                    categoryName));
+            boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            return ResponseEntity.ok(isAdmin
+                    ? String.format("Đã chuyển danh mục '%s' vào Thùng rác (có thể khôi phục)!", categoryName)
+                    : String.format("Xóa danh mục '%s' thành công!", categoryName));
 
         } catch (DataIntegrityViolationException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)

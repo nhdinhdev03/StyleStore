@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -14,6 +16,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
@@ -46,6 +51,20 @@ class TrashAPITest {
 
     @InjectMocks
     private TrashAPI trashAPI;
+
+    @BeforeEach
+    void setAdminSecurityContext() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "admin1",
+                        null,
+                        List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     void restoreProductRestoresExactPreviousStatus() {
@@ -117,5 +136,27 @@ class TrashAPITest {
         assertNull(receipt.getDeletedAt());
         verify(productSizeDAO).save(variant);
         verify(stockReceiptsDAO).save(receipt);
+    }
+
+    @Test
+    void nonAdminIsForbiddenFromTrashEndpoints() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "manager1",
+                        null,
+                        List.of(new SimpleGrantedAuthority("ROLE_MANAGER"))));
+
+        assertEquals(HttpStatus.FORBIDDEN, trashAPI.listTrash("ALL", "").getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, trashAPI.restoreItem("PRODUCTS", "42", null).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, trashAPI.permanentDeleteItem("PRODUCTS", "42", null).getStatusCode());
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "staff1",
+                        null,
+                        List.of(new SimpleGrantedAuthority("ROLE_STAFF"))));
+
+        assertEquals(HttpStatus.FORBIDDEN, trashAPI.listTrash("ALL", "").getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, trashAPI.restoreItem("PRODUCTS", "42", null).getStatusCode());
     }
 }

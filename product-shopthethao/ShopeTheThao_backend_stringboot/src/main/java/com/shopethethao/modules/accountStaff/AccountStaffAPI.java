@@ -383,7 +383,12 @@ public class AccountStaffAPI {
                     getClientIp(request),
                     getClientInfo(request));
 
-            return ResponseEntity.ok("Đã chuyển tài khoản nhân viên vào Thùng rác (có thể khôi phục).");
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            return ResponseEntity.ok(isAdmin
+                    ? "Đã chuyển tài khoản nhân viên vào Thùng rác (có thể khôi phục)."
+                    : "Đã xóa thông tin nhân viên thành công.");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Lỗi hệ thống khi xóa thông tin nhân viên, vui lòng thử lại sau.");

@@ -140,6 +140,10 @@ public class CommentAPI {
         comment.setDeletedAt(java.time.LocalDateTime.now());
         comment.setDeletedBy(auth.getName());
         commentDAO.save(comment);
-        return ResponseEntity.ok(new MessageResponse("Đã chuyển bình luận vào Thùng rác (có thể khôi phục)."));
+        boolean isStrictAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        return ResponseEntity.ok(new MessageResponse(isStrictAdmin
+                ? "Đã chuyển bình luận vào Thùng rác (có thể khôi phục)."
+                : "Đã xóa bình luận."));
     }
 }

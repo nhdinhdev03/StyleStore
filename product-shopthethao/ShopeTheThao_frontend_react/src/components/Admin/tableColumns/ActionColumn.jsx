@@ -2,6 +2,7 @@ import React from "react";
 import { Space, Tooltip, Popconfirm } from "antd";
 import { Pencil, Trash2, Lock, Unlock } from "lucide-react";
 import { ExclamationCircleOutlined } from "@ant-design/icons";
+import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 
 const ActionColumn = (handleEditData, handleDelete, options = {}) => {
   const { onToggleLock } = options;
@@ -14,6 +15,7 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
     width: showLockToggle ? 152 : 112,
     render: (_, record) => {
       const isActive = record?.status === 1;
+      const isAdmin = isStrictAdmin(getStoredRoles());
       return (
         <Space size={8}>
           <Tooltip title="Chỉnh sửa">
@@ -66,8 +68,12 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
                 <span>Xác nhận xóa</span>
               </div>
             }
-            description="Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
-            okText="Chuyển vào thùng rác"
+            description={
+              isAdmin
+                ? "Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
+                : "Bạn có chắc chắn muốn xóa mục này?"
+            }
+            okText={isAdmin ? "Chuyển vào thùng rác" : "Xóa"}
             cancelText="Hủy"
             okButtonProps={{ danger: true }}
             onConfirm={() => handleDelete(record.id)}
