@@ -64,9 +64,16 @@ public class Account {
     @Column(nullable = false, unique = true, length = 254)
     private String email;
 
+    public static final String OTP_ONLY_PASSWORD_PREFIX = "OTP_ONLY:";
+
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(name = "password_hash", nullable = false, length = 255)
     private String password;
+
+    @JsonProperty("hasPassword")
+    public boolean getHasPassword() {
+        return password != null && !password.isBlank() && !password.startsWith(OTP_ONLY_PASSWORD_PREFIX);
+    }
 
     @Temporal(TemporalType.DATE)
     private Date birthday;

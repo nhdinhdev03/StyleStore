@@ -57,10 +57,19 @@ const OtpForm = () => {
 
     setLoading(true);
     try {
-      await authApi.getVerifyAccount({ id: userId, otp: otp.trim() });
+      const result = await authApi.getVerifyAccount({
+        id: userId,
+        email: email.trim(),
+        otp: otp.trim(),
+      });
       localStorage.removeItem("pendingVerification");
-      message.success("Xác thực tài khoản thành công! Bạn có thể đăng nhập ngay.");
-      navigate(ROUTES.AUTH.LOGIN);
+      if (result?.token) {
+        message.success("Xác thực thành công! Chào mừng bạn đến với StyleStore.");
+        navigate(ROUTES.HOME, { replace: true });
+      } else {
+        message.success("Xác thực tài khoản thành công! Bạn có thể đăng nhập ngay.");
+        navigate(ROUTES.AUTH.LOGIN);
+      }
     } catch (err) {
       setError(
         err.response?.data?.message || "Mã OTP không đúng hoặc đã hết hạn."

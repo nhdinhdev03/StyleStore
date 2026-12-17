@@ -1,133 +1,117 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Mail, ShieldCheck, ArrowLeft, RefreshCw } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import { ROUTES } from "constants/routeConstants";
-import { Input, RadioGroup, Button } from "components/ui";
+import { Input, Button } from "components/ui";
 
 const RegisterForm = ({ onLoginClick }) => {
   const navigate = useNavigate();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(1); // 1: Nhập Email -> 2: Nhập OTP & tự động đăng nhập
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [countdown, setCountdown] = useState(0);
 
-  const [formData, setFormData] = useState({
-    id: "",
-    fullname: "",
-    phone: "",
-    gender: "M",
-    email: "",
-    password: "",
-    confirmPassword: "",
-  });
-  const [errors, setErrors] = useState({});
+  const [email, setEmail] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [otp, setOtp] = useState("");
+  const [error, setError] = useState("");
 
-  const validateField = (name, value) => {
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [countdown]);
+
+  const validateEmail = (value) => {
     const v = String(value || "").trim();
-    switch (name) {
-      case "id":
-        if (!v) return "Vui lòng nhập tên tài khoản.";
-        if (v.length < 4) return "Tên tài khoản cần ít nhất 4 ký tự.";
-        if (!/^[a-zA-Z0-9_]+$/.test(v))
-          return "Chỉ dùng chữ cái không dấu, số và dấu gạch dưới.";
-        return "";
-      case "fullname":
-        if (!v) return "Vui lòng nhập họ và tên.";
-        return "";
-      case "phone": {
-        const digits = v.replace(/[\s\-()]/g, "");
-        if (!digits) return "Vui lòng nhập số điện thoại.";
-        if (!/^0[0-9]{9,10}$/.test(digits))
-          return "Số điện thoại phải gồm 10–11 chữ số, bắt đầu bằng 0.";
-        return "";
-      }
-      case "email":
-        if (!v) return "Vui lòng nhập email.";
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "Email không hợp lệ.";
-        return "";
-      case "password":
-        if (!value) return "Vui lòng nhập mật khẩu.";
-        if (value.length < 6) return "Mật khẩu phải có ít nhất 6 ký tự.";
-        if (!/[A-Za-z]/.test(value) || !/[0-9]/.test(value))
-          return "Mật khẩu nên chứa cả chữ và số.";
-        return "";
-      case "confirmPassword":
-        if (!value) return "Vui lòng xác nhận mật khẩu.";
-        if (value !== formData.password) return "Mật khẩu xác nhận không khớp.";
-        return "";
-      default:
-        return "";
-    }
+    if (!v) return "Vui lòng nhập địa chỉ email.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "Địa chỉ email không hợp lệ.";
+    return "";
   };
 
-  const handleChange = (name, value) => {
-    setFormData((p) => ({ ...p, [name]: value }));
-    if (errors[name]) {
-      setErrors((p) => ({ ...p, [name]: validateField(name, value) }));
-    }
-  };
-
-  const validateStep = (targetStep) => {
-    const fields =
-      targetStep === 1
-        ? ["id", "fullname", "phone"]
-        : ["email", "password", "confirmPassword"];
-    const nextErrors = { ...errors };
-    let ok = true;
-    fields.forEach((f) => {
-      const err = validateField(f, formData[f]);
-      nextErrors[f] = err;
-      if (err) ok = false;
-    });
-    setErrors(nextErrors);
-    return ok;
-  };
-
-  const handleNext = () => {
-    if (validateStep(1)) setStep(2);
-  };
-
-  const handleSubmit = async (e) => {
+  const handleRequestOtp = async (e) => {
     e.preventDefault();
-    if (!validateStep(2)) return;
+    const errMsg = validateEmail(email);
+    if (errMsg) {
+      setError(errMsg);
+      return;
+    }
 
     setLoading(true);
+    setError("");
     try {
-      await authApi.signup({
-        id: formData.id.trim(),
-        phone: formData.phone.replace(/[\s\-()]/g, ""),
-        fullname: formData.fullname.trim(),
-        email: formData.email.trim(),
-        password: formData.password,
-        gender: formData.gender,
-        role: ["USER"],
-      });
-      message.success(
-        "Đăng ký thành công! Vui lòng kiểm tra email để nhập mã OTP xác thực."
-      );
-      navigate(ROUTES.AUTH.OTP, {
-        state: { id: formData.id.trim(), email: formData.email.trim() },
-      });
+      const res = await authApi.signupByEmail(email.trim().toLowerCase());
+      setAccountId(res?.id || "");
+      setStep(2);
+      setCountdown(60);
+      message.success("Đã gửi mã OTP 6 số đến email của bạn.");
     } catch (err) {
-      message.error(
-        err.response?.data?.message || "Đăng ký thất bại. Vui lòng thử lại."
-      );
+      const serverMsg =
+        err.response?.data?.message || "Không thể gửi mã OTP. Vui lòng thử lại.";
+      setError(serverMsg);
+      message.error(serverMsg);
     } finally {
       setLoading(false);
     }
   };
 
+  const handleVerifyAndComplete = async (e) => {
+    e.preventDefault();
+    const cleanOtp = otp.trim();
+    if (!cleanOtp || cleanOtp.length < 4) {
+      setError("Vui lòng nhập đầy đủ mã OTP 6 chữ số.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    try {
+      await authApi.getVerifyAccount({
+        id: accountId,
+        email: email.trim().toLowerCase(),
+        otp: cleanOtp,
+      });
+      message.success("Đăng ký thành công! Chào mừng bạn đến với StyleStore.");
+      navigate(ROUTES.HOME, { replace: true });
+    } catch (err) {
+      const serverMsg =
+        err.response?.data?.message || "Mã OTP không chính xác hoặc đã hết hạn.";
+      setError(serverMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (countdown > 0 || resending) return;
+    setResending(true);
+    try {
+      await authApi.regenerateOtp(email.trim().toLowerCase());
+      setCountdown(60);
+      message.success("Đã gửi lại mã OTP mới tới email của bạn.");
+    } catch (err) {
+      message.error(err.response?.data?.message || "Không thể gửi lại mã OTP.");
+    } finally {
+      setResending(false);
+    }
+  };
+
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between mb-1">
         <div>
           <h2 className="text-xl font-display font-bold text-ink">
-            Tạo tài khoản mới
+            {step === 1 ? "Đăng ký nhanh bằng Email" : "Nhập mã xác thực OTP"}
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            Bước {step} / 2 — {step === 1 ? "Thông tin cá nhân" : "Thông tin đăng nhập"}
+            {step === 1
+              ? "Chỉ cần email & mã OTP — không cần tạo mật khẩu ngay."
+              : "Nhập mã 6 số vừa gửi tới email để hoàn tất & vào thẳng cửa hàng."}
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5" aria-hidden="true">
           <span className="w-6 h-1.5 rounded-full bg-brand" />
           <span
             className={`w-6 h-1.5 rounded-full ${
@@ -138,98 +122,99 @@ const RegisterForm = ({ onLoginClick }) => {
       </div>
 
       {step === 1 ? (
-        <>
-          <Input
-            label="Tên tài khoản"
-            required
-            autoComplete="username"
-            placeholder="Ví dụ: minhquan99"
-            value={formData.id}
-            error={errors.id}
-            onChange={(e) => handleChange("id", e.target.value)}
-          />
-          <Input
-            label="Họ và tên"
-            required
-            autoComplete="name"
-            placeholder="Nguyễn Minh Quân"
-            value={formData.fullname}
-            error={errors.fullname}
-            onChange={(e) => handleChange("fullname", e.target.value)}
-          />
-          <Input
-            label="Số điện thoại"
-            type="tel"
-            required
-            autoComplete="tel"
-            placeholder="0901234567"
-            value={formData.phone}
-            error={errors.phone}
-            onChange={(e) => handleChange("phone", e.target.value)}
-          />
-          <RadioGroup
-            name="registerGender"
-            label="Giới tính"
-            orientation="horizontal"
-            value={formData.gender}
-            onChange={(val) => handleChange("gender", val)}
-            options={[
-              { value: "M", label: "Nam" },
-              { value: "F", label: "Nữ" },
-              { value: "O", label: "Khác" },
-            ]}
-          />
-          <Button type="button" variant="primary" size="lg" fullWidth onClick={handleNext}>
-            Tiếp tục
-          </Button>
-        </>
-      ) : (
-        <>
+        <form onSubmit={handleRequestOtp} noValidate className="flex flex-col gap-4">
           <Input
             label="Địa chỉ Email"
             type="email"
             required
+            autoFocus
             autoComplete="email"
             placeholder="ban@email.com"
-            value={formData.email}
-            error={errors.email}
-            onChange={(e) => handleChange("email", e.target.value)}
+            value={email}
+            error={error}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (error) setError("");
+            }}
           />
-          <Input
-            label="Mật khẩu"
-            type="password"
-            required
-            autoComplete="new-password"
-            placeholder="Tối thiểu 6 ký tự gồm chữ và số"
-            value={formData.password}
-            error={errors.password}
-            onChange={(e) => handleChange("password", e.target.value)}
-          />
-          <Input
-            label="Xác nhận mật khẩu"
-            type="password"
-            required
-            autoComplete="new-password"
-            placeholder="Nhập lại mật khẩu"
-            value={formData.confirmPassword}
-            error={errors.confirmPassword}
-            onChange={(e) => handleChange("confirmPassword", e.target.value)}
-          />
-          <div className="grid grid-cols-2 gap-3 pt-1">
-            <Button
-              type="button"
-              variant="secondary"
-              fullWidth
-              disabled={loading}
-              onClick={() => setStep(1)}
-            >
-              Quay lại
-            </Button>
-            <Button type="submit" variant="accent" fullWidth loading={loading}>
-              {loading ? "Đang tạo..." : "Hoàn tất đăng ký"}
-            </Button>
+
+          <div className="px-3.5 py-2.5 rounded-sm bg-canvas border border-line-subtle text-xs text-ink-secondary flex items-start gap-2.5">
+            <Mail className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              Các thông tin cá nhân (họ tên, số điện thoại, địa chỉ, mật khẩu) có thể tự bổ sung sau bất kỳ lúc nào trong mục <strong>Hồ sơ cá nhân</strong>.
+            </span>
           </div>
-        </>
+
+          <Button
+            type="submit"
+            variant="accent"
+            size="lg"
+            fullWidth
+            loading={loading}
+          >
+            {loading ? "Đang gửi mã OTP..." : "Tiếp tục & Nhận mã OTP"}
+          </Button>
+        </form>
+      ) : (
+        <form onSubmit={handleVerifyAndComplete} noValidate className="flex flex-col gap-4">
+          <div className="px-3.5 py-2.5 rounded-sm bg-canvas border border-line-subtle flex items-center justify-between gap-2 text-xs">
+            <span className="text-ink-secondary truncate">
+              Email: <strong className="text-ink">{email}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setStep(1);
+                setOtp("");
+                setError("");
+              }}
+              className="inline-flex items-center gap-1 font-semibold text-accent hover:underline bg-transparent border-0 shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              Đổi email
+            </button>
+          </div>
+
+          <Input
+            label="Mã xác thực OTP"
+            required
+            autoFocus
+            maxLength={6}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="Nhập mã 6 chữ số"
+            value={otp}
+            error={error}
+            onChange={(e) => {
+              setOtp(e.target.value.replace(/\s+/g, ""));
+              if (error) setError("");
+            }}
+          />
+
+          <Button
+            type="submit"
+            variant="accent"
+            size="lg"
+            fullWidth
+            loading={loading}
+            leftIcon={<ShieldCheck className="w-4 h-4" />}
+          >
+            {loading ? "Đang xác thực..." : "Hoàn tất & Vào trang chủ"}
+          </Button>
+
+          <div className="flex items-center justify-between text-xs text-ink-muted pt-1">
+            <span>Chưa nhận được mã?</span>
+            <button
+              type="button"
+              disabled={countdown > 0 || resending}
+              onClick={handleResendOtp}
+              className="inline-flex items-center gap-1 font-semibold text-ink hover:text-accent disabled:opacity-50 bg-transparent border-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`} aria-hidden="true" />
+              {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại mã OTP"}
+            </button>
+          </div>
+        </form>
       )}
 
       <p className="text-center text-xs text-ink-secondary pt-2 border-t border-line-subtle">
@@ -242,7 +227,7 @@ const RegisterForm = ({ onLoginClick }) => {
           Đăng nhập ngay
         </button>
       </p>
-    </form>
+    </div>
   );
 };
 

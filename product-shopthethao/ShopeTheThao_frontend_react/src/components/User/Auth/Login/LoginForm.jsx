@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, ShieldCheck, Truck, Sparkles } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Truck, Sparkles, KeyRound, Mail, RefreshCw } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
+import authApi from "api/Admin/Auth/auth";
 import { useAuth } from "hooks/useAuth";
 import { getRedirectPath, getLoginMessage } from "utils/roleManager";
 import { BACKEND_ORIGIN } from "config/env";
@@ -18,6 +19,7 @@ const LoginForm = () => {
   const [mode, setMode] = useState(
     location.state?.activeTab === "register" ? "register" : "login"
   );
+  const [loginMethod, setLoginMethod] = useState("password"); // "password" | "otp"
   const [formData, setFormData] = useState({
     id: "",
     password: "",
@@ -25,6 +27,20 @@ const LoginForm = () => {
   });
   const [errors, setErrors] = useState({ id: "", password: "" });
   const [forgotEmail, setForgotEmail] = useState("");
+
+  // Email OTP quick login state
+  const [otpEmail, setOtpEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpError, setOtpError] = useState("");
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpCountdown, setOtpCountdown] = useState(0);
+
+  useEffect(() => {
+    if (otpCountdown <= 0) return;
+    const timer = setInterval(() => setOtpCountdown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [otpCountdown]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -82,6 +98,59 @@ const LoginForm = () => {
       }
 
       message.error(errorMessage);
+    }
+  };
+
+  const handleRequestLoginOtp = async (e) => {
+    e?.preventDefault?.();
+    const trimmed = otpEmail.trim().toLowerCase();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setOtpError("Vui lòng nhập địa chỉ email hợp lệ.");
+      return;
+    }
+    setOtpLoading(true);
+    setOtpError("");
+    try {
+      await authApi.requestLoginOtp(trimmed);
+      setOtpSent(true);
+      setOtpCountdown(60);
+      message.success("Mã OTP đăng nhập đã được gửi tới email của bạn.");
+    } catch (err) {
+      const serverMsg =
+        err.response?.data?.message || "Không thể gửi mã OTP đăng nhập.";
+      setOtpError(serverMsg);
+      message.error(serverMsg);
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleVerifyLoginOtp = async (e) => {
+    e.preventDefault();
+    const cleanOtp = otpCode.trim();
+    if (!cleanOtp || cleanOtp.length < 4) {
+      setOtpError("Vui lòng nhập đầy đủ mã OTP 6 chữ số.");
+      return;
+    }
+    setOtpLoading(true);
+    setOtpError("");
+    try {
+      const response = await authApi.verifyLoginOtp({
+        email: otpEmail.trim().toLowerCase(),
+        otp: cleanOtp,
+      });
+      const defaultRedirect = getRedirectPath(response.roles);
+      const from = location.state?.from;
+      const target =
+        from && !defaultRedirect.startsWith("/nhdinh") ? from : defaultRedirect;
+      message.success(getLoginMessage(response.roles));
+      navigate(target, { replace: true });
+    } catch (err) {
+      const serverMsg =
+        err.response?.data?.message || "Mã OTP không đúng hoặc đã hết hạn.";
+      setOtpError(serverMsg);
+    } finally {
+      setOtpLoading(false);
     }
   };
 
@@ -203,72 +272,194 @@ const LoginForm = () => {
             )}
 
             {mode === "login" && (
-              <form onSubmit={handleLoginSubmit} noValidate className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4">
                 <div className="mb-1">
                   <h2 className="text-xl font-display font-bold text-ink">
                     Đăng nhập tài khoản
                   </h2>
                   <p className="text-xs text-ink-muted mt-1">
-                    Nhập tên tài khoản, email hoặc số điện thoại đã đăng ký.
+                    Chọn đăng nhập bằng mật khẩu hoặc xác thực nhanh qua mã OTP email.
                   </p>
                 </div>
 
-                <Input
-                  label="Tài khoản / Email / SĐT"
-                  name="id"
-                  required
-                  autoComplete="username"
-                  placeholder="Ví dụ: user1@mail.com"
-                  value={formData.id}
-                  error={errors.id}
-                  onChange={(e) => {
-                    setFormData((p) => ({ ...p, id: e.target.value }));
-                    if (errors.id) setErrors((p) => ({ ...p, id: "" }));
-                  }}
-                />
-
-                <Input
-                  label="Mật khẩu"
-                  name="password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  placeholder="Nhập mật khẩu của bạn"
-                  value={formData.password}
-                  error={errors.password}
-                  onChange={(e) => {
-                    setFormData((p) => ({ ...p, password: e.target.value }));
-                    if (errors.password) setErrors((p) => ({ ...p, password: "" }));
-                  }}
-                />
-
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <Checkbox
-                    checked={formData.remember}
-                    onChange={(e) =>
-                      setFormData((p) => ({ ...p, remember: e.target.checked }))
-                    }
-                    label="Ghi nhớ đăng nhập"
-                  />
+                {/* Login Method Toggle: Password vs Email OTP */}
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setMode("forgot")}
-                    className="text-xs font-semibold text-accent hover:underline bg-transparent border-0"
+                    onClick={() => {
+                      setLoginMethod("password");
+                      setOtpError("");
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 rounded-sm text-xs font-semibold border transition-colors ${
+                      loginMethod === "password"
+                        ? "bg-brand text-ink-inverse border-brand"
+                        : "bg-canvas text-ink-secondary border-line hover:border-brand hover:text-ink"
+                    }`}
                   >
-                    Quên mật khẩu?
+                    <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Mật khẩu</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginMethod("otp");
+                      setErrors({ id: "", password: "" });
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 rounded-sm text-xs font-semibold border transition-colors ${
+                      loginMethod === "otp"
+                        ? "bg-brand text-ink-inverse border-brand"
+                        : "bg-canvas text-ink-secondary border-line hover:border-brand hover:text-ink"
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Mã OTP Email</span>
                   </button>
                 </div>
 
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  loading={loading}
-                  className="mt-1"
-                >
-                  {loading ? "Đang đăng nhập..." : "Đăng nhập"}
-                </Button>
+                {loginMethod === "password" ? (
+                  <form onSubmit={handleLoginSubmit} noValidate className="flex flex-col gap-4">
+                    <Input
+                      label="Tài khoản / Email / SĐT"
+                      name="id"
+                      required
+                      autoComplete="username"
+                      placeholder="Ví dụ: user1@mail.com"
+                      value={formData.id}
+                      error={errors.id}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, id: e.target.value }));
+                        if (errors.id) setErrors((p) => ({ ...p, id: "" }));
+                      }}
+                    />
+
+                    <Input
+                      label="Mật khẩu"
+                      name="password"
+                      type="password"
+                      required
+                      autoComplete="current-password"
+                      placeholder="Nhập mật khẩu của bạn"
+                      value={formData.password}
+                      error={errors.password}
+                      onChange={(e) => {
+                        setFormData((p) => ({ ...p, password: e.target.value }));
+                        if (errors.password) setErrors((p) => ({ ...p, password: "" }));
+                      }}
+                    />
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <Checkbox
+                        checked={formData.remember}
+                        onChange={(e) =>
+                          setFormData((p) => ({ ...p, remember: e.target.checked }))
+                        }
+                        label="Ghi nhớ đăng nhập"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setMode("forgot")}
+                        className="text-xs font-semibold text-accent hover:underline bg-transparent border-0"
+                      >
+                        Quên mật khẩu?
+                      </button>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      fullWidth
+                      loading={loading}
+                      className="mt-1"
+                    >
+                      {loading ? "Đang đăng nhập..." : "Đăng nhập"}
+                    </Button>
+                  </form>
+                ) : !otpSent ? (
+                  <form onSubmit={handleRequestLoginOtp} noValidate className="flex flex-col gap-4">
+                    <Input
+                      label="Email đã đăng ký"
+                      type="email"
+                      required
+                      autoFocus
+                      autoComplete="email"
+                      placeholder="ban@email.com"
+                      value={otpEmail}
+                      error={otpError}
+                      onChange={(e) => {
+                        setOtpEmail(e.target.value);
+                        if (otpError) setOtpError("");
+                      }}
+                    />
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      fullWidth
+                      loading={otpLoading}
+                    >
+                      {otpLoading ? "Đang gửi mã OTP..." : "Gửi mã OTP đăng nhập"}
+                    </Button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyLoginOtp} noValidate className="flex flex-col gap-4">
+                    <div className="px-3.5 py-2.5 rounded-sm bg-canvas border border-line-subtle flex items-center justify-between gap-2 text-xs">
+                      <span className="text-ink-secondary truncate">
+                        Email: <strong className="text-ink">{otpEmail}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtpSent(false);
+                          setOtpCode("");
+                          setOtpError("");
+                        }}
+                        className="font-semibold text-accent hover:underline bg-transparent border-0 shrink-0"
+                      >
+                        Đổi email
+                      </button>
+                    </div>
+
+                    <Input
+                      label="Mã OTP (6 chữ số)"
+                      required
+                      autoFocus
+                      maxLength={6}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      placeholder="Nhập mã OTP từ hộp thư"
+                      value={otpCode}
+                      error={otpError}
+                      onChange={(e) => {
+                        setOtpCode(e.target.value.replace(/\s+/g, ""));
+                        if (otpError) setOtpError("");
+                      }}
+                    />
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      fullWidth
+                      loading={otpLoading}
+                    >
+                      {otpLoading ? "Đang xác thực..." : "Xác thực & Đăng nhập"}
+                    </Button>
+
+                    <div className="flex items-center justify-between text-xs text-ink-muted">
+                      <span>Chưa nhận được mã?</span>
+                      <button
+                        type="button"
+                        disabled={otpCountdown > 0 || otpLoading}
+                        onClick={handleRequestLoginOtp}
+                        className="inline-flex items-center gap-1 font-semibold text-ink hover:text-accent disabled:opacity-50 bg-transparent border-0"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${otpLoading ? "animate-spin" : ""}`} aria-hidden="true" />
+                        {otpCountdown > 0 ? `Gửi lại sau ${otpCountdown}s` : "Gửi lại OTP"}
+                      </button>
+                    </div>
+                  </form>
+                )}
 
                 <div className="relative my-2">
                   <div className="absolute inset-0 flex items-center" aria-hidden="true">
@@ -289,7 +480,7 @@ const LoginForm = () => {
                 >
                   Đăng nhập bằng Google
                 </Button>
-              </form>
+              </div>
             )}
 
             {mode === "register" && (

@@ -44,6 +44,7 @@ const UserProfile = () => {
     birthday: "",
     gender: "M",
     image: "",
+    hasPassword: true,
   });
 
   const [pwdForm, setPwdForm] = useState({
@@ -57,17 +58,38 @@ const UserProfile = () => {
   useEffect(() => {
     const loadUser = async () => {
       try {
-        const stored = await authApi.getUser();
-        if (stored) {
+        const stored = authApi.getUser();
+        let fresh = null;
+        try {
+          const res = await axiosClient.get("/accounts/me");
+          if (res?.data && typeof res.data === "object") {
+            fresh = res.data;
+            authApi.updateStoredUser({
+              fullname: fresh.fullname,
+              email: fresh.email,
+              phone: fresh.phone,
+              address: fresh.address,
+              birthday: fresh.birthday,
+              gender: fresh.gender,
+              image: fresh.image,
+              hasPassword: fresh.hasPassword !== false,
+            });
+          }
+        } catch {
+          // Fallback to stored user if /accounts/me fails
+        }
+        const source = fresh || stored;
+        if (source) {
           setProfile({
-            id: stored.id || "",
-            fullname: stored.fullname || "",
-            email: stored.email || "",
-            phone: stored.phone || "",
-            address: stored.address || "",
-            birthday: stored.birthday ? String(stored.birthday).slice(0, 10) : "",
-            gender: stored.gender || "M",
-            image: stored.image || "",
+            id: source.id || "",
+            fullname: source.fullname || "",
+            email: source.email || "",
+            phone: source.phone || "",
+            address: source.address || "",
+            birthday: source.birthday ? String(source.birthday).slice(0, 10) : "",
+            gender: source.gender || "M",
+            image: source.image || "",
+            hasPassword: source.hasPassword !== false,
           });
         }
       } catch {
@@ -92,10 +114,7 @@ const UserProfile = () => {
     }
     setUploadingAvatar(true);
     try {
-      const formData = new FormData();
-      formData.append("file_to_upload", file);
-      const res = await uploadApi.post(formData);
-      const uploadedName = res?.image || res?.data?.image || "";
+      const uploadedName = await uploadApi.post(file);
       if (uploadedName) {
         setProfile((p) => ({ ...p, image: uploadedName }));
         message.success("Đã tải ảnh đại diện mới. Nhấn Lưu để cập nhật hồ sơ.");
@@ -146,7 +165,9 @@ const UserProfile = () => {
   const handleChangePassword = async (e) => {
     e.preventDefault();
     const errs = {};
-    if (!pwdForm.oldPassword) errs.oldPassword = "Vui lòng nhập mật khẩu hiện tại.";
+    if (profile.hasPassword && !pwdForm.oldPassword) {
+      errs.oldPassword = "Vui lòng nhập mật khẩu hiện tại.";
+    }
     if (!pwdForm.newPassword || pwdForm.newPassword.length < 8) {
       errs.newPassword = "Mật khẩu mới phải có ít nhất 8 ký tự.";
     }
@@ -158,16 +179,27 @@ const UserProfile = () => {
 
     setChangingPwd(true);
     try {
-      await authApi.changePassword({
+      const res = await authApi.changePassword({
         id: profile.id,
-        oldPassword: pwdForm.oldPassword,
+        oldPassword: profile.hasPassword ? pwdForm.oldPassword : "",
         newPassword: pwdForm.newPassword,
+        confirmNewPassword: pwdForm.confirmPassword,
       });
-      message.success("Đổi mật khẩu thành công.");
+      message.success(
+        res?.message ||
+          (profile.hasPassword
+            ? "Đổi mật khẩu thành công."
+            : "Tạo mật khẩu mới thành công!")
+      );
+      setProfile((p) => ({ ...p, hasPassword: true }));
       setPwdForm({ oldPassword: "", newPassword: "", confirmPassword: "" });
+      setPwdErrors({});
     } catch (err) {
       message.error(
-        err?.response?.data?.message || "Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại."
+        err?.response?.data?.message ||
+          (profile.hasPassword
+            ? "Đổi mật khẩu thất bại. Kiểm tra lại mật khẩu hiện tại."
+            : "Không thể tạo mật khẩu lúc này.")
       );
     } finally {
       setChangingPwd(false);
@@ -238,7 +270,11 @@ const UserProfile = () => {
               {[
                 { key: "profile", label: "Thông tin cá nhân", Icon: User },
                 { key: "address", label: "Địa chỉ giao hàng", Icon: MapPin },
-                { key: "security", label: "Đổi mật khẩu & Bảo mật", Icon: Lock },
+                {
+                  key: "security",
+                  label: profile.hasPassword ? "Đổi mật khẩu & Bảo mật" : "Tạo mật khẩu & Bảo mật",
+                  Icon: Lock,
+                },
               ].map(({ key, label, Icon }) => {
                 const active = activeTab === key;
                 return (
@@ -306,6 +342,22 @@ const UserProfile = () => {
                     Quản lý thông tin định danh và liên hệ của tài khoản StyleStore.
                   </p>
                 </div>
+
+                {!profile.hasPassword && (
+                  <div className="p-3.5 rounded-sm bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <span className="text-ink">
+                      Tài khoản đăng ký nhanh bằng <strong>Email OTP</strong> chưa có mật khẩu. Bạn có thể tạo mật khẩu để đăng nhập linh hoạt bằng mật khẩu hoặc OTP.
+                    </span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setActiveTab("security")}
+                    >
+                      Tạo mật khẩu ngay
+                    </Button>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
@@ -420,30 +472,35 @@ const UserProfile = () => {
                   </div>
                   <div>
                     <h2 className="text-lg font-display font-bold text-ink">
-                      Đổi mật khẩu
+                      {profile.hasPassword ? "Đổi mật khẩu" : "Tạo mật khẩu mới"}
                     </h2>
                     <p className="text-xs text-ink-muted mt-0.5">
-                      Sử dụng mật khẩu tối thiểu 6 ký tự kết hợp chữ và số để bảo vệ tài khoản.
+                      {profile.hasPassword
+                        ? "Sử dụng mật khẩu tối thiểu 8 ký tự kết hợp chữ và số để bảo vệ tài khoản."
+                        : "Bạn đăng ký bằng Email OTP nên chưa có mật khẩu. Hãy thiết lập mật khẩu (tối thiểu 8 ký tự) nếu muốn đăng nhập bằng mật khẩu."}
                     </p>
                   </div>
                 </div>
 
-                <Input
-                  label="Mật khẩu hiện tại"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={pwdForm.oldPassword}
-                  error={pwdErrors.oldPassword}
-                  onChange={(e) =>
-                    setPwdForm((p) => ({ ...p, oldPassword: e.target.value }))
-                  }
-                />
+                {profile.hasPassword && (
+                  <Input
+                    label="Mật khẩu hiện tại"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={pwdForm.oldPassword}
+                    error={pwdErrors.oldPassword}
+                    onChange={(e) =>
+                      setPwdForm((p) => ({ ...p, oldPassword: e.target.value }))
+                    }
+                  />
+                )}
                 <Input
                   label="Mật khẩu mới"
                   type="password"
                   required
                   autoComplete="new-password"
+                  placeholder="Tối thiểu 8 ký tự"
                   value={pwdForm.newPassword}
                   error={pwdErrors.newPassword}
                   onChange={(e) =>
@@ -455,6 +512,7 @@ const UserProfile = () => {
                   type="password"
                   required
                   autoComplete="new-password"
+                  placeholder="Nhập lại mật khẩu mới"
                   value={pwdForm.confirmPassword}
                   error={pwdErrors.confirmPassword}
                   onChange={(e) =>
@@ -464,7 +522,7 @@ const UserProfile = () => {
 
                 <div className="pt-2 flex justify-end">
                   <Button type="submit" variant="primary" loading={changingPwd}>
-                    Cập nhật mật khẩu
+                    {profile.hasPassword ? "Cập nhật mật khẩu" : "Tạo mật khẩu"}
                   </Button>
                 </div>
               </form>

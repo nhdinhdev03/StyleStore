@@ -20,12 +20,55 @@ const safeParseJSON = (raw, fallback) => {
 const endpoints = {
   auth: "auth/signin",
   signup: "auth/signup",
+  signupEmail: "auth/signup-email",
+  loginOtpRequest: "auth/login-otp/request",
+  loginOtpVerify: "auth/login-otp/verify",
   logout: "auth/logout",
   regenerateOtp: "auth/regenerate-otp",
   verifyAccount: "auth/verify-account",
   changePassword: "auth/change-password",
   forgotPassword: "auth/forgot-password",
   resetPassword: "auth/reset-password",
+};
+
+const persistAuthSession = (data) => {
+  if (!data || !data.token || !data.roles) {
+    throw new Error("Định dạng phản hồi đăng nhập không hợp lệ");
+  }
+
+  const tokenPrefix = data.type || "Bearer";
+  const token = data.token.startsWith("Bearer ")
+    ? data.token
+    : `${tokenPrefix} ${data.token}`;
+
+  const userData = {
+    id: data.id,
+    fullname: data.fullname,
+    email: data.email,
+    phone: data.phone,
+    image: data.image,
+    gender: data.gender,
+    birthday: data.birthday,
+    address: data.address,
+    roles: data.roles,
+    hasPassword: data.hasPassword !== false,
+  };
+
+  localStorage.setItem("token", token);
+  if (data.refreshToken) {
+    localStorage.setItem("refreshToken", data.refreshToken);
+  }
+  localStorage.setItem("user", JSON.stringify(userData));
+  localStorage.setItem("roles", JSON.stringify(data.roles));
+  window.dispatchEvent(new Event("auth-change"));
+
+  return {
+    success: true,
+    token,
+    data: userData,
+    user: userData,
+    roles: data.roles,
+  };
 };
 
 const authApi = {
@@ -36,48 +79,43 @@ const authApi = {
   getLogin: async (values) => {
     try {
       const response = await axiosClient.post(endpoints.auth, values);
-      const data = response?.data;
-
-      if (!data || !data.token || !data.roles) {
-        throw new Error("Định dạng phản hồi đăng nhập không hợp lệ");
-      }
-
-      const tokenPrefix = data.type || "Bearer";
-      const token = data.token.startsWith("Bearer ")
-        ? data.token
-        : `${tokenPrefix} ${data.token}`;
-
-      const userData = {
-        id: data.id,
-        fullname: data.fullname,
-        email: data.email,
-        phone: data.phone,
-        image: data.image,
-        gender: data.gender,
-        birthday: data.birthday,
-        address: data.address,
-        roles: data.roles,
-      };
-
-      localStorage.setItem("token", token);
-      if (data.refreshToken) {
-        localStorage.setItem("refreshToken", data.refreshToken);
-      }
-      localStorage.setItem("user", JSON.stringify(userData));
-      localStorage.setItem("roles", JSON.stringify(data.roles));
-      window.dispatchEvent(new Event("auth-change"));
-
-      return {
-        success: true,
-        token,
-        data: userData,
-        user: userData,
-        roles: data.roles,
-      };
+      return persistAuthSession(response?.data);
     } catch (error) {
       clearAuthStorageOnly();
       throw error;
     }
+  },
+
+  requestLoginOtp: async (email) => {
+    const response = await axiosClient.post(endpoints.loginOtpRequest, {
+      email: typeof email === "object" ? email.email : email,
+    });
+    return response.data;
+  },
+
+  verifyLoginOtp: async (values) => {
+    try {
+      const response = await axiosClient.post(endpoints.loginOtpVerify, values);
+      return persistAuthSession(response?.data);
+    } catch (error) {
+      clearAuthStorageOnly();
+      throw error;
+    }
+  },
+
+  signupByEmail: async (email) => {
+    const emailValue = typeof email === "object" ? email.email : email;
+    const response = await axiosClient.post(endpoints.signupEmail, {
+      email: emailValue,
+    });
+    const { data } = response;
+    if (data?.id || emailValue) {
+      localStorage.setItem(
+        "pendingVerification",
+        JSON.stringify({ id: data?.id || "", email: data?.email || emailValue })
+      );
+    }
+    return data;
   },
 
   processOAuth2Login: function (token, refreshToken, userData) {
@@ -134,16 +172,29 @@ const authApi = {
   getVerifyAccount: async (values) => {
     const response = await axiosClient.post(endpoints.verifyAccount, values);
     localStorage.removeItem("pendingVerification");
+    if (response?.data?.token && response?.data?.roles) {
+      return persistAuthSession(response.data);
+    }
     return response;
   },
 
   changePassword: async (values) => {
     const response = await axiosClient.put(endpoints.changePassword, {
       id: values.id,
-      oldPassword: values.oldPassword,
+      oldPassword: values.oldPassword || "",
       newPassword: values.newPassword,
       confirmNewPassword: values.confirmNewPassword || values.newPassword,
     });
+    if (response?.data?.hasPassword) {
+      const current = safeParseJSON(localStorage.getItem("user"), null);
+      if (current) {
+        localStorage.setItem(
+          "user",
+          JSON.stringify({ ...current, hasPassword: true })
+        );
+        window.dispatchEvent(new Event("auth-change"));
+      }
+    }
     return response.data;
   },
 

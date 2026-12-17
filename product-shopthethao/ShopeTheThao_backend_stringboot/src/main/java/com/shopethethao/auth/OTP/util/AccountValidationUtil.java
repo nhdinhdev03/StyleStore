@@ -29,6 +29,11 @@ public class AccountValidationUtil {
                 "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.");
         }
         
+        if (!account.getHasPassword()) {
+            throw new InvalidCredentialsException(
+                "Tài khoản này chưa thiết lập mật khẩu. Vui lòng đăng nhập nhanh bằng mã OTP qua email.");
+        }
+
         if (!encoder.matches(password, account.getPassword())) {
             throw new InvalidCredentialsException(
                 "Mật khẩu không chính xác. Vui lòng kiểm tra lại.");

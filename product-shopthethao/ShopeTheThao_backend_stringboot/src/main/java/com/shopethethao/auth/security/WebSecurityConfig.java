@@ -89,6 +89,9 @@ public class WebSecurityConfig {
                 auth.requestMatchers(
                         "/api/auth/signin",
                         "/api/auth/signup",
+                        "/api/auth/signup-email",
+                        "/api/auth/login-otp/request",
+                        "/api/auth/login-otp/verify",
                         "/api/auth/verify-account",
                         "/api/auth/regenerate-otp",
                         "/api/auth/forgot-password",
