@@ -4,6 +4,8 @@
 -- Safe for existing data; preserves all foreign keys and audit/order history.
 -- ============================================================================
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 GO
 

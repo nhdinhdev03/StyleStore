@@ -95,6 +95,9 @@ export const ACTION_META = {
   UPLOAD_IMAGE: { label: "Tải lên hình ảnh", color: "default", group: "system" },
   DELETE_IMAGE: { label: "Xóa hình ảnh", color: "orange", group: "system" },
 
+  RESTORE_DATA: { label: "Khôi phục dữ liệu", color: "green", group: "system" },
+  PERMANENT_DELETE_DATA: { label: "Xóa vĩnh viễn", color: "red", group: "system" },
+
   ADMIN_ACTION: { label: "Thao tác quản trị", color: "purple", group: "system" },
   SYSTEM_ACTION: { label: "Thao tác hệ thống", color: "default", group: "system" },
 };

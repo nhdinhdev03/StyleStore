@@ -91,7 +91,7 @@ public class StockReceiptsAPI {
 
     @GetMapping("/get/all")
     public ResponseEntity<List<StockReceiptDTO>> findAll() {
-        List<StockReceiptDTO> dtos = stockReceiptsDAO.findAll(Sort.by(Sort.Order.desc("id")))
+        List<StockReceiptDTO> dtos = stockReceiptsDAO.findByDeletedAtIsNull(Sort.by(Sort.Order.desc("id")))
                 .stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
@@ -117,7 +117,7 @@ public class StockReceiptsAPI {
             ResponseDTO<StockReceiptDTO> responseDTO = new ResponseDTO<>();
             if (!keyword.isEmpty()) {
                 DateTimeFormatter vnDateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-                List<StockReceiptDTO> matched = stockReceiptsDAO.findAll(Sort.by(Sort.Order.desc("id")))
+                List<StockReceiptDTO> matched = stockReceiptsDAO.findByDeletedAtIsNull(Sort.by(Sort.Order.desc("id")))
                         .stream()
                         .map(this::convertToDTO)
                         .filter(dto -> matchesStockReceipt(dto, keyword, vnDateFmt))
@@ -127,7 +127,7 @@ public class StockReceiptsAPI {
                 responseDTO.setTotalItems(paged.getTotalElements());
                 responseDTO.setTotalPages(paged.getTotalPages());
             } else {
-                Page<StockReceipt> pageResult = stockReceiptsDAO.findAll(pageable);
+                Page<StockReceipt> pageResult = stockReceiptsDAO.findByDeletedAtIsNull(pageable);
                 responseDTO.setData(pageResult.getContent().stream()
                         .map(this::convertToDTO)
                         .collect(Collectors.toList()));
@@ -500,6 +500,9 @@ public class StockReceiptsAPI {
                 return handleError("Phiếu nhập không tồn tại!", HttpStatus.NOT_FOUND);
             }
             StockReceipt receipt = existingOpt.get();
+            if (receipt.getDeletedAt() != null) {
+                return handleError("Phiếu nhập kho đã nằm trong Thùng rác!", HttpStatus.BAD_REQUEST);
+            }
 
             // Rollback received stock safely if still available
             if (receipt.getReceiptProducts() != null) {
@@ -518,19 +521,19 @@ public class StockReceiptsAPI {
             }
 
             String supplierName = receipt.getSupplier() != null ? receipt.getSupplier().getName() : "N/A";
-            inventoryTransactionDAO.deleteByReceiptId(id);
-            receiptProductDAO.deleteByStockReceiptId(id);
-            stockReceiptsDAO.deleteById(id);
+            receipt.setDeletedAt(LocalDateTime.now());
+            receipt.setDeletedBy(authentication.getName());
+            stockReceiptsDAO.save(receipt);
 
             userHistoryService.logUserAction(
                     authentication.getName(),
                     UserActionType.DELETE_STOCK_RECEIPT,
-                    String.format("ADMIN: %s đã xóa phiếu nhập kho #%d (NCC: %s)",
+                    String.format("ADMIN: %s đã chuyển phiếu nhập kho #%d (NCC: %s) vào Thùng rác",
                             authentication.getName(), id, supplierName),
                     getClientIp(httpRequest),
                     getClientInfo(httpRequest));
 
-            return ResponseEntity.ok("Xóa phiếu nhập thành công!");
+            return ResponseEntity.ok("Đã chuyển phiếu nhập kho vào Thùng rác và hoàn trả tồn kho!");
         } catch (Exception e) {
             logger.error("Error deleting stock receipt", e);
             return handleError("Lỗi khi xóa phiếu nhập kho: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);

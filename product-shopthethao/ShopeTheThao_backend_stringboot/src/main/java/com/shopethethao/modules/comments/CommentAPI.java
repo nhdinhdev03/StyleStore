@@ -42,13 +42,13 @@ public class CommentAPI {
 
     @GetMapping("/get/all")
     public ResponseEntity<List<Comment>> findAll() {
-        List<Comment> comments = commentDAO.findAll(Sort.by(Sort.Order.desc("id")));
+        List<Comment> comments = commentDAO.findByDeletedAtIsNull(Sort.by(Sort.Order.desc("id")));
         return ResponseEntity.ok(comments);
     }
 
     @GetMapping("/product/{productId}")
     public ResponseEntity<List<Comment>> findByProduct(@PathVariable Integer productId) {
-        return ResponseEntity.ok(commentDAO.findByProduct_IdAndIsHiddenFalseOrderByIdDesc(productId));
+        return ResponseEntity.ok(commentDAO.findByProduct_IdAndIsHiddenFalseAndDeletedAtIsNullOrderByIdDesc(productId));
     }
 
     @PostMapping
@@ -135,7 +135,11 @@ public class CommentAPI {
             throw new AccessDeniedException("Bạn không có quyền xóa bình luận này.");
         }
 
-        commentDAO.deleteById(id);
-        return ResponseEntity.ok(new MessageResponse("Đã xóa bình luận."));
+        comment.setPreviousStatus(String.valueOf(Boolean.TRUE.equals(comment.getIsHidden())));
+        comment.setIsHidden(true);
+        comment.setDeletedAt(java.time.LocalDateTime.now());
+        comment.setDeletedBy(auth.getName());
+        commentDAO.save(comment);
+        return ResponseEntity.ok(new MessageResponse("Đã chuyển bình luận vào Thùng rác (có thể khôi phục)."));
     }
 }

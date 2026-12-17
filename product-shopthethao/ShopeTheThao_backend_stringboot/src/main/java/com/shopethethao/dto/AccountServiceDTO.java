@@ -1,8 +1,10 @@
 package com.shopethethao.dto;
 
+import java.time.LocalDateTime;
+
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.shopethethao.modules.account.AccountDAO;
 
@@ -12,16 +14,26 @@ public class AccountServiceDTO {
     @Autowired
     private AccountDAO accountDao;
 
+    @Transactional
     public void deleteAccount(String id) {
-        try {
-            accountDao.deleteById(id);
-            accountDao.flush();
-        } catch (DataIntegrityViolationException ex) {
-            // Preserve historical invoices, receipts, and audit logs by marking status = 2 (deleted)
-            accountDao.findById(id).ifPresent(acc -> {
+        deleteAccount(id, null);
+    }
+
+    @Transactional
+    public void deleteAccount(String id, String deletedBy) {
+        accountDao.findById(id).ifPresent(acc -> {
+            if (acc.getDeletedAt() == null) {
+                Integer currentStatus = acc.getStatus() != null ? acc.getStatus() : 1;
+                if (currentStatus != 2) {
+                    acc.setPreviousStatus(String.valueOf(currentStatus));
+                } else if (acc.getPreviousStatus() == null) {
+                    acc.setPreviousStatus("1");
+                }
                 acc.setStatus(2);
+                acc.setDeletedAt(LocalDateTime.now());
+                acc.setDeletedBy(deletedBy);
                 accountDao.save(acc);
-            });
-        }
+            }
+        });
     }
 }

@@ -98,7 +98,7 @@ public class ProductsAPI {
 
     @GetMapping("/get/all")
     public ResponseEntity<List<Product>> findAll() {
-        List<Product> products = productsDAO.findAll(Sort.by(Sort.Order.desc("id")));
+        List<Product> products = productsDAO.findByDeletedAtIsNull(Sort.by(Sort.Order.desc("id")));
         return ResponseEntity.ok(products);
     }
 
@@ -134,12 +134,12 @@ public class ProductsAPI {
             Page<Product> page;
             if (search != null && !search.trim().isEmpty()) {
                 String kw = search.trim();
-                List<Product> filtered = productsDAO.findAll(sort).stream()
+                List<Product> filtered = productsDAO.findByDeletedAtIsNull(sort).stream()
                         .filter(p -> matchesProduct(p, kw))
                         .toList();
                 page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
-                page = productsDAO.findAll(pageable);
+                page = productsDAO.findByDeletedAtIsNull(pageable);
             }
 
             ResponseDTO<Product> responseDTO = new ResponseDTO<>();
@@ -515,35 +515,22 @@ public class ProductsAPI {
         }
 
         Product product = productOpt.get();
+        if (product.getDeletedAt() != null) {
+            return ResponseEntity.badRequest().body("Sản phẩm đã nằm trong Thùng rác!");
+        }
+
         String userId = getCurrentUserId();
+        product.setPreviousStatus(
+                product.getProductStatus() != null ? product.getProductStatus() : "ACTIVE");
+        product.setProductStatus("ARCHIVED");
+        product.setDeletedAt(LocalDateTime.now());
+        product.setDeletedBy(userId);
+        productsDAO.save(product);
 
-        boolean hasInventoryHistory = product.getSizes() != null
-                && product.getSizes().stream().anyMatch(v -> v.getId() != null && inventoryTransactionDAO.existsByVariant_Id(v.getId()));
-
-        if (hasInventoryHistory) {
-            // Follow SQLDUAN.sql rule: "ngừng bán = ARCHIVED, không xóa" when product has historical transactions
-            product.setProductStatus("ARCHIVED");
-            if (product.getSizes() != null) {
-                product.getSizes().forEach(v -> v.setIsActive(false));
-            }
-            productsDAO.save(product);
-            safeLogUserAction(userId, UserActionType.DELETE_PRODUCT,
-                    String.format("ADMIN đã chuyển sản phẩm #%d (%s) sang trạng thái ARCHIVED (lưu trữ lịch sử đơn/kho).",
-                            product.getId(), product.getName()));
-            return ResponseEntity.ok("Sản phẩm có lịch sử giao dịch nên đã được chuyển sang lưu trữ (Ngừng bán)!");
-        }
-
-        try {
-            productsDAO.delete(product);
-            productsDAO.flush();
-            safeLogUserAction(userId, UserActionType.DELETE_PRODUCT,
-                    String.format("ADMIN đã xóa sản phẩm #%d: %s", id, product.getName()));
-            return ResponseEntity.ok("Xóa sản phẩm thành công!");
-        } catch (DataIntegrityViolationException e) {
-            product.setProductStatus("ARCHIVED");
-            productsDAO.save(product);
-            return ResponseEntity.ok("Sản phẩm có dữ liệu tham chiếu nên đã được chuyển sang trạng thái Ngừng bán!");
-        }
+        safeLogUserAction(userId, UserActionType.DELETE_PRODUCT,
+                String.format("ADMIN đã chuyển sản phẩm #%d (%s) vào Thùng rác (trạng thái trước: %s).",
+                        product.getId(), product.getName(), product.getPreviousStatus()));
+        return ResponseEntity.ok("Đã chuyển sản phẩm vào Thùng rác (có thể khôi phục)!");
     }
 
     @GetMapping("/details/{productId}")

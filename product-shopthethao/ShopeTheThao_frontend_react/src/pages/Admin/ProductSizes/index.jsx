@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import { RefreshCw } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
@@ -111,14 +112,17 @@ const ProductSizes = () => {
             Theo dõi số lượng tồn kho và đơn giá từng biến thể kích cỡ
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={fetchInventory}
-          leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-        >
-          Làm mới
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <TrashShortcutButton module="VARIANTS" />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={fetchInventory}
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Làm mới
+          </Button>
+        </div>
       </div>
 
       <DataTable

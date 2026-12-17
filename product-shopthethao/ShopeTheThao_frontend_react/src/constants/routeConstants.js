@@ -54,6 +54,7 @@ export const ADMIN_ROUTES = {
     ROLES: `/${ADMIN_PREFIX}/users/roles`,
     HISTORY: `/${ADMIN_PREFIX}/users/history`,
     COMMENTS: `/${ADMIN_PREFIX}/users/comments`,
+    TRASH: `/${ADMIN_PREFIX}/users/trash`,
   },
   INVOICES: {
     LIST: `/${ADMIN_PREFIX}/invoices`,

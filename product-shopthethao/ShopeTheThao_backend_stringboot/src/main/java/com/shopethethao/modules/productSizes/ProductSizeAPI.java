@@ -1,5 +1,6 @@
 package com.shopethethao.modules.productSizes;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -10,6 +11,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,7 +35,7 @@ public class ProductSizeAPI {
 
     @GetMapping("/get/all")
     public ResponseEntity<List<ProductSize>> findAll() {
-        List<ProductSize> productSize = productSizeDao.findAll();
+        List<ProductSize> productSize = productSizeDao.findByDeletedAtIsNull();
         return ResponseEntity.ok(productSize);
     }
 
@@ -46,7 +49,7 @@ public class ProductSizeAPI {
 
             Sort sort = Sort.by(Sort.Order.desc("id"));
             Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
-            Page<ProductSize> page = productSizeDao.findAll(pageable);
+            Page<ProductSize> page = productSizeDao.findByDeletedAtIsNull(pageable);
 
             ResponseDTO<ProductSize> responseDTO = new ResponseDTO<>();
             responseDTO.setData(page.getContent());
@@ -90,7 +93,16 @@ public class ProductSizeAPI {
     public ResponseEntity<Void> deleteProductSize(@PathVariable Integer id) {
         Optional<ProductSize> existing = productSizeDao.findById(id);
         if (existing.isPresent()) {
-            productSizeDao.deleteById(id);
+            ProductSize variant = existing.get();
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            String actor = auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName())
+                    ? auth.getName()
+                    : null;
+            variant.setPreviousStatus(String.valueOf(Boolean.TRUE.equals(variant.getIsActive())));
+            variant.setIsActive(false);
+            variant.setDeletedAt(LocalDateTime.now());
+            variant.setDeletedBy(actor);
+            productSizeDao.save(variant);
             return ResponseEntity.noContent().build();
         }
         return ResponseEntity.notFound().build();

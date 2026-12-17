@@ -45,7 +45,7 @@ public class SizeAPI {
 
     @GetMapping("/get/all")
     public ResponseEntity<List<Size>> findAll() {
-        List<Size> sizes = sizeDAO.findAll(Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.asc("id")));
+        List<Size> sizes = sizeDAO.findByDeletedAtIsNull(Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.asc("id")));
         return ResponseEntity.ok(sizes);
     }
 
@@ -65,7 +65,7 @@ public class SizeAPI {
 
             if (search != null && !search.trim().isEmpty()) {
                 String kw = search.trim();
-                List<Size> filtered = sizeDAO.findAll(sort).stream()
+                List<Size> filtered = sizeDAO.findByDeletedAtIsNull(sort).stream()
                         .filter(s -> VietnameseSearchUtil.matchesAny(
                                 kw,
                                 s.getId() != null ? String.valueOf(s.getId()) : null,
@@ -73,7 +73,7 @@ public class SizeAPI {
                         .toList();
                 page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
-                page = sizeDAO.findAll(pageable);
+                page = sizeDAO.findByDeletedAtIsNull(pageable);
             }
 
             ResponseDTO<Size> responseDTO = new ResponseDTO<>();
@@ -224,10 +224,17 @@ public class SizeAPI {
             }
 
             Size size = sizeToDelete.get();
-            sizeDAO.deleteById(id);
+            if (size.getDeletedAt() != null) {
+                return new ResponseEntity<>("Kích thước đã nằm trong Thùng rác!", HttpStatus.BAD_REQUEST);
+            }
+
+            LocalDateTime now = LocalDateTime.now();
+            size.setDeletedAt(now);
+            size.setDeletedBy(authentication.getName());
+            sizeDAO.save(size);
 
             String logMessage = String.format("""
-                Xóa kích thước - %s
+                Chuyển kích thước vào Thùng rác - %s
                 Chi tiết:
                 - Mã: %d
                 - Tên kích thước: %s""",
@@ -235,10 +242,10 @@ public class SizeAPI {
             adminLogService.logAdminAction(authentication.getName(), request, logMessage, "SIZE");
 
             Map<String, Object> response = new HashMap<>();
-            response.put("message", String.format("ADMIN: %s đã xóa size '%s' thành công!",
-                    authentication.getName(), size.getName()));
+            response.put("message", String.format("Đã chuyển size '%s' vào Thùng rác (có thể khôi phục)!",
+                    size.getName()));
             response.put("deletedBy", authentication.getName());
-            response.put("deletedAt", LocalDateTime.now());
+            response.put("deletedAt", now);
             response.put("sizeInfo", size);
 
             return ResponseEntity.ok(response);

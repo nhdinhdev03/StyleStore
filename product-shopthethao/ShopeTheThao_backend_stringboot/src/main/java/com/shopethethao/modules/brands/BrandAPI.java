@@ -53,7 +53,7 @@ public class BrandAPI {
     // Fetch all brands without pagination
     @GetMapping("/get/all")
     public ResponseEntity<List<Brand>> findAll() {
-        List<Brand> brands = brandsDAO.findAll();
+        List<Brand> brands = brandsDAO.findByDeletedAtIsNull();
         return ResponseEntity.ok(brands);
     }
 
@@ -73,7 +73,7 @@ public class BrandAPI {
             Page<Brand> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
                 String kw = search.get().trim();
-                List<Brand> filtered = brandsDAO.findAll(sort).stream()
+                List<Brand> filtered = brandsDAO.findByDeletedAtIsNull(sort).stream()
                         .filter(b -> VietnameseSearchUtil.matchesAny(
                                 kw,
                                 b.getId() != null ? String.valueOf(b.getId()) : null,
@@ -84,7 +84,7 @@ public class BrandAPI {
                         .toList();
                 page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
-                page = brandsDAO.findAll(pageable);
+                page = brandsDAO.findByDeletedAtIsNull(pageable);
             }
 
             ResponseDTO<Brand> responseDTO = new ResponseDTO<>();
@@ -264,18 +264,17 @@ public class BrandAPI {
             }
 
             Brand brand = existingBrand.get();
-            if (productsDAO.existsByBrandId(id)) {
-                String errorMessage = "Không thể xóa thương hiệu này vì đang có sản phẩm thuộc thương hiệu!";
-                adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    "XÓA THẤT BẠI: " + errorMessage,
-                    "BRAND");
-                return new ResponseEntity<>(errorMessage, HttpStatus.CONFLICT);
+            if (brand.getDeletedAt() != null) {
+                return new ResponseEntity<>("Thương hiệu đã nằm trong Thùng rác!", HttpStatus.BAD_REQUEST);
             }
 
+            LocalDateTime now = LocalDateTime.now();
+            brand.setDeletedAt(now);
+            brand.setDeletedBy(authentication.getName());
+            brandsDAO.save(brand);
+
             String logMessage = String.format("""
-                Xóa thương hiệu:
+                Chuyển thương hiệu vào Thùng rác:
                 - Mã: %d
                 - Tên thương hiệu: %s
                 - Số điện thoại: %s
@@ -287,8 +286,6 @@ public class BrandAPI {
                 brand.getEmail() != null ? brand.getEmail() : "Không có",
                 brand.getAddress() != null ? brand.getAddress() : "Không có");
 
-            brandsDAO.deleteById(id);
-            
             adminLogService.logAdminAction(
                 authentication.getName(),
                 request,
@@ -296,9 +293,9 @@ public class BrandAPI {
                 "BRAND");
 
             Map<String, Object> response = new HashMap<>();
-            response.put("message", "Xóa thương hiệu thành công");
+            response.put("message", "Đã chuyển thương hiệu vào Thùng rác (có thể khôi phục)");
             response.put("deletedBy", authentication.getName());
-            response.put("deletedAt", LocalDateTime.now());
+            response.put("deletedAt", now);
             response.put("brandInfo", brand);
 
             return ResponseEntity.ok(response);

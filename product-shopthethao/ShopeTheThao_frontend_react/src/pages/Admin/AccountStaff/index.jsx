@@ -31,6 +31,7 @@ import AccountStaffModal from "components/Admin/AccountStaff/AccountStaffModal";
 import AccountLockModal from "components/Admin/Accounts/AccountLockModal";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import UserStatCard from "components/Admin/Accounts/UserStatCard";
+import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import {
   AccountStatusTag,
   AccountVerifiedTag,
@@ -481,14 +482,17 @@ const AccountStaff = () => {
         <div className="content-wrapper">
           <Row justify="space-between" align="middle" className="header-container">
             <h2 className="page-title">Quản lý nhân viên</h2>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setModalState((prev) => ({ ...prev, open: true }))}
-              className="add-btn"
-            >
-              Thêm nhân viên
-            </Button>
+            <Space wrap>
+              <TrashShortcutButton module="STAFF" />
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setModalState((prev) => ({ ...prev, open: true }))}
+                className="add-btn"
+              >
+                Thêm nhân viên
+              </Button>
+            </Space>
           </Row>
 
           <AccountStaffModal

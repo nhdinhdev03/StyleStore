@@ -47,6 +47,15 @@ public class StockReceipt {
     @Column(name = "note", length = 200)
     private String note;
 
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @Column(name = "deleted_by", length = 100)
+    private String deletedBy;
+
+    @Column(name = "previous_status", length = 30)
+    private String previousStatus;
+
     @OneToMany(mappedBy = "stockReceipt", orphanRemoval = true)
     @JsonManagedReference
     private List<ReceiptProduct> receiptProducts;

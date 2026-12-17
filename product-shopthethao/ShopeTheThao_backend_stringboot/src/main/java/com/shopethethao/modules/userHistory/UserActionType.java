@@ -90,6 +90,9 @@ public enum UserActionType {
     UPLOAD_IMAGE, // Tải ảnh lên
     DELETE_IMAGE, // Xóa ảnh
 
+    RESTORE_DATA, // Khôi phục dữ liệu từ thùng rác
+    PERMANENT_DELETE_DATA, // Xóa vĩnh viễn dữ liệu
+
     ADMIN_ACTION, // Thao tác quản trị khác
     SYSTEM_ACTION; // Thao tác hệ thống khác
 

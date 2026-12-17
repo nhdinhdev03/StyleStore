@@ -14,7 +14,8 @@ import {
     FileSearchOutlined,
     BarChartOutlined,
     SafetyCertificateOutlined,
-    LockFilled
+    LockFilled,
+    DeleteOutlined
 } from '@ant-design/icons';
 import { ADMIN_ROUTES } from '../../../constants/routeConstants';
 import { Lock } from 'lucide-react';
@@ -87,6 +88,11 @@ export const breadcrumbData = [
         url: ADMIN_ROUTES.USERS.HISTORY, 
         title: "Lịch sử người dùng", 
         icon: <HistoryOutlined /> 
+    },
+    { 
+        url: ADMIN_ROUTES.USERS.TRASH, 
+        title: "Thùng rác", 
+        icon: <DeleteOutlined /> 
     },
     
     // Order Management

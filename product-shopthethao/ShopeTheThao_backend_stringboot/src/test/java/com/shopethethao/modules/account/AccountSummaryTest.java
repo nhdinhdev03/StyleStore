@@ -32,7 +32,7 @@ class AccountSummaryTest {
 
     @Test
     void getAccountSummaryReturnsWholeDatabaseCounts() {
-        when(accountDao.count()).thenReturn(15L);
+        when(accountDao.countByDeletedAtIsNull()).thenReturn(15L);
         when(accountDao.countByStatus(1)).thenReturn(14L);
         when(accountDao.countByStatus(0)).thenReturn(1L);
         when(accountDao.countByVerifiedTrue()).thenReturn(12L);

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import {
   message,
   Button,
@@ -119,7 +120,10 @@ const ProductAttributes = () => {
   return (
     <div className="product-attributes-page">
       <div className="content-wrapper">
-        <h2 className="page-title">Thuộc tính sản phẩm</h2>
+        <div className="header-container">
+          <h2 className="page-title">Thuộc tính sản phẩm</h2>
+          <TrashShortcutButton module="ATTRIBUTES" />
+        </div>
 
         <Row gutter={[16, 16]} className="header-actions">
           <Col xs={24} sm={14} md={16} lg={18}>

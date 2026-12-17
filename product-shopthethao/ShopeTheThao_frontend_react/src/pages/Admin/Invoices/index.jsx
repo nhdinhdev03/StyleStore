@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { getUploadImageUrl } from "config/env";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import {
@@ -52,6 +53,8 @@ const { Text } = Typography;
 
 
 const Invoices = () => {
+  const [searchParams] = useSearchParams();
+  const openedOrderParamRef = useRef(null);
   const [pendingInvoices, setPendingInvoices] = useState([]);
   const [shippingInvoices, setShippingInvoices] = useState([]);
   const [deliveredInvoices, setDeliveredInvoices] = useState([]);
@@ -236,8 +239,17 @@ const Invoices = () => {
 
   // Helper function to extract numeric ID from invoiceId string
   const getNumericId = (invoiceId) => {
-    if (!invoiceId) return null;
-    return parseInt(invoiceId.replace("#", ""));
+    if (invoiceId === null || invoiceId === undefined) return null;
+    const parsed = parseInt(String(invoiceId).replace("#", ""), 10);
+    return Number.isNaN(parsed) ? null : parsed;
+  };
+
+  const mapStatusToTabKey = (statusValue) => {
+    const normalized = String(statusValue || "").toUpperCase();
+    if (normalized === "SHIPPING") return "2";
+    if (normalized === "DELIVERED") return "3";
+    if (normalized === "CANCELLED" || normalized === "RETURNED") return "4";
+    return "1";
   };
 
   const DetailedInvoices = async (invoiceId) => {
@@ -252,12 +264,29 @@ const Invoices = () => {
         ...response.data,
         orderDate: moment(response.data.orderDate),
       });
-      console.log(response);
       setIsModalVisible(true);
+      return response.data;
     } catch (error) {
       message.error("Không thể lấy chi tiết hóa đơn!");
+      return null;
     }
   };
+
+  useEffect(() => {
+    const orderIdParam = searchParams.get("orderId");
+    if (!orderIdParam || openedOrderParamRef.current === orderIdParam) return;
+    openedOrderParamRef.current = orderIdParam;
+
+    (async () => {
+      const data = await DetailedInvoices(orderIdParam);
+      const tabKey = mapStatusToTabKey(data?.status);
+      setActiveTab(tabKey);
+      if (tabKey === "1") setPendingSearchText(orderIdParam);
+      else if (tabKey === "2") setShippingSearchText(orderIdParam);
+      else if (tabKey === "3") setDeliveredSearchText(orderIdParam);
+      else setCancelledSearchText(orderIdParam);
+    })();
+  }, [searchParams]);
   const updateInvoiceStatus = async (invoiceId, newStatus) => {
     try {
       const numericId = getNumericId(invoiceId);

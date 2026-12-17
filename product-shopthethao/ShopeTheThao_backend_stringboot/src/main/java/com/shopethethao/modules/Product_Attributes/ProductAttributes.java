@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
@@ -23,6 +24,15 @@ public class ProductAttributes {
 
     @Column(name = "name", nullable = false, columnDefinition = "NVARCHAR(MAX)")
     private String name;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @Column(name = "deleted_by", length = 100)
+    private String deletedBy;
+
+    @Column(name = "previous_status", length = 30)
+    private String previousStatus;
 
     @OneToMany(mappedBy = "attribute", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore // ✅ Ngăn vòng lặp khi trả về danh sách attributes

@@ -1,5 +1,6 @@
 package com.shopethethao.modules.brands;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -39,6 +40,15 @@ public class Brand {
 
     @Column(name = "address", length = 500)
     private String address;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @Column(name = "deleted_by", length = 100)
+    private String deletedBy;
+
+    @Column(name = "previous_status", length = 30)
+    private String previousStatus;
 
     @JsonIgnore
     @OneToMany(mappedBy = "brand")

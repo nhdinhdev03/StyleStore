@@ -66,8 +66,8 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
                 <span>Xác nhận xóa</span>
               </div>
             }
-            description="Bạn có chắc chắn muốn xóa mục này? Hành động này không thể hoàn tác!"
-            okText="Xóa"
+            description="Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
+            okText="Chuyển vào thùng rác"
             cancelText="Hủy"
             okButtonProps={{ danger: true }}
             onConfirm={() => handleDelete(record.id)}

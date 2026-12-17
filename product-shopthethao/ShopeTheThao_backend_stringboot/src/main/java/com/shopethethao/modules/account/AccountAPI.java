@@ -179,7 +179,7 @@ public class AccountAPI {
         try {
             LocalDateTime now = LocalDateTime.now();
             Map<String, Long> summary = new LinkedHashMap<>();
-            summary.put("totalAccounts", accountDao.count());
+            summary.put("totalAccounts", accountDao.countByDeletedAtIsNull());
             summary.put("activeAccounts", accountDao.countByStatus(1));
             summary.put("lockedAccounts", accountDao.countByStatus(0));
             summary.put("verifiedAccounts", accountDao.countByVerifiedTrue());
@@ -210,7 +210,7 @@ public class AccountAPI {
     //  Lấy tất cả tài khoản
     @GetMapping("/get/all")
     public ResponseEntity<List<Account>> findAll() {
-        List<Account> accounts = accountDao.findAll();
+        List<Account> accounts = accountDao.findByDeletedAtIsNull();
 
         return ResponseEntity.ok(accounts);
     }
@@ -468,17 +468,21 @@ public class AccountAPI {
             }
 
             Account existingAccount = account.get();
-            accountService.deleteAccount(id); 
+            String currentUserId = getCurrentUserId();
+            if (currentUserId != null && currentUserId.equals(id)) {
+                return ResponseEntity.badRequest().body("Bạn không thể tự xóa tài khoản đang đăng nhập.");
+            }
+            accountService.deleteAccount(id, currentUserId);
 
             // Create detailed log message before deletion
             String logMessage = String.format("""
-                    ADMIN: %s đã xóa tài khoản
-                    Chi tiết tài khoản đã xóa:
+                    ADMIN: %s đã chuyển tài khoản vào Thùng rác
+                    Chi tiết tài khoản:
                     - ID: %s
                     - Họ tên: %s
                     - Email: %s
                     - Số điện thoại: %s""",
-                    getCurrentUserId(),
+                    currentUserId,
                     existingAccount.getId(),
                     existingAccount.getFullname(),
                     existingAccount.getEmail(),
@@ -487,7 +491,7 @@ public class AccountAPI {
 
             // Log the action
             userHistoryService.logUserAction(
-                getCurrentUserId(),
+                currentUserId,
                 UserActionType.DELETE_ACCOUNT,
                 logMessage,
                 getClientIp(request),

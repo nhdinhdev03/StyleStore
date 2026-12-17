@@ -162,7 +162,8 @@ public class WebSecurityConfig {
                         "/api/accountRole/**",
                         "/api/role/**",
                         "/api/lockreasons/**",
-                        "/api/verifications/**").hasAnyRole("ADMIN", "MANAGER");
+                        "/api/verifications/**",
+                        "/api/trash/**").hasAnyRole("ADMIN", "MANAGER");
 
                 auth.anyRequest().authenticated();
             })

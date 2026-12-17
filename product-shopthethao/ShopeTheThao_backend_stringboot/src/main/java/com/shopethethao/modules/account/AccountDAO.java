@@ -51,8 +51,12 @@ public interface AccountDAO extends JpaRepository<Account, String> {
     long countByRolesAndStatus(Role role, int status);
 
     long countByStatus(Integer status);
+    long countByDeletedAtIsNull();
     long countByVerifiedTrue();
     long countByVerifiedFalse();
+
+    List<Account> findByDeletedAtIsNull();
+    List<Account> findByDeletedAtIsNotNullOrderByDeletedAtDesc();
 
     @Query("SELECT COUNT(DISTINCT a.id) FROM Account a JOIN a.roles r WHERE r.name = :roleName AND a.status = :status")
     long countDistinctByRoleNameAndStatus(@Param("roleName") ERole roleName, @Param("status") Integer status);

@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -56,6 +57,12 @@ public interface ProductsDAO extends JpaRepository<Product, Integer> {
             "OR LOWER(b.name) LIKE LOWER(CONCAT('%', :kw, '%'))")
     Page<Product> searchProducts(@Param("kw") String keyword, Pageable pageable);
 
-    @Query("SELECT p FROM Product p WHERE p.productStatus = 'ACTIVE' AND p.id = :productId")
+    @Query("SELECT p FROM Product p WHERE p.productStatus = 'ACTIVE' AND p.deletedAt IS NULL AND p.id = :productId")
     Optional<Product> findActiveProductById(@Param("productId") Integer productId);
+
+    List<Product> findByDeletedAtIsNull(Sort sort);
+
+    Page<Product> findByDeletedAtIsNull(Pageable pageable);
+
+    List<Product> findByDeletedAtIsNotNullOrderByDeletedAtDesc();
 }

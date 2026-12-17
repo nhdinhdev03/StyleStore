@@ -51,7 +51,7 @@ public class ProductAttributesAPI {
 
     @GetMapping("/get/all")
     public ResponseEntity<List<ProductAttributes>> findAll() {
-        List<ProductAttributes> productsDistinctives = productAttributesDAO.findAll();
+        List<ProductAttributes> productsDistinctives = productAttributesDAO.findByDeletedAtIsNull();
         return ResponseEntity.ok(productsDistinctives);
     }
 
@@ -70,7 +70,7 @@ public class ProductAttributesAPI {
             Page<ProductAttributes> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
                 String kw = search.get().trim();
-                List<ProductAttributes> filtered = productAttributesDAO.findAll(sort).stream()
+                List<ProductAttributes> filtered = productAttributesDAO.findByDeletedAtIsNull(sort).stream()
                         .filter(attr -> VietnameseSearchUtil.matchesAny(
                                 kw,
                                 attr.getId() != null ? String.valueOf(attr.getId()) : null,
@@ -78,7 +78,7 @@ public class ProductAttributesAPI {
                         .toList();
                 page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
-                page = productAttributesDAO.findAll(pageable);
+                page = productAttributesDAO.findByDeletedAtIsNull(pageable);
             }
             
             ResponseDTO<ProductAttributes> responseDTO = new ResponseDTO<>();
@@ -233,12 +233,18 @@ public class ProductAttributesAPI {
         try {
             return productAttributesDAO.findById(id)
                     .map(attribute -> {
+                        if (attribute.getDeletedAt() != null) {
+                            return ResponseEntity.badRequest().body("Thuộc tính đã nằm trong Thùng rác!");
+                        }
                         String attributeName = attribute.getName();
-                        productAttributesDAO.deleteById(id);
+                        LocalDateTime now = LocalDateTime.now();
+                        attribute.setDeletedAt(now);
+                        attribute.setDeletedBy(authentication.getName());
+                        productAttributesDAO.save(attribute);
 
                         // Create detailed log message
                         String logMessage = String.format("""
-                                ADMIN: %s đã xóa thuộc tính
+                                ADMIN: %s đã chuyển thuộc tính vào Thùng rác
                                 Chi tiết:
                                 - ID: %d
                                 - Tên thuộc tính: %s""",
@@ -253,9 +259,9 @@ public class ProductAttributesAPI {
                             "PRODUCTATTRIBUTES");
 
                         Map<String, Object> response = new HashMap<>();
-                        response.put("message", "Xóa thuộc tính thành công");
+                        response.put("message", "Đã chuyển thuộc tính vào Thùng rác (có thể khôi phục)");
                         response.put("deletedBy", authentication.getName());
-                        response.put("deletedAt", LocalDateTime.now());
+                        response.put("deletedAt", now);
                         response.put("attributeInfo", Map.of(
                                 "id", id,
                                 "name", attributeName));

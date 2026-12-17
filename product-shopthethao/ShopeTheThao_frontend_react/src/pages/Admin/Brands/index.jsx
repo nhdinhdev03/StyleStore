@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import { message, Button, Form, Row, Col, Input, Tag } from "antd";
 import { PlusOutlined, SearchOutlined, ReloadOutlined } from "@ant-design/icons";
 
@@ -187,12 +188,15 @@ const Brands = () => {
               Tổng cộng <strong>{totalItems}</strong> thương hiệu chính hãng đang đồng bộ trên cửa hàng & kho
             </p>
           </div>
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={() => setRefreshTick((t) => t + 1)}
-          >
-            Làm mới
-          </Button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <TrashShortcutButton module="BRANDS" />
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={() => setRefreshTick((t) => t + 1)}
+            >
+              Làm mới
+            </Button>
+          </div>
         </div>
 
         <Row gutter={[16, 16]} className="header-actions">

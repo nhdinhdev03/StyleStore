@@ -355,17 +355,21 @@ public class AccountStaffAPI {
             }
 
             Account existingAccount = account.get();
-            accountService.deleteAccount(id);
+            String currentUserId = getCurrentUserId();
+            if (currentUserId != null && currentUserId.equals(id)) {
+                return ResponseEntity.badRequest().body("Bạn không thể tự xóa tài khoản đang đăng nhập.");
+            }
+            accountService.deleteAccount(id, currentUserId);
 
             // Log the staff account deletion
             String logMessage = String.format("""
-                    ADMIN: %s đã xóa tài khoản nhân viên
-                    Chi tiết tài khoản đã xóa:
+                    ADMIN: %s đã chuyển tài khoản nhân viên vào Thùng rác
+                    Chi tiết tài khoản:
                     - ID: %s
                     - Họ tên: %s
                     - Email: %s
                     - Số điện thoại: %s""",
-                    getCurrentUserId(),
+                    currentUserId,
                     existingAccount.getId(),
                     existingAccount.getFullname(),
                     existingAccount.getEmail(),
@@ -373,13 +377,13 @@ public class AccountStaffAPI {
 
             // Log the action
             userHistoryService.logUserAction(
-                    getCurrentUserId(),
+                    currentUserId,
                     UserActionType.DELETE_ACCOUNTSTAFF,
                     logMessage,
                     getClientIp(request),
                     getClientInfo(request));
 
-            return ResponseEntity.ok("Đã xóa thông tin nhân viên thành công.");
+            return ResponseEntity.ok("Đã chuyển tài khoản nhân viên vào Thùng rác (có thể khôi phục).");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Lỗi hệ thống khi xóa thông tin nhân viên, vui lòng thử lại sau.");

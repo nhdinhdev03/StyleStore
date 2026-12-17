@@ -60,7 +60,7 @@ public class CategorieAPI {
     // Lấy toàn bộ danh mục (không phân trang)
     @GetMapping("/get/all")
     public ResponseEntity<List<Categorie>> findAll() {
-        List<Categorie> categories = dao.findAll();
+        List<Categorie> categories = dao.findByDeletedAtIsNull();
         return ResponseEntity.ok(categories);
     }
 
@@ -80,7 +80,7 @@ public class CategorieAPI {
             Page<Categorie> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
                 String kw = search.get().trim();
-                List<Categorie> filtered = dao.findAll(sort).stream()
+                List<Categorie> filtered = dao.findByDeletedAtIsNull(sort).stream()
                         .filter(c -> VietnameseSearchUtil.matchesAny(
                                 kw,
                                 c.getId() != null ? String.valueOf(c.getId()) : null,
@@ -90,7 +90,7 @@ public class CategorieAPI {
                         .toList();
                 page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
-                page = dao.findAll(pageable);
+                page = dao.findByDeletedAtIsNull(pageable);
             }
             
             ResponseDTO<Categorie> responseDTO = new ResponseDTO<>();
@@ -279,20 +279,21 @@ public class CategorieAPI {
                         .body("Danh mục không tồn tại!");
             }
 
-            // 🔥 Kiểm tra xem danh mục có sản phẩm liên quan không
-            if (productsDAO.existsByCategorieId(id)) {
-                return ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body("Không thể xóa danh mục vì có sản phẩm liên quan!");
+            Categorie cat = categoryToDelete.get();
+            if (cat.getDeletedAt() != null) {
+                return ResponseEntity.badRequest().body("Danh mục đã nằm trong Thùng rác!");
             }
 
-            String categoryName = categoryToDelete.get().getName();
-
-            //  Xóa danh mục nếu không có sản phẩm liên quan
-            dao.deleteById(id);
+            String categoryName = cat.getName();
+            cat.setPreviousStatus(String.valueOf(Boolean.TRUE.equals(cat.getIsActive())));
+            cat.setIsActive(false);
+            cat.setDeletedAt(java.time.LocalDateTime.now());
+            cat.setDeletedBy(authentication.getName());
+            dao.save(cat);
 
             // Create detailed log message
             String logMessage = String.format("""
-                    ADMIN: %s đã xóa danh mục
+                    ADMIN: %s đã chuyển danh mục vào Thùng rác
                     Chi tiết:
                     - ID: %d
                     - Tên danh mục: %s""",
@@ -306,8 +307,8 @@ public class CategorieAPI {
                     logMessage,
                     MODULE_PREFIX);
 
-            return ResponseEntity.ok(String.format("ADMIN: %s đã xóa danh mục '%s' thành công!",
-                    authentication.getName(), categoryName));
+            return ResponseEntity.ok(String.format("Đã chuyển danh mục '%s' vào Thùng rác (có thể khôi phục)!",
+                    categoryName));
 
         } catch (DataIntegrityViolationException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)

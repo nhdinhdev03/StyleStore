@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import { RefreshCw, Trash2, Star, Eye, EyeOff } from "lucide-react";
 import { message } from "antd";
 import axiosClient from "api/global/axiosClient";
@@ -89,14 +90,17 @@ const Comments = () => {
             Theo dõi và kiểm duyệt nhận xét của khách hàng trên trang chi tiết sản phẩm
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={fetchComments}
-          leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-        >
-          Làm mới
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <TrashShortcutButton module="COMMENTS" />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={fetchComments}
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Làm mới
+          </Button>
+        </div>
       </div>
 
       <DataTable

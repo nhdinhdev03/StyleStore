@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -31,4 +32,10 @@ public interface StockReceiptsDAO extends JpaRepository<StockReceipt, Integer> {
            "CAST(s.id AS string) LIKE CONCAT('%', :searchText, '%') OR " +
            "FORMAT(s.order_date, 'dd/MM/yyyy') LIKE CONCAT('%', :searchText, '%'))")
     Page<StockReceipt> searchStockReceipts(@Param("searchText") String searchText, Pageable pageable);
+
+    List<StockReceipt> findByDeletedAtIsNull(Sort sort);
+
+    Page<StockReceipt> findByDeletedAtIsNull(Pageable pageable);
+
+    List<StockReceipt> findByDeletedAtIsNotNullOrderByDeletedAtDesc();
 }

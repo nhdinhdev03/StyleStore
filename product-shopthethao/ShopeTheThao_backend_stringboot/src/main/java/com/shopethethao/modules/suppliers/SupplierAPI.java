@@ -53,7 +53,7 @@ public class SupplierAPI {
     // Fetch all suppliers without pagination
     @GetMapping("/get/all")
     public ResponseEntity<List<Supplier>> findAll() {
-        List<Supplier> suppliers = supplierDao.findAll();
+        List<Supplier> suppliers = supplierDao.findByDeletedAtIsNull();
         return ResponseEntity.ok(suppliers);
     }
 
@@ -74,7 +74,7 @@ public class SupplierAPI {
             Page<Supplier> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
                 String kw = search.get().trim();
-                List<Supplier> filtered = supplierDao.findAll(sort).stream()
+                List<Supplier> filtered = supplierDao.findByDeletedAtIsNull(sort).stream()
                         .filter(s -> VietnameseSearchUtil.matchesAny(
                                 kw,
                                 s.getId() != null ? String.valueOf(s.getId()) : null,
@@ -85,7 +85,7 @@ public class SupplierAPI {
                         .toList();
                 page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
-                page = supplierDao.findAll(pageable);
+                page = supplierDao.findByDeletedAtIsNull(pageable);
             }
 
             ResponseDTO<Supplier> responseDTO = new ResponseDTO<>();
@@ -292,17 +292,17 @@ public class SupplierAPI {
             }
 
             Supplier supplier = existingSupplier.get();
-            if (!stockReceiptsDAO.findBySupplierId(id).isEmpty()) {
-                String errorMessage = "Không thể xóa nhà cung cấp này vì đang có phiếu nhập kho liên quan!";
-                adminLogService.logAdminAction(
-                    authentication.getName(),
-                    request,
-                    "XÓA THẤT BẠI: " + errorMessage,
-                    "SUPPLIER");
-                return new ResponseEntity<>(errorMessage, HttpStatus.CONFLICT);
+            if (supplier.getDeletedAt() != null) {
+                return new ResponseEntity<>("Nhà cung cấp đã nằm trong Thùng rác!", HttpStatus.BAD_REQUEST);
             }
+
+            LocalDateTime now = LocalDateTime.now();
+            supplier.setDeletedAt(now);
+            supplier.setDeletedBy(authentication.getName());
+            supplierDao.save(supplier);
+
             String logMessage = String.format("""
-                Xóa nhà cung cấp:
+                Chuyển nhà cung cấp vào Thùng rác:
                 - Mã: %d
                 - Tên nhà cung cấp: %s
                 - Số điện thoại: %s
@@ -314,8 +314,6 @@ public class SupplierAPI {
                 supplier.getEmail() != null ? supplier.getEmail() : "Không có",
                 supplier.getAddress() != null ? supplier.getAddress() : "Không có");
 
-            supplierDao.deleteById(id);
-            
             adminLogService.logAdminAction(
                 authentication.getName(),
                 request,
@@ -323,9 +321,9 @@ public class SupplierAPI {
                 "SUPPLIER");
 
             Map<String, Object> response = new HashMap<>();
-            response.put("message", "Xóa nhà cung cấp thành công");
+            response.put("message", "Đã chuyển nhà cung cấp vào Thùng rác (có thể khôi phục)");
             response.put("deletedBy", authentication.getName());
-            response.put("deletedAt", LocalDateTime.now());
+            response.put("deletedAt", now);
             response.put("supplierInfo", supplier);
 
             return ResponseEntity.ok(response);

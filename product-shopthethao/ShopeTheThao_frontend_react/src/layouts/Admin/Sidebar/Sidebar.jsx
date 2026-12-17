@@ -21,6 +21,7 @@ import {
   BarChart3,
   KeyRound,
   ExternalLink,
+  Trash2,
 } from "lucide-react";
 import { ADMIN_ROUTES, ROUTES } from "constants/routeConstants";
 import { useAuth } from "hooks/useAuth";
@@ -64,6 +65,7 @@ const NAV_GROUPS = [
       { label: "Bình luận", to: ADMIN_ROUTES.USERS.COMMENTS, Icon: MessageSquare },
       { label: "Xác thực OTP", to: ADMIN_ROUTES.ANALYTICS.VERIFICATION, Icon: KeyRound },
       { label: "Nhật ký hoạt động", to: ADMIN_ROUTES.USERS.HISTORY, Icon: History },
+      { label: "Thùng rác", to: ADMIN_ROUTES.USERS.TRASH, Icon: Trash2 },
     ],
   },
 ];

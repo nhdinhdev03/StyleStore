@@ -1,0 +1,400 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  Table,
+  Input,
+  Button,
+  Tag,
+  Space,
+  Tooltip,
+  Popconfirm,
+  Tabs,
+  Badge,
+  Empty,
+  message,
+} from "antd";
+import { SearchOutlined, ReloadOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
+import { RotateCcw, Trash2 } from "lucide-react";
+import dayjs from "dayjs";
+import trashApi from "api/Admin/Trash/trashApi";
+import { useAuth } from "hooks/useAuth";
+import { useShop } from "context/ShopContext";
+import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
+import { matchesVietnamese } from "utils/vietnameseSearch";
+
+const MODULE_TABS = [
+  { key: "ALL", label: "Tất cả", color: "default" },
+  { key: "PRODUCTS", label: "Sản phẩm", color: "purple" },
+  { key: "CATEGORIES", label: "Danh mục", color: "blue" },
+  { key: "BRANDS", label: "Thương hiệu", color: "cyan" },
+  { key: "SUPPLIERS", label: "Nhà cung cấp", color: "geekblue" },
+  { key: "SIZES", label: "Kích cỡ", color: "lime" },
+  { key: "ATTRIBUTES", label: "Thuộc tính", color: "magenta" },
+  { key: "VARIANTS", label: "Biến thể", color: "gold" },
+  { key: "ACCOUNTS", label: "Khách hàng", color: "green" },
+  { key: "STAFF", label: "Nhân viên", color: "volcano" },
+  { key: "COMMENTS", label: "Bình luận", color: "orange" },
+  { key: "STOCK_RECEIPTS", label: "Phiếu nhập kho", color: "processing" },
+];
+
+const MODULE_COLOR_MAP = Object.fromEntries(
+  MODULE_TABS.map((tab) => [tab.key, tab.color])
+);
+
+const renderPreviousStatusTag = (module, prevStatus) => {
+  if (!prevStatus) {
+    return <Tag color="default">Mặc định</Tag>;
+  }
+  const normalized = String(prevStatus).trim().toUpperCase();
+
+  if (module === "PRODUCTS") {
+    if (normalized === "ACTIVE") return <Tag color="success">Đang bán</Tag>;
+    if (normalized === "DRAFT") return <Tag color="warning">Nháp</Tag>;
+    if (normalized === "ARCHIVED") return <Tag color="default">Ngừng bán</Tag>;
+  }
+
+  if (module === "ACCOUNTS" || module === "STAFF") {
+    if (normalized === "1") return <Tag color="success">Hoạt động</Tag>;
+    if (normalized === "0") return <Tag color="error">Đã khóa</Tag>;
+  }
+
+  if (module === "CATEGORIES" || module === "VARIANTS") {
+    if (normalized === "TRUE") return <Tag color="success">Hiển thị</Tag>;
+    if (normalized === "FALSE") return <Tag color="default">Đang ẩn</Tag>;
+  }
+
+  if (module === "COMMENTS") {
+    if (normalized === "FALSE") return <Tag color="success">Hiển thị</Tag>;
+    if (normalized === "TRUE") return <Tag color="default">Đang ẩn</Tag>;
+  }
+
+  return <Tag color="default">{prevStatus}</Tag>;
+};
+
+const AdminTrash = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const { refreshCatalog } = useShop();
+
+  const initialModule = (searchParams.get("module") || "ALL").toUpperCase();
+  const [activeModule, setActiveModule] = useState(
+    MODULE_TABS.some((t) => t.key === initialModule) ? initialModule : "ALL"
+  );
+  const [items, setItems] = useState([]);
+  const [counts, setCounts] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [busyKey, setBusyKey] = useState(null);
+  const [searchText, setSearchText] = useState("");
+
+  const isAdmin = useMemo(() => {
+    const roles =
+      Array.isArray(user?.roles) && user.roles.length > 0
+        ? user.roles
+        : getStoredRoles();
+    return isStrictAdmin(roles);
+  }, [user?.roles]);
+
+  useEffect(() => {
+    const modParam = (searchParams.get("module") || "ALL").toUpperCase();
+    if (MODULE_TABS.some((t) => t.key === modParam) && modParam !== activeModule) {
+      setActiveModule(modParam);
+    }
+  }, [searchParams, activeModule]);
+
+  const fetchTrash = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await trashApi.getAll(activeModule, "");
+      setItems(Array.isArray(res?.items) ? res.items : []);
+      setCounts(res?.counts || {});
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message || "Không thể tải danh sách Thùng rác."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [activeModule]);
+
+  useEffect(() => {
+    fetchTrash();
+  }, [fetchTrash]);
+
+  const handleTabChange = (key) => {
+    setActiveModule(key);
+    if (key === "ALL") {
+      setSearchParams({});
+    } else {
+      setSearchParams({ module: key });
+    }
+  };
+
+  const handleRestore = async (record) => {
+    const rowKey = `${record.module}-${record.id}`;
+    setBusyKey(rowKey);
+    try {
+      const res = await trashApi.restore(record.module, record.id);
+      message.success(res?.message || "Khôi phục bản ghi thành công!");
+      if (
+        ["PRODUCTS", "CATEGORIES", "BRANDS", "VARIANTS", "STOCK_RECEIPTS"].includes(
+          record.module
+        )
+      ) {
+        refreshCatalog?.();
+      }
+      fetchTrash();
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message || "Không thể khôi phục bản ghi!"
+      );
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handlePermanentDelete = async (record) => {
+    const rowKey = `${record.module}-${record.id}`;
+    setBusyKey(rowKey);
+    try {
+      const res = await trashApi.permanentDelete(record.module, record.id);
+      message.success(res?.message || "Đã xóa vĩnh viễn bản ghi.");
+      fetchTrash();
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message ||
+          "Không thể xóa vĩnh viễn bản ghi đang có dữ liệu liên kết!"
+      );
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const filteredItems = useMemo(() => {
+    if (!searchText.trim()) return items;
+    return items.filter((item) =>
+      matchesVietnamese(
+        searchText,
+        item.id,
+        item.title,
+        item.subtitle,
+        item.moduleLabel,
+        item.deletedBy
+      )
+    );
+  }, [items, searchText]);
+
+  const columns = [
+    {
+      title: "Loại dữ liệu",
+      dataIndex: "moduleLabel",
+      key: "module",
+      width: 145,
+      render: (label, record) => (
+        <Tag
+          color={MODULE_COLOR_MAP[record.module] || "default"}
+          style={{ marginInlineEnd: 0, fontWeight: 500 }}
+        >
+          {label}
+        </Tag>
+      ),
+    },
+    {
+      title: "Bản ghi đã xóa",
+      key: "record",
+      render: (_, record) => (
+        <div className="min-w-0">
+          <div className="font-semibold text-[#141413] flex items-center gap-2 flex-wrap">
+            <span>{record.title || "Không có tiêu đề"}</span>
+            <span className="text-xs font-mono text-[#6b6a65]">#{record.id}</span>
+          </div>
+          {record.subtitle && (
+            <div className="text-xs text-[#6b6a65] mt-0.5 truncate max-w-[420px]">
+              {record.subtitle}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: "Trạng thái trước khi xóa",
+      dataIndex: "previousStatus",
+      key: "previousStatus",
+      width: 175,
+      render: (val, record) => renderPreviousStatusTag(record.module, val),
+    },
+    {
+      title: "Người xóa",
+      dataIndex: "deletedBy",
+      key: "deletedBy",
+      width: 140,
+      render: (val) =>
+        val ? (
+          <span className="font-mono text-xs">{val}</span>
+        ) : (
+          <span className="text-xs text-[#a8a6a1] italic">Hệ thống</span>
+        ),
+    },
+    {
+      title: "Thời gian xóa",
+      dataIndex: "deletedAt",
+      key: "deletedAt",
+      width: 170,
+      render: (val) => (
+        <span className="text-xs tabular-nums">
+          {val ? dayjs(val).format("HH:mm:ss DD/MM/YYYY") : "—"}
+        </span>
+      ),
+    },
+    {
+      title: "Thao tác",
+      key: "actions",
+      fixed: "right",
+      align: "center",
+      width: isAdmin ? 112 : 76,
+      render: (_, record) => {
+        const rowKey = `${record.module}-${record.id}`;
+        const isBusy = busyKey === rowKey;
+
+        return (
+          <Space size={8}>
+            <Popconfirm
+              title="Khôi phục bản ghi?"
+              description="Dữ liệu sẽ được khôi phục về đúng trạng thái trước khi xóa."
+              okText="Khôi phục"
+              cancelText="Hủy"
+              onConfirm={() => handleRestore(record)}
+            >
+              <Tooltip title="Khôi phục">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  className="ss-action-btn ss-action-btn--edit"
+                  aria-label={`Khôi phục ${record.moduleLabel} #${record.id}`}
+                >
+                  <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </Popconfirm>
+
+            {isAdmin && (
+              <Popconfirm
+                title={
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <ExclamationCircleOutlined style={{ color: "#dc2626" }} />
+                    <span>Xóa vĩnh viễn?</span>
+                  </div>
+                }
+                description="Bản ghi sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu và không thể khôi phục!"
+                okText="Xóa vĩnh viễn"
+                cancelText="Hủy"
+                okButtonProps={{ danger: true }}
+                onConfirm={() => handlePermanentDelete(record)}
+              >
+                <Tooltip title="Xóa vĩnh viễn (Chỉ Admin)">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    className="ss-action-btn ss-action-btn--danger"
+                    aria-label={`Xóa vĩnh viễn ${record.moduleLabel} #${record.id}`}
+                  >
+                    <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </Tooltip>
+              </Popconfirm>
+            )}
+          </Space>
+        );
+      },
+    },
+  ];
+
+  const tabItems = MODULE_TABS.map((tab) => {
+    const count = Number(counts[tab.key] || 0);
+    return {
+      key: tab.key,
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <span>{tab.label}</span>
+          {count > 0 && (
+            <Badge
+              count={count}
+              size="small"
+              style={{
+                backgroundColor: tab.key === activeModule ? "#141413" : "#d6d3cd",
+                color: tab.key === activeModule ? "#ffffff" : "#141413",
+              }}
+            />
+          )}
+        </span>
+      ),
+    };
+  });
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-display font-extrabold text-ink m-0">
+            Thùng rác hệ thống
+          </h1>
+          <p className="text-xs text-ink-muted mt-1">
+            Xem lại và khôi phục các bản ghi đã xóa mềm về đúng trạng thái trước đó mà không làm mất lịch sử liên kết.
+          </p>
+        </div>
+
+        <Button
+          onClick={fetchTrash}
+          loading={loading}
+          icon={<ReloadOutlined />}
+        >
+          Làm mới
+        </Button>
+      </div>
+
+      <Tabs
+        activeKey={activeModule}
+        onChange={handleTabChange}
+        items={tabItems}
+        size="small"
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Input
+          placeholder="Tìm kiếm theo tên, mã, người xóa (hỗ trợ tiếng Việt không dấu)..."
+          prefix={<SearchOutlined />}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          allowClear
+          style={{ maxWidth: 420 }}
+        />
+        <span className="text-xs text-[#6b6a65] tabular-nums">
+          Đang hiển thị <strong>{filteredItems.length}</strong> bản ghi đã xóa
+        </span>
+      </div>
+
+      <Table
+        rowKey={(record) => `${record.module}-${record.id}`}
+        columns={columns}
+        dataSource={filteredItems}
+        loading={loading}
+        scroll={{ x: "max-content" }}
+        pagination={{
+          pageSize: 10,
+          showSizeChanger: true,
+          pageSizeOptions: ["10", "20", "50"],
+          showTotal: (total) => `Tổng ${total} bản ghi`,
+        }}
+        locale={{
+          emptyText: (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="Thùng rác trống — chưa có bản ghi nào bị xóa mềm."
+            />
+          ),
+        }}
+      />
+    </div>
+  );
+};
+
+export default AdminTrash;

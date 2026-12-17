@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import { Button, Form, Row, Col, Input } from "antd";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { useSizeManagement } from "hooks/useSizeManagement";
@@ -51,7 +52,10 @@ const Sizes = () => {
   return (
     <div className="size-page">
       <div className="content-wrapper">
-        <h2 className="page-title">Quản lý kích thước sản phẩm</h2>
+        <div className="header-container">
+          <h2 className="page-title">Quản lý kích thước sản phẩm</h2>
+          <TrashShortcutButton module="SIZES" />
+        </div>
 
         <Row gutter={[16, 16]} className="header-actions">
           <Col xs={24} sm={14} md={16} lg={18}>

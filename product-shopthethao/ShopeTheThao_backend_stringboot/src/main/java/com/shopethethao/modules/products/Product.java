@@ -73,6 +73,15 @@ public class Product {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt = LocalDateTime.now();
 
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @Column(name = "deleted_by", length = 100)
+    private String deletedBy;
+
+    @Column(name = "previous_status", length = 30)
+    private String previousStatus;
+
     @ManyToOne
     @JoinColumn(name = "category_id", nullable = false, referencedColumnName = "id",
                 foreignKey = @ForeignKey(name = "FK_Products_Category"))
@@ -261,9 +270,9 @@ public class Product {
     private List<ProductSize> activeVariants() {
         if (sizes == null || sizes.isEmpty()) return List.of();
         List<ProductSize> active = sizes.stream()
-                .filter(s -> !Boolean.FALSE.equals(s.getIsActive()))
+                .filter(s -> s.getDeletedAt() == null && !Boolean.FALSE.equals(s.getIsActive()))
                 .toList();
-        return active.isEmpty() ? sizes : active;
+        return active.isEmpty() ? sizes.stream().filter(s -> s.getDeletedAt() == null).toList() : active;
     }
 
     private ProductSize primaryPricingVariant() {

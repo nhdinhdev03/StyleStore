@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import { Button, Form, Row, message, Input, Col } from "antd";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import "..//index.scss";
@@ -76,7 +77,10 @@ const Categories = () => {
   return (
     <div className="categories-page">
       <div className="content-wrapper">
-        <h2 className="page-title">Quản lý danh mục</h2>
+        <div className="header-container">
+          <h2 className="page-title">Quản lý danh mục</h2>
+          <TrashShortcutButton module="CATEGORIES" />
+        </div>
 
         <Row gutter={[16, 16]} className="header-actions">
           <Col xs={24} sm={14} md={16} lg={18}>

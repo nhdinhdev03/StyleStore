@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Table, Tag, Select, message, Input, Row, Col } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { getUploadImageUrl } from 'config/env';
@@ -8,12 +9,20 @@ import PaginationComponent from 'components/User/PaginationComponent';
 import { matchesVietnamese } from 'utils/vietnameseSearch';
 
 const Detailed_Invoices = () => {
+  const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [detailedInvoices, setDetailedInvoices] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useState(() => searchParams.get('orderId') || '');
+
+  useEffect(() => {
+    const orderIdParam = searchParams.get('orderId');
+    if (orderIdParam) {
+      setSearchText(orderIdParam);
+    }
+  }, [searchParams]);
 
   const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
 
@@ -61,6 +70,8 @@ const Detailed_Invoices = () => {
         detail.size?.name,
         detail.product?.categorie?.name,
         detail.id,
+        detail.invoiceId,
+        detail.invoice?.id,
         detail.quantity,
         detail.unitPrice
       )
