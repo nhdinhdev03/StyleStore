@@ -5,7 +5,8 @@
 }
 
 .modalWidth {
-  width: 700px !important;
+  width: min(720px, calc(100vw - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
 }
 
 .modalContent {

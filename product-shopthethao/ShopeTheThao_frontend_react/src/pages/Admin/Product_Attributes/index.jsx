@@ -16,6 +16,7 @@ import {
 
 import "./productattributes.scss";
 import { productattributesApi } from "api/Admin";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const ProductAttributes = () => {
   const [totalItems, setTotalItems] = useState(0);
@@ -111,9 +112,8 @@ const ProductAttributes = () => {
     console.log("Searching for:", value);
   };
 
-  // Filter product attributes based on search text
-  const filteredAttributes = productattributes.filter(item => 
-    item.name.toLowerCase().includes(searchText.toLowerCase())
+  const filteredAttributes = productattributes.filter((item) =>
+    matchesVietnamese(searchText, item?.name, item?.id)
   );
 
   return (

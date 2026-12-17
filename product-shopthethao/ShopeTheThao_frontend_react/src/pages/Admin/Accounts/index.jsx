@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   message,
   Button,
@@ -8,8 +9,6 @@ import {
   Tag,
   Space,
   Tooltip,
-  Popconfirm,
-
   Col,
   Input,
   Table,
@@ -18,10 +17,11 @@ import {
   PlusOutlined,
   PhoneOutlined,
   EnvironmentOutlined,
-  EditOutlined,
-  DeleteOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
+import { Users, UserCheck, ShieldCheck, Lock } from "lucide-react";
+import { matchesVietnamese } from "utils/vietnameseSearch";
+import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 
 import PaginationComponent from "components/User/PaginationComponent";
 import { accountsUserApi, lockreasonsApi } from "api/Admin";
@@ -29,8 +29,17 @@ import "./accounts.scss";
 import uploadApi from "api/service/uploadApi";
 import dayjs from "dayjs";
 import { AccountModal } from "components/Admin";
+import AccountLockModal from "components/Admin/Accounts/AccountLockModal";
+import UserAvatar from "components/Admin/Accounts/UserAvatar";
+import UserStatCard from "components/Admin/Accounts/UserStatCard";
+import {
+  AccountStatusTag,
+  AccountVerifiedTag,
+} from "components/Admin/Accounts/AccountStatusBadges";
+import { ADMIN_ROUTES } from "constants/routeConstants";
 
 const Accounts = () => {
+  const navigate = useNavigate();
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
@@ -41,37 +50,50 @@ const Accounts = () => {
   const [editUser, setEditUser] = useState(null);
   const [refresh, setRefresh] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const [form] = Form.useForm();
 const [workSomeThing, setWorkSomeThing] = useState(false);
   const [FileList, setFileList] = useState([]);
   const [statusChecked, setStatusChecked] = useState(editUser?.status === 1);
   const [isStatusEditable, setIsStatusEditable] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [lockTarget, setLockTarget] = useState(null);
+  const [lockLoading, setLockLoading] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     const getList = async () => {
       setLoading(true);
-      try {
-        const res = await accountsUserApi.getByPage(currentPage, pageSize);
+      setSummaryLoading(true);
+      const [pageResult, summaryResult] = await Promise.allSettled([
+        accountsUserApi.getByPage(currentPage, pageSize),
+        accountsUserApi.getSummary(),
+      ]);
 
-        if (isMounted) {
-          if (res.data && Array.isArray(res.data)) {
-            setUser(res.data);
-            setTotalItems(res.totalItems);
-            // Kiểm tra và điều chỉnh trang hiện tại nếu cần
-            if (currentPage > res.totalPages && res.totalPages > 0) {
-              setCurrentPage(res.totalPages);
-            }
-          } else {
-            message.error("Dữ liệu không hợp lệ từ API!");
+      if (!isMounted) return;
+
+      if (pageResult.status === "fulfilled") {
+        const res = pageResult.value;
+        if (res.data && Array.isArray(res.data)) {
+          setUser(res.data);
+          setTotalItems(res.totalItems);
+          if (currentPage > res.totalPages && res.totalPages > 0) {
+            setCurrentPage(res.totalPages);
           }
-          setLoading(false);
+        } else {
+          message.error("Dữ liệu không hợp lệ từ API!");
         }
-      } catch (error) {
+      } else {
         message.error("Không thể lấy danh sách tài khoản. Vui lòng thử lại!");
-        setLoading(false);
       }
+
+      if (summaryResult.status === "fulfilled" && summaryResult.value) {
+        setSummary(summaryResult.value);
+      }
+
+      setLoading(false);
+      setSummaryLoading(false);
     };
     getList();
     return () => {
@@ -170,6 +192,41 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
     }
   };
 
+  const handleToggleLock = async (record) => {
+    if (record?.status === 1) {
+      setLockTarget(record);
+      return;
+    }
+    try {
+      await lockreasonsApi.unlockAccount(record.id, {});
+      message.success("Mở khóa tài khoản thành công!");
+      setRefresh((prev) => !prev);
+      setWorkSomeThing((prev) => !prev);
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message || "Không thể mở khóa tài khoản!"
+      );
+    }
+  };
+
+  const handleConfirmLock = async (reason) => {
+    if (!lockTarget) return;
+    setLockLoading(true);
+    try {
+      await lockreasonsApi.lockAccount(lockTarget.id, reason);
+      message.success("Khóa tài khoản thành công! Tài khoản đã chuyển sang mục Tài khoản bị khóa.");
+      setLockTarget(null);
+      setRefresh((prev) => !prev);
+      setWorkSomeThing((prev) => !prev);
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message || "Không thể khóa tài khoản. Vui lòng thử lại!"
+      );
+    } finally {
+      setLockLoading(false);
+    }
+  };
+
   const handleStatusChange = async (lockReasonId) => {
     try {
       // Call the API to delete the lock reason
@@ -206,11 +263,8 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
         roles: values.roles ? values.roles.map(role => {
           return typeof role === 'object' ? role : { id: role, name: 'USER' }
         }) : [{ id: 1, name: 'USER' }], // Default role if none selected
-        status: statusChecked ? 1 : 0,
-        // If adding lock reason, make it an array of objects
-        lockReasons: values.lockReasons ? [{
-          reason: values.lockReasons
-        }] : []
+        status: editUser ? (editUser.status ?? 1) : 1,
+        lockReasons: editUser?.lockReasons || [],
       };
 
       let res;
@@ -269,13 +323,15 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   const getFilteredUsers = () => {
     if (!searchText) return user;
 
-    return user.filter(
-      (account) =>
-        account.fullname?.toLowerCase().includes(searchText.toLowerCase()) ||
-        account.email?.toLowerCase().includes(searchText.toLowerCase()) ||
-        account.phone?.toLowerCase().includes(searchText.toLowerCase()) ||
-        account.address?.toLowerCase().includes(searchText.toLowerCase()) ||
-        account.id?.toString().includes(searchText)
+    return user.filter((account) =>
+      matchesVietnamese(
+        searchText,
+        account.fullname,
+        account.email,
+        account.phone,
+        account.address,
+        account.id
+      )
     );
   };
 
@@ -294,24 +350,17 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           title: "Họ tên",
           dataIndex: "fullname",
           key: "fullname",
-          width: 180,
+          width: 220,
           render: (text, record) => (
             <div className="user-info-cell">
-              <div className="avatar">
-                {record.image ? (
-                  <img
-                    src={uploadApi.get(record.image)}
-                    alt={text}
-                  />
-                ) : (
-                  <div className="avatar-placeholder">
-                    {text?.[0]?.toUpperCase()}
-                  </div>
-                )}
-              </div>
+              <UserAvatar
+                src={record.image}
+                name={text || record.id}
+                size={40}
+              />
               <div className="user-details">
-                <div className="fullname">{text}</div>
-                <div className="email">{record.email}</div>
+                <div className="fullname">{text || "Chưa cập nhật"}</div>
+                <div className="email">{record.email || "Chưa cập nhật"}</div>
               </div>
             </div>
           ),
@@ -325,25 +374,31 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           title: "Số điện thoại",
           dataIndex: "phone",
           key: "phone",
-          width: 140,
-          render: (phone) => (
-            <Tag icon={<PhoneOutlined />} color="blue">
-              {phone}
-            </Tag>
-          ),
+          width: 150,
+          render: (phone) =>
+            phone && String(phone).trim() ? (
+              <Tag icon={<PhoneOutlined />} color="blue" style={{ marginInlineEnd: 0 }}>
+                {phone}
+              </Tag>
+            ) : (
+              <span className="text-gray-400 italic text-xs">Chưa cập nhật</span>
+            ),
         },
         {
           title: "Địa chỉ",
           dataIndex: "address",
           key: "address",
-          width: 200,
-          render: (address) => (
-            <Tooltip title={address}>
-              <div className="address-cell">
-                <EnvironmentOutlined /> {address || "Chưa cập nhật"}
-              </div>
-            </Tooltip>
-          ),
+          width: 210,
+          render: (address) =>
+            address && String(address).trim() ? (
+              <Tooltip title={address}>
+                <div className="address-cell">
+                  <EnvironmentOutlined /> {address}
+                </div>
+              </Tooltip>
+            ) : (
+              <span className="text-gray-400 italic text-xs">Chưa cập nhật</span>
+            ),
         },
       ],
     },
@@ -352,15 +407,11 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
       children: [
         {
           title: "Trạng thái",
-          width: 150,
+          width: 160,
           render: (_, record) => (
-            <Space direction="vertical" size={4}>
-              <Tag color={record.verified ? "green" : "red"}>
-                {record.verified ? "Đã xác minh" : "Chưa xác minh"}
-              </Tag>
-              <Tag color={record.status === 1 ? "green" : "red"}>
-                {record.status === 1 ? "Đang hoạt động" : "Tạm khóa"}
-              </Tag>
+            <Space direction="vertical" size={6}>
+              <AccountVerifiedTag verified={Boolean(record.verified)} />
+              <AccountStatusTag status={record.status} />
             </Space>
           ),
         },
@@ -386,27 +437,10 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
       ],
     },
     {
-      title: "Thao tác",
+      ...ActionColumn(handleEditData, handleDelete, {
+        onToggleLock: handleToggleLock,
+      }),
       fixed: "right",
-      width: 120,
-      render: (_, record) => (
-        <Space size="middle" className="action-buttons">
-          <Button
-            type="primary"
-            icon={<EditOutlined />}
-            onClick={() => handleEditData(record)}
-            size="small"
-          />
-          <Popconfirm
-            title="Bạn có chắc chắn muốn xóa?"
-            onConfirm={() => handleDelete(record.id)}
-            okText="Có"
-            cancelText="Không"
-          >
-            <Button danger icon={<DeleteOutlined />} size="small" />
-          </Popconfirm>
-        </Space>
-      ),
     },
   ];
 
@@ -440,6 +474,63 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           handleResetForm={handleResetForm}
           handleModalOk={handleModalOk}
         />
+
+        <AccountLockModal
+          open={Boolean(lockTarget)}
+          account={lockTarget}
+          loading={lockLoading}
+          onCancel={() => setLockTarget(null)}
+          onConfirm={handleConfirmLock}
+        />
+
+        <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={12} lg={6}>
+            <UserStatCard
+              title="Tổng khách hàng"
+              value={
+                summary
+                  ? Number(summary.activeCustomers ?? 0) +
+                    Number(summary.lockedCustomers ?? 0)
+                  : totalItems
+              }
+              subtitle="Toàn hệ thống"
+              tone="neutral"
+              loading={summaryLoading && !summary}
+              icon={<Users size={18} strokeWidth={2} />}
+            />
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <UserStatCard
+              title="Đang hoạt động"
+              value={summary?.activeCustomers ?? totalItems}
+              subtitle="Khách hàng hoạt động"
+              tone="success"
+              loading={summaryLoading && !summary}
+              icon={<UserCheck size={18} strokeWidth={2} />}
+            />
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <UserStatCard
+              title="Đã xác thực"
+              value={summary?.verifiedCustomers}
+              subtitle="Khách hàng đang hoạt động"
+              tone="info"
+              loading={summaryLoading && !summary}
+              icon={<ShieldCheck size={18} strokeWidth={2} />}
+            />
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <UserStatCard
+              title="Tài khoản bị khóa"
+              value={summary?.lockedAccounts}
+              subtitle={`${Number(summary?.lockedCustomers ?? 0)} khách · ${Number(summary?.lockedStaff ?? 0)} nhân viên`}
+              tone="danger"
+              loading={summaryLoading && !summary}
+              icon={<Lock size={18} strokeWidth={2} />}
+              onClick={() => navigate(ADMIN_ROUTES.USERS.ACCOUNTSLOCK)}
+            />
+          </Col>
+        </Row>
 
         <Row gutter={[16, 16]} className="header-actions">
           <Col xs={24} sm={24} md={24} lg={24}>

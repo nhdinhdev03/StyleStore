@@ -1,43 +1,91 @@
+import React from "react";
 import { Space, Tooltip, Popconfirm } from "antd";
-import { Edit, Trash2 } from "lucide-react";
-import { ExclamationCircleOutlined } from '@ant-design/icons';
+import { Pencil, Trash2, Lock, Unlock } from "lucide-react";
+import { ExclamationCircleOutlined } from "@ant-design/icons";
 
-const ActionColumn = (handleEditData, handleDelete) => ({
-  title: "Thao tác",
-  key: "actions",
-  render: (_, record) => (
-    <Space size="middle">
-      <Tooltip title="Chỉnh sửa">
-        <Edit
-          className="text-green-500 cursor-pointer hover:scale-110 transition"
-          size={18}
-          onClick={() => handleEditData(record)}
-        />
-      </Tooltip>
-      <Popconfirm
-        title={
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <ExclamationCircleOutlined style={{ color: '#ff4d4f' }} />
-            <span>Xác nhận xóa</span>
-          </div>
-        }
-        description="Bạn có chắc chắn muốn xóa mục này? Hành động này không thể hoàn tác!"
-        okText="Xóa"
-        cancelText="Hủy"
-        okButtonProps={{
-          danger: true,
-        }}
-        onConfirm={() => handleDelete(record.id)}
-      >
-        <Tooltip title="Xóa">
-          <Trash2
-            className="text-red-500 cursor-pointer hover:scale-110 transition"
-            size={18}
-          />
-        </Tooltip>
-      </Popconfirm>
-    </Space>
-  ),
-});
+const ActionColumn = (handleEditData, handleDelete, options = {}) => {
+  const { onToggleLock } = options;
+  const showLockToggle = typeof onToggleLock === "function";
+
+  return {
+    title: "Thao tác",
+    key: "actions",
+    align: "center",
+    width: showLockToggle ? 152 : 112,
+    render: (_, record) => {
+      const isActive = record?.status === 1;
+      return (
+        <Space size={8}>
+          <Tooltip title="Chỉnh sửa">
+            <button
+              type="button"
+              className="ss-action-btn ss-action-btn--primary"
+              onClick={() => handleEditData(record)}
+              aria-label={`Chỉnh sửa #${record?.id ?? ""}`}
+            >
+              <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </Tooltip>
+
+          {showLockToggle &&
+            (isActive ? (
+              <Tooltip title="Khóa tài khoản">
+                <button
+                  type="button"
+                  className="ss-action-btn ss-action-btn--warning"
+                  onClick={() => onToggleLock(record)}
+                  aria-label={`Khóa tài khoản ${record?.id ?? ""}`}
+                >
+                  <Lock size={15} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </Tooltip>
+            ) : (
+              <Popconfirm
+                title="Mở khóa tài khoản?"
+                description={`Khôi phục quyền đăng nhập cho tài khoản ${record?.fullname || record?.id || ""}?`}
+                okText="Mở khóa"
+                cancelText="Hủy"
+                onConfirm={() => onToggleLock(record)}
+              >
+                <Tooltip title="Mở khóa tài khoản">
+                  <button
+                    type="button"
+                    className="ss-action-btn ss-action-btn--edit"
+                    aria-label={`Mở khóa tài khoản ${record?.id ?? ""}`}
+                  >
+                    <Unlock size={15} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </Tooltip>
+              </Popconfirm>
+            ))}
+
+          <Popconfirm
+            title={
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <ExclamationCircleOutlined style={{ color: "#dc2626" }} />
+                <span>Xác nhận xóa</span>
+              </div>
+            }
+            description="Bạn có chắc chắn muốn xóa mục này? Hành động này không thể hoàn tác!"
+            okText="Xóa"
+            cancelText="Hủy"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => handleDelete(record.id)}
+          >
+            <Tooltip title="Xóa">
+              <button
+                type="button"
+                className="ss-action-btn ss-action-btn--danger"
+                aria-label={`Xóa #${record?.id ?? ""}`}
+              >
+                <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </Popconfirm>
+        </Space>
+      );
+    },
+  };
+};
 
 export default ActionColumn;

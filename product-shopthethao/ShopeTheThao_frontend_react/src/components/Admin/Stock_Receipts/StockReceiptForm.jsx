@@ -1,9 +1,9 @@
 import React, { useMemo } from "react";
 import { Form, Select, DatePicker, Input, InputNumber, Button, Row, Col, Divider } from "antd";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPlus, faTrashAlt } from "@fortawesome/free-solid-svg-icons";
+import { Plus, Trash2 } from "lucide-react";
 import dayjs from "dayjs";
 import { formatVND } from "context/ShopContext";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const vndFormatter = (value) =>
   `${value ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -73,7 +73,7 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
 
   return (
     <Form form={form} layout="vertical">
-      <Row gutter={16}>
+      <Row gutter={[16, 0]}>
         <Col xs={24} md={9}>
           <Form.Item
             label="Nhà cung cấp"
@@ -84,6 +84,9 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
               showSearch
               placeholder="Chọn nhà cung cấp"
               optionFilterProp="label"
+              filterOption={(input, option) =>
+                matchesVietnamese(input, option?.label)
+              }
               options={suppliers.map((s) => ({
                 value: s.id,
                 label: s.name,
@@ -92,7 +95,7 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
           </Form.Item>
         </Col>
 
-        <Col xs={24} md={6}>
+        <Col xs={24} sm={10} md={6}>
           <Form.Item
             label="Ngày nhập kho"
             name="orderDate"
@@ -106,14 +109,14 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
           </Form.Item>
         </Col>
 
-        <Col xs={24} md={9}>
+        <Col xs={24} sm={14} md={9}>
           <Form.Item label="Ghi chú chứng từ" name="note">
             <Input placeholder="Ví dụ: Nhập bổ sung lô hàng mùa giải mới..." maxLength={255} />
           </Form.Item>
         </Col>
       </Row>
 
-      <Divider orientation="left" style={{ margin: "8px 0 16px" }}>
+      <Divider orientation="left" style={{ margin: "4px 0 14px", fontSize: 13 }}>
         Danh sách biến thể SKU nhập kho (Tự động cộng tồn kho)
       </Divider>
 
@@ -136,16 +139,17 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
               const rowItem = watchedProducts[name] || {};
               const rowSubtotal =
                 (Number(rowItem.quantity) || 0) * (Number(rowItem.price) || 0);
+              const deleteDisabled = fields.length <= 1;
 
               return (
                 <Row
-                  gutter={12}
+                  gutter={[12, 0]}
                   key={key}
-                  align="middle"
+                  align="bottom"
                   style={{
                     background: "#fafaf8",
                     border: "1px solid #e6e4df",
-                    borderRadius: 6,
+                    borderRadius: 8,
                     padding: "12px 12px 0",
                     marginBottom: 10,
                   }}
@@ -154,7 +158,7 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                     <Input type="hidden" />
                   </Form.Item>
 
-                  <Col xs={24} md={9}>
+                  <Col xs={24} lg={10}>
                     <Form.Item
                       {...restField}
                       label="Biến thể sản phẩm (Size · Màu · SKU)"
@@ -165,6 +169,9 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                         showSearch
                         placeholder="Tìm tên sản phẩm, size hoặc mã SKU"
                         optionFilterProp="label"
+                        filterOption={(input, option) =>
+                          matchesVietnamese(input, option?.label)
+                        }
                         onChange={(val) => handleSelectVariant(val, name)}
                         options={variantOptions.map((opt) => ({
                           value: opt.variantId,
@@ -177,7 +184,7 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                     </Form.Item>
                   </Col>
 
-                  <Col xs={12} md={4}>
+                  <Col xs={12} sm={6} lg={3}>
                     <Form.Item
                       {...restField}
                       label="Số lượng"
@@ -191,7 +198,7 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                     </Form.Item>
                   </Col>
 
-                  <Col xs={12} md={5}>
+                  <Col xs={12} sm={9} lg={5}>
                     <Form.Item
                       {...restField}
                       label="Đơn giá nhập (₫)"
@@ -213,16 +220,17 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                     </Form.Item>
                   </Col>
 
-                  <Col xs={18} md={4}>
+                  <Col xs={18} sm={7} lg={4}>
                     <Form.Item label="Thành tiền">
                       <div
                         style={{
-                          minHeight: 32,
+                          minHeight: 38,
                           display: "flex",
                           alignItems: "center",
                           fontFamily: "var(--ss-font-mono, monospace)",
                           fontWeight: 700,
-                          color: "#111",
+                          color: "#141413",
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {formatVND(rowSubtotal)}
@@ -230,15 +238,24 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                     </Form.Item>
                   </Col>
 
-                  <Col xs={6} md={2} style={{ textAlign: "right" }}>
+                  <Col xs={6} sm={2} lg={2} style={{ display: "flex", justifyContent: "flex-end" }}>
                     <Form.Item label=" ">
-                      <Button
-                        danger
-                        disabled={fields.length <= 1}
+                      <button
+                        type="button"
+                        className="ss-action-btn ss-action-btn--danger"
+                        disabled={deleteDisabled}
                         onClick={() => remove(name)}
-                        icon={<FontAwesomeIcon icon={faTrashAlt} />}
                         aria-label="Xóa dòng sản phẩm"
-                      />
+                        title="Xóa dòng sản phẩm"
+                        style={{
+                          width: 38,
+                          height: 38,
+                          opacity: deleteDisabled ? 0.45 : 1,
+                          cursor: deleteDisabled ? "not-allowed" : "pointer",
+                        }}
+                      >
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                      </button>
                     </Form.Item>
                   </Col>
                 </Row>
@@ -260,7 +277,7 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
               <Button
                 type="dashed"
                 onClick={() => add({ quantity: 10 })}
-                icon={<FontAwesomeIcon icon={faPlus} />}
+                icon={<Plus size={15} strokeWidth={2} />}
               >
                 Thêm dòng biến thể
               </Button>
@@ -269,20 +286,25 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                 style={{
                   padding: "8px 16px",
                   borderRadius: 6,
-                  background: "#111111",
+                  background: "#141413",
                   color: "#ffffff",
                   fontSize: 13,
                   display: "flex",
+                  flexWrap: "wrap",
                   alignItems: "center",
-                  gap: 16,
+                  justifyContent: "space-between",
+                  gap: "8px 16px",
                 }}
               >
                 <span>
-                  Tổng SL: <strong>{totalPreviewQty}</strong>
+                  Tổng SL: <strong className="tabular-nums">{totalPreviewQty}</strong>
                 </span>
                 <span>
                   Tổng giá trị:{" "}
-                  <strong style={{ fontFamily: "var(--ss-font-mono, monospace)", color: "#ff7a59" }}>
+                  <strong
+                    className="tabular-nums"
+                    style={{ fontFamily: "var(--ss-font-mono, monospace)", color: "#ff7a59" }}
+                  >
                     {formatVND(totalPreviewAmount)}
                   </strong>
                 </span>

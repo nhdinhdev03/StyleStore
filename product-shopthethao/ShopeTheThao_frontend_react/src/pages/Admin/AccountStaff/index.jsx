@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   message,
   Button,
@@ -8,29 +9,37 @@ import {
   Tag,
   Tooltip,
   Space,
-  Popconfirm,
-
   Col,
   Input,
   Table,
 } from "antd";
 import {
-  DeleteOutlined,
-  EditOutlined,
   EnvironmentOutlined,
   PhoneOutlined,
   PlusOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
+import { Users, UserCheck, ShieldCheck, Lock } from "lucide-react";
 import PaginationComponent from "components/User/PaginationComponent";
-import { accountsstaffApi, lockreasonsApi } from "api/Admin";
+import { matchesVietnamese } from "utils/vietnameseSearch";
+import ActionColumn from "components/Admin/tableColumns/ActionColumn";
+import { accountsUserApi, accountsstaffApi, lockreasonsApi } from "api/Admin";
 import "./accountsStaff.scss";
 import uploadApi from "api/service/uploadApi";
 import dayjs from "dayjs";
 import AccountStaffModal from "components/Admin/AccountStaff/AccountStaffModal";
+import AccountLockModal from "components/Admin/Accounts/AccountLockModal";
+import UserAvatar from "components/Admin/Accounts/UserAvatar";
+import UserStatCard from "components/Admin/Accounts/UserStatCard";
+import {
+  AccountStatusTag,
+  AccountVerifiedTag,
+} from "components/Admin/Accounts/AccountStatusBadges";
+import { ADMIN_ROUTES } from "constants/routeConstants";
 import ErrorBoundary from "antd/es/alert/ErrorBoundary";
 
 const AccountStaff = () => {
+  const navigate = useNavigate();
   const [pagination, setPagination] = useState({
     totalItems: 0,
     currentPage: 1,
@@ -42,6 +51,8 @@ const AccountStaff = () => {
     loading: false,
     refresh: false,
   });
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
 
   const [modalState, setModalState] = useState({
     open: false,
@@ -54,6 +65,8 @@ const AccountStaff = () => {
 
   const [form] = Form.useForm();
   const [searchText, setSearchText] = useState("");
+  const [lockTarget, setLockTarget] = useState(null);
+  const [lockLoading, setLockLoading] = useState(false);
 
   const totalPages = useMemo(() => {
     return pagination.totalItems > 0
@@ -63,12 +76,14 @@ const AccountStaff = () => {
 
   const fetchStaffData = useCallback(async () => {
     setStaffState((prev) => ({ ...prev, loading: true }));
-    try {
-      const res = await accountsstaffApi.getByPage(
-        pagination.currentPage,
-        pagination.pageSize
-      );
+    setSummaryLoading(true);
+    const [pageResult, summaryResult] = await Promise.allSettled([
+      accountsstaffApi.getByPage(pagination.currentPage, pagination.pageSize),
+      accountsUserApi.getSummary(),
+    ]);
 
+    if (pageResult.status === "fulfilled") {
+      const res = pageResult.value;
       if (res.data && Array.isArray(res.data)) {
         setStaffState((prev) => ({
           ...prev,
@@ -79,19 +94,25 @@ const AccountStaff = () => {
           ...prev,
           totalItems: res.totalItems,
         }));
-        
-        // Adjust current page if needed
+
         if (pagination.currentPage > res.totalPages && res.totalPages > 0) {
-          setPagination(prev => ({
+          setPagination((prev) => ({
             ...prev,
-            currentPage: res.totalPages
+            currentPage: res.totalPages,
           }));
         }
+      } else {
+        setStaffState((prev) => ({ ...prev, loading: false }));
       }
-    } catch (error) {
+    } else {
       message.error("Không thể lấy danh sách nhân viên!");
       setStaffState((prev) => ({ ...prev, loading: false }));
     }
+
+    if (summaryResult.status === "fulfilled" && summaryResult.value) {
+      setSummary(summaryResult.value);
+    }
+    setSummaryLoading(false);
   }, [pagination.currentPage, pagination.pageSize]);
 
   useEffect(() => {
@@ -223,6 +244,39 @@ const AccountStaff = () => {
     }
   };
 
+  const handleToggleLock = async (record) => {
+    if (record?.status === 1) {
+      setLockTarget(record);
+      return;
+    }
+    try {
+      await lockreasonsApi.unlockAccount(record.id, {});
+      message.success("Mở khóa tài khoản thành công!");
+      setStaffState((prev) => ({ ...prev, refresh: !prev.refresh }));
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message || "Không thể mở khóa tài khoản!"
+      );
+    }
+  };
+
+  const handleConfirmLock = async (reason) => {
+    if (!lockTarget) return;
+    setLockLoading(true);
+    try {
+      await lockreasonsApi.lockAccount(lockTarget.id, reason);
+      message.success("Khóa tài khoản nhân viên thành công!");
+      setLockTarget(null);
+      setStaffState((prev) => ({ ...prev, refresh: !prev.refresh }));
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message || "Không thể khóa tài khoản nhân viên!"
+      );
+    } finally {
+      setLockLoading(false);
+    }
+  };
+
   const handlePageSizeChange = (value) => {
     setPagination((prev) => ({
       ...prev,
@@ -256,13 +310,8 @@ const AccountStaff = () => {
           ? values.birthday.format("YYYY-MM-DD")
           : null,
         role: ["STAFF"],
-        status: modalState.statusChecked ? 1 : 0,
-        lockReasons:
-          modalState.showLockReason &&
-          !modalState.statusChecked &&
-          values.lockReasons
-            ? [{ reason: values.lockReasons }]
-            : [],
+        status: modalState.editUser ? (modalState.editUser.status ?? 1) : 1,
+        lockReasons: modalState.editUser?.lockReasons || [],
       };
 
       let res;
@@ -312,24 +361,17 @@ const AccountStaff = () => {
           title: "Họ tên",
           dataIndex: "fullname",
           key: "fullname",
-          width: 180,
+          width: 220,
           render: (text, record) => (
             <div className="user-info-cell">
-              <div className="avatar">
-                {record.image ? (
-                  <img
-                    src={uploadApi.get(record.image)}
-                    alt={text}
-                  />
-                ) : (
-                  <div className="avatar-placeholder">
-                    {text?.[0]?.toUpperCase()}
-                  </div>
-                )}
-              </div>
+              <UserAvatar
+                src={record.image}
+                name={text || record.id}
+                size={40}
+              />
               <div className="user-details">
-                <div className="fullname">{text}</div>
-                <div className="email">{record.email}</div>
+                <div className="fullname">{text || "Chưa cập nhật"}</div>
+                <div className="email">{record.email || "Chưa cập nhật"}</div>
               </div>
             </div>
           ),
@@ -343,25 +385,31 @@ const AccountStaff = () => {
           title: "Số điện thoại",
           dataIndex: "phone",
           key: "phone",
-          width: 140,
-          render: (phone) => (
-            <Tag icon={<PhoneOutlined />} color="blue">
-              {phone}
-            </Tag>
-          ),
+          width: 150,
+          render: (phone) =>
+            phone && String(phone).trim() ? (
+              <Tag icon={<PhoneOutlined />} color="blue" style={{ marginInlineEnd: 0 }}>
+                {phone}
+              </Tag>
+            ) : (
+              <span className="text-gray-400 italic text-xs">Chưa cập nhật</span>
+            ),
         },
         {
           title: "Địa chỉ",
           dataIndex: "address",
           key: "address",
-          width: 200,
-          render: (address) => (
-            <Tooltip title={address}>
-              <div className="address-cell">
-                <EnvironmentOutlined /> {address || "Chưa cập nhật"}
-              </div>
-            </Tooltip>
-          ),
+          width: 210,
+          render: (address) =>
+            address && String(address).trim() ? (
+              <Tooltip title={address}>
+                <div className="address-cell">
+                  <EnvironmentOutlined /> {address}
+                </div>
+              </Tooltip>
+            ) : (
+              <span className="text-gray-400 italic text-xs">Chưa cập nhật</span>
+            ),
         },
       ],
     },
@@ -370,15 +418,11 @@ const AccountStaff = () => {
       children: [
         {
           title: "Trạng thái",
-          width: 150,
+          width: 160,
           render: (_, record) => (
-            <Space direction="vertical" size={4}>
-              <Tag color={record.verified ? "green" : "red"}>
-                {record.verified ? "Đã xác minh" : "Chưa xác minh"}
-              </Tag>
-              <Tag color={record.status === 1 ? "green" : "red"}>
-                {record.status === 1 ? "Đang hoạt động" : "Tạm khóa"}
-              </Tag>
+            <Space direction="vertical" size={6}>
+              <AccountVerifiedTag verified={Boolean(record.verified)} />
+              <AccountStatusTag status={record.status} />
             </Space>
           ),
         },
@@ -404,27 +448,10 @@ const AccountStaff = () => {
       ],
     },
     {
-      title: "Thao tác",
+      ...ActionColumn(handleEditData, handleDelete, {
+        onToggleLock: handleToggleLock,
+      }),
       fixed: "right",
-      width: 120,
-      render: (_, record) => (
-        <Space size="middle" className="action-buttons">
-          <Button
-            type="primary"
-            icon={<EditOutlined />}
-            onClick={() => handleEditData(record)}
-            size="small"
-          />
-          <Popconfirm
-            title="Bạn có chắc chắn muốn xóa?"
-            onConfirm={() => handleDelete(record.id)}
-            okText="Có"
-            cancelText="Không"
-          >
-            <Button danger icon={<DeleteOutlined />} size="small" />
-          </Popconfirm>
-        </Space>
-      ),
     },
   ];
 
@@ -434,15 +461,16 @@ const AccountStaff = () => {
 
   const getFilteredStaff = () => {
     if (!searchText) return staffState.accountsStaff;
-    
-    return staffState.accountsStaff.filter(staff => 
-      staff.fullname?.toLowerCase().includes(searchText.toLowerCase()) ||
-      staff.email?.toLowerCase().includes(searchText.toLowerCase()) ||
-      staff.phone?.toLowerCase().includes(searchText.toLowerCase()) ||
-      staff.address?.toLowerCase().includes(searchText.toLowerCase()) ||
-      staff.id?.toString().includes(searchText) ||
-      staff.roles?.some(role => 
-        role.name?.toLowerCase().includes(searchText.toLowerCase())
+
+    return staffState.accountsStaff.filter((staff) =>
+      matchesVietnamese(
+        searchText,
+        staff.fullname,
+        staff.email,
+        staff.phone,
+        staff.address,
+        staff.id,
+        ...(staff.roles || []).map((r) => r.name)
       )
     );
   };
@@ -479,6 +507,63 @@ const AccountStaff = () => {
             handleModalOk={handleModalOk}
           />
 
+          <AccountLockModal
+            open={Boolean(lockTarget)}
+            account={lockTarget}
+            loading={lockLoading}
+            onCancel={() => setLockTarget(null)}
+            onConfirm={handleConfirmLock}
+          />
+
+          <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+            <Col xs={24} sm={12} lg={6}>
+              <UserStatCard
+                title="Tổng nhân viên"
+                value={
+                  summary
+                    ? Number(summary.activeStaff ?? 0) +
+                      Number(summary.lockedStaff ?? 0)
+                    : pagination.totalItems
+                }
+                subtitle="Toàn hệ thống"
+                tone="neutral"
+                loading={summaryLoading && !summary}
+                icon={<Users size={18} strokeWidth={2} />}
+              />
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <UserStatCard
+                title="Đang hoạt động"
+                value={summary?.activeStaff ?? pagination.totalItems}
+                subtitle="Nhân viên hoạt động"
+                tone="success"
+                loading={summaryLoading && !summary}
+                icon={<UserCheck size={18} strokeWidth={2} />}
+              />
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <UserStatCard
+                title="Đã xác thực"
+                value={summary?.verifiedStaff}
+                subtitle="Nhân viên đang hoạt động"
+                tone="info"
+                loading={summaryLoading && !summary}
+                icon={<ShieldCheck size={18} strokeWidth={2} />}
+              />
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <UserStatCard
+                title="Tài khoản bị khóa"
+                value={summary?.lockedAccounts}
+                subtitle={`${Number(summary?.lockedCustomers ?? 0)} khách · ${Number(summary?.lockedStaff ?? 0)} nhân viên`}
+                tone="danger"
+                loading={summaryLoading && !summary}
+                icon={<Lock size={18} strokeWidth={2} />}
+                onClick={() => navigate(ADMIN_ROUTES.USERS.ACCOUNTSLOCK)}
+              />
+            </Col>
+          </Row>
+
           <Row gutter={[16, 16]} className="header-actions">
             <Col xs={24} sm={24} md={24} lg={24}>
               <Input
@@ -493,6 +578,7 @@ const AccountStaff = () => {
           </Row>
 
           <Table
+            rowKey="id"
             loading={staffState.loading}
             dataSource={getFilteredStaff()}
             columns={columns}

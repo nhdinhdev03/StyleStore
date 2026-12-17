@@ -1,5 +1,6 @@
 package com.shopethethao.modules.verification;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,4 +17,12 @@ public interface VerificationsDAO extends JpaRepository<Verifications, Long> {
     Optional<Verifications> findFirstByCodeHashAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(
             byte[] codeHash,
             String purpose);
+
+    long countByUsedAtIsNotNull();
+
+    long countByUsedAtIsNull();
+
+    long countByUsedAtIsNullAndExpiresAtAfter(LocalDateTime now);
+
+    long countByUsedAtIsNullAndExpiresAtLessThanEqual(LocalDateTime now);
 }

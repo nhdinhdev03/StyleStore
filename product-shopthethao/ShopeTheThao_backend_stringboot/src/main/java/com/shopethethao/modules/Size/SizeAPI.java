@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.service.AdminLogService;
+import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -63,7 +64,14 @@ public class SizeAPI {
             Page<Size> page;
 
             if (search != null && !search.trim().isEmpty()) {
-                page = sizeDAO.findByNameContainingIgnoreCase(search.trim(), pageable);
+                String kw = search.trim();
+                List<Size> filtered = sizeDAO.findAll(sort).stream()
+                        .filter(s -> VietnameseSearchUtil.matchesAny(
+                                kw,
+                                s.getId() != null ? String.valueOf(s.getId()) : null,
+                                s.getName()))
+                        .toList();
+                page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
                 page = sizeDAO.findAll(pageable);
             }

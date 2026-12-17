@@ -1,44 +1,59 @@
 import React from "react";
-import { Button, Tooltip, Space, Popconfirm } from "antd";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTrashAlt, faEdit, faPrint } from "@fortawesome/free-solid-svg-icons";
+import { Tooltip, Space, Popconfirm } from "antd";
+import { Printer, Pencil, Trash2 } from "lucide-react";
+import { ExclamationCircleOutlined } from "@ant-design/icons";
 
 const TableActions = ({ record, onEdit, onDelete, onView }) => (
-  <Space size="small">
-    <Tooltip title="Xem & In phiếu nhập">
-      <Button
-        size="small"
-        icon={<FontAwesomeIcon icon={faPrint} />}
-        onClick={() => onView(record)}
-        aria-label={`Xem phiếu nhập #${record.id}`}
-      />
-    </Tooltip>
-    <Tooltip title="Chỉnh sửa">
-      <Button
-        type="primary"
-        size="small"
-        icon={<FontAwesomeIcon icon={faEdit} />}
-        onClick={() => onEdit(record)}
-        aria-label={`Sửa phiếu nhập #${record.id}`}
-      />
-    </Tooltip>
-    <Popconfirm
-      title="Xóa phiếu nhập kho?"
-      description={`Bạn có chắc chắn muốn xóa phiếu nhập #${record.id}?`}
-      okText="Xóa"
-      cancelText="Hủy"
-      okButtonProps={{ danger: true }}
-      onConfirm={() => onDelete(record.id)}
-    >
-      <Tooltip title="Xóa phiếu">
-        <Button
-          danger
-          size="small"
-          icon={<FontAwesomeIcon icon={faTrashAlt} />}
-          aria-label={`Xóa phiếu nhập #${record.id}`}
-        />
+  <Space size={8}>
+    {onView && (
+      <Tooltip title="Xem & In phiếu nhập">
+        <button
+          type="button"
+          className="ss-action-btn"
+          onClick={() => onView(record)}
+          aria-label={`Xem và in phiếu nhập #${record.id}`}
+        >
+          <Printer size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
       </Tooltip>
-    </Popconfirm>
+    )}
+    {onEdit && (
+      <Tooltip title="Chỉnh sửa phiếu nhập">
+        <button
+          type="button"
+          className="ss-action-btn ss-action-btn--primary"
+          onClick={() => onEdit(record)}
+          aria-label={`Chỉnh sửa phiếu nhập #${record.id}`}
+        >
+          <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </Tooltip>
+    )}
+    {onDelete && (
+      <Popconfirm
+        title={
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <ExclamationCircleOutlined style={{ color: "#dc2626" }} />
+            <span>Xóa phiếu nhập kho?</span>
+          </div>
+        }
+        description={`Bạn có chắc chắn muốn xóa phiếu nhập #${record.id}? Tồn kho sẽ được hoàn lại tương ứng.`}
+        okText="Xóa"
+        cancelText="Hủy"
+        okButtonProps={{ danger: true }}
+        onConfirm={() => onDelete(record.id)}
+      >
+        <Tooltip title="Xóa phiếu nhập">
+          <button
+            type="button"
+            className="ss-action-btn ss-action-btn--danger"
+            aria-label={`Xóa phiếu nhập #${record.id}`}
+          >
+            <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      </Popconfirm>
+    )}
   </Space>
 );
 

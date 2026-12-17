@@ -11,6 +11,7 @@ import {
   Col,
   Button,
   Space,
+  Tag,
   Tooltip,
 } from "antd";
 import {
@@ -227,43 +228,21 @@ const AccountModal = ({
             </Col>
           )}
 
-          {/* Status - Làm cho checkbox không thể tương tác khi có lý do khóa */}
+          {/* Read-only Account Status (Lock/Unlock is handled independently via ActionColumn) */}
           {editUser && (
             <Col xs={24} sm={12}>
-              <Form.Item
-                name="status"
-                label="Trạng thái"
-                valuePropName="checked"
-                initialValue={statusChecked}
-              >
-                <Checkbox 
-                  onChange={handleStatus}
-                  disabled={editUser.lockReasons?.length > 0} // Disable checkbox if there are lock reasons
-                >
-                  Tình Trạng Tài khoản
-                </Checkbox>
-              </Form.Item>
-            </Col>
-          )}
-
-          {/* Lock Reason - Luôn cho phép chỉnh sửa */}
-          {editUser && !statusChecked && (
-            <Col span={24}>
-              <Form.Item
-                name="lockReasons"
-                label="Lý do khóa"
-                rules={[
-                  {
-                    required: !statusChecked,
-                    message: "Vui lòng nhập lý do khóa!",
-                  },
-                ]}
-              >
-                <Input.TextArea
-                  placeholder="Nhập lý do khóa"
-                  rows={4}
-                  defaultValue={editUser?.lockReasons?.[0]?.reason || ""}
-                />
+              <Form.Item label="Trạng thái tài khoản">
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <Tag
+                    color={editUser.status === 1 ? "success" : "error"}
+                    style={{ width: "fit-content", margin: 0 }}
+                  >
+                    {editUser.status === 1 ? "Đang hoạt động" : "Đang bị khóa"}
+                  </Tag>
+                  <span style={{ fontSize: 12, color: "#71717a" }}>
+                    Sử dụng nút Khóa / Mở khóa tại cột Thao tác để thay đổi trạng thái.
+                  </span>
+                </div>
               </Form.Item>
             </Col>
           )}

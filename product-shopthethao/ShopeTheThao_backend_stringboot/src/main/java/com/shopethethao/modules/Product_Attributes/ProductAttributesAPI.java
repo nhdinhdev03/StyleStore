@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.service.AdminLogService;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -68,7 +69,14 @@ public class ProductAttributesAPI {
             
             Page<ProductAttributes> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
-                page = productAttributesDAO.searchByName(search.get().trim(), pageable);
+                String kw = search.get().trim();
+                List<ProductAttributes> filtered = productAttributesDAO.findAll(sort).stream()
+                        .filter(attr -> VietnameseSearchUtil.matchesAny(
+                                kw,
+                                attr.getId() != null ? String.valueOf(attr.getId()) : null,
+                                attr.getName()))
+                        .toList();
+                page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
                 page = productAttributesDAO.findAll(pageable);
             }

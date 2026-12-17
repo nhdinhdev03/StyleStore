@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
 import { DataTable, Button, StatusBadge, ErrorState } from "components/ui";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const ProductSizes = () => {
   const [rows, setRows] = useState([]);
@@ -72,15 +73,16 @@ const ProductSizes = () => {
   const filtered = useMemo(() => {
     let list = rows;
     if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter(
-        (r) =>
-          (r.productName || "").toLowerCase().includes(q) ||
-          (r.sku || "").toLowerCase().includes(q) ||
-          (r.brand || "").toLowerCase().includes(q) ||
-          (r.category || "").toLowerCase().includes(q) ||
-          (r.sizeName || "").toLowerCase().includes(q) ||
-          (r.colorName || "").toLowerCase().includes(q)
+      list = list.filter((r) =>
+        matchesVietnamese(
+          search,
+          r.productName,
+          r.sku,
+          r.brand,
+          r.category,
+          r.sizeName,
+          r.colorName
+        )
       );
     }
     if (stockFilter === "low") {

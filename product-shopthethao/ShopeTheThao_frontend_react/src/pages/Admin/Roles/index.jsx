@@ -23,6 +23,7 @@ import PaginationComponent from "components/User/PaginationComponent";
 import "./roles.scss";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { useAvailableRoles } from 'hooks/useAvailableRoles';
+import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const Roles = () => {
   const [open, setOpen] = useState(false);
@@ -86,14 +87,11 @@ const Roles = () => {
     setSearchText(value);
   };
 
-  // Filter roles based on search text
   const getFilteredRoles = () => {
     if (!searchText) return roles;
-    
-    return roles.filter(role => 
-      role.name?.toLowerCase().includes(searchText.toLowerCase()) ||
-      role.description?.toLowerCase().includes(searchText.toLowerCase()) ||
-      role.id?.toString().includes(searchText)
+
+    return roles.filter((role) =>
+      matchesVietnamese(searchText, role.name, role.description, role.id)
     );
   };
 

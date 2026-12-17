@@ -5,7 +5,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.ArrayList;
@@ -169,6 +171,40 @@ public class AccountAPI {
                 request.getHeader("User-Agent"),
                 1);
         return ResponseEntity.ok(saved);
+    }
+
+    //  Thống kê tổng hợp toàn bộ DB cho nhóm Người dùng & Hệ thống
+    @GetMapping("/summary")
+    public ResponseEntity<?> getAccountSummary() {
+        try {
+            LocalDateTime now = LocalDateTime.now();
+            Map<String, Long> summary = new LinkedHashMap<>();
+            summary.put("totalAccounts", accountDao.count());
+            summary.put("activeAccounts", accountDao.countByStatus(1));
+            summary.put("lockedAccounts", accountDao.countByStatus(0));
+            summary.put("verifiedAccounts", accountDao.countByVerifiedTrue());
+            summary.put("unverifiedAccounts", accountDao.countByVerifiedFalse());
+
+            summary.put("activeCustomers", accountDao.countDistinctByRoleNameAndStatus(ERole.USER, 1));
+            summary.put("lockedCustomers", accountDao.countDistinctByRoleNameAndStatus(ERole.USER, 0));
+            summary.put("verifiedCustomers", accountDao.countDistinctByRoleNameAndStatusAndVerified(ERole.USER, 1, true));
+
+            summary.put("activeStaff", accountDao.countDistinctByRoleNameAndStatus(ERole.STAFF, 1));
+            summary.put("lockedStaff", accountDao.countDistinctByRoleNameAndStatus(ERole.STAFF, 0));
+            summary.put("verifiedStaff", accountDao.countDistinctByRoleNameAndStatusAndVerified(ERole.STAFF, 1, true));
+
+            summary.put("totalVerifications", verificationDAO.count());
+            summary.put("usedVerifications", verificationDAO.countByUsedAtIsNotNull());
+            summary.put("pendingVerifications", verificationDAO.countByUsedAtIsNull());
+            summary.put("activeVerifications", verificationDAO.countByUsedAtIsNullAndExpiresAtAfter(now));
+            summary.put("expiredVerifications", verificationDAO.countByUsedAtIsNullAndExpiresAtLessThanEqual(now));
+
+            return ResponseEntity.ok(summary);
+        } catch (Exception e) {
+            logger.error("Lỗi khi lấy thống kê tài khoản & xác thực", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Server error: " + e.getMessage()));
+        }
     }
 
     //  Lấy tất cả tài khoản

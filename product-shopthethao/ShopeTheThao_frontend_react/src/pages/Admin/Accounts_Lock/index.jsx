@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   message,
   Button,
@@ -19,13 +20,18 @@ import {
   UnlockOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
+import { Lock, Users, UserCog, UserCheck } from "lucide-react";
 import "./accountsLock.scss";
-import { lockreasonsApi } from "api/Admin";
+import { accountsUserApi, lockreasonsApi } from "api/Admin";
 import PaginationComponent from "components/User/PaginationComponent";
 import { createColumns } from 'components/Admin/AccountsLock/columns';
-import { getUploadImageUrl } from "config/env";
+import UserStatCard from "components/Admin/Accounts/UserStatCard";
+import UserAvatar from "components/Admin/Accounts/UserAvatar";
+import { ADMIN_ROUTES } from "constants/routeConstants";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const AccountsLock = () => {
+  const navigate = useNavigate();
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
@@ -33,6 +39,8 @@ const AccountsLock = () => {
 
   const [editLock, setAccountsLock] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [summary, setSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const [workSomeThing, setWorkSomeThing] = useState(false);
   const [searchText, setSearchText] = useState("");
 
@@ -109,12 +117,14 @@ const AccountsLock = () => {
   useEffect(() => {
     if (editLock) {
       const filtered = editLock.filter((item) => {
-        const matchesSearch =
-          filters.searchText.toLowerCase() === "" ||
-          item.fullname
-            ?.toLowerCase()
-            .includes(filters.searchText.toLowerCase()) ||
-          item.email?.toLowerCase().includes(filters.searchText.toLowerCase());
+        const matchesSearch = matchesVietnamese(
+          filters.searchText,
+          item.fullname,
+          item.email,
+          item.phone,
+          item.id,
+          item.singleLockReason
+        );
 
         const matchesType =
           filters.accountType === "all" ||
@@ -171,6 +181,27 @@ const AccountsLock = () => {
     };
   }, [currentPage, pageSize, searchText, workSomeThing]);
 
+  useEffect(() => {
+    let isMounted = true;
+    const fetchSummary = async () => {
+      setSummaryLoading(true);
+      try {
+        const res = await accountsUserApi.getSummary();
+        if (isMounted && res) {
+          setSummary(res);
+        }
+      } catch (error) {
+        // Keep table functional even if summary fails
+      } finally {
+        if (isMounted) setSummaryLoading(false);
+      }
+    };
+    fetchSummary();
+    return () => {
+      isMounted = false;
+    };
+  }, [workSomeThing]);
+
   // Table columns
   const columns = createColumns(showUnlockModal);
 
@@ -209,7 +240,7 @@ const AccountsLock = () => {
         >
           <h2 className="page-title">Quản lý tài khoản bị khóa</h2>
           <Space>
-            <Badge count={totalItems} showZero>
+            <Badge count={summary?.lockedAccounts ?? totalItems} showZero>
               <Tag
                 color="red"
                 icon={<LockOutlined />}
@@ -219,6 +250,56 @@ const AccountsLock = () => {
               </Tag>
             </Badge>
           </Space>
+        </Row>
+        <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={12} lg={6}>
+            <UserStatCard
+              title="Tài khoản bị khóa"
+              value={summary?.lockedAccounts ?? totalItems}
+              subtitle="Toàn hệ thống"
+              tone="danger"
+              loading={summaryLoading && !summary}
+              icon={<Lock size={18} strokeWidth={2} />}
+              onClick={() => handleAccountTypeChange("all")}
+              actionLabel="Xem tất cả"
+            />
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <UserStatCard
+              title="Khách hàng bị khóa"
+              value={summary?.lockedCustomers}
+              subtitle="Vai trò khách hàng"
+              tone="warning"
+              loading={summaryLoading && !summary}
+              icon={<Users size={18} strokeWidth={2} />}
+              onClick={() => handleAccountTypeChange("users")}
+              actionLabel="Lọc danh sách"
+            />
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <UserStatCard
+              title="Nhân viên bị khóa"
+              value={summary?.lockedStaff}
+              subtitle="Vai trò nhân viên"
+              tone="info"
+              loading={summaryLoading && !summary}
+              icon={<UserCog size={18} strokeWidth={2} />}
+              onClick={() => handleAccountTypeChange("staff")}
+              actionLabel="Lọc danh sách"
+            />
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <UserStatCard
+              title="Tài khoản hoạt động"
+              value={summary?.activeAccounts}
+              subtitle="Toàn hệ thống"
+              tone="success"
+              loading={summaryLoading && !summary}
+              icon={<UserCheck size={18} strokeWidth={2} />}
+              onClick={() => navigate(ADMIN_ROUTES.USERS.ACCOUNTS)}
+              actionLabel="Xem khách hàng"
+            />
+          </Col>
         </Row>
         {/* Filters section */}
         <Row gutter={[16, 16]} className="filters-container"  style={{padding: 10}}>
@@ -341,37 +422,11 @@ const AccountsLock = () => {
               {/* Account Information Section */}
               <div className="account-info">
                 <div className="account-avatar">
-                  {unlockModal.accountData.image ? (
-                    <img
-                      src={getUploadImageUrl(unlockModal.accountData.image)}
-                      alt={unlockModal.accountData.fullname}
-                      style={{
-                        width: "80px",
-                        height: "80px",
-                        borderRadius: "50%",
-                        objectFit: "cover",
-                      }}
-                    />
-                  ) : (
-                    <div
-                      className="avatar-placeholder large"
-                      style={{
-                        width: "80px",
-                        height: "80px",
-                        borderRadius: "50%",
-                        backgroundColor: "#141413",
-                        color: "#fff",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        fontSize: "32px",
-                        fontWeight: "600",
-                      }}
-                    >
-                      {unlockModal.accountData.fullname?.[0]?.toUpperCase() ||
-                        "?"}
-                    </div>
-                  )}
+                  <UserAvatar
+                    src={unlockModal.accountData.image}
+                    name={unlockModal.accountData.fullname || unlockModal.accountData.id}
+                    size={72}
+                  />
                 </div>
                 <div className="account-details" style={{ marginLeft: "16px" }}>
                   <h3 style={{ margin: "0 0 4px", fontWeight: "600" }}>

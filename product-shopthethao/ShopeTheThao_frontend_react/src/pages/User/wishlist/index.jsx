@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Heart, Trash2, Search } from "lucide-react";
 import { useShop, getDiscountedPrice } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 import {
   Breadcrumb,
   Button,
@@ -24,12 +25,8 @@ function Wishlist() {
   const filteredItems = useMemo(() => {
     let list = [...wishlistItems];
     if (searchText.trim()) {
-      const needle = searchText.trim().toLowerCase();
-      list = list.filter(
-        (item) =>
-          (item.name || "").toLowerCase().includes(needle) ||
-          (item.brand || "").toLowerCase().includes(needle) ||
-          (item.category || "").toLowerCase().includes(needle)
+      list = list.filter((item) =>
+        matchesVietnamese(searchText, item.name, item.brand, item.category)
       );
     }
 

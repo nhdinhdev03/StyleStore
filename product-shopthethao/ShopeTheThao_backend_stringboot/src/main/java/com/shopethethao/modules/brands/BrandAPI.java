@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.modules.products.ProductsDAO;
 import com.shopethethao.service.AdminLogService;
+import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -71,7 +72,17 @@ public class BrandAPI {
             
             Page<Brand> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
-                page = brandsDAO.searchBrands(search.get().trim(), pageable);
+                String kw = search.get().trim();
+                List<Brand> filtered = brandsDAO.findAll(sort).stream()
+                        .filter(b -> VietnameseSearchUtil.matchesAny(
+                                kw,
+                                b.getId() != null ? String.valueOf(b.getId()) : null,
+                                b.getName(),
+                                b.getPhoneNumber(),
+                                b.getEmail(),
+                                b.getAddress()))
+                        .toList();
+                page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
                 page = brandsDAO.findAll(pageable);
             }

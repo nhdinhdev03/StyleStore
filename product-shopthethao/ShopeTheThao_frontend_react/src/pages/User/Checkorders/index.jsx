@@ -18,6 +18,7 @@ import axiosClient from "api/global/axiosClient";
 import cancelReasonApi from "api/Admin/cancelReason/CancelReasonApi";
 import { useShop, formatVND } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 import { ROUTES } from "constants/routeConstants";
 import {
   Breadcrumb,
@@ -204,12 +205,8 @@ function Checkorders() {
       list = list.filter((o) => String(o.status || "").toUpperCase() === activeTab);
     }
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      list = list.filter(
-        (o) =>
-          String(o.invoiceId || o.id || "").toLowerCase().includes(q) ||
-          (o.address || "").toLowerCase().includes(q) ||
-          (o.customerName || "").toLowerCase().includes(q)
+      list = list.filter((o) =>
+        matchesVietnamese(searchQuery, o.invoiceId, o.id, o.address, o.customerName)
       );
     }
     return list;

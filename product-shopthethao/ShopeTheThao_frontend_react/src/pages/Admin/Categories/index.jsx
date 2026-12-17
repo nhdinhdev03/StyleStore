@@ -8,6 +8,7 @@ import {
   CategoryModal,
 } from "components/Admin";
 import useCategories from "hooks/useCategories";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const Categories = () => {
   const [open, setOpen] = useState(false);
@@ -68,9 +69,8 @@ const Categories = () => {
     setOpen(true);
   };
 
-  // Filter categories using optional chaining
-  const filteredCategories = categories.filter(item => 
-    item?.name?.toLowerCase().includes((searchText || '').toLowerCase())
+  const filteredCategories = categories.filter((item) =>
+    matchesVietnamese(searchText, item?.name, item?.description, item?.slug)
   );
 
   return (

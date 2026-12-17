@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useShop, getDiscountedPrice, formatVND } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 import {
   Breadcrumb,
   ProductCard,
@@ -177,21 +178,14 @@ const Products = () => {
     let list = [...activeProducts];
 
     if (queryText) {
-      const needle = queryText.toLowerCase();
-      list = list.filter(
-        (p) =>
-          (p.name || "").toLowerCase().includes(needle) ||
-          (p.description || "").toLowerCase().includes(needle) ||
-          (p.category || "").toLowerCase().includes(needle) ||
-          (p.brand || "").toLowerCase().includes(needle)
+      list = list.filter((p) =>
+        matchesVietnamese(queryText, p.name, p.description, p.category, p.brand)
       );
     }
 
     if (selectedCategories.length > 0) {
       list = list.filter((p) =>
-        selectedCategories.some(
-          (cat) => (p.category || "").toLowerCase().includes(cat.toLowerCase())
-        )
+        selectedCategories.some((cat) => matchesVietnamese(cat, p.category))
       );
     }
 

@@ -216,10 +216,290 @@ textarea {
   background-color: rgba(255, 255, 255, 0.32);
 }
 
-/* Ant Design Harmonization (Admin & Modals) */
+/* Preserve FontAwesome SVG intrinsic sizing (prevent collapse under flex + display:block) */
+.svg-inline--fa {
+  display: inline-block;
+  height: 1em;
+  width: auto;
+  vertical-align: -0.125em;
+  overflow: visible;
+}
+
+/* Ant Design Harmonization (Admin & Modals — shield against Tailwind Preflight specificity) */
 .ant-btn {
   font-family: var(--ss-font-sans);
   box-shadow: none !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ant-btn-icon-only {
+  padding-inline: 0 !important;
+}
+
+.ant-btn-icon-only .ant-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.ant-btn-primary:not(:disabled):not(.ant-btn-disabled) {
+  background-color: #141413 !important;
+  border-color: #141413 !important;
+  color: #ffffff !important;
+}
+
+.ant-btn-primary:not(:disabled):not(.ant-btn-disabled):hover,
+.ant-btn-primary:not(:disabled):not(.ant-btn-disabled):focus-visible {
+  background-color: #2b2b29 !important;
+  border-color: #2b2b29 !important;
+  color: #ffffff !important;
+}
+
+.ant-btn-primary.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled) {
+  background-color: #b91c1c !important;
+  border-color: #b91c1c !important;
+  color: #ffffff !important;
+}
+
+.ant-btn-primary.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled):hover {
+  background-color: #991b1b !important;
+  border-color: #991b1b !important;
+  color: #ffffff !important;
+}
+
+.ant-btn-default:not(:disabled):not(.ant-btn-disabled) {
+  background-color: #ffffff;
+  border-color: #d6d3cd;
+  color: #141413;
+}
+
+.ant-btn-default:not(:disabled):not(.ant-btn-disabled):hover {
+  background-color: #f5f5f3;
+  border-color: #141413;
+  color: #141413;
+}
+
+.ant-btn-default.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled) {
+  background-color: #ffffff;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.ant-btn-default.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled):hover {
+  background-color: #fef2f2;
+  border-color: #dc2626;
+  color: #b91c1c;
+}
+
+/* Unified Square Action Buttons across all Admin Tables */
+.ss-action-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid #d6d3cd;
+  background-color: #ffffff;
+  color: #141413;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.ss-action-btn svg {
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.ss-action-btn:hover {
+  background-color: #f5f5f3;
+  border-color: #141413;
+  color: #141413;
+  transform: translateY(-1px);
+}
+
+.ss-action-btn--primary {
+  background-color: #141413;
+  border-color: #141413;
+  color: #ffffff;
+}
+
+.ss-action-btn--primary:hover {
+  background-color: #2b2b29;
+  border-color: #2b2b29;
+  color: #ffffff;
+}
+
+.ss-action-btn--edit {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+.ss-action-btn--edit:hover {
+  background-color: #dcfce7;
+  border-color: #15803d;
+  color: #166534;
+}
+
+.ss-action-btn--warning {
+  background-color: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.ss-action-btn--warning:hover {
+  background-color: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.ss-action-btn--danger {
+  background-color: #ffffff;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+.ss-action-btn--danger:hover {
+  background-color: #fef2f2;
+  border-color: #dc2626;
+  color: #b91c1c;
+}
+
+/* Locked full-viewport Admin App Shell (prevents sidebar/header jump when modals open) */
+html.ss-admin-active,
+body.ss-admin-active {
+  height: 100dvh;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+.ss-admin-main {
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Remove redundant double padding/shadow on legacy Admin page wrappers inside the shell card */
+@media (max-width: 767px) {
+  .ss-admin-main .size-page,
+  .ss-admin-main .lock-accounts-page,
+  .ss-admin-main .stock-receipts-page {
+    padding: 0 !important;
+  }
+
+  .ss-admin-main .size-page .content-wrapper,
+  .ss-admin-main .lock-accounts-page .content-wrapper,
+  .ss-admin-main .stock-receipts-page .content-wrapper {
+    padding: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+}
+
+/* Global responsive Ant Design Modal sizing across all devices */
+.ant-modal-wrap .ant-modal {
+  max-width: calc(100vw - 24px) !important;
+}
+
+.ant-modal-wrap .ant-modal-content {
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+}
+
+.ant-modal-wrap .ant-modal-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 640px) {
+  .ant-modal-wrap .ant-modal {
+    margin: 12px auto !important;
+  }
+
+  .ant-modal-wrap .ant-modal-content {
+    padding: 16px !important;
+  }
+}
+
+/* Clean A4 Print Layout for Warehouse Receipt / Voucher Modals */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html.ss-admin-active,
+  body.ss-admin-active,
+  .ss-admin-shell,
+  .ss-admin-main {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body.ss-printing {
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  body.ss-printing > #root,
+  .ant-modal-mask,
+  .ss-print-receipt-modal .ant-modal-close,
+  .ss-print-receipt-modal .ant-modal-footer,
+  .no-print {
+    display: none !important;
+  }
+
+  .ss-print-receipt-modal.ant-modal-wrap {
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .ss-print-receipt-modal .ant-modal {
+    position: static !important;
+    top: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .ss-print-receipt-modal .ant-modal-content {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .ss-print-receipt-modal .ant-modal-body {
+    padding: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .ss-print-receipt-area {
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .ss-print-receipt-area table {
+    page-break-inside: auto;
+  }
+
+  .ss-print-receipt-area tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
 }
 
 .ant-table-wrapper .ant-table {

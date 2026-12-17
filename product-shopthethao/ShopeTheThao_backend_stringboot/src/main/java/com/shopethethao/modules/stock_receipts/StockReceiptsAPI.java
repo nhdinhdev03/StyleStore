@@ -3,6 +3,7 @@ package com.shopethethao.modules.stock_receipts;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -56,6 +57,7 @@ import com.shopethethao.modules.suppliers.Supplier;
 import com.shopethethao.modules.suppliers.SupplierDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -111,23 +113,64 @@ public class StockReceiptsAPI {
                     limit.orElse(10),
                     Sort.by(Sort.Order.desc("id")));
 
-            Page<StockReceipt> pageResult = search
-                    .filter(s -> !s.trim().isEmpty())
-                    .map(s -> stockReceiptsDAO.searchStockReceipts(s.trim(), pageable))
-                    .orElseGet(() -> stockReceiptsDAO.findAll(pageable));
-
+            String keyword = search.map(String::trim).orElse("");
             ResponseDTO<StockReceiptDTO> responseDTO = new ResponseDTO<>();
-            responseDTO.setData(pageResult.getContent().stream()
-                    .map(this::convertToDTO)
-                    .collect(Collectors.toList()));
-            responseDTO.setTotalItems(pageResult.getTotalElements());
-            responseDTO.setTotalPages(pageResult.getTotalPages());
+            if (!keyword.isEmpty()) {
+                DateTimeFormatter vnDateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+                List<StockReceiptDTO> matched = stockReceiptsDAO.findAll(Sort.by(Sort.Order.desc("id")))
+                        .stream()
+                        .map(this::convertToDTO)
+                        .filter(dto -> matchesStockReceipt(dto, keyword, vnDateFmt))
+                        .collect(Collectors.toList());
+                Page<StockReceiptDTO> paged = VietnameseSearchUtil.toPage(matched, pageable);
+                responseDTO.setData(paged.getContent());
+                responseDTO.setTotalItems(paged.getTotalElements());
+                responseDTO.setTotalPages(paged.getTotalPages());
+            } else {
+                Page<StockReceipt> pageResult = stockReceiptsDAO.findAll(pageable);
+                responseDTO.setData(pageResult.getContent().stream()
+                        .map(this::convertToDTO)
+                        .collect(Collectors.toList()));
+                responseDTO.setTotalItems(pageResult.getTotalElements());
+                responseDTO.setTotalPages(pageResult.getTotalPages());
+            }
 
             return ResponseEntity.ok(responseDTO);
         } catch (Exception e) {
             logger.error("Error fetching stock receipts", e);
             return handleError("Lỗi máy chủ, vui lòng thử lại sau!", HttpStatus.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private boolean matchesStockReceipt(StockReceiptDTO dto, String keyword, DateTimeFormatter vnDateFmt) {
+        String code = dto.getId() != null ? String.format("PNK-%04d", dto.getId()) : "";
+        String dateStr = dto.getOrderDate() != null ? dto.getOrderDate().format(vnDateFmt) : "";
+        if (VietnameseSearchUtil.matchesAny(
+                keyword,
+                dto.getId() != null ? String.valueOf(dto.getId()) : null,
+                code,
+                dto.getSupplierName(),
+                dto.getBrandName(),
+                dto.getNote(),
+                dto.getCreatedByName(),
+                dto.getCreatedById(),
+                dateStr)) {
+            return true;
+        }
+        if (dto.getReceiptProducts() != null) {
+            for (ReceiptProductDTO p : dto.getReceiptProducts()) {
+                if (VietnameseSearchUtil.matchesAny(
+                        keyword,
+                        p.getProductName(),
+                        p.getSku(),
+                        p.getSizeName(),
+                        p.getColorName(),
+                        p.getBrandName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private StockReceiptDTO convertToDTO(StockReceipt stockReceipt) {

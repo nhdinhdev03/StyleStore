@@ -11,14 +11,12 @@ import {
   Input,
   Tag,
 } from "antd";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPlus } from "@fortawesome/free-solid-svg-icons";
+import { Plus } from "lucide-react";
 import { SearchOutlined, ReloadOutlined } from "@ant-design/icons";
 import { productsApi, suppliersApi, stock_ReceiptsAPi } from "api/Admin";
 import "./stock_receipts.scss";
 import PaginationComponent from "components/User/PaginationComponent";
 import brandsApi from "api/Admin/Brands/Brands";
-import styles from "../modalStyles.module.scss";
 import dayjs from "dayjs";
 import { useShop, formatVND } from "context/ShopContext";
 import {
@@ -543,7 +541,7 @@ const Stock_Receipts = () => {
           <Col xs={24} sm={10} md={8} lg={6} className="add-button-container">
             <Button
               type="primary"
-              icon={<FontAwesomeIcon icon={faPlus} />}
+              icon={<Plus size={16} strokeWidth={2.2} />}
               onClick={handleAddNew}
               className="add-btn"
             >
@@ -563,8 +561,8 @@ const Stock_Receipts = () => {
           confirmLoading={submitting}
           okText={editMode ? "Lưu cập nhật" : "Tạo phiếu nhập"}
           cancelText="Hủy"
-          width={860}
-          className={styles.modalWidth}
+          width={960}
+          centered
         >
           <StockReceiptForm
             form={form}

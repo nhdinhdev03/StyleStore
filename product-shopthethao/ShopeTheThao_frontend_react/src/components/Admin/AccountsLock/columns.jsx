@@ -1,12 +1,9 @@
-import { Tag, Space, Button, Tooltip, Popconfirm } from 'antd';
-import { getUploadImageUrl } from 'config/env';
-import {
-  LockOutlined,
-  UnlockOutlined,
-  EyeOutlined,
-  UserOutlined,
-  TeamOutlined,
-} from "@ant-design/icons";
+import React from "react";
+import { Tag, Space, Tooltip, Popconfirm } from "antd";
+import { UnlockOutlined, UserOutlined, TeamOutlined } from "@ant-design/icons";
+import { Unlock, Eye } from "lucide-react";
+import UserAvatar from "components/Admin/Accounts/UserAvatar";
+import { AccountStatusTag } from "components/Admin/Accounts/AccountStatusBadges";
 
 const headerStyle = {
   backgroundColor: "#f5f5f5",
@@ -29,25 +26,18 @@ export const createColumns = (showUnlockModal) => [
         title: "Họ tên & Email",
         dataIndex: "fullname",
         key: "fullname",
-        width: 250,
+        width: 260,
         onHeaderCell: () => ({ style: headerStyle }),
         render: (text, record) => (
           <div className="user-info-cell">
-            <div className="avatar">
-              {record.image ? (
-                <img
-                  src={getUploadImageUrl(record.image)}
-                  alt={text}
-                />
-              ) : (
-                <div className="avatar-placeholder">
-                  {text?.[0]?.toUpperCase() || "?"}
-                </div>
-              )}
-            </div>
+            <UserAvatar
+              src={record.image}
+              name={text || record.id}
+              size={40}
+            />
             <div className="user-details">
-              <div className="fullname">{text || "Không có tên"}</div>
-              <div className="email">{record.email}</div>
+              <div className="fullname">{text || "Chưa cập nhật"}</div>
+              <div className="email">{record.email || "Chưa cập nhật"}</div>
             </div>
           </div>
         ),
@@ -55,7 +45,7 @@ export const createColumns = (showUnlockModal) => [
       {
         title: "Loại tài khoản",
         key: "accountType",
-        width: 120,
+        width: 130,
         onHeaderCell: () => ({ style: headerStyle }),
         render: (_, record) => {
           const isStaff = record.roles?.some((role) => role.name === "STAFF");
@@ -63,6 +53,7 @@ export const createColumns = (showUnlockModal) => [
             <Tag
               color={isStaff ? "purple" : "blue"}
               icon={isStaff ? <TeamOutlined /> : <UserOutlined />}
+              style={{ marginInlineEnd: 0, display: "inline-flex", alignItems: "center", gap: 4 }}
             >
               {isStaff ? "Nhân viên" : "Khách hàng"}
             </Tag>
@@ -78,13 +69,9 @@ export const createColumns = (showUnlockModal) => [
       {
         title: "Trạng thái",
         key: "status",
-        width: 100,
+        width: 120,
         onHeaderCell: () => ({ style: headerStyle }),
-        render: () => (
-          <Tag icon={<LockOutlined />} color="red">
-            Đã khóa
-          </Tag>
-        ),
+        render: () => <AccountStatusTag status={0} />,
       },
       {
         title: "Lý do khóa",
@@ -94,16 +81,17 @@ export const createColumns = (showUnlockModal) => [
         onHeaderCell: () => ({ style: headerStyle }),
         render: (lockReasons, record) => (
           <div className="lock-reason">
-            {lockReasons?.length > 0 
-              ? lockReasons.map(reason => (
-                  <div key={reason.id} className="reason-item">
-                    {reason.reason}
-                  </div>
-                ))
-              : record.singleLockReason 
-                ? <div className="reason-item">{record.singleLockReason}</div>
-                : <span className="no-reason">Không có lý do</span>
-            }
+            {lockReasons?.length > 0 ? (
+              lockReasons.map((reason) => (
+                <div key={reason.id} className="reason-item">
+                  {reason.reason}
+                </div>
+              ))
+            ) : record.singleLockReason ? (
+              <div className="reason-item">{record.singleLockReason}</div>
+            ) : (
+              <span className="no-reason">Không có lý do</span>
+            )}
           </div>
         ),
       },
@@ -113,27 +101,38 @@ export const createColumns = (showUnlockModal) => [
     title: "Thao tác",
     key: "actions",
     fixed: "right",
-    width: 120,
+    align: "center",
+    width: 112,
     onHeaderCell: () => ({ style: headerStyle }),
     render: (_, record) => (
-      <Space size="small">
-        <Tooltip title="Mở khóa tài khoản">
-          <Popconfirm
-            title="Bạn có chắc chắn muốn mở khóa tài khoản này?"
-            onConfirm={() => showUnlockModal(record)}
-            okText="Mở khóa"
-            cancelText="Hủy"
-            icon={<UnlockOutlined style={{ color: "green" }} />}
-          >
-            <Button type="primary" icon={<UnlockOutlined />} size="small" />
-          </Popconfirm>
-        </Tooltip>
+      <Space size={8}>
+        <Popconfirm
+          title="Mở khóa tài khoản?"
+          description={`Bạn có chắc chắn muốn mở khóa tài khoản ${record.fullname || record.id}?`}
+          onConfirm={() => showUnlockModal(record)}
+          okText="Mở khóa"
+          cancelText="Hủy"
+          icon={<UnlockOutlined style={{ color: "#15803d" }} />}
+        >
+          <Tooltip title="Mở khóa tài khoản">
+            <button
+              type="button"
+              className="ss-action-btn ss-action-btn--edit"
+              aria-label={`Mở khóa tài khoản ${record?.id ?? ""}`}
+            >
+              <Unlock size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        </Popconfirm>
         <Tooltip title="Xem chi tiết">
-          <Button
-            icon={<EyeOutlined />}
-            size="small"
+          <button
+            type="button"
+            className="ss-action-btn"
             onClick={() => showUnlockModal(record)}
-          />
+            aria-label={`Xem chi tiết tài khoản ${record?.id ?? ""}`}
+          >
+            <Eye size={15} strokeWidth={2} aria-hidden="true" />
+          </button>
         </Tooltip>
       </Space>
     ),

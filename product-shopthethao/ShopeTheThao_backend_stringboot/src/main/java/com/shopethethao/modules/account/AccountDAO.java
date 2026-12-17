@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import com.shopethethao.modules.role.ERole;
 import com.shopethethao.modules.role.Role;
 
 import jakarta.transaction.Transactional;
@@ -48,6 +49,16 @@ public interface AccountDAO extends JpaRepository<Account, String> {
 
     Page<Account> findByRolesAndStatus(Role role, int status, Pageable pageable);
     long countByRolesAndStatus(Role role, int status);
+
+    long countByStatus(Integer status);
+    long countByVerifiedTrue();
+    long countByVerifiedFalse();
+
+    @Query("SELECT COUNT(DISTINCT a.id) FROM Account a JOIN a.roles r WHERE r.name = :roleName AND a.status = :status")
+    long countDistinctByRoleNameAndStatus(@Param("roleName") ERole roleName, @Param("status") Integer status);
+
+    @Query("SELECT COUNT(DISTINCT a.id) FROM Account a JOIN a.roles r WHERE r.name = :roleName AND a.status = :status AND a.verified = :verified")
+    long countDistinctByRoleNameAndStatusAndVerified(@Param("roleName") ERole roleName, @Param("status") Integer status, @Param("verified") Boolean verified);
 
     // jwt
 

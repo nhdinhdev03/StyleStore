@@ -3,6 +3,7 @@ import { Table, Input } from "antd";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import PropTypes from "prop-types";
 import { SearchOutlined } from "@ant-design/icons";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const SizeTable = ({
   sizeData,
@@ -38,8 +39,7 @@ const SizeTable = ({
       filterIcon: (filtered) => (
         <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
       ),
-      onFilter: (value, record) =>
-        (record.name || "").toString().toLowerCase().includes(value.toLowerCase()),
+      onFilter: (value, record) => matchesVietnamese(value, record.name),
       width: "30%",
     },
     {

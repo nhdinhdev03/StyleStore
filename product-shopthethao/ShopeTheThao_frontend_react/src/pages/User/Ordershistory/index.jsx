@@ -6,6 +6,7 @@ import axiosClient from "api/global/axiosClient";
 import { useShop, formatVND } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES } from "constants/routeConstants";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 import {
   Breadcrumb,
   Button,
@@ -84,11 +85,8 @@ const Ordershistory = () => {
   const groupedOrders = useMemo(() => {
     let list = [...orders];
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      list = list.filter(
-        (o) =>
-          String(o.invoiceId || o.id || "").toLowerCase().includes(q) ||
-          (o.address || "").toLowerCase().includes(q)
+      list = list.filter((o) =>
+        matchesVietnamese(searchQuery, o.invoiceId, o.id, o.address, o.customerName)
       );
     }
     if (dateFrom) {

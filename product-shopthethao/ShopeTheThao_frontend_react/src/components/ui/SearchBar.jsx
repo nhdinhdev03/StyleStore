@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Search, X, Clock, ArrowUpRight, TrendingUp } from "lucide-react";
 import { useShop, formatVND, getDiscountedPrice } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 import ProductImage from "./ProductImage";
 
 const RECENT_KEY = "stylestore_recent_searches_v1";
@@ -56,13 +57,9 @@ export const SearchBar = ({
 
   const suggestions = useMemo(() => {
     if (!debouncedQuery) return [];
-    const needle = debouncedQuery.toLowerCase();
     return products
-      .filter(
-        (p) =>
-          (p.name || "").toLowerCase().includes(needle) ||
-          (p.category || "").toLowerCase().includes(needle) ||
-          (p.brand || "").toLowerCase().includes(needle)
+      .filter((p) =>
+        matchesVietnamese(debouncedQuery, p.name, p.category, p.brand, p.description)
       )
       .slice(0, 5);
   }, [products, debouncedQuery]);

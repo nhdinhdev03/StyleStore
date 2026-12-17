@@ -1,15 +1,21 @@
 import React, { useMemo, useState } from "react";
-import { Table, Row, Select, Card, Input, Col, Statistic, DatePicker } from "antd";
-import { UserOutlined, CheckCircleOutlined, StopOutlined, SearchOutlined } from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
+import { Table, Row, Select, Input, Col, DatePicker } from "antd";
+import { SearchOutlined } from "@ant-design/icons";
+import { Users, CheckCircle2, Clock, Lock } from "lucide-react";
 import dayjs from "dayjs";
 import { useVerificationsManagement } from "hooks/useVerificationsManagement";
 import PaginationComponent from "components/User/PaginationComponent";
 import "../index.scss";
 import { TableColumns } from "components/Admin/Verification/TableColumns";
+import UserStatCard from "components/Admin/Accounts/UserStatCard";
+import { ADMIN_ROUTES } from "constants/routeConstants";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const { RangePicker } = DatePicker;
 
 const Verifications = () => {
+  const navigate = useNavigate();
   const [searchText, setSearchText] = useState("");
   const [dateRange, setDateRange] = useState(null);
   const [filterStatus, setFilterStatus] = useState("all");
@@ -17,6 +23,8 @@ const Verifications = () => {
   const {
     data,
     loading,
+    summary,
+    summaryLoading,
     totalItems,
     totalPages,
     currentPage,
@@ -30,13 +38,9 @@ const Verifications = () => {
     return safeList.filter((item) => {
       const acc = item?.account || {};
       if (searchText.trim()) {
-        const q = searchText.trim().toLowerCase();
-        const matches =
-          (acc.fullname || "").toLowerCase().includes(q) ||
-          (acc.email || "").toLowerCase().includes(q) ||
-          (acc.phone || "").toLowerCase().includes(q) ||
-          (acc.id || "").toLowerCase().includes(q);
-        if (!matches) return false;
+        if (!matchesVietnamese(searchText, acc.fullname, acc.email, acc.phone, acc.id)) {
+          return false;
+        }
       }
 
       if (filterStatus === "verified" && !acc.verified) return false;
@@ -56,10 +60,7 @@ const Verifications = () => {
     });
   }, [data, searchText, filterStatus, dateRange]);
 
-  const pageList = Array.isArray(data) ? data : [];
-  const verifiedAccounts = pageList.filter((item) => item?.account?.verified).length;
-  const unverifiedAccounts = pageList.filter((item) => !item?.account?.verified).length;
-  const blockedAccounts = pageList.filter((item) => item?.account?.status === 0).length;
+  const cardsLoading = summaryLoading && !summary;
 
   return (
     <div className="flex flex-col gap-5">
@@ -68,49 +69,51 @@ const Verifications = () => {
           Quản lý xác thực tài khoản
         </h1>
         <p className="text-xs text-ink-muted mt-0.5">
-          Theo dõi trạng thái xác thực OTP của người dùng
+          Theo dõi trạng thái xác thực OTP và đồng bộ trạng thái tài khoản toàn hệ thống
         </p>
       </div>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}>
-          <Card size="small">
-            <Statistic
-              title="Tổng lượt xác thực"
-              value={totalItems}
-              prefix={<UserOutlined />}
-            />
-          </Card>
+          <UserStatCard
+            title="Tổng lượt xác thực"
+            value={summary?.totalVerifications ?? totalItems}
+            subtitle="Toàn hệ thống"
+            tone="neutral"
+            loading={cardsLoading}
+            icon={<Users size={18} strokeWidth={2} />}
+          />
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card size="small">
-            <Statistic
-              title="Đã xác thực (trang hiện tại)"
-              value={verifiedAccounts}
-              prefix={<CheckCircleOutlined />}
-              valueStyle={{ color: "#15803d" }}
-            />
-          </Card>
+          <UserStatCard
+            title="Đã xác thực"
+            value={summary?.usedVerifications}
+            subtitle="Lượt OTP đã sử dụng"
+            tone="success"
+            loading={cardsLoading}
+            icon={<CheckCircle2 size={18} strokeWidth={2} />}
+          />
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card size="small">
-            <Statistic
-              title="Chưa xác thực (trang hiện tại)"
-              value={unverifiedAccounts}
-              prefix={<StopOutlined />}
-              valueStyle={{ color: "#b45309" }}
-            />
-          </Card>
+          <UserStatCard
+            title="Chưa xác thực / Hết hạn"
+            value={summary?.pendingVerifications}
+            subtitle={`${Number(summary?.activeVerifications ?? 0)} đang hiệu lực · ${Number(summary?.expiredVerifications ?? 0)} hết hạn`}
+            tone="warning"
+            loading={cardsLoading}
+            icon={<Clock size={18} strokeWidth={2} />}
+          />
         </Col>
         <Col xs={24} sm={12} lg={6}>
-          <Card size="small">
-            <Statistic
-              title="Tài khoản bị khóa"
-              value={blockedAccounts}
-              prefix={<StopOutlined />}
-              valueStyle={{ color: "#b91c1c" }}
-            />
-          </Card>
+          <UserStatCard
+            title="Tài khoản bị khóa"
+            value={summary?.lockedAccounts}
+            subtitle="Toàn hệ thống"
+            tone="danger"
+            loading={cardsLoading}
+            icon={<Lock size={18} strokeWidth={2} />}
+            onClick={() => navigate(ADMIN_ROUTES.USERS.ACCOUNTSLOCK)}
+          />
         </Col>
       </Row>
 

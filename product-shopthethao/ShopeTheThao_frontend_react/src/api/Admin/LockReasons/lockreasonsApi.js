@@ -6,9 +6,13 @@ class LockReasonsAPI extends BaseApi {
     super("lockreasons");
   }
 
-   async unlockAccount(id, data) {
-          return axiosClient.put(`${this.uri}/unlock/${id}`, data);
-      }
+  async lockAccount(id, reason) {
+    return axiosClient.put(`${this.uri}/lock/${id}`, { reason });
+  }
+
+  async unlockAccount(id, data = {}) {
+    return axiosClient.put(`${this.uri}/unlock/${id}`, data);
+  }
 }
 
 const lockreasonsApi = new LockReasonsAPI();

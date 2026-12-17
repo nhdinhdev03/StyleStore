@@ -1,5 +1,6 @@
 import { Tag } from 'antd';
 import AccountInfoCard from './AccountInfoCard';
+import { AccountStatusTag } from 'components/Admin/Accounts/AccountStatusBadges';
 
 const PURPOSE_LABELS = {
   VERIFY_EMAIL: { label: "Xác thực Email", color: "blue" },
@@ -60,9 +61,7 @@ export const TableColumns = () => [
     key: "status",
     width: 130,
     render: (account) => (
-      <Tag color={account?.status === 1 ? "green" : "red"}>
-        {account?.status === 1 ? "Hoạt động" : account?.status === 2 ? "Đã xóa mềm" : "Đã khóa"}
-      </Tag>
+      account ? <AccountStatusTag status={account.status} /> : "—"
     ),
   },
   {

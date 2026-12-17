@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { getUploadImageUrl } from "config/env";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 import {
   Table,
   message,
@@ -598,46 +599,32 @@ const columnsCancelled = [
   getActionColumn('cancelled'),
 ];
 
-  // Filter functions for each tab
-  const getFilteredPendingInvoices = () => {
-    if (!pendingSearchText) return pendingInvoices;
-    
-    return pendingInvoices.filter(invoice => 
-      invoice.invoiceId?.toLowerCase().includes(pendingSearchText.toLowerCase()) ||
-      invoice.customerName?.toLowerCase().includes(pendingSearchText.toLowerCase()) ||
-      invoice.address?.toLowerCase().includes(pendingSearchText.toLowerCase())
+  // Filter functions for each tab (supports Vietnamese accent-insensitive search)
+  const filterInvoicesByQuery = (list, query) => {
+    if (!query || !query.trim()) return list;
+    return list.filter((invoice) =>
+      matchesVietnamese(
+        query,
+        invoice.invoiceId,
+        invoice.id,
+        invoice.customerName,
+        invoice.address,
+        invoice.recipientPhone
+      )
     );
   };
 
-  const getFilteredShippingInvoices = () => {
-    if (!shippingSearchText) return shippingInvoices;
-    
-    return shippingInvoices.filter(invoice => 
-      invoice.invoiceId?.toLowerCase().includes(shippingSearchText.toLowerCase()) ||
-      invoice.customerName?.toLowerCase().includes(shippingSearchText.toLowerCase()) ||
-      invoice.address?.toLowerCase().includes(shippingSearchText.toLowerCase())
-    );
-  };
+  const getFilteredPendingInvoices = () =>
+    filterInvoicesByQuery(pendingInvoices, pendingSearchText);
 
-  const getFilteredDeliveredInvoices = () => {
-    if (!deliveredSearchText) return deliveredInvoices;
-    
-    return deliveredInvoices.filter(invoice => 
-      invoice.invoiceId?.toLowerCase().includes(deliveredSearchText.toLowerCase()) ||
-      invoice.customerName?.toLowerCase().includes(deliveredSearchText.toLowerCase()) ||
-      invoice.address?.toLowerCase().includes(deliveredSearchText.toLowerCase())
-    );
-  };
+  const getFilteredShippingInvoices = () =>
+    filterInvoicesByQuery(shippingInvoices, shippingSearchText);
 
-  const getFilteredCancelledInvoices = () => {
-    if (!cancelledSearchText) return cancelledInvoices;
-    
-    return cancelledInvoices.filter(invoice => 
-      invoice.invoiceId?.toLowerCase().includes(cancelledSearchText.toLowerCase()) ||
-      invoice.customerName?.toLowerCase().includes(cancelledSearchText.toLowerCase()) ||
-      invoice.address?.toLowerCase().includes(cancelledSearchText.toLowerCase())
-    );
-  };
+  const getFilteredDeliveredInvoices = () =>
+    filterInvoicesByQuery(deliveredInvoices, deliveredSearchText);
+
+  const getFilteredCancelledInvoices = () =>
+    filterInvoicesByQuery(cancelledInvoices, cancelledSearchText);
 
   // Handle search for the active tab
   const handleSearch = (value) => {

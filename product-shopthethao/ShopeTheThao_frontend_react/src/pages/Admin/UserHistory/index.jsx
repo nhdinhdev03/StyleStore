@@ -23,6 +23,7 @@ import { userHistoryApi } from "api/Admin";
 import { useAuth } from "hooks/useAuth";
 import { getHighestRole, getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { toast as message } from "components/ui/Toast";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 import UserHistoryDetailModal from "./UserHistoryDetailModal";
 import PaginationComponent from "components/User/PaginationComponent";
 import {
@@ -198,15 +199,17 @@ const UserHistory = () => {
 
       if (query) {
         const meta = getActionMeta(item.actionType);
-        const hit =
-          item.username?.toLowerCase().includes(query) ||
-          item.userId?.toString().toLowerCase().includes(query) ||
-          item.userRole?.toLowerCase().includes(query) ||
-          item.actionType?.toLowerCase().includes(query) ||
-          meta.label.toLowerCase().includes(query) ||
-          item.note?.toLowerCase().includes(query) ||
-          item.deviceInfo?.toLowerCase().includes(query) ||
-          item.ipAddress?.toLowerCase().includes(query);
+        const hit = matchesVietnamese(
+          searchText,
+          item.username,
+          item.userId,
+          item.userRole,
+          item.actionType,
+          meta.label,
+          item.note,
+          item.deviceInfo,
+          item.ipAddress
+        );
         if (!hit) return false;
       }
 

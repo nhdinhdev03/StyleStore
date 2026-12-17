@@ -2,6 +2,7 @@ import React from 'react';
 import { Table, Tooltip, Input } from 'antd';
 import { SearchOutlined } from "@ant-design/icons";
 import ActionColumn from '../tableColumns/ActionColumn';
+import { matchesVietnamese } from 'utils/vietnameseSearch';
 
 const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) => {
   const columns = [
@@ -32,8 +33,7 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
       filterIcon: (filtered) => (
         <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
       ),
-      onFilter: (value, record) =>
-        (record.name || "").toString().toLowerCase().includes(value.toLowerCase()),
+      onFilter: (value, record) => matchesVietnamese(value, record.name),
       render: (text) => (
         <Tooltip title={text || "Không có tên danh mục"} placement="top">
           <span className="ellipsis-text">
@@ -63,8 +63,7 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
       filterIcon: (filtered) => (
         <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
       ),
-      onFilter: (value, record) =>
-        (record.description || "").toString().toLowerCase().includes(value.toLowerCase()),
+      onFilter: (value, record) => matchesVietnamese(value, record.description),
       render: (text) => (
         <Tooltip title={text || "Không có mô tả"} placement="top">
           <span className="ellipsis-text">

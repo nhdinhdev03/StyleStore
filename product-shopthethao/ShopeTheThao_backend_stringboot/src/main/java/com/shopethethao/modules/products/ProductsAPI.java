@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ProductDetailDTO;
 import com.shopethethao.dto.ResponseDTO;
+import com.shopethethao.utils.VietnameseSearchUtil;
 import com.shopethethao.modules.brands.Brand;
 import com.shopethethao.modules.brands.BrandDAO;
 import com.shopethethao.modules.categories.Categorie;
@@ -130,9 +131,16 @@ public class ProductsAPI {
                     : Sort.by(safeSortField).descending();
 
             Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
-            Page<Product> page = (search != null && !search.trim().isEmpty())
-                    ? productsDAO.searchProducts(search.trim(), pageable)
-                    : productsDAO.findAll(pageable);
+            Page<Product> page;
+            if (search != null && !search.trim().isEmpty()) {
+                String kw = search.trim();
+                List<Product> filtered = productsDAO.findAll(sort).stream()
+                        .filter(p -> matchesProduct(p, kw))
+                        .toList();
+                page = VietnameseSearchUtil.toPage(filtered, pageable);
+            } else {
+                page = productsDAO.findAll(pageable);
+            }
 
             ResponseDTO<Product> responseDTO = new ResponseDTO<>();
             responseDTO.setData(page.getContent());
@@ -144,6 +152,31 @@ public class ProductsAPI {
             logger.error("Error fetching paginated products", e);
             return new ResponseEntity<>("Server error, vui lòng thử lại sau!", HttpStatus.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private boolean matchesProduct(Product p, String kw) {
+        if (VietnameseSearchUtil.matchesAny(
+                kw,
+                p.getId() != null ? String.valueOf(p.getId()) : null,
+                p.getName(),
+                p.getSlug(),
+                p.getDescription(),
+                p.getCategorie() != null ? p.getCategorie().getName() : null,
+                p.getBrand() != null ? p.getBrand().getName() : null)) {
+            return true;
+        }
+        if (p.getSizes() != null) {
+            for (ProductSize ps : p.getSizes()) {
+                if (VietnameseSearchUtil.matchesAny(
+                        kw,
+                        ps.getSku(),
+                        ps.getSize() != null ? ps.getSize().getName() : null,
+                        ps.getColor() != null ? ps.getColor().getName() : null)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @PostMapping

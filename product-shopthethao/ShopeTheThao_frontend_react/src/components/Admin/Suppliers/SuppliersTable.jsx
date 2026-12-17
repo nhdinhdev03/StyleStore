@@ -1,6 +1,6 @@
 import React from 'react';
-import { Table, Space, Button, Popconfirm, Select, Tooltip } from 'antd';
-import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
+import { Table, Select, Tooltip } from 'antd';
+import ActionColumn from 'components/Admin/tableColumns/ActionColumn';
 import PaginationComponent from "components/User/PaginationComponent";
 
 const SuppliersTable = ({
@@ -63,30 +63,7 @@ const SuppliersTable = ({
         </Tooltip>
       )
     },
-    {
-      title: 'Thao tác',
-      key: 'action',
-      width: 110,
-      align: 'center',
-      render: (_, record) => (
-        <Space size="small">
-          <Button
-            type="primary"
-            icon={<EditOutlined />}
-            onClick={() => handleEditData(record)}
-            size="small"
-          />
-          <Popconfirm
-            title="Bạn có chắc chắn muốn xóa?"
-            okText="Có"
-            cancelText="Không"
-            onConfirm={() => handleDelete(record.id)}
-          >
-            <Button danger icon={<DeleteOutlined />} size="small" />
-          </Popconfirm>
-        </Space>
-      ),
-    },
+    ActionColumn(handleEditData, handleDelete),
   ];
 
   return (

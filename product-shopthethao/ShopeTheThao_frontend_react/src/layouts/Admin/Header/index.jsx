@@ -11,10 +11,10 @@ import {
 } from "lucide-react";
 import { message } from "antd";
 import { useAuth } from "hooks/useAuth";
-import uploadApi from "api/service/uploadApi";
 import { ROUTES } from "constants/routeConstants";
 import { Dropdown } from "components/ui";
 import NotificationDropdown from "components/Admin/Notifications/NotificationDropdown";
+import UserAvatar from "components/Admin/Accounts/UserAvatar";
 
 const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
   const navigate = useNavigate();
@@ -26,10 +26,8 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
     navigate(ROUTES.AUTH.LOGIN);
   };
 
-  const avatarSrc = user?.image ? uploadApi.get(user.image) : "";
-
   return (
-    <header className="sticky top-0 z-header h-16 bg-surface border-b border-line px-4 sm:px-6 flex items-center justify-between gap-4">
+    <header className="shrink-0 z-header h-16 bg-surface border-b border-line px-4 sm:px-6 flex items-center justify-between gap-4">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
@@ -75,17 +73,11 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
               aria-label="Menu tài khoản quản trị"
               className="inline-flex items-center gap-2 min-h-[40px] pl-1.5 pr-2.5 rounded-sm border border-line bg-surface hover:border-brand transition-colors"
             >
-              <span className="w-7 h-7 rounded-full bg-brand text-ink-inverse text-xs font-bold inline-flex items-center justify-center overflow-hidden shrink-0">
-                {avatarSrc ? (
-                  <img
-                    src={avatarSrc}
-                    alt={user?.fullname || "Admin"}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  (user?.fullname || user?.id || "A").slice(0, 1).toUpperCase()
-                )}
-              </span>
+              <UserAvatar
+                src={user?.image}
+                name={user?.fullname || user?.id || "A"}
+                size={28}
+              />
               <span className="hidden md:block text-xs font-semibold text-ink max-w-[120px] truncate">
                 {user?.fullname || user?.id || "Quản trị viên"}
               </span>

@@ -3,6 +3,7 @@ import { RefreshCw, Trash2, Star, Eye, EyeOff } from "lucide-react";
 import { message } from "antd";
 import axiosClient from "api/global/axiosClient";
 import { DataTable, Button, ConfirmDialog, ErrorState } from "components/ui";
+import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const Comments = () => {
   const [comments, setComments] = useState([]);
@@ -34,12 +35,14 @@ const Comments = () => {
 
   const filtered = useMemo(() => {
     if (!search.trim()) return comments;
-    const q = search.trim().toLowerCase();
-    return comments.filter(
-      (c) =>
-        (c.content || "").toLowerCase().includes(q) ||
-        (c.account?.fullname || c.account?.id || "").toLowerCase().includes(q) ||
-        (c.product?.name || "").toLowerCase().includes(q)
+    return comments.filter((c) =>
+      matchesVietnamese(
+        search,
+        c.content,
+        c.account?.fullname,
+        c.account?.id,
+        c.product?.name
+      )
     );
   }, [comments, search]);
 

@@ -5,6 +5,7 @@ import { getUploadImageUrl } from 'config/env';
 import detailedInvoicesAPI from 'api/Admin/DetailedInvoices/detailedInvoicesAPI';
 import './detailedInvoices.scss';
 import PaginationComponent from 'components/User/PaginationComponent';
+import { matchesVietnamese } from 'utils/vietnameseSearch';
 
 const Detailed_Invoices = () => {
   const [loading, setLoading] = useState(false);
@@ -47,18 +48,22 @@ const Detailed_Invoices = () => {
     setSearchText(value);
   };
 
-  // Filter the invoice details based on search text
   const getFilteredInvoiceDetails = () => {
     if (!searchText) return detailedInvoices;
-    
-    return detailedInvoices.filter(detail => 
-      ((detail.productName || detail.product?.name || "").toLowerCase().includes(searchText.toLowerCase())) ||
-      ((detail.productSku || "").toLowerCase().includes(searchText.toLowerCase())) ||
-      ((detail.sizeName || detail.size?.name || "").toLowerCase().includes(searchText.toLowerCase())) ||
-      ((detail.product?.categorie?.name || "").toLowerCase().includes(searchText.toLowerCase())) ||
-      (detail.id?.toString().includes(searchText)) ||
-      (detail.quantity?.toString().includes(searchText)) ||
-      (detail.unitPrice?.toString().includes(searchText))
+
+    return detailedInvoices.filter((detail) =>
+      matchesVietnamese(
+        searchText,
+        detail.productName,
+        detail.product?.name,
+        detail.productSku,
+        detail.sizeName,
+        detail.size?.name,
+        detail.product?.categorie?.name,
+        detail.id,
+        detail.quantity,
+        detail.unitPrice
+      )
     );
   };
 
