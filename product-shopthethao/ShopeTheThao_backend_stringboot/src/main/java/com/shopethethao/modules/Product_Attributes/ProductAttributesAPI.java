@@ -29,7 +29,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.service.AdminLogService;
-import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,9 +41,6 @@ public class ProductAttributesAPI {
 
     @Autowired
     private ProductAttributesDAO productAttributesDAO;
-
-    @Autowired
-    private UserHistoryService userHistoryService;
 
     @Autowired
     private AdminLogService adminLogService;

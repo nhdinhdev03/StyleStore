@@ -20,7 +20,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.shopethethao.auth.security.jwt.util.JwtUtils;
 import com.shopethethao.auth.security.token.RefreshTokenService;
 import com.shopethethao.auth.security.token.TokenManager;
-import com.shopethethao.auth.security.token.TokenStore;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.refreshToken.RefreshToken;
 
@@ -44,9 +43,6 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
     @Autowired
     private TokenManager tokenManager;
-
-    @Autowired
-    private TokenStore tokenStore;
 
     @Value("${app.frontend.url:http://localhost:3000}")
     private String frontendUrl;
@@ -104,7 +100,6 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
         String jwt = jwtUtils.generateTokenFromUsername(account.getId());
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(account.getId());
-        tokenStore.saveNewToken(account.getId(), jwt);
         tokenManager.saveToken(account.getId(), jwt,
                 System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
 

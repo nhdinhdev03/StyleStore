@@ -37,4 +37,5 @@ build/
 .env.local
 .env.*.local
 !.env.example
+token_store.dat
 

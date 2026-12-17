@@ -64,5 +64,16 @@ export default defineConfig({
   build: {
     outDir: "build",
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("apexcharts") || id.includes("react-apexcharts")) return "charts";
+          if (id.includes("framer-motion")) return "motion";
+          if (id.includes("antd") || id.includes("@ant-design") || id.includes("rc-")) return "antd-vendor";
+          if (id.includes("react-dom") || id.includes("react-router-dom") || /[\\/]react[\\/]/.test(id)) return "react-vendor";
+        },
+      },
+    },
   },
 });

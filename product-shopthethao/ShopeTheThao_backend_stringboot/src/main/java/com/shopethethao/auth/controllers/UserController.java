@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
 import com.shopethethao.auth.security.jwt.util.JwtUtils;
-import com.shopethethao.auth.security.token.TokenStore;
 import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,9 +24,6 @@ public class UserController {
 
     @Autowired
     JwtUtils jwtUtils;
-
-    @Autowired
-    TokenStore tokenStore;
 
     @GetMapping("/me")
     public ResponseEntity<?> authenticatedUser(HttpServletRequest request) {

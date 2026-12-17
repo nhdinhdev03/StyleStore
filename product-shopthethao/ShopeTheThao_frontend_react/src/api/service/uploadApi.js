@@ -1,5 +1,5 @@
 import axiosClient from "api/global/axiosClient";
-import funcUtils from "utils/funcUtils";
+import { message } from "antd";
 import { getUploadImageUrl } from "config/env";
 
 const url = "upload";
@@ -15,7 +15,7 @@ const uploadApi = {
     formData.append("file_to_upload", originFileObj);
     const dataUpload = await axiosClient.post(url, formData, headers);
     if (dataUpload?.data?.error) {
-      funcUtils.notify(dataUpload.data.error, "error");
+      message.error(dataUpload.data.error);
       return null;
     }
     return dataUpload?.data?.fieldName || null;
@@ -30,7 +30,7 @@ const uploadApi = {
       headers
     );
     if (dataUpload?.data?.error) {
-      funcUtils.notify(dataUpload.data.error, "error");
+      message.error(dataUpload.data.error);
       return null;
     }
     return dataUpload?.data?.fieldName || null;

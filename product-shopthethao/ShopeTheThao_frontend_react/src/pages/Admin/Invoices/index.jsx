@@ -22,10 +22,7 @@ import {
   Card,
   Col,
 } from "antd";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faTruck,
-} from "@fortawesome/free-solid-svg-icons";
+import { Truck } from "lucide-react";
 
 import {
   UserOutlined,
@@ -44,7 +41,7 @@ import {
 } from "@ant-design/icons";
 
 
-import moment from "moment";
+import dayjs from "dayjs";
 import { invoicesApi } from "api/Admin";
 import cancelReasonApi from "api/Admin/cancelReason/CancelReasonApi";
 import PaginationComponent from "components/User/PaginationComponent";
@@ -229,7 +226,6 @@ const Invoices = () => {
   const fetchCancelReasons = async () => {
     try {
       const response = await cancelReasonApi.getList();
-      console.log("Cancel reasons:", response.data); // Debug log
       setCancelReasons(response.data);
     } catch (error) {
       console.error("Error fetching cancel reasons:", error); // Debug log
@@ -262,7 +258,7 @@ const Invoices = () => {
       const response = await invoicesApi.getById(numericId);
       setInvoiceDetails({
         ...response.data,
-        orderDate: moment(response.data.orderDate),
+        orderDate: dayjs(response.data.orderDate),
       });
       setIsModalVisible(true);
       return response.data;
@@ -461,7 +457,7 @@ const commonColumns = {
     render: (date) => (
       <span>
         <CalendarOutlined style={{ marginRight: 8 }} />
-        {moment(date).format("DD/MM/YYYY HH:mm")}
+        {dayjs(date).format("DD/MM/YYYY HH:mm")}
       </span>
     ),
   },
@@ -554,7 +550,7 @@ const getActionButtons = (record, type) => {
       <Button
         key="deliver"
         type="primary"
-        icon={<FontAwesomeIcon icon={faTruck} />}
+        icon={<Truck size={15} />}
         onClick={() => handleStatusUpdate(record.invoiceId, "DELIVERED")}
         style={{ background: '#13c2c2' }}
       >
@@ -945,7 +941,7 @@ const columnsCancelled = [
                   #{invoiceDetails.id}
                 </Descriptions.Item>
                 <Descriptions.Item label="Ngày đặt">
-                  {moment(invoiceDetails.orderDate).format("DD/MM/YYYY HH:mm")}
+                  {dayjs(invoiceDetails.orderDate).format("DD/MM/YYYY HH:mm")}
                 </Descriptions.Item>
                 <Descriptions.Item label="Ghi chú">
                   {invoiceDetails.note || "Không có ghi chú"}

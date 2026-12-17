@@ -1,6 +1,6 @@
 {
-  "short_name": "React App",
-  "name": "Create React App Sample",
+  "short_name": "StyleStore",
+  "name": "StyleStore - Cửa hàng thể thao",
   "icons": [
     {
       "src": "favicon.ico",

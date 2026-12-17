@@ -30,9 +30,6 @@ public class AuthTokenFilter extends OncePerRequestFilter {
   @Autowired
   private UserDetailsServiceImpl userDetailsService;
 
-  @Autowired
-  private com.shopethethao.auth.security.token.TokenManager tokenManager;
-
   private static final Logger logger = LoggerFactory.getLogger(AuthTokenFilter.class);
 
   @Override

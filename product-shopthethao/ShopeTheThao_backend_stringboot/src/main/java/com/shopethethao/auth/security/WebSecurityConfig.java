@@ -123,7 +123,7 @@ public class WebSecurityConfig {
                 auth.requestMatchers(HttpMethod.POST, "/api/feedback/submit").permitAll();
 
                 // Authenticated customer + staff endpoints (fine-grained ownership checked in controllers)
-                auth.requestMatchers("/api/accounts/me", "/api/account-addresses/**", "/users/me", "/api/oauth2/user").authenticated();
+                auth.requestMatchers("/api/accounts/me", "/api/account-addresses/**", "/users/me").authenticated();
                 auth.requestMatchers(HttpMethod.POST, "/api/invoice", "/api/comment", "/api/upload", "/api/upload/**").authenticated();
                 auth.requestMatchers(HttpMethod.GET, "/api/invoice/my-orders", "/api/invoice/get/**").authenticated();
                 auth.requestMatchers(HttpMethod.PUT, "/api/invoice/*/status", "/api/upload/**").authenticated();

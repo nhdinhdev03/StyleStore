@@ -55,7 +55,6 @@ import com.shopethethao.auth.security.token.RefreshTokenService;
 import com.shopethethao.auth.security.token.TokenManager;
 import com.shopethethao.auth.security.token.TokenRefreshException;
 import com.shopethethao.auth.security.token.TokenRefreshRequest;
-import com.shopethethao.auth.security.token.TokenStore;
 import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
@@ -104,9 +103,6 @@ public class AuthController {
     private EmailUtil emailUtil;
 
     @Autowired
-    TokenStore tokenStore;
-
-    @Autowired
     TokenManager tokenManager;
 
     @Autowired
@@ -146,7 +142,7 @@ public class AuthController {
 
             String jwt = jwtUtils.generateJwtToken(authentication);
             RefreshToken refreshToken = refreshTokenService.createRefreshToken(userId);
-            tokenStore.saveNewToken(userId, jwt);
+            
             tokenManager.saveToken(userId, jwt, System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
 
             // Process user details (strip ROLE_ prefix for frontend compatibility)
@@ -231,7 +227,7 @@ public class AuthController {
 
     private void cleanupExistingTokens(String userId) {
         tokenManager.removeAllTokensForUser(userId);
-        tokenStore.invalidateToken(userId);
+        
         refreshTokenService.deleteByAccountId(userId);
     }
 
@@ -820,7 +816,7 @@ public class AuthController {
 
         String jwt = jwtUtils.generateTokenFromUsername(userId);
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(userId);
-        tokenStore.saveNewToken(userId, jwt);
+        
         tokenManager.saveToken(userId, jwt, System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
 
         List<String> roles = userDetails.getAuthorities().stream()
@@ -900,49 +896,6 @@ public class AuthController {
         return ResponseEntity
                 .ok(new MessageResponse("Mã OTP đã được cập nhật. Vui lòng xác minh tài khoản trong vòng 10 phút."));
     }
-
-    // // profile
-    // @PutMapping("/{id}")
-    // public ResponseEntity<?> updateAccount(@PathVariable String id, @Valid
-    // @RequestBody UserDto userDto) {
-    // Optional<Account> existingAccountOpt =
-    // accountDAO.findById(id);
-    // if (!existingAccountOpt.isPresent()) {
-    // return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Tài khoản không được
-    // tìm thấy");
-    // }
-    // Account existingAccount = existingAccountOpt.get();
-    // if (!existingAccount.getPhone().equals(userDto.getPhone()) &&
-    // accountDAO.existsByPhone(userDto.getPhone())) {
-    // return ResponseEntity
-    // .badRequest()
-    // .body(new MessageResponse("Số điện thoai đã được sử dụng!"));
-    // }
-    // if (!existingAccount.getEmail().equals(userDto.getEmail()) &&
-    // accountDAO.existsByEmail(userDto.getEmail())) {
-    // return ResponseEntity
-    // .badRequest()
-    // .body(new MessageResponse("Email đã được sử dụng!"));
-    // }
-    // existingAccount.setPhone(userDto.getPhone());
-    // existingAccount.setFullname(userDto.getFullname());
-    // existingAccount.setEmail(userDto.getEmail());
-    // existingAccount.setAddress(userDto.getAddress());
-    // existingAccount.setBirthday(userDto.getBirthday());
-    // existingAccount.setGender(userDto.getGender());
-    // existingAccount.setImage(userDto.getImage());
-    // Account updatedAccount = accountDAO.save(existingAccount);
-    // UserDto responseDto = new UserDto(
-    // updatedAccount.getId(),
-    // updatedAccount.getPhone(),
-    // updatedAccount.getFullname(),
-    // updatedAccount.getEmail(),
-    // updatedAccount.getAddress(),
-    // updatedAccount.getBirthday(),
-    // updatedAccount.getGender(),
-    // updatedAccount.getImage());
-    // return ResponseEntity.ok(responseDto);
-    // }
 
     // Gửi email quên mật khẩu
     @PutMapping("/forgot-password")
@@ -1113,7 +1066,7 @@ public class AuthController {
     private void cleanupUserTokens(String userId) {
         try {
             refreshTokenService.deleteByAccountId(userId);
-            tokenStore.invalidateToken(userId);
+            
             tokenManager.removeToken(userId);
         } catch (Exception e) {
             logger.error("Token cleanup failed for user {}: {}", userId, e.getMessage());
@@ -1134,7 +1087,7 @@ public class AuthController {
                         throw new TokenRefreshException(requestRefreshToken, "Tài khoản đã bị khóa hoặc ngừng hoạt động!");
                     }
                     String newToken = jwtUtils.generateTokenFromUsername(account.getId());
-                    tokenStore.saveNewToken(account.getId(), newToken);
+                    
                     tokenManager.saveToken(account.getId(), newToken,
                             System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
                     return ResponseEntity.ok(new TokenRefreshResponse(newToken, requestRefreshToken));

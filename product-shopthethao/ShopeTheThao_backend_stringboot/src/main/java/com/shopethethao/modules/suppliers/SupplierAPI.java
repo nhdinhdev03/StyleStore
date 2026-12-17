@@ -29,7 +29,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
-import com.shopethethao.modules.stock_receipts.StockReceiptsDAO;
 import com.shopethethao.service.AdminLogService;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
@@ -43,9 +42,6 @@ public class SupplierAPI {
 
     @Autowired
     private SupplierDAO supplierDao;
-
-    @Autowired
-    private StockReceiptsDAO stockReceiptsDAO;
 
     @Autowired
     private AdminLogService adminLogService;
@@ -340,18 +336,6 @@ public class SupplierAPI {
                 "SUPPLIER");
             return new ResponseEntity<>(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
         }
-    }
-
-    private String getClientIp(HttpServletRequest request) {
-        String xfHeader = request.getHeader("X-Forwarded-For");
-        if (xfHeader == null) {
-            return request.getRemoteAddr();
-        }
-        return xfHeader.split(",")[0];
-    }
-
-    private String getClientInfo(HttpServletRequest request) {
-        return request.getHeader("User-Agent");
     }
 
 }

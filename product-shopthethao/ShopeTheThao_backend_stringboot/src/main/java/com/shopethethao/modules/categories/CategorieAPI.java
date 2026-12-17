@@ -30,10 +30,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
-import com.shopethethao.modules.products.ProductsDAO;
 import com.shopethethao.service.AdminLogService;
 import com.shopethethao.utils.VietnameseSearchUtil;
-import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.SlugUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,12 +43,6 @@ public class CategorieAPI {
     @Autowired
     private CategorieDAO dao;
 
-    @Autowired
-    private ProductsDAO productsDAO;
-
-    @Autowired
-    private UserHistoryService userHistoryService;
-    
     @Autowired
     private AdminLogService adminLogService;
 

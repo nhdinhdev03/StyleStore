@@ -9,7 +9,7 @@ class ProductsApi extends BaseApi {
     try {
       const [product] = await Promise.all([productsApi.getById(productsId)]);
       const values = { ...data, product: product.data };
-      console.log("values", values);
+      return values;
     } catch (error) {
       console.error("Lỗi khi lấy danh sách sản phẩm:", error);
     }

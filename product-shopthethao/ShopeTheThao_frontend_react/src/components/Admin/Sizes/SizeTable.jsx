@@ -1,7 +1,6 @@
 import React from "react";
 import { Table, Input } from "antd";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
-import PropTypes from "prop-types";
 import { SearchOutlined } from "@ant-design/icons";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 

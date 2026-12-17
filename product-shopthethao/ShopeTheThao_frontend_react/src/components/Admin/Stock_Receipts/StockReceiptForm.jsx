@@ -5,9 +5,7 @@ import dayjs from "dayjs";
 import { formatVND } from "context/ShopContext";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
-const vndFormatter = (value) =>
-  `${value ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-const vndParser = (value) => (value ? value.replace(/\./g, "").replace(/[^\d]/g, "") : "");
+import { vndFormatter, vndParser } from "utils/formatters";
 
 const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
   const watchedProducts = Form.useWatch("receiptProducts", form) || [];

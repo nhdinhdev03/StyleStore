@@ -1,7 +1,6 @@
 import React from "react";
 import { Button } from "antd";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faAngleLeft, faAngleRight } from "@fortawesome/free-solid-svg-icons";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const PaginationComponent = ({ totalPages = 1, currentPage = 1, setCurrentPage }) => {
   // Đảm bảo giá trị không bị lỗi
@@ -43,7 +42,7 @@ const PaginationComponent = ({ totalPages = 1, currentPage = 1, setCurrentPage }
           transition: "all 0.2s",
         }}
       >
-        <FontAwesomeIcon icon={faAngleLeft} /> Trang trước
+        <ChevronLeft size={16} /> Trang trước
       </Button>
 
       {/* Hiển thị số trang */}
@@ -85,7 +84,7 @@ const PaginationComponent = ({ totalPages = 1, currentPage = 1, setCurrentPage }
           transition: "all 0.2s",
         }}
       >
-        Trang sau <FontAwesomeIcon icon={faAngleRight} />
+        Trang sau <ChevronRight size={16} />
       </Button>
     </div>
   );

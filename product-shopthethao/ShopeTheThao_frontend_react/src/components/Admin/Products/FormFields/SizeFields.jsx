@@ -2,9 +2,7 @@ import React from "react";
 import { Form, Input, InputNumber, Select, Button, Row, Col } from "antd";
 import { MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 
-const vndFormatter = (value) =>
-  `${value ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-const vndParser = (value) => (value ? value.replace(/\./g, "").replace(/[^\d]/g, "") : "");
+import { vndFormatter, vndParser } from "utils/formatters";
 
 const SizeFields = ({
   form,

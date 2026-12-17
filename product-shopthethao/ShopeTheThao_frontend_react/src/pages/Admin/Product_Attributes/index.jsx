@@ -110,7 +110,6 @@ const ProductAttributes = () => {
 
   const handleSearch = (value) => {
     setSearchText(value);
-    console.log("Searching for:", value);
   };
 
   const filteredAttributes = productattributes.filter((item) =>

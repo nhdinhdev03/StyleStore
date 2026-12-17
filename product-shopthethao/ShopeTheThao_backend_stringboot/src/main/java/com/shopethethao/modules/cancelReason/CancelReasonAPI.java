@@ -22,8 +22,6 @@ public class CancelReasonAPI {
     public ResponseEntity<?> getAllReasons() {
         try {
             List<CancelReason> reasons = cancelReasonDAO.findAll();
-            // Debug
-            System.out.println("Fetched reasons: " + reasons);
             return ResponseEntity.ok(reasons);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -34,9 +32,6 @@ public class CancelReasonAPI {
     @GetMapping("/get/all")
     public ResponseEntity<List<CancelReasonDTO>> findAll() {
         List<CancelReason> cancelReasons = cancelReasonDAO.findAll();
-
-        // Debug dữ liệu từ database
-        System.out.println("Cancel Reasons from DB: " + cancelReasons);
 
         List<CancelReasonDTO> result = cancelReasons.stream()
                 .map(cancelReason -> new CancelReasonDTO(cancelReason.getId(), cancelReason.getReason()))

@@ -3,9 +3,7 @@ import { Form, Input, InputNumber, Select, Row, Col, Upload, Button } from "antd
 import { StarFilled, StarOutlined } from "@ant-design/icons";
 import SizeFields from "./FormFields/SizeFields";
 
-const vndFormatter = (value) =>
-  `${value ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-const vndParser = (value) => (value ? value.replace(/\./g, "").replace(/[^\d]/g, "") : "");
+import { vndFormatter, vndParser } from "utils/formatters";
 
 const ProductForm = ({ 
   form, 

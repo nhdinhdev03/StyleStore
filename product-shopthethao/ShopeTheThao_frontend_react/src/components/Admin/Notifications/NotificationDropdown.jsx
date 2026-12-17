@@ -9,16 +9,13 @@ import {
   Empty,
   Tabs,
   Button,
+  message,
 } from "antd";
 import { CheckCircleOutlined } from "@ant-design/icons";
-import { faBell } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { Bell } from "lucide-react";
 import userHistoryApi from "api/Admin/UserHistory/userHistoryApi";
 import { userHistorySSE } from "api/Admin/UserHistory/userHistorySSE";
-// import { format, formatDistanceToNow } from 'date-fns';
-// import { vi } from 'date-fns/locale';
 import { useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
 import "./NotificationDropdown.css";
 import NotificationDetailModal from "./NotificationDetailModal";
 import { ADMIN_ROUTES } from "constants/routeConstants";
@@ -217,7 +214,6 @@ const NotificationDropdown = () => {
       hasInitializedRef.current = true;
       await fetchUnreadCounts();
     } catch (error) {
-      console.debug("Notifications backend unavailable:", error?.message);
     } finally {
       if (loadingTimeoutRef.current) {
         clearTimeout(loadingTimeoutRef.current);
@@ -265,9 +261,8 @@ const NotificationDropdown = () => {
               )
           );
           if (newItems.length > 0) {
-            toast.info(
-              `Bạn có ${newItems.length} thông báo mới về hoạt động đăng nhập`,
-              { position: "bottom-right", autoClose: 3000 }
+            message.info(
+              `Bạn có ${newItems.length} thông báo mới về hoạt động đăng nhập`
             );
           }
         }
@@ -301,9 +296,8 @@ const NotificationDropdown = () => {
                   )
               );
               if (newItems.length > 0) {
-                toast.info(
-                  `Bạn có ${newItems.length} thông báo mới về hoạt động quản trị`,
-                  { position: "bottom-right", autoClose: 3000 }
+                message.info(
+                  `Bạn có ${newItems.length} thông báo mới về hoạt động quản trị`
                 );
               }
             }
@@ -409,10 +403,7 @@ const NotificationDropdown = () => {
         await fetchNotifications();
       } catch (error) {
         console.error("Error marking notification as read:", error);
-        toast.error("Không thể cập nhật trạng thái thông báo", {
-          position: "bottom-right",
-          autoClose: 3000,
-        });
+        message.error("Không thể cập nhật trạng thái thông báo");
       }
     }
   };
@@ -456,7 +447,6 @@ const NotificationDropdown = () => {
           prev.map((item) => ({ ...item, readStatus: 1 }))
         );
         setUnreadAuthCount(0);
-        console.log(type);
       } else if (type === "admin") {
         if (!isAdmin) return;
         await userHistoryApi.markAllAdminAsRead();
@@ -465,16 +455,10 @@ const NotificationDropdown = () => {
         );
         setUnreadAdminCount(0);
       }
-      toast.success(`Đã đánh dấu tất cả thông báo là đã đọc`, {
-        autoClose: 2000,
-        position: "bottom-right",
-      });
+      message.success("Đã đánh dấu tất cả thông báo là đã đọc");
     } catch (error) {
       console.error("Error marking all notifications as read:", error);
-      toast.error("Không thể cập nhật trạng thái thông báo", {
-        autoClose: 3000,
-        position: "bottom-right",
-      });
+      message.error("Không thể cập nhật trạng thái thông báo");
     }
   };
 
@@ -804,7 +788,7 @@ const NotificationDropdown = () => {
             }
           >
             <span className="cursor-pointer text-gray-600 hover:text-blue-500">
-              <FontAwesomeIcon icon={faBell} className="text-xl" />
+              <Bell size={20} className="text-xl" />
             </span>
           </Badge>
         </div>
