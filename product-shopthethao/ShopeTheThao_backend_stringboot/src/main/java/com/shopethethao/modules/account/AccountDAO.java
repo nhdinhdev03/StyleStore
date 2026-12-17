@@ -77,8 +77,16 @@ public interface AccountDAO extends JpaRepository<Account, String> {
     Optional<Account> findByEmail(String email);
 
     // Add this new method to fetch account with roles eagerly
-    @Query("SELECT a FROM Account a LEFT JOIN FETCH a.roles WHERE a.email = :email")
+    @Query("SELECT a FROM Account a LEFT JOIN FETCH a.roles WHERE LOWER(a.email) = LOWER(:email)")
     Optional<Account> findByEmailWithRoles(@Param("email") String email);
+
+    Optional<Account> findByGoogleId(String googleId);
+
+    @Query("SELECT a FROM Account a LEFT JOIN FETCH a.roles WHERE a.googleId = :googleId")
+    Optional<Account> findByGoogleIdWithRoles(@Param("googleId") String googleId);
+
+    @Query("SELECT a FROM Account a LEFT JOIN FETCH a.roles WHERE a.id = :id")
+    Optional<Account> findByIdWithRoles(@Param("id") String id);
 
     boolean existsById(String id);
 

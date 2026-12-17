@@ -21,6 +21,8 @@ const endpoints = {
   auth: "auth/signin",
   signup: "auth/signup",
   signupEmail: "auth/signup-email",
+  googleLogin: "auth/google",
+  googleConfig: "auth/google/config",
   loginOtpRequest: "auth/login-otp/request",
   loginOtpVerify: "auth/login-otp/verify",
   logout: "auth/logout",
@@ -52,6 +54,7 @@ const persistAuthSession = (data) => {
     address: data.address,
     roles: data.roles,
     hasPassword: data.hasPassword !== false,
+    authProvider: data.authProvider || "LOCAL",
   };
 
   localStorage.setItem("token", token);
@@ -68,6 +71,8 @@ const persistAuthSession = (data) => {
     data: userData,
     user: userData,
     roles: data.roles,
+    authProvider: userData.authProvider,
+    isNewUser: Boolean(data.isNewUser),
   };
 };
 
@@ -96,6 +101,23 @@ const authApi = {
   verifyLoginOtp: async (values) => {
     try {
       const response = await axiosClient.post(endpoints.loginOtpVerify, values);
+      return persistAuthSession(response?.data);
+    } catch (error) {
+      clearAuthStorageOnly();
+      throw error;
+    }
+  },
+
+  getGoogleConfig: async () => {
+    const response = await axiosClient.get(endpoints.googleConfig);
+    return response.data;
+  },
+
+  googleLogin: async (credential) => {
+    try {
+      const response = await axiosClient.post(endpoints.googleLogin, {
+        credential,
+      });
       return persistAuthSession(response?.data);
     } catch (error) {
       clearAuthStorageOnly();
@@ -250,6 +272,12 @@ const authApi = {
   },
 
   logout() {
+    try {
+      window.google?.accounts?.id?.disableAutoSelect?.();
+    } catch {
+      // Ignore if GIS is not loaded
+    }
+
     const token = this.getToken();
 
     if (!token) {

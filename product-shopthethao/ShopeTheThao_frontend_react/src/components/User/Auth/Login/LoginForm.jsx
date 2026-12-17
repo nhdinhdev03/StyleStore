@@ -5,11 +5,11 @@ import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import { useAuth } from "hooks/useAuth";
 import { getRedirectPath, getLoginMessage } from "utils/roleManager";
-import { BACKEND_ORIGIN } from "config/env";
 import { ROUTES } from "constants/routeConstants";
 import { Input, Checkbox, Button } from "components/ui";
 import RegisterForm from "../Register/RegisterForm";
 import ForgotPasswordForm from "../ForgotPassword/ForgotPasswordForm";
+import GoogleSignInButton from "../Google/GoogleSignInButton";
 
 const LoginForm = () => {
   const navigate = useNavigate();
@@ -72,6 +72,19 @@ const LoginForm = () => {
       setMode("register");
     }
   }, [location.state?.activeTab]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const oauthErr = params.get("error");
+    if (!oauthErr) return;
+    const errorMap = {
+      unverified_email: "Email Google chưa được xác minh.",
+      google_auth_failed: "Đăng nhập bằng Google thất bại. Vui lòng thử lại.",
+      authentication_error: "Xác thực Google không thành công. Vui lòng thử lại.",
+    };
+    message.error(errorMap[oauthErr] || "Đăng nhập Google thất bại. Vui lòng thử lại.");
+    window.history.replaceState(null, "", location.pathname);
+  }, [location.search, location.pathname]);
 
   const validate = () => {
     const next = { id: "", password: "" };
@@ -182,11 +195,28 @@ const LoginForm = () => {
     }
   };
 
-  const handleGoogleLogin = () => {
-    if (savedRedirect) {
-      sessionStorage.setItem("postLoginRedirect", savedRedirect);
+  const handleGoogleSuccess = (response) => {
+    const target = resolvePostAuthTarget(response.roles);
+    const displayName =
+      response?.user?.fullname || response?.user?.email || response?.user?.id || "";
+    const isNew = Boolean(response?.isNewUser);
+    message.success(
+      isNew ? "Đăng ký bằng Google thành công!" : "Đăng nhập bằng Google thành công!",
+      displayName
+        ? isNew
+          ? `Chào mừng ${displayName} đến với StyleStore.`
+          : `${getLoginMessage(response.roles)} Xin chào ${displayName}.`
+        : getLoginMessage(response.roles),
+      5000
+    );
+    navigate(target, { replace: true });
+  };
+
+  const handleGoogleError = (errMsg) => {
+    manualRedirectRef.current = false;
+    if (errMsg) {
+      message.error(errMsg);
     }
-    window.location.href = `${BACKEND_ORIGIN}/oauth2/authorization/google`;
   };
 
   return (
@@ -511,14 +541,15 @@ const LoginForm = () => {
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  variant="secondary"
-                  fullWidth
-                  onClick={handleGoogleLogin}
-                >
-                  Đăng nhập bằng Google
-                </Button>
+                <GoogleSignInButton
+                  mode="login"
+                  disabled={loading || otpLoading}
+                  onStart={() => {
+                    manualRedirectRef.current = true;
+                  }}
+                  onSuccess={handleGoogleSuccess}
+                  onError={handleGoogleError}
+                />
               </div>
             )}
 

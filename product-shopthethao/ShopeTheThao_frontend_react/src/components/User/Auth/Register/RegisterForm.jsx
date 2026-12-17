@@ -5,6 +5,7 @@ import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import { ROUTES } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
+import GoogleSignInButton from "../Google/GoogleSignInButton";
 
 const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSuccessFail }) => {
   const navigate = useNavigate();
@@ -166,6 +167,46 @@ const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSucc
           >
             {loading ? "Đang gửi mã OTP..." : "Tiếp tục & Nhận mã OTP"}
           </Button>
+
+          <div className="relative my-1">
+            <div className="absolute inset-0 flex items-center" aria-hidden="true">
+              <div className="w-full border-t border-line-subtle" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-surface px-3 text-xs text-ink-muted">
+                Hoặc tiếp tục với
+              </span>
+            </div>
+          </div>
+
+          <GoogleSignInButton
+            mode="register"
+            disabled={loading}
+            onStart={() => onAuthSuccessStart?.()}
+            onSuccess={(result) => {
+              const displayName =
+                result?.user?.fullname || result?.user?.email || "";
+              const target =
+                redirectTo ||
+                sessionStorage.getItem("postLoginRedirect") ||
+                ROUTES.HOME;
+              sessionStorage.removeItem("postLoginRedirect");
+              message.success(
+                result?.isNewUser
+                  ? "Đăng ký bằng Google thành công!"
+                  : "Đăng nhập bằng Google thành công!",
+                displayName
+                  ? `Chào mừng ${displayName} đến với StyleStore.`
+                  : "Chào mừng bạn đến với StyleStore.",
+                5000
+              );
+              navigate(target, { replace: true });
+            }}
+            onError={(errMsg) => {
+              onAuthSuccessFail?.();
+              if (errMsg) message.error(errMsg);
+            }}
+          />
         </form>
       ) : (
         <form onSubmit={handleVerifyAndComplete} noValidate className="flex flex-col gap-4">

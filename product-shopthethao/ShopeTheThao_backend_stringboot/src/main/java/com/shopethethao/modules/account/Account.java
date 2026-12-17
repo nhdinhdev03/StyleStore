@@ -66,6 +66,7 @@ public class Account {
     private String email;
 
     public static final String OTP_ONLY_PASSWORD_PREFIX = "OTP_ONLY:";
+    public static final String OAUTH_ONLY_PASSWORD_PREFIX = "OAUTH_ONLY:";
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(name = "password_hash", nullable = false, length = 255)
@@ -73,7 +74,10 @@ public class Account {
 
     @JsonProperty("hasPassword")
     public boolean getHasPassword() {
-        return password != null && !password.isBlank() && !password.startsWith(OTP_ONLY_PASSWORD_PREFIX);
+        return password != null
+                && !password.isBlank()
+                && !password.startsWith(OTP_ONLY_PASSWORD_PREFIX)
+                && !password.startsWith(OAUTH_ONLY_PASSWORD_PREFIX);
     }
 
     @Temporal(TemporalType.DATE)
@@ -97,6 +101,15 @@ public class Account {
 
     @Column(name = "previous_status", length = 30)
     private String previousStatus;
+
+    @Column(name = "google_id", length = 255)
+    private String googleId;
+
+    @Column(name = "auth_provider", nullable = false, length = 30)
+    private String authProvider = "LOCAL";
+
+    @Column(name = "last_login")
+    private LocalDateTime lastLogin;
 
     @Temporal(TemporalType.TIMESTAMP)
     @Column(name = "created_at", nullable = false)

@@ -41,6 +41,9 @@ export default defineConfig({
   server: {
     port: 3000,
     open: false,
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+    },
   },
   css: {
     postcss: {
@@ -54,6 +57,9 @@ export default defineConfig({
   },
   preview: {
     port: 3000,
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+    },
   },
   build: {
     outDir: "build",

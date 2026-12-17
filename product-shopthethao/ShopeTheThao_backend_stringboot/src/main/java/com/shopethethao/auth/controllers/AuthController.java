@@ -25,6 +25,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -47,6 +48,9 @@ import com.shopethethao.auth.payload.response.JwtResponseDTO;
 import com.shopethethao.auth.payload.response.MessageResponse;
 import com.shopethethao.auth.payload.response.TokenRefreshResponse;
 import com.shopethethao.auth.security.jwt.util.JwtUtils;
+import com.shopethethao.auth.security.oauth2google.GoogleAuthService;
+import com.shopethethao.auth.security.oauth2google.GoogleIdTokenVerifierService;
+import com.shopethethao.auth.security.oauth2google.VerifiedGoogleUser;
 import com.shopethethao.auth.security.token.RefreshTokenService;
 import com.shopethethao.auth.security.token.TokenManager;
 import com.shopethethao.auth.security.token.TokenRefreshException;
@@ -114,6 +118,12 @@ public class AuthController {
     @Autowired
     private UserHistorySSEService sseService;
 
+    @Autowired
+    private GoogleIdTokenVerifierService googleIdTokenVerifierService;
+
+    @Autowired
+    private GoogleAuthService googleAuthService;
+
     @PostMapping("/signin")
     public ResponseEntity<?> authenticateUser(
             @Valid @RequestBody LoginRequest loginRequest, HttpServletRequest request) {
@@ -147,6 +157,9 @@ public class AuthController {
 
             String gender = (userDetails.getGender() != null) ? userDetails.getGender().toString() : "Không xác định";
 
+            account.setLastLogin(LocalDateTime.now());
+            accountDAO.save(account);
+
             // Log successful login
             logSuccessfulLogin(userDetails, roles, request);
 
@@ -165,6 +178,7 @@ public class AuthController {
                     "Bearer",
                     roles);
             jwtResponse.setHasPassword(account.getHasPassword());
+            jwtResponse.setAuthProvider(account.getAuthProvider() != null ? account.getAuthProvider() : "LOCAL");
             return ResponseEntity.ok(jwtResponse);
 
         } catch (UsernameNotFoundException e) {
@@ -247,6 +261,58 @@ public class AuthController {
      * Đăng ký siêu gọn chỉ bằng Email + OTP (không bắt buộc mật khẩu hay thông tin cá nhân).
      */
     @Transactional
+    @GetMapping("/google/config")
+    public ResponseEntity<?> getGoogleAuthConfig() {
+        return ResponseEntity.ok(Map.of(
+                "enabled", googleIdTokenVerifierService.isConfigured(),
+                "clientId", googleIdTokenVerifierService.getConfiguredClientId()));
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<?> authenticateWithGoogle(
+            @RequestBody(required = false) Map<String, String> payload,
+            HttpServletRequest request) {
+        try {
+            String credential = payload != null
+                    ? payload.getOrDefault("credential", payload.get("idToken"))
+                    : null;
+
+            VerifiedGoogleUser verified = googleIdTokenVerifierService.verify(credential);
+            GoogleAuthService.GoogleAuthResult result = googleAuthService.authenticateOrRegister(verified);
+            Account account = result.account();
+
+            if (result.isNewUser()) {
+                userHistoryService.logUserActionSafely(
+                        account.getId(),
+                        UserActionType.SIGNUP,
+                        "Đăng ký tài khoản mới qua Google (" + account.getEmail() + ")",
+                        request.getRemoteAddr(),
+                        request.getHeader("User-Agent"),
+                        1);
+            }
+
+            JwtResponseDTO jwtResponse = issueJwtSession(account, request);
+            jwtResponse.setAuthProvider(account.getAuthProvider() != null ? account.getAuthProvider() : "GOOGLE");
+            jwtResponse.setIsNewUser(result.isNewUser());
+            return ResponseEntity.ok(jwtResponse);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
+        } catch (IllegalStateException e) {
+            HttpStatus status = e.getMessage() != null && e.getMessage().contains("chưa được cấu hình")
+                    ? HttpStatus.SERVICE_UNAVAILABLE
+                    : HttpStatus.CONFLICT;
+            return ResponseEntity.status(status).body(new MessageResponse(e.getMessage()));
+        } catch (InvalidCredentialsException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new MessageResponse(e.getMessage()));
+        } catch (AccountLockedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new MessageResponse(e.getMessage()));
+        } catch (Exception e) {
+            logger.error("Unexpected error during Google authentication: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Không thể xác thực bằng Google vào lúc này. Vui lòng thử lại sau."));
+        }
+    }
+
     @PostMapping("/signup-email")
     public ResponseEntity<?> registerByEmail(@RequestBody Map<String, String> payload, HttpServletRequest request) {
         try {
@@ -748,6 +814,8 @@ public class AuthController {
         cleanupExistingTokens(userId);
 
         Account loaded = accountDAO.findByEmailWithRoles(account.getEmail()).orElse(account);
+        loaded.setLastLogin(LocalDateTime.now());
+        accountDAO.save(loaded);
         UserDetailsImpl userDetails = UserDetailsImpl.build(loaded);
 
         String jwt = jwtUtils.generateTokenFromUsername(userId);
@@ -777,6 +845,7 @@ public class AuthController {
                 "Bearer",
                 roles);
         dto.setHasPassword(loaded.getHasPassword());
+        dto.setAuthProvider(loaded.getAuthProvider() != null ? loaded.getAuthProvider() : "LOCAL");
         return dto;
     }
 

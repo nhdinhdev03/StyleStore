@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { Spin, Result, Button } from 'antd';
-import { toast as message } from 'components/ui/Toast';
-import { ROUTES } from 'router';
-import { getRedirectPath } from 'utils/roleManager';
-import authApi from 'api/Admin/Auth/auth';
+import React, { useEffect, useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { Spin, Result, Button } from "antd";
+import { toast as message } from "components/ui/Toast";
+import { ROUTES } from "router";
+import { getRedirectPath } from "utils/roleManager";
+import authApi from "api/Admin/Auth/auth";
 
 const OAuth2RedirectHandler = () => {
   const [loading, setLoading] = useState(true);
@@ -15,59 +15,66 @@ const OAuth2RedirectHandler = () => {
   useEffect(() => {
     const processOAuth2Response = async () => {
       try {
-        const getUrlParameter = (name) => {
-          name = name.replace(/[[]/, '\\[').replace(/[\]]/, '\\]');
-          const regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
-          const results = regex.exec(location.search);
-          return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
-        };
+        // Prefer URL hash fragment (#token=...) so tokens are not leaked in Referer/logs; fall back to query string
+        const rawSource =
+          location.hash && location.hash.length > 1
+            ? location.hash.substring(1)
+            : location.search && location.search.length > 1
+            ? location.search.substring(1)
+            : "";
 
-        const token = getUrlParameter('token');
-        const refreshToken = getUrlParameter('refreshToken');
-        const error = getUrlParameter('error');
-        const userId = getUrlParameter('userId');
-        const email = getUrlParameter('email');
-        const name = getUrlParameter('name');
-        const rolesParam = getUrlParameter('roles');
-        const roles = rolesParam ? rolesParam.split(',') : [];
+        // Immediately strip sensitive tokens from browser history/URL bar
+        if (rawSource) {
+          window.history.replaceState(null, "", location.pathname);
+        }
 
-        if (error) {
-          setError(error);
+        const params = new URLSearchParams(rawSource);
+        const token = params.get("token") || "";
+        const refreshToken = params.get("refreshToken") || "";
+        const errorParam = params.get("error") || "";
+        const userId = params.get("userId") || "";
+        const email = params.get("email") || "";
+        const name = params.get("name") || "";
+        const rolesParam = params.get("roles") || "";
+        const authProvider = params.get("authProvider") || "GOOGLE";
+        const isNewUser = params.get("isNewUser") === "true";
+        const roles = rolesParam ? rolesParam.split(",").filter(Boolean) : [];
+
+        if (errorParam) {
+          setError(errorParam);
           setLoading(false);
           return;
         }
 
         if (!token) {
-          setError('Không nhận được token xác thực');
+          setError("Không nhận được token xác thực từ Google.");
           setLoading(false);
           return;
         }
 
-        // Store token and user data using the auth API
         const userData = {
           id: userId,
           fullname: name,
-          email: email,
-          roles: roles
+          email,
+          roles,
+          authProvider,
+          hasPassword: authProvider.includes("LOCAL"),
         };
-        
+
         await authApi.processOAuth2Login(`Bearer ${token}`, refreshToken, userData);
 
-        // Display success message
         message.success(
-          'Đăng nhập thành công!',
-          `Chào mừng ${name || email || 'bạn'} quay trở lại StyleStore.`,
+          isNewUser ? "Đăng ký bằng Google thành công!" : "Đăng nhập bằng Google thành công!",
+          `Chào mừng ${name || email || "bạn"} đến với StyleStore.`,
           5000
         );
-        
-        // Determine redirect path based on saved checkout redirect or roles
-        const savedRedirect = sessionStorage.getItem('postLoginRedirect');
-        sessionStorage.removeItem('postLoginRedirect');
+
+        const savedRedirect = sessionStorage.getItem("postLoginRedirect");
+        sessionStorage.removeItem("postLoginRedirect");
         const redirectPath = savedRedirect || getRedirectPath(roles);
         navigate(redirectPath, { replace: true });
-      } catch (error) {
-        console.error('OAuth2 Login Error:', error);
-        setError('Đã xảy ra lỗi trong quá trình đăng nhập. Vui lòng thử lại.');
+      } catch (err) {
+        setError("Đã xảy ra lỗi trong quá trình đăng nhập Google. Vui lòng thử lại.");
         setLoading(false);
       }
     };
@@ -77,37 +84,34 @@ const OAuth2RedirectHandler = () => {
 
   if (loading) {
     return (
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        height: '100vh',
-        flexDirection: 'column',
-        background: '#f0f2f5'
-      }}>
+      <div className="min-h-dvh flex flex-col items-center justify-center bg-canvas px-4">
         <Spin size="large" />
-        <h2 style={{ marginTop: 24, marginBottom: 8 }}>Đang xử lý đăng nhập...</h2>
-        <p style={{ color: '#666' }}>Vui lòng đợi trong giây lát</p>
+        <h2 className="mt-6 mb-2 text-lg font-display font-bold text-ink">
+          Đang xử lý đăng nhập Google...
+        </h2>
+        <p className="text-sm text-ink-muted">Vui lòng đợi trong giây lát</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <Result
-        status="error"
-        title="Đăng nhập thất bại"
-        subTitle={error}
-        extra={[
-          <Button 
-            type="primary" 
-            key="login" 
-            onClick={() => navigate(ROUTES.AUTH.LOGIN)}
-          >
-            Trở về trang đăng nhập
-          </Button>,
-        ]}
-      />
+      <div className="min-h-dvh flex items-center justify-center bg-canvas px-4">
+        <Result
+          status="error"
+          title="Đăng nhập thất bại"
+          subTitle={error}
+          extra={[
+            <Button
+              type="primary"
+              key="login"
+              onClick={() => navigate(ROUTES.AUTH.LOGIN)}
+            >
+              Trở về trang đăng nhập
+            </Button>,
+          ]}
+        />
+      </div>
     );
   }
 

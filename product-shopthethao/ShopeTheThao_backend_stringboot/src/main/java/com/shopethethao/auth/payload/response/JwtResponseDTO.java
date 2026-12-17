@@ -29,6 +29,8 @@ public class JwtResponseDTO {
   private String type = "Bearer";
   private String refreshToken; // Thêm trường này
   private boolean hasPassword = true;
+  private String authProvider = "LOCAL";
+  private Boolean isNewUser;
 
   public JwtResponseDTO(String id, String phone, String fullname, String email,
       String address, Date birthday, String gender, // ✅ Chấp nhận String

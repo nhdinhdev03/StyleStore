@@ -90,6 +90,8 @@ public class WebSecurityConfig {
                         "/api/auth/signin",
                         "/api/auth/signup",
                         "/api/auth/signup-email",
+                        "/api/auth/google",
+                        "/api/auth/google/config",
                         "/api/auth/login-otp/request",
                         "/api/auth/login-otp/verify",
                         "/api/auth/verify-account",
