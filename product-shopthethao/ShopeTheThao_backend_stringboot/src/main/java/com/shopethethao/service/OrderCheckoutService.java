@@ -2,17 +2,19 @@ package com.shopethethao.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
-import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -31,20 +33,28 @@ import com.shopethethao.dto.SizeDTO;
 import com.shopethethao.dto.UpdateStatusRequest;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
+import com.shopethethao.modules.accountAddress.AccountAddress;
+import com.shopethethao.modules.accountAddress.AccountAddressDAO;
 import com.shopethethao.modules.cancelReason.CancelReason;
 import com.shopethethao.modules.cancelReason.CancelReasonDAO;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoices;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoicesDAO;
+import com.shopethethao.modules.inventory.InventoryTransaction;
+import com.shopethethao.modules.inventory.InventoryTransactionDAO;
 import com.shopethethao.modules.invoices.Invoice;
 import com.shopethethao.modules.invoices.InvoiceDAO;
 import com.shopethethao.modules.invoices.InvoiceStatus;
+import com.shopethethao.modules.invoices.InvoiceStatusHistory;
+import com.shopethethao.modules.invoices.InvoiceStatusHistoryDAO;
+import com.shopethethao.modules.payments.Payment;
+import com.shopethethao.modules.payments.PaymentDAO;
 import com.shopethethao.modules.productSizes.ProductSize;
 import com.shopethethao.modules.productSizes.ProductSizeDAO;
 import com.shopethethao.modules.product_Images.ProductImages;
 import com.shopethethao.modules.products.Product;
-import com.shopethethao.modules.products.ProductsDAO;
-import com.shopethethao.modules.size.Size;
-import com.shopethethao.modules.size.SizeDAO;
+import com.shopethethao.modules.vouchers.Voucher;
+import com.shopethethao.modules.vouchers.VoucherAPI;
+import com.shopethethao.modules.vouchers.VoucherDAO;
 
 @Service
 public class OrderCheckoutService {
@@ -62,8 +72,8 @@ public class OrderCheckoutService {
     @Autowired
     private AccountDAO accountDAO;
 
-    @Autowired
-    private ProductsDAO productsDAO;
+    @Autowired(required = false)
+    private AccountAddressDAO accountAddressDAO;
 
     @Autowired
     private ProductSizeDAO productSizeDAO;
@@ -74,21 +84,31 @@ public class OrderCheckoutService {
     @Autowired
     private DetailedInvoicesDAO detailedInvoicesDAO;
 
-    @Autowired
-    private CancelReasonDAO cancelReasonDAO;
+    @Autowired(required = false)
+    private PaymentDAO paymentDAO;
+
+    @Autowired(required = false)
+    private InventoryTransactionDAO inventoryTransactionDAO;
+
+    @Autowired(required = false)
+    private InvoiceStatusHistoryDAO statusHistoryDAO;
+
+    @Autowired(required = false)
+    private VoucherDAO voucherDAO;
 
     @Autowired
-    private SizeDAO sizeDAO;
+    private CancelReasonDAO cancelReasonDAO;
 
     @Autowired
     private TransactionTemplate transactionTemplate;
 
     public InvoiceAllDTO createOrderIdempotent(String userId, CreateInvoiceRequest request, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.trim().isEmpty()) {
-            return transactionTemplate.execute(status -> createOrderInternal(userId, request));
+            return transactionTemplate.execute(status -> createOrderInternal(userId, request, UUID.randomUUID()));
         }
 
         String normalizedKey = userId + "::" + idempotencyKey.trim();
+        UUID idempotencyUuid = parseOrDeriveUuid(normalizedKey, idempotencyKey.trim());
         evictExpiredIdempotencyRecords();
 
         Object lock = idempotencyLocks.computeIfAbsent(normalizedKey, k -> new Object());
@@ -101,7 +121,19 @@ public class OrderCheckoutService {
                     return existing.response;
                 }
 
-                InvoiceAllDTO created = transactionTemplate.execute(status -> createOrderInternal(userId, request));
+                // Also check DB-level idempotency (UQ_Invoices_Idempotency) across server restarts
+                Optional<Invoice> dbExisting = invoiceDAO.findByUser_IdAndIdempotencyKey(userId, idempotencyUuid);
+                if (dbExisting.isPresent()) {
+                    Invoice found = dbExisting.get();
+                    List<DetailedInvoices> foundDetails = detailedInvoicesDAO.findByInvoiceId(found.getId());
+                    InvoiceAllDTO dto = mapInvoiceToDetailDTO(found, foundDetails);
+                    idempotencyCache.put(normalizedKey, new IdempotencyRecord(dto,
+                            Instant.now().toEpochMilli() + IDEMPOTENCY_TTL_MILLIS));
+                    return dto;
+                }
+
+                InvoiceAllDTO created = transactionTemplate.execute(
+                        status -> createOrderInternal(userId, request, idempotencyUuid));
                 if (idempotencyCache.size() >= MAX_IDEMPOTENCY_CACHE_SIZE) {
                     idempotencyCache.clear();
                 }
@@ -114,12 +146,16 @@ public class OrderCheckoutService {
         }
     }
 
-    @Transactional(rollbackFor = Exception.class)
     public InvoiceAllDTO createOrderInternal(String userId, CreateInvoiceRequest request) {
+        return createOrderInternal(userId, request, UUID.randomUUID());
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public InvoiceAllDTO createOrderInternal(String userId, CreateInvoiceRequest request, UUID idempotencyUuid) {
         Account customer = accountDAO.findById(userId)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy tài khoản người dùng."));
 
-        if (customer.getStatus() != null && customer.getStatus() == 0) {
+        if (customer.getStatus() != null && (customer.getStatus() == 0 || customer.getStatus() == 2)) {
             throw new AccessDeniedException("Tài khoản đã bị khóa và không thể đặt hàng.");
         }
 
@@ -127,15 +163,46 @@ public class OrderCheckoutService {
             throw new IllegalArgumentException("Giỏ hàng không được để trống.");
         }
 
-        // Consolidate duplicate (productId, size) lines and sort deterministically to prevent lock deadlocks
+        // Resolve delivery snapshot (either saved Account_Addresses ID or direct checkout payload)
+        String resolvedRecipientName = request.getRecipientName();
+        String resolvedRecipientPhone = request.getRecipientPhone();
+        String resolvedShippingAddr = request.getAddress();
+
+        if (request.getAddressId() != null && accountAddressDAO != null) {
+            AccountAddress savedAddr = accountAddressDAO
+                    .findByIdAndAccount_Id(request.getAddressId(), userId)
+                    .orElseThrow(() -> new IllegalArgumentException("Địa chỉ giao hàng đã chọn không hợp lệ."));
+            resolvedRecipientName = savedAddr.getRecipientName();
+            resolvedRecipientPhone = savedAddr.getPhone();
+            resolvedShippingAddr = savedAddr.getFullAddress();
+        } else {
+            if (resolvedShippingAddr == null || resolvedShippingAddr.trim().isEmpty()) {
+                throw new IllegalArgumentException("Địa chỉ giao hàng không được để trống.");
+            }
+            if (resolvedRecipientName == null || resolvedRecipientName.trim().isEmpty()) {
+                resolvedRecipientName = customer.getFullname() != null && !customer.getFullname().trim().isEmpty()
+                        ? customer.getFullname().trim()
+                        : customer.getId();
+            }
+            if (resolvedRecipientPhone == null || resolvedRecipientPhone.trim().isEmpty()) {
+                resolvedRecipientPhone = customer.getPhone() != null && !customer.getPhone().trim().isEmpty()
+                        ? customer.getPhone().trim()
+                        : "0900000000";
+            }
+        }
+
+        // Consolidate duplicate lines and sort deterministically to prevent lock deadlocks
         Map<String, CreateInvoiceRequest.OrderItemRequest> mergedItems = new LinkedHashMap<>();
         for (CreateInvoiceRequest.OrderItemRequest item : request.getItems()) {
-            if (item.getProductId() == null || item.getQuantity() <= 0) {
+            if ((item.getVariantId() == null && item.getProductId() == null) || item.getQuantity() <= 0) {
                 throw new IllegalArgumentException("Thông tin sản phẩm hoặc số lượng không hợp lệ.");
             }
-            String key = item.getProductId() + ":"
-                    + (item.getSizeId() != null ? "id_" + item.getSizeId()
-                    : "name_" + (item.getSizeName() != null ? item.getSizeName().trim().toLowerCase() : ""));
+            String key = item.getVariantId() != null
+                    ? "var_" + item.getVariantId()
+                    : item.getProductId() + ":"
+                            + (item.getSizeId() != null ? "id_" + item.getSizeId()
+                                    : "name_" + (item.getSizeName() != null ? item.getSizeName().trim().toLowerCase() : ""))
+                            + ":" + (item.getColorId() != null ? item.getColorId() : "");
             mergedItems.merge(key, copyItem(item), (existing, incoming) -> {
                 existing.setQuantity(existing.getQuantity() + incoming.getQuantity());
                 return existing;
@@ -144,85 +211,46 @@ public class OrderCheckoutService {
 
         List<CreateInvoiceRequest.OrderItemRequest> sortedItems = new ArrayList<>(mergedItems.values());
         sortedItems.sort(Comparator
-                .comparing(CreateInvoiceRequest.OrderItemRequest::getProductId)
-                .thenComparing(i -> i.getSizeId() != null ? i.getSizeId() : Integer.MAX_VALUE)
-                .thenComparing(i -> i.getSizeName() != null ? i.getSizeName() : ""));
+                .comparing((CreateInvoiceRequest.OrderItemRequest i) -> i.getVariantId() != null ? i.getVariantId() : Integer.MAX_VALUE)
+                .thenComparing(i -> i.getProductId() != null ? i.getProductId() : Integer.MAX_VALUE)
+                .thenComparing(i -> i.getSizeId() != null ? i.getSizeId() : Integer.MAX_VALUE));
 
         BigDecimal subtotal = BigDecimal.ZERO;
         List<PreparedLine> preparedLines = new ArrayList<>();
-        Set<Integer> touchedProductIds = new HashSet<>();
 
         for (CreateInvoiceRequest.OrderItemRequest item : sortedItems) {
-            Optional<ProductSize> lockedSizeOpt = tryResolveAndLockProductSize(item);
+            ProductSize lockedVariant = resolveAndLockVariant(item);
+            Product product = lockedVariant.getProduct();
 
-            if (lockedSizeOpt.isPresent()) {
-                ProductSize lockedSize = lockedSizeOpt.get();
-                Product product = lockedSize.getProduct();
-
-                if (Boolean.FALSE.equals(product.getStatus())) {
-                    throw new IllegalStateException("Sản phẩm '" + product.getName() + "' hiện đã ngừng kinh doanh.");
-                }
-                if (lockedSize.getQuantity() < item.getQuantity()) {
-                    throw new IllegalStateException(String.format(
-                            "Sản phẩm '%s' (Size %s) không đủ tồn kho (còn %d, yêu cầu %d).",
-                            product.getName(),
-                            lockedSize.getSize() != null ? lockedSize.getSize().getName() : "N/A",
-                            lockedSize.getQuantity(),
-                            item.getQuantity()));
-                }
-
-                // Server-authoritative pricing: NEVER trust client-submitted price
-                BigDecimal unitPrice = resolveAuthoritativePrice(product, lockedSize);
-                BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
-                subtotal = subtotal.add(lineTotal);
-
-                // Deduct size stock atomically inside transaction
-                lockedSize.setQuantity(lockedSize.getQuantity() - item.getQuantity());
-                productSizeDAO.save(lockedSize);
-                touchedProductIds.add(product.getId());
-
-                preparedLines.add(new PreparedLine(product, lockedSize.getSize(), item.getQuantity(), unitPrice));
-            } else {
-                // Base-product inventory mode (for products with no Product_Sizes variant rows yet)
-                List<ProductSize> existingVariants = productSizeDAO.findByProductId(item.getProductId());
-                if (!existingVariants.isEmpty()) {
-                    throw new IllegalArgumentException(
-                            "Không tìm thấy kích cỡ hợp lệ cho sản phẩm #" + item.getProductId() + ".");
-                }
-                Product lockedProduct = productsDAO.findByIdForUpdate(item.getProductId())
-                        .orElseThrow(() -> new NoSuchElementException(
-                                "Không tìm thấy sản phẩm #" + item.getProductId() + "."));
-
-                if (Boolean.FALSE.equals(lockedProduct.getStatus())) {
-                    throw new IllegalStateException("Sản phẩm '" + lockedProduct.getName() + "' hiện đã ngừng kinh doanh.");
-                }
-                if (lockedProduct.getQuantity() < item.getQuantity()) {
-                    throw new IllegalStateException(String.format(
-                            "Sản phẩm '%s' không đủ tồn kho (còn %d, yêu cầu %d).",
-                            lockedProduct.getName(),
-                            lockedProduct.getQuantity(),
-                            item.getQuantity()));
-                }
-
-                BigDecimal unitPrice = resolveAuthoritativePrice(lockedProduct, null);
-                BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
-                subtotal = subtotal.add(lineTotal);
-
-                lockedProduct.setQuantity(lockedProduct.getQuantity() - item.getQuantity());
-                productsDAO.save(lockedProduct);
-
-                Size fallbackSize = resolveFallbackSize(item);
-                preparedLines.add(new PreparedLine(lockedProduct, fallbackSize, item.getQuantity(), unitPrice));
+            if (product != null && !Boolean.TRUE.equals(product.getStatus())) {
+                throw new IllegalStateException("Sản phẩm '" + product.getName() + "' hiện đã ngừng kinh doanh.");
             }
-        }
+            if (Boolean.FALSE.equals(lockedVariant.getIsActive())) {
+                throw new IllegalStateException("Phiên bản sản phẩm đã chọn hiện ngừng kinh doanh.");
+            }
+            if (lockedVariant.getQuantity() < item.getQuantity()) {
+                throw new IllegalStateException(String.format(
+                        "Sản phẩm '%s' (Size %s) không đủ tồn kho (còn %d, yêu cầu %d).",
+                        product != null ? product.getName() : lockedVariant.getSku(),
+                        lockedVariant.getSize() != null ? lockedVariant.getSize().getName() : "N/A",
+                        lockedVariant.getQuantity(),
+                        item.getQuantity()));
+            }
 
-        // Recalculate aggregate stock on each touched Product
-        for (Integer productId : touchedProductIds) {
-            recalculateProductStock(productId);
+            BigDecimal unitPrice = resolveAuthoritativePrice(product, lockedVariant);
+            BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
+            subtotal = subtotal.add(lineTotal);
+
+            // Deduct variant stock atomically inside transaction
+            lockedVariant.setQuantity(lockedVariant.getQuantity() - item.getQuantity());
+            productSizeDAO.save(lockedVariant);
+
+            preparedLines.add(new PreparedLine(lockedVariant, item.getQuantity(), unitPrice));
         }
 
         // Server-authoritative voucher & shipping calculation
-        BigDecimal discount = calculateServerVoucherDiscount(request.getCouponCode(), subtotal);
+        AppliedVoucherResult voucherRes = applyAndLockVoucher(request.getCouponCode(), subtotal);
+        BigDecimal discount = voucherRes.discount;
         BigDecimal shippingFee = subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
                 ? BigDecimal.ZERO
                 : STANDARD_SHIPPING_FEE;
@@ -230,28 +258,74 @@ public class OrderCheckoutService {
                 .setScale(2, RoundingMode.HALF_UP);
 
         String finalNote = buildNoteWithCoupon(request.getNote(), request.getCouponCode(), discount);
-        String paymentMethod = truncate(request.getPaymentMethod().trim(), 200);
+        String canonicalPaymentMethod = normalizePaymentMethod(request.getPaymentMethod());
 
         Invoice invoice = new Invoice();
         invoice.setUser(customer);
+        invoice.setIdempotencyKey(idempotencyUuid != null ? idempotencyUuid : UUID.randomUUID());
         invoice.setOrderDate(LocalDateTime.now());
-        invoice.setAddress(truncate(request.getAddress().trim(), 200));
+        invoice.setUpdatedAt(LocalDateTime.now());
+        invoice.setRecipientName(truncate(resolvedRecipientName, 100));
+        invoice.setRecipientPhone(truncate(resolvedRecipientPhone.replaceAll("[^0-9+]", ""), 15));
+        invoice.setShippingAddress(truncate(resolvedShippingAddr.trim(), 500));
         invoice.setNote(truncate(finalNote, 200));
-        invoice.setStatus(InvoiceStatus.PENDING);
+        invoice.setVoucher(voucherRes.voucher);
+        invoice.setSubtotal(subtotal.setScale(2, RoundingMode.HALF_UP));
+        invoice.setDiscountAmount(discount.setScale(2, RoundingMode.HALF_UP));
+        invoice.setShippingFee(shippingFee.setScale(2, RoundingMode.HALF_UP));
         invoice.setTotalAmount(totalAmount);
+        invoice.setStatus(InvoiceStatus.PENDING);
 
         Invoice savedInvoice = invoiceDAO.save(invoice);
 
         List<DetailedInvoices> savedDetails = new ArrayList<>();
         for (PreparedLine line : preparedLines) {
+            Product prod = line.variant.getProduct();
             DetailedInvoices detail = new DetailedInvoices();
             detail.setInvoice(savedInvoice);
-            detail.setProduct(line.product);
-            detail.setSize(line.size);
+            detail.setVariant(line.variant);
+            detail.setProductName(prod != null && prod.getName() != null ? prod.getName() : "Sản phẩm");
+            detail.setSku(line.variant.getSku() != null ? line.variant.getSku() : "SS-SKU");
+            detail.setSizeName(line.variant.getSize() != null && line.variant.getSize().getName() != null
+                    ? line.variant.getSize().getName() : "Tiêu chuẩn");
+            detail.setColorName(line.variant.getColor() != null ? line.variant.getColor().getName() : null);
             detail.setQuantity(line.quantity);
             detail.setUnitPrice(line.unitPrice.setScale(2, RoundingMode.HALF_UP));
-            detail.setPaymentMethod(paymentMethod);
+            detail.setLineTotal(line.unitPrice.multiply(BigDecimal.valueOf(line.quantity)).setScale(2, RoundingMode.HALF_UP));
             savedDetails.add(detailedInvoicesDAO.save(detail));
+
+            if (inventoryTransactionDAO != null) {
+                InventoryTransaction tx = new InventoryTransaction();
+                tx.setVariant(line.variant);
+                tx.setChangeQty(-line.quantity);
+                tx.setReason("SALE");
+                tx.setInvoice(savedInvoice);
+                tx.setCreatedAt(LocalDateTime.now());
+                inventoryTransactionDAO.save(tx);
+            }
+        }
+
+        if (paymentDAO != null) {
+            Payment payment = new Payment();
+            payment.setInvoice(savedInvoice);
+            payment.setMethod(canonicalPaymentMethod);
+            payment.setAmount(totalAmount);
+            payment.setStatus("COD".equals(canonicalPaymentMethod) ? "PENDING" : "PAID");
+            if (!"COD".equals(canonicalPaymentMethod)) {
+                payment.setPaidAt(LocalDateTime.now());
+                payment.setTransactionRef("SANDBOX-" + savedInvoice.getId() + "-" + System.currentTimeMillis());
+            }
+            Payment savedPay = paymentDAO.save(payment);
+            savedInvoice.setPayments(List.of(savedPay));
+        }
+
+        if (statusHistoryDAO != null) {
+            InvoiceStatusHistory hist = new InvoiceStatusHistory();
+            hist.setInvoiceId(savedInvoice.getId());
+            hist.setStatus(InvoiceStatus.PENDING.name());
+            hist.setChangedBy(userId);
+            hist.setChangedAt(LocalDateTime.now());
+            statusHistoryDAO.save(hist);
         }
 
         return mapInvoiceToDetailDTO(savedInvoice, savedDetails);
@@ -274,15 +348,15 @@ public class OrderCheckoutService {
         InvoiceStatus currentStatus = invoice.getStatus();
         InvoiceStatus targetStatus = request.getStatus();
 
-        // Authorization check: customers may only cancel their own PENDING orders
         if (!isStaffOrAdmin) {
             boolean isOwner = invoice.getUser() != null
                     && invoice.getUser().getId().equals(currentUserId);
             if (!isOwner) {
                 throw new AccessDeniedException("Bạn không có quyền thao tác trên đơn hàng này.");
             }
-            if (currentStatus != InvoiceStatus.PENDING || targetStatus != InvoiceStatus.CANCELLED) {
-                throw new AccessDeniedException("Khách hàng chỉ có thể hủy đơn hàng đang chờ xác nhận.");
+            if ((currentStatus != InvoiceStatus.PENDING && currentStatus != InvoiceStatus.CONFIRMED)
+                    || targetStatus != InvoiceStatus.CANCELLED) {
+                throw new AccessDeniedException("Khách hàng chỉ có thể hủy đơn hàng khi chưa giao vận.");
             }
         }
 
@@ -299,9 +373,14 @@ public class OrderCheckoutService {
                     .orElseThrow(() -> new NoSuchElementException(
                             "Không tìm thấy lý do hủy với ID: " + request.getCancelReasonId()));
             invoice.setCancelReason(cancelReason);
-
-            // Restore inventory atomically ONCE (CANCELLED is terminal, so never double-restored)
-            restoreStockForCancelledInvoice(invoice.getId());
+            restoreStockAndVoucherForReversedInvoice(invoice, "CANCEL");
+            updatePaymentStatusOnOrderEvent(invoice.getId(), "CANCELLED");
+        } else if (targetStatus == InvoiceStatus.RETURNED) {
+            restoreStockAndVoucherForReversedInvoice(invoice, "RETURN");
+            updatePaymentStatusOnOrderEvent(invoice.getId(), "REFUNDED");
+        } else if (targetStatus == InvoiceStatus.DELIVERED) {
+            invoice.setCancelReason(null);
+            updatePaymentStatusOnOrderEvent(invoice.getId(), "PAID");
         } else {
             invoice.setCancelReason(null);
         }
@@ -311,7 +390,17 @@ public class OrderCheckoutService {
         }
 
         invoice.setStatus(targetStatus);
+        invoice.setUpdatedAt(LocalDateTime.now());
         invoiceDAO.save(invoice);
+
+        if (statusHistoryDAO != null) {
+            InvoiceStatusHistory hist = new InvoiceStatusHistory();
+            hist.setInvoiceId(invoice.getId());
+            hist.setStatus(targetStatus.name());
+            hist.setChangedBy(currentUserId);
+            hist.setChangedAt(LocalDateTime.now());
+            statusHistoryDAO.save(hist);
+        }
     }
 
     public InvoiceAllDTO mapInvoiceToDetailDTO(Invoice invoice, List<DetailedInvoices> details) {
@@ -319,50 +408,72 @@ public class OrderCheckoutService {
         dto.setId(invoice.getId());
         dto.setOrderDate(invoice.getOrderDate());
         dto.setAddress(invoice.getAddress());
+        dto.setRecipientName(invoice.getRecipientName());
+        dto.setRecipientPhone(invoice.getRecipientPhone());
         dto.setStatus(invoice.getStatus().toString());
         dto.setNote(invoice.getNote());
+        dto.setSubtotal(invoice.getSubtotal());
+        dto.setDiscountAmount(invoice.getDiscountAmount());
+        dto.setShippingFee(invoice.getShippingFee());
         dto.setTotalAmount(invoice.getTotalAmount());
+        dto.setPaymentMethod(invoice.getPrimaryPaymentMethod());
+        dto.setPaymentStatus(invoice.getPrimaryPaymentStatus());
+        if (invoice.getVoucher() != null) {
+            dto.setVoucherCode(invoice.getVoucher().getCode());
+        }
         if (invoice.getUser() != null) {
             dto.setUserId(invoice.getUser().getId());
-            dto.setFullnames(invoice.getUser().getFullname());
+            dto.setFullnames(invoice.getRecipientName() != null && !invoice.getRecipientName().isEmpty()
+                    ? invoice.getRecipientName()
+                    : invoice.getUser().getFullname());
         }
         dto.setCancelReason(invoice.getCancelReason() != null ? invoice.getCancelReason().getReason() : null);
+
+        String invoicePayMethod = invoice.getPrimaryPaymentMethod();
 
         List<DetailedInvoicesDTO> detailDTOs = details.stream().map(detailedInvoice -> {
             DetailedInvoicesDTO d = new DetailedInvoicesDTO();
             d.setId(detailedInvoice.getId());
             d.setInvoiceId(invoice.getId());
-            if (detailedInvoice.getProduct() != null) {
-                d.setProductId(detailedInvoice.getProduct().getId());
-                d.setProductName(detailedInvoice.getProduct().getName());
-                if (detailedInvoice.getProduct().getImages() != null) {
-                    d.setProductImages(detailedInvoice.getProduct().getImages().stream()
-                            .map(ProductImages::getImageUrl)
-                            .collect(Collectors.toList()));
-                }
-                if (detailedInvoice.getProduct().getSizes() != null) {
-                    d.setProductSizes(detailedInvoice.getProduct().getSizes().stream()
-                            .map(ps -> {
-                                SizeDTO s = new SizeDTO();
-                                s.setId(ps.getSize() != null ? ps.getSize().getId() : null);
-                                s.setName(ps.getSize() != null ? ps.getSize().getName() : null);
-                                s.setQuantity(ps.getQuantity());
-                                s.setPrice(ps.getPrice());
-                                return s;
-                            })
-                            .collect(Collectors.toList()));
+            d.setProductName(detailedInvoice.getProductName());
+            d.setSku(detailedInvoice.getSku());
+            d.setColorName(detailedInvoice.getColorName());
+            d.setSelectedSize(detailedInvoice.getSizeName());
+
+            ProductSize var = detailedInvoice.getVariant();
+            if (var != null) {
+                d.setVariantId(var.getId());
+                Product prod = var.getProduct();
+                if (prod != null) {
+                    d.setProductId(prod.getId());
+                    if (d.getProductName() == null) d.setProductName(prod.getName());
+                    if (prod.getImages() != null) {
+                        d.setProductImages(prod.getImages().stream()
+                                .map(ProductImages::getImageUrl)
+                                .collect(Collectors.toList()));
+                    }
+                    if (prod.getSizes() != null) {
+                        d.setProductSizes(prod.getSizes().stream()
+                                .map(ps -> {
+                                    SizeDTO s = new SizeDTO();
+                                    s.setId(ps.getSize() != null ? ps.getSize().getId() : null);
+                                    s.setVariantId(ps.getId());
+                                    s.setSku(ps.getSku());
+                                    s.setName(ps.getSize() != null ? ps.getSize().getName() : null);
+                                    s.setColorName(ps.getColor() != null ? ps.getColor().getName() : null);
+                                    s.setQuantity(ps.getQuantity());
+                                    s.setPrice(ps.getPrice());
+                                    s.setCompareAtPrice(ps.getCompareAtPrice());
+                                    return s;
+                                })
+                                .collect(Collectors.toList()));
+                    }
                 }
             }
             d.setQuantity(detailedInvoice.getQuantity());
             d.setUnitPrice(detailedInvoice.getUnitPrice());
-            if (detailedInvoice.getUnitPrice() != null) {
-                d.setLineTotal(detailedInvoice.getUnitPrice()
-                        .multiply(BigDecimal.valueOf(detailedInvoice.getQuantity())));
-            }
-            d.setPaymentMethod(detailedInvoice.getPaymentMethod());
-            if (detailedInvoice.getSize() != null) {
-                d.setSelectedSize(detailedInvoice.getSize().getName());
-            }
+            d.setLineTotal(detailedInvoice.getLineTotal());
+            d.setPaymentMethod(invoicePayMethod);
             return d;
         }).collect(Collectors.toList());
 
@@ -374,7 +485,23 @@ public class OrderCheckoutService {
         if (couponCode == null || couponCode.trim().isEmpty()) {
             return BigDecimal.ZERO;
         }
-        String normalized = couponCode.trim().toUpperCase();
+        String normalized = couponCode.trim().toUpperCase(Locale.ROOT);
+
+        if (voucherDAO != null) {
+            Optional<Voucher> dbVoucherOpt = voucherDAO.findByCodeIgnoreCase(normalized);
+            if (dbVoucherOpt.isPresent()) {
+                Voucher v = dbVoucherOpt.get();
+                if (!v.isCurrentlyActive(LocalDateTime.now(ZoneOffset.UTC))) {
+                    throw new IllegalArgumentException("Mã giảm giá '" + normalized + "' đã hết hạn hoặc hết lượt sử dụng.");
+                }
+                if (subtotal.compareTo(v.getMinOrderAmount()) < 0) {
+                    throw new IllegalArgumentException(String.format("Mã %s chỉ áp dụng cho đơn từ %,.0fđ.",
+                            v.getCode(), v.getMinOrderAmount().doubleValue()));
+                }
+                return VoucherAPI.computeDiscount(v, subtotal);
+            }
+        }
+
         switch (normalized) {
             case "SPORT10":
                 if (subtotal.compareTo(new BigDecimal("500000")) < 0) {
@@ -396,76 +523,119 @@ public class OrderCheckoutService {
         }
     }
 
-    private void restoreStockForCancelledInvoice(Integer invoiceId) {
-        List<DetailedInvoices> details = detailedInvoicesDAO.findByInvoiceId(invoiceId);
-        Set<Integer> touchedProducts = new HashSet<>();
-
-        for (DetailedInvoices detail : details) {
-            if (detail.getProduct() == null) {
-                continue;
-            }
-            Integer productId = detail.getProduct().getId();
-            Integer sizeId = detail.getSize() != null ? detail.getSize().getId() : null;
-            Optional<ProductSize> lockedOpt = sizeId != null
-                    ? productSizeDAO.findByProductIdAndSizeIdForUpdate(productId, sizeId)
-                    : Optional.empty();
+    private AppliedVoucherResult applyAndLockVoucher(String couponCode, BigDecimal subtotal) {
+        if (couponCode == null || couponCode.trim().isEmpty()) {
+            return new AppliedVoucherResult(null, BigDecimal.ZERO);
+        }
+        String normalized = couponCode.trim().toUpperCase(Locale.ROOT);
+        if (voucherDAO != null) {
+            Optional<Voucher> lockedOpt = voucherDAO.findByCodeForUpdate(normalized);
             if (lockedOpt.isPresent()) {
-                ProductSize ps = lockedOpt.get();
-                ps.setQuantity(ps.getQuantity() + detail.getQuantity());
-                productSizeDAO.save(ps);
-                touchedProducts.add(productId);
-            } else {
-                // Base-product inventory restoration
-                productsDAO.findByIdForUpdate(productId).ifPresent(product -> {
-                    product.setQuantity(product.getQuantity() + detail.getQuantity());
-                    productsDAO.save(product);
-                });
+                Voucher v = lockedOpt.get();
+                if (!v.isCurrentlyActive(LocalDateTime.now(ZoneOffset.UTC))) {
+                    throw new IllegalArgumentException("Mã giảm giá '" + normalized + "' đã hết hạn hoặc hết lượt sử dụng.");
+                }
+                if (subtotal.compareTo(v.getMinOrderAmount()) < 0) {
+                    throw new IllegalArgumentException(String.format("Mã %s chỉ áp dụng cho đơn từ %,.0fđ.",
+                            v.getCode(), v.getMinOrderAmount().doubleValue()));
+                }
+                BigDecimal disc = VoucherAPI.computeDiscount(v, subtotal);
+                v.setUsedCount((v.getUsedCount() != null ? v.getUsedCount() : 0) + 1);
+                voucherDAO.save(v);
+                return new AppliedVoucherResult(v, disc);
+            }
+        }
+        return new AppliedVoucherResult(null, calculateServerVoucherDiscount(normalized, subtotal));
+    }
+
+    private void restoreStockAndVoucherForReversedInvoice(Invoice invoice, String txReason) {
+        List<DetailedInvoices> details = detailedInvoicesDAO.findByInvoiceId(invoice.getId());
+        for (DetailedInvoices detail : details) {
+            ProductSize variant = detail.getVariant();
+            if (variant == null) continue;
+            ProductSize locked = productSizeDAO.findByIdForUpdate(variant.getId()).orElse(variant);
+            locked.setQuantity(locked.getQuantity() + detail.getQuantity());
+            productSizeDAO.save(locked);
+
+            if (inventoryTransactionDAO != null) {
+                InventoryTransaction tx = new InventoryTransaction();
+                tx.setVariant(locked);
+                tx.setChangeQty(detail.getQuantity());
+                tx.setReason(txReason);
+                tx.setInvoice(invoice);
+                tx.setCreatedAt(LocalDateTime.now());
+                inventoryTransactionDAO.save(tx);
             }
         }
 
-        for (Integer productId : touchedProducts) {
-            recalculateProductStock(productId);
+        if (invoice.getVoucher() != null && voucherDAO != null) {
+            voucherDAO.findByCodeForUpdate(invoice.getVoucher().getCode()).ifPresent(v -> {
+                if (v.getUsedCount() != null && v.getUsedCount() > 0) {
+                    v.setUsedCount(v.getUsedCount() - 1);
+                    voucherDAO.save(v);
+                }
+            });
         }
     }
 
-    private void recalculateProductStock(Integer productId) {
-        List<ProductSize> allSizes = productSizeDAO.findByProductId(productId);
-        int totalQty = allSizes.stream().mapToInt(ProductSize::getQuantity).sum();
-        productsDAO.findById(productId).ifPresent(product -> {
-            product.setQuantity(totalQty);
-            productsDAO.save(product);
-        });
+    private void updatePaymentStatusOnOrderEvent(Integer invoiceId, String targetPayStatus) {
+        if (paymentDAO == null) return;
+        List<Payment> payments = paymentDAO.findByInvoice_IdOrderByIdDesc(invoiceId);
+        for (Payment p : payments) {
+            if ("CANCELLED".equals(targetPayStatus)) {
+                if ("PENDING".equalsIgnoreCase(p.getStatus())) {
+                    p.setStatus("CANCELLED");
+                    paymentDAO.save(p);
+                }
+            } else if ("PAID".equals(targetPayStatus)) {
+                if ("PENDING".equalsIgnoreCase(p.getStatus())) {
+                    p.setStatus("PAID");
+                    p.setPaidAt(LocalDateTime.now());
+                    paymentDAO.save(p);
+                }
+            } else if ("REFUNDED".equals(targetPayStatus)) {
+                if ("PAID".equalsIgnoreCase(p.getStatus())) {
+                    p.setStatus("REFUNDED");
+                    paymentDAO.save(p);
+                }
+            }
+        }
     }
 
-    private Optional<ProductSize> tryResolveAndLockProductSize(CreateInvoiceRequest.OrderItemRequest item) {
-        if (item.getSizeId() != null) {
-            Optional<ProductSize> byId = productSizeDAO.findByProductIdAndSizeIdForUpdate(
+    private ProductSize resolveAndLockVariant(CreateInvoiceRequest.OrderItemRequest item) {
+        if (item.getVariantId() != null) {
+            Optional<ProductSize> byVarId = productSizeDAO.findByIdForUpdate(item.getVariantId());
+            if (byVarId.isPresent()) {
+                return byVarId.get();
+            }
+        }
+        if (item.getProductId() != null && item.getSizeId() != null) {
+            Optional<ProductSize> bySizeId = productSizeDAO.findByProductIdAndSizeIdForUpdate(
                     item.getProductId(), item.getSizeId());
-            if (byId.isPresent()) {
-                return byId;
+            if (bySizeId.isPresent()) {
+                return bySizeId.get();
             }
         }
-        if (item.getSizeName() != null && !item.getSizeName().trim().isEmpty()) {
-            Optional<ProductSize> byName = productSizeDAO.findByProductIdAndSizeNameForUpdate(
+        if (item.getProductId() != null && item.getSizeName() != null && !item.getSizeName().trim().isEmpty()) {
+            Optional<ProductSize> bySizeName = productSizeDAO.findByProductIdAndSizeNameForUpdate(
                     item.getProductId(), item.getSizeName().trim());
-            if (byName.isPresent()) {
-                return byName;
+            if (bySizeName.isPresent()) {
+                return bySizeName.get();
             }
         }
-        return Optional.empty();
-    }
-
-    private Size resolveFallbackSize(CreateInvoiceRequest.OrderItemRequest item) {
-        if (item.getSizeId() != null) {
-            Optional<Size> byId = sizeDAO.findById(item.getSizeId());
-            if (byId.isPresent()) return byId.get();
+        if (item.getProductId() != null) {
+            List<ProductSize> all = productSizeDAO.findByProductId(item.getProductId());
+            Optional<ProductSize> fallback = all.stream()
+                    .filter(v -> !Boolean.FALSE.equals(v.getIsActive()))
+                    .sorted(Comparator
+                            .comparing((ProductSize v) -> v.getQuantity() > 0 ? 0 : 1)
+                            .thenComparing(ProductSize::getPrice))
+                    .findFirst();
+            if (fallback.isPresent()) {
+                return productSizeDAO.findByIdForUpdate(fallback.get().getId()).orElse(fallback.get());
+            }
         }
-        if (item.getSizeName() != null && !item.getSizeName().trim().isEmpty()) {
-            Optional<Size> byName = sizeDAO.findByName(item.getSizeName().trim());
-            if (byName.isPresent()) return byName.get();
-        }
-        return sizeDAO.findAll().stream().findFirst()
-                .orElseThrow(() -> new IllegalStateException("Hệ thống chưa có kích cỡ mặc định trong bảng Sizes."));
+        throw new NoSuchElementException("Không tìm thấy biến thể kích cỡ hợp lệ cho sản phẩm đã chọn.");
     }
 
     private BigDecimal resolveAuthoritativePrice(Product product, ProductSize productSize) {
@@ -473,25 +643,49 @@ public class OrderCheckoutService {
                 && productSize.getPrice().compareTo(BigDecimal.ZERO) > 0) {
             return productSize.getPrice();
         }
-        if (product.getPrice() != null && product.getPrice().compareTo(BigDecimal.ZERO) > 0) {
+        if (product != null && product.getPrice() != null && product.getPrice().compareTo(BigDecimal.ZERO) > 0) {
             return product.getPrice();
         }
-        throw new IllegalStateException("Sản phẩm '" + product.getName() + "' chưa có giá bán hợp lệ.");
+        throw new IllegalStateException("Sản phẩm chưa có giá bán hợp lệ.");
     }
 
     private boolean isValidStatusTransition(InvoiceStatus currentStatus, InvoiceStatus newStatus) {
         if (currentStatus == null || newStatus == null || currentStatus == newStatus) {
             return false;
         }
-        switch (currentStatus) {
-            case PENDING:
-                return newStatus == InvoiceStatus.SHIPPING || newStatus == InvoiceStatus.CANCELLED;
-            case SHIPPING:
-                return newStatus == InvoiceStatus.DELIVERED || newStatus == InvoiceStatus.CANCELLED;
-            case DELIVERED:
-            case CANCELLED:
-            default:
-                return false;
+        return switch (currentStatus) {
+            case PENDING -> newStatus == InvoiceStatus.CONFIRMED
+                    || newStatus == InvoiceStatus.SHIPPING
+                    || newStatus == InvoiceStatus.CANCELLED;
+            case CONFIRMED -> newStatus == InvoiceStatus.SHIPPING
+                    || newStatus == InvoiceStatus.CANCELLED;
+            case SHIPPING -> newStatus == InvoiceStatus.DELIVERED
+                    || newStatus == InvoiceStatus.CANCELLED;
+            case DELIVERED -> newStatus == InvoiceStatus.RETURNED;
+            case CANCELLED, RETURNED -> false;
+        };
+    }
+
+    public static String normalizePaymentMethod(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return "COD";
+        String u = raw.trim().toUpperCase(Locale.ROOT);
+        if (u.contains("CARD") || u.contains("VISA") || u.contains("THẺ") || u.contains("THE")) {
+            return "CARD";
+        }
+        if (u.contains("MOMO")) return "MOMO";
+        if (u.contains("VNPAY") || u.contains("QR")) return "VNPAY";
+        if (u.contains("ZALO")) return "ZALOPAY";
+        if (u.contains("BANK") || u.contains("CHUYỂN KHOẢN") || u.contains("CHUYEN KHOAN")) {
+            return "BANK_TRANSFER";
+        }
+        return "COD";
+    }
+
+    private UUID parseOrDeriveUuid(String namespacedKey, String rawKey) {
+        try {
+            return UUID.fromString(rawKey);
+        } catch (IllegalArgumentException ex) {
+            return UUID.nameUUIDFromBytes(namespacedKey.getBytes(StandardCharsets.UTF_8));
         }
     }
 
@@ -511,9 +705,11 @@ public class OrderCheckoutService {
 
     private CreateInvoiceRequest.OrderItemRequest copyItem(CreateInvoiceRequest.OrderItemRequest src) {
         CreateInvoiceRequest.OrderItemRequest copy = new CreateInvoiceRequest.OrderItemRequest();
+        copy.setVariantId(src.getVariantId());
         copy.setProductId(src.getProductId());
         copy.setSizeId(src.getSizeId());
         copy.setSizeName(src.getSizeName());
+        copy.setColorId(src.getColorId());
         copy.setQuantity(src.getQuantity());
         return copy;
     }
@@ -523,19 +719,9 @@ public class OrderCheckoutService {
         idempotencyCache.entrySet().removeIf(entry -> entry.getValue().expiresAtMillis <= now);
     }
 
-    private static class PreparedLine {
-        final Product product;
-        final Size size;
-        final int quantity;
-        final BigDecimal unitPrice;
+    private record AppliedVoucherResult(Voucher voucher, BigDecimal discount) {}
 
-        PreparedLine(Product product, Size size, int quantity, BigDecimal unitPrice) {
-            this.product = product;
-            this.size = size;
-            this.quantity = quantity;
-            this.unitPrice = unitPrice;
-        }
-    }
+    private record PreparedLine(ProductSize variant, int quantity, BigDecimal unitPrice) {}
 
     private static class IdempotencyRecord {
         final InvoiceAllDTO response;

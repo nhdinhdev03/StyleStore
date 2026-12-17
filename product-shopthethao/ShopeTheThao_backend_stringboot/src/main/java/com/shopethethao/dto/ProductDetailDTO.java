@@ -1,5 +1,7 @@
 package com.shopethethao.dto;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -14,6 +16,5 @@ public class ProductDetailDTO {
     private String attributeName;
     private String sizeName;
     private Integer quantity;
-    private Integer price;
-
+    private BigDecimal price;
 }

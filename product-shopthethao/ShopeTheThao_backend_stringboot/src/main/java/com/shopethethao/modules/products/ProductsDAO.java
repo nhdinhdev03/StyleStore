@@ -20,6 +20,14 @@ public interface ProductsDAO extends JpaRepository<Product, Integer> {
 
     boolean existsByCategorieId(Integer categorieId);
 
+    boolean existsByBrandId(Integer brandId);
+
+    boolean existsBySlug(String slug);
+
+    boolean existsBySlugAndIdNot(String slug, Integer id);
+
+    Optional<Product> findBySlug(String slug);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Product p WHERE p.id = :id")
     Optional<Product> findByIdForUpdate(@Param("id") Integer id);
@@ -40,9 +48,14 @@ public interface ProductsDAO extends JpaRepository<Product, Integer> {
     @Query("SELECT p FROM Product p WHERE LOWER(p.name) = LOWER(?1)")
     Optional<Product> findByNameIgnoreCase(String name);
 
-    Page<Product> findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCaseOrCategorie_NameContainingIgnoreCase(
-            String name, String description, String categoryName, Pageable pageable);
+    @Query("SELECT p FROM Product p LEFT JOIN p.categorie c LEFT JOIN p.brand b " +
+            "WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :kw, '%')) " +
+            "OR LOWER(p.description) LIKE LOWER(CONCAT('%', :kw, '%')) " +
+            "OR LOWER(p.slug) LIKE LOWER(CONCAT('%', :kw, '%')) " +
+            "OR LOWER(c.name) LIKE LOWER(CONCAT('%', :kw, '%')) " +
+            "OR LOWER(b.name) LIKE LOWER(CONCAT('%', :kw, '%'))")
+    Page<Product> searchProducts(@Param("kw") String keyword, Pageable pageable);
 
-    @Query("SELECT p FROM Product p WHERE p.status = true AND p.id = :productId")
+    @Query("SELECT p FROM Product p WHERE p.productStatus = 'ACTIVE' AND p.id = :productId")
     Optional<Product> findActiveProductById(@Param("productId") Integer productId);
 }

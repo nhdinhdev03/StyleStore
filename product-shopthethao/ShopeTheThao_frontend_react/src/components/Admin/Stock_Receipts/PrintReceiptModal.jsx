@@ -32,21 +32,29 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
       render: (_, __, index) => index + 1,
     },
     {
-      title: "Mã SP",
-      dataIndex: "productId",
-      key: "productId",
-      width: 90,
-      render: (pid) => (
+      title: "Mã SKU",
+      key: "sku",
+      width: 140,
+      render: (_, item) => (
         <span className="font-mono text-xs">
-          {pid ? `SP-${String(pid).padStart(4, "0")}` : "—"}
+          {item.sku || (item.productId ? `SP-${String(item.productId).padStart(4, "0")}` : "—")}
         </span>
       ),
     },
     {
-      title: "Tên sản phẩm",
+      title: "Sản phẩm · Biến thể",
       dataIndex: "productName",
       key: "productName",
-      render: (name) => <Text strong>{name || "—"}</Text>,
+      render: (name, item) => (
+        <div>
+          <Text strong>{name || "—"}</Text>
+          {(item.sizeName || item.colorName) && (
+            <div style={{ fontSize: 12, color: "#71717a" }}>
+              {[item.sizeName ? `Size ${item.sizeName}` : null, item.colorName].filter(Boolean).join(" · ")}
+            </div>
+          )}
+        </div>
+      ),
     },
     {
       title: "Số lượng",
@@ -140,9 +148,15 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
                 <Text strong>{receipt.supplierName || "—"}</Text>
               </Col>
               <Col xs={24} sm={12}>
-                <Text type="secondary">Thương hiệu: </Text>
-                <Text strong>{receipt.brandName || "—"}</Text>
+                <Text type="secondary">Người lập phiếu: </Text>
+                <Text strong>{receipt.createdByName || receipt.createdById || "Hệ thống"}</Text>
               </Col>
+              {receipt.note && (
+                <Col xs={24}>
+                  <Text type="secondary">Ghi chú: </Text>
+                  <Text>{receipt.note}</Text>
+                </Col>
+              )}
             </Row>
           </Card>
 
@@ -152,7 +166,7 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
             pagination={false}
             size="middle"
             bordered
-            rowKey={(record) => `${record.productId || record.productName}`}
+            rowKey={(record) => `${record.variantId || record.productId || record.productName}`}
             summary={() => (
               <Table.Summary fixed>
                 <Table.Summary.Row style={{ background: "#fafaf8" }}>

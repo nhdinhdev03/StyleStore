@@ -9,14 +9,18 @@ import lombok.Data;
 
 @Data
 public class ReceiptProductRequestDTO {
-    @NotNull(message = "Product ID là bắt buộc")
-    private Integer productId;  // ID của sản phẩm
+
+    private Integer variantId;
+
+    private Integer productId;
+
+    private Integer sizeId;
 
     @NotNull(message = "Số lượng là bắt buộc")
     @Min(value = 1, message = "Số lượng phải lớn hơn 0")
-    private Integer quantity;   // Số lượng
+    private Integer quantity;
 
     @NotNull(message = "Giá là bắt buộc")
     @DecimalMin(value = "0.01", message = "Giá phải lớn hơn 0")
-    private BigDecimal price;   // Giá
+    private BigDecimal price;
 }

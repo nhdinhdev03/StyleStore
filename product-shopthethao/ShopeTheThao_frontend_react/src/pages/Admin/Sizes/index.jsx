@@ -56,7 +56,7 @@ const Sizes = () => {
         <Row gutter={[16, 16]} className="header-actions">
           <Col xs={24} sm={14} md={16} lg={18}>
             <Input
-              placeholder="Tìm kiếm theo ID, tên, mô tả..."
+              placeholder="Tìm kiếm theo ID hoặc tên kích thước..."
               prefix={<SearchOutlined />}
               className="search-input"
               onChange={(e) => handleSearch(e.target.value)}

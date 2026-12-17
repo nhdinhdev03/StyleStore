@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Trash2 } from "lucide-react";
+import { RefreshCw, Trash2, Star, Eye, EyeOff } from "lucide-react";
 import { message } from "antd";
 import axiosClient from "api/global/axiosClient";
 import { DataTable, Button, ConfirmDialog, ErrorState } from "components/ui";
@@ -47,6 +47,16 @@ const Comments = () => {
     const start = (page - 1) * PAGE_SIZE;
     return filtered.slice(start, start + PAGE_SIZE);
   }, [filtered, page]);
+
+  const handleToggleVisibility = async (row) => {
+    try {
+      await axiosClient.put(`/comment/${row.id}/toggle-visibility`);
+      message.success(row.isHidden ? "Đã hiển thị lại bình luận." : "Đã ẩn bình luận.");
+      fetchComments();
+    } catch (err) {
+      message.error(err?.response?.data?.message || "Không thể cập nhật trạng thái hiển thị.");
+    }
+  };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -126,12 +136,33 @@ const Comments = () => {
             ),
           },
           {
+            key: "rating",
+            title: "Đánh giá",
+            width: "95px",
+            render: (_, row) =>
+              row.rating ? (
+                <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-amber-600">
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                  {row.rating}/5
+                </span>
+              ) : (
+                <span className="text-xs text-ink-muted">—</span>
+              ),
+          },
+          {
             key: "content",
             title: "Nội dung",
             render: (_, row) => (
-              <p className="text-sm text-ink max-w-md leading-relaxed">
-                {row.content}
-              </p>
+              <div className="flex flex-col gap-1">
+                <p className={`text-sm max-w-md leading-relaxed ${row.isHidden ? "text-ink-muted line-through" : "text-ink"}`}>
+                  {row.content}
+                </p>
+                {row.isHidden && (
+                  <span className="text-[11px] font-semibold text-[var(--ss-warning)]">
+                    Đang ẩn trên trang sản phẩm
+                  </span>
+                )}
+              </div>
             ),
           },
           {
@@ -150,14 +181,26 @@ const Comments = () => {
             title: "Thao tác",
             align: "right",
             render: (_, row) => (
-              <Button
-                variant="danger-outline"
-                size="sm"
-                onClick={() => setDeleteTarget(row)}
-                leftIcon={<Trash2 className="w-3.5 h-3.5" />}
-              >
-                Xóa
-              </Button>
+              <div className="inline-flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleToggleVisibility(row)}
+                  leftIcon={
+                    row.isHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />
+                  }
+                >
+                  {row.isHidden ? "Hiện" : "Ẩn"}
+                </Button>
+                <Button
+                  variant="danger-outline"
+                  size="sm"
+                  onClick={() => setDeleteTarget(row)}
+                  leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                >
+                  Xóa
+                </Button>
+              </div>
             ),
           },
         ]}

@@ -27,8 +27,12 @@ export const ProductCard = ({
 
   const detailUrl = ROUTES.SHOP.DETAILS(product.id);
   const discountedPrice = getDiscountedPrice(product);
-  const discountPct = Number(product.discountPercentage ?? product.discount ?? 0);
-  const hasDiscount = discountPct > 0 && discountedPrice < product.price;
+  const compareAtPrice = Number(product.compareAtPrice ?? 0);
+  const discountPct =
+    compareAtPrice > discountedPrice
+      ? Math.round(((compareAtPrice - discountedPrice) / compareAtPrice) * 100)
+      : Number(product.discountPercentage ?? product.discount ?? 0);
+  const hasDiscount = compareAtPrice > discountedPrice && discountPct > 0;
   const stockCount = Number(product.stock ?? product.quantity ?? 0);
   const isOutOfStock = stockCount <= 0 || product.status === false;
   const liked = isInWishlist(product.id);
@@ -72,6 +76,7 @@ export const ProductCard = ({
         >
           <ProductImage
             src={primaryImg}
+            fallbackSrcs={product.images?.slice(1)}
             alt={product.name}
             loading={priority ? "eager" : "lazy"}
             className="w-full h-full object-cover transition-transform duration-slow ease-editorial group-hover:scale-[1.04]"
@@ -115,7 +120,7 @@ export const ProductCard = ({
               </span>
               {hasDiscount && (
                 <span className="text-xs font-mono text-ink-muted line-through tabular-nums">
-                  {formatVND(product.price)}
+                  {formatVND(compareAtPrice)}
                 </span>
               )}
             </div>
@@ -182,6 +187,7 @@ export const ProductCard = ({
         <Link to={detailUrl} className="block w-full h-full" aria-label={product.name}>
           <ProductImage
             src={primaryImg}
+            fallbackSrcs={product.images?.slice(1)}
             alt={product.name}
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : undefined}
@@ -281,7 +287,7 @@ export const ProductCard = ({
             </div>
             {hasDiscount && (
               <div className="text-[11px] font-mono text-ink-muted line-through tabular-nums mt-0.5">
-                {formatVND(product.price)}
+                {formatVND(compareAtPrice)}
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
 package com.shopethethao.modules.comments;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,7 +48,7 @@ public class CommentAPI {
 
     @GetMapping("/product/{productId}")
     public ResponseEntity<List<Comment>> findByProduct(@PathVariable Integer productId) {
-        return ResponseEntity.ok(commentDAO.findByProduct_IdOrderByIdDesc(productId));
+        return ResponseEntity.ok(commentDAO.findByProduct_IdAndIsHiddenFalseOrderByIdDesc(productId));
     }
 
     @PostMapping
@@ -64,9 +65,9 @@ public class CommentAPI {
             return ResponseEntity.badRequest().body(new MessageResponse("Thiếu mã sản phẩm."));
         }
         String content = contentObj != null ? String.valueOf(contentObj).trim() : "";
-        if (content.length() < 4 || content.length() > 1000) {
+        if (content.length() < 4 || content.length() > 2000) {
             return ResponseEntity.badRequest()
-                    .body(new MessageResponse("Nội dung bình luận phải từ 4 đến 1000 ký tự."));
+                    .body(new MessageResponse("Nội dung bình luận phải từ 4 đến 2000 ký tự."));
         }
 
         Integer productId;
@@ -74,6 +75,17 @@ public class CommentAPI {
             productId = Integer.valueOf(String.valueOf(productIdObj));
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().body(new MessageResponse("Mã sản phẩm không hợp lệ."));
+        }
+
+        Integer rating = null;
+        if (body.get("rating") != null) {
+            try {
+                int parsedRating = Integer.parseInt(String.valueOf(body.get("rating")));
+                if (parsedRating >= 1 && parsedRating <= 5) {
+                    rating = parsedRating;
+                }
+            } catch (NumberFormatException ignored) {
+            }
         }
 
         Product product = productsDAO.findById(productId)
@@ -85,11 +97,21 @@ public class CommentAPI {
         comment.setAccount(account);
         comment.setProduct(product);
         comment.setContent(content);
+        comment.setRating(rating);
         comment.setLikeCount(0);
-        comment.setCreatedAt(LocalDate.now());
+        comment.setIsHidden(false);
+        comment.setCreatedAt(LocalDateTime.now());
 
         Comment saved = commentDAO.save(comment);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    @PutMapping("/{id}/toggle-visibility")
+    public ResponseEntity<?> toggleVisibility(@PathVariable Integer id) {
+        Comment comment = commentDAO.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy bình luận."));
+        comment.setIsHidden(!Boolean.TRUE.equals(comment.getIsHidden()));
+        return ResponseEntity.ok(commentDAO.save(comment));
     }
 
     @DeleteMapping("/{id}")

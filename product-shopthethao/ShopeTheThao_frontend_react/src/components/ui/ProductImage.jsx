@@ -48,6 +48,7 @@ export const resolveProductImage = (src, fallback = PRODUCT_PLACEHOLDER_SVG) => 
 
 export const ProductImage = ({
   src,
+  fallbackSrcs = [],
   alt = "Sản phẩm StyleStore",
   className = "",
   loading = "lazy",
@@ -55,24 +56,43 @@ export const ProductImage = ({
   fetchPriority,
   ...rest
 }) => {
-  const resolved = resolveProductImage(src);
-  const [imgSrc, setImgSrc] = useState(resolved);
+  const candidatesKey = [src, ...(Array.isArray(fallbackSrcs) ? fallbackSrcs : [])]
+    .filter(Boolean)
+    .join("|");
+
+  const buildCandidateQueue = () => {
+    const rawList = [src, ...(Array.isArray(fallbackSrcs) ? fallbackSrcs : [])];
+    const resolvedList = [];
+    rawList.forEach((item) => {
+      const r = resolveProductImage(item);
+      if (r && r !== PRODUCT_PLACEHOLDER_SVG && !resolvedList.includes(r)) {
+        resolvedList.push(r);
+      }
+    });
+    return resolvedList;
+  };
+
+  const [queue, setQueue] = useState(buildCandidateQueue);
+  const [attemptIdx, setAttemptIdx] = useState(0);
 
   useEffect(() => {
-    setImgSrc(resolveProductImage(src));
-  }, [src]);
+    setQueue(buildCandidateQueue());
+    setAttemptIdx(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidatesKey]);
+
+  const currentSrc =
+    attemptIdx < queue.length ? queue[attemptIdx] : PRODUCT_PLACEHOLDER_SVG;
 
   return (
     <img
-      src={imgSrc}
+      src={currentSrc}
       alt={alt}
       loading={loading}
       decoding={decoding}
       {...(fetchPriority ? { fetchpriority: fetchPriority } : {})}
       onError={() => {
-        if (imgSrc !== PRODUCT_PLACEHOLDER_SVG) {
-          setImgSrc(PRODUCT_PLACEHOLDER_SVG);
-        }
+        setAttemptIdx((prev) => (prev < queue.length ? prev + 1 : prev));
       }}
       className={className}
       {...rest}

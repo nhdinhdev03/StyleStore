@@ -20,7 +20,7 @@ import PaginationComponent from "components/User/PaginationComponent";
 import brandsApi from "api/Admin/Brands/Brands";
 import styles from "../modalStyles.module.scss";
 import dayjs from "dayjs";
-import { formatVND } from "context/ShopContext";
+import { useShop, formatVND } from "context/ShopContext";
 import {
   PrintReceiptModal,
   StockReceiptForm,
@@ -46,6 +46,7 @@ const computeReceiptTotals = (receipt) => {
 const Stock_Receipts = () => {
   const printRef = useRef(null);
   const searchTimerRef = useRef(null);
+  const { refreshCatalog } = useShop();
 
   const [printModalVisible, setPrintModalVisible] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
@@ -126,7 +127,7 @@ const Stock_Receipts = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTick]);
 
   const pageSummary = useMemo(() => {
     return stockReceipts.reduce(
@@ -164,9 +165,10 @@ const Stock_Receipts = () => {
     form.setFieldsValue({
       id: record.id,
       supplierId: record.supplierId,
-      brandId: record.brandId,
+      note: record.note || "",
       orderDate: record.orderDate ? dayjs(record.orderDate) : dayjs(),
       receiptProducts: (record.receiptProducts || []).map((item) => ({
+        variantId: item.variantId,
         productId: item.productId,
         quantity: Number(item.quantity) || 1,
         price: Number(item.price) || 0,
@@ -178,34 +180,35 @@ const Stock_Receipts = () => {
   const handleModalOk = async () => {
     try {
       const values = await form.validateFields();
-      const { receiptProducts = [], supplierId, brandId, orderDate } = values;
+      const { receiptProducts = [], supplierId, note, orderDate } = values;
 
       const parsedSupplierId = parseInt(supplierId, 10);
-      const parsedBrandId = parseInt(brandId, 10);
 
-      if (isNaN(parsedSupplierId) || isNaN(parsedBrandId)) {
-        message.error("Vui lòng chọn nhà cung cấp và thương hiệu hợp lệ!");
+      if (isNaN(parsedSupplierId)) {
+        message.error("Vui lòng chọn nhà cung cấp hợp lệ!");
         return;
       }
 
-      const seenProducts = new Set();
+      const seenVariants = new Set();
       for (const item of receiptProducts) {
-        if (!item?.productId || Number(item.quantity) <= 0 || Number(item.price) <= 0) {
-          message.error("Số lượng và đơn giá nhập của từng sản phẩm phải lớn hơn 0!");
+        const keyId = item?.variantId || item?.productId;
+        if (!keyId || Number(item.quantity) <= 0 || Number(item.price) <= 0) {
+          message.error("Biến thể sản phẩm, số lượng và đơn giá nhập phải lớn hơn 0!");
           return;
         }
-        if (seenProducts.has(item.productId)) {
-          message.error("Không được chọn trùng cùng một sản phẩm trong một phiếu nhập!");
+        if (seenVariants.has(keyId)) {
+          message.error("Không được chọn trùng cùng một biến thể SKU trong một phiếu nhập!");
           return;
         }
-        seenProducts.add(item.productId);
+        seenVariants.add(keyId);
       }
 
       const processedProducts = receiptProducts.map((product) => {
         const qty = Number(product.quantity);
         const unitPrice = Number(product.price);
         return {
-          productId: Number(product.productId),
+          variantId: product.variantId ? Number(product.variantId) : null,
+          productId: product.productId ? Number(product.productId) : null,
           quantity: qty,
           price: unitPrice,
           totalAmount: qty * unitPrice,
@@ -214,7 +217,7 @@ const Stock_Receipts = () => {
 
       const payload = {
         supplierId: parsedSupplierId,
-        brandId: parsedBrandId,
+        note: note ? String(note).trim() : null,
         orderDate: orderDate ? dayjs(orderDate).format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD"),
         receiptProducts: processedProducts,
       };
@@ -229,6 +232,7 @@ const Stock_Receipts = () => {
       }
 
       setRefreshTick((t) => t + 1);
+      refreshCatalog?.();
       setEditMode(null);
       setModalVisible(false);
       form.resetFields();
@@ -258,6 +262,7 @@ const Stock_Receipts = () => {
           : "Xóa phiếu nhập kho thành công!"
       );
       setRefreshTick((t) => t + 1);
+      refreshCatalog?.();
     } catch (error) {
       const serverMsg =
         typeof error?.response?.data === "string"
@@ -300,33 +305,46 @@ const Stock_Receipts = () => {
       ),
     },
     {
-      title: "Nhà cung cấp",
+      title: "Nhà cung cấp · Người lập",
       dataIndex: "supplierName",
       key: "supplierName",
-      render: (name) => <span className="font-semibold">{name || "—"}</span>,
+      render: (name, record) => (
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <span className="font-semibold">{name || "—"}</span>
+          <span style={{ fontSize: 12, color: "#71717a" }}>
+            Lập bởi: {record.createdByName || record.createdById || "Hệ thống"}
+          </span>
+        </div>
+      ),
     },
     {
-      title: "Thương hiệu",
+      title: "Thương hiệu / Ghi chú",
       dataIndex: "brandName",
       key: "brandName",
-      width: 140,
-      render: (brand) =>
-        brand ? (
-          <Tag color="default" style={{ fontWeight: 600, borderRadius: 4 }}>
-            {brand}
-          </Tag>
-        ) : (
-          "—"
-        ),
+      width: 170,
+      render: (brand, record) => (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          {brand ? (
+            <Tag color="default" style={{ fontWeight: 600, borderRadius: 4, width: "fit-content" }}>
+              {brand}
+            </Tag>
+          ) : null}
+          {record.note ? (
+            <span style={{ fontSize: 12, color: "#52525b" }}>{record.note}</span>
+          ) : !brand ? (
+            "—"
+          ) : null}
+        </div>
+      ),
     },
     {
-      title: "Chi tiết sản phẩm & Đơn giá",
+      title: "Chi tiết biến thể SKU & Đơn giá nhập",
       key: "receiptProducts",
       render: (_, record) => (
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {(record.receiptProducts || []).map((p, idx) => (
             <div
-              key={`${p.productId || idx}`}
+              key={`${p.variantId || p.productId || idx}`}
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -335,7 +353,21 @@ const Stock_Receipts = () => {
                 fontSize: 13,
               }}
             >
-              <span style={{ fontWeight: 500 }}>{p.productName}</span>
+              <div>
+                <span style={{ fontWeight: 500 }}>{p.productName}</span>
+                {(p.sizeName || p.colorName || p.sku) && (
+                  <span
+                    style={{
+                      marginLeft: 6,
+                      fontSize: 11,
+                      fontFamily: "var(--ss-font-mono, monospace)",
+                      color: "#71717a",
+                    }}
+                  >
+                    [{[p.sizeName, p.colorName, p.sku].filter(Boolean).join(" · ")}]
+                  </span>
+                )}
+              </div>
               <span
                 style={{
                   fontFamily: "var(--ss-font-mono, monospace)",

@@ -13,8 +13,11 @@ import {
 import { PlusOutlined, EditOutlined, SearchOutlined } from "@ant-design/icons";
 
 import uploadApi from "api/service/uploadApi";
+import axiosClient from "api/global/axiosClient";
+import brandsApi from "api/Admin/Brands/Brands";
 import PaginationComponent from "components/User/PaginationComponent";
 import { useCategories, useSizes } from "hooks";
+import { useShop } from "context/ShopContext";
 import { productsApi } from "api/Admin";
 import "../index.scss";
 import styles from "../modalStyles.module.scss";
@@ -43,6 +46,28 @@ const Products = () => {
   //api
   const sizes = useSizes();
   const categories = useCategories();
+  const { refreshCatalog } = useShop();
+  const [brands, setBrands] = useState([]);
+  const [colors, setColors] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      brandsApi.getAll(),
+      axiosClient.get("/colors/get/all"),
+    ]).then(([brandRes, colorRes]) => {
+      if (!active) return;
+      if (brandRes.status === "fulfilled" && Array.isArray(brandRes.value?.data)) {
+        setBrands(brandRes.value.data);
+      }
+      if (colorRes.status === "fulfilled" && Array.isArray(colorRes.value?.data)) {
+        setColors(colorRes.value.data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -65,18 +90,25 @@ const Products = () => {
     fetchData();
   }, [currentPage, pageSize, workSomeThing, searchText]);
 
-  // Thêm hàm xử lý URL ảnh
+  // Sắp xếp ảnh theo đúng thứ tự hiển thị ngoài cửa hàng: isPrimary trước -> sortOrder tăng dần
   const processImageUrls = (images) => {
-    if (!images) return [];
-    return images.map((img, index) => {
+    if (!Array.isArray(images)) return [];
+    const sorted = [...images].sort((a, b) => {
+      const aPri = a?.isPrimary ? 1 : 0;
+      const bPri = b?.isPrimary ? 1 : 0;
+      if (bPri !== aPri) return bPri - aPri;
+      return Number(a?.sortOrder ?? 0) - Number(b?.sortOrder ?? 0);
+    });
+    return sorted.map((img, index) => {
       const imageUrl = img.imageUrl;
       const fullUrl = uploadApi.get(imageUrl);
       return {
-        uid: `${index}`,
+        uid: `${img.id ?? index}-${imageUrl}`,
         name: imageUrl,
         status: "done",
         url: fullUrl,
-        imageUrl: imageUrl, // Lưu lại imageUrl gốc
+        imageUrl: imageUrl,
+        isPrimary: index === 0,
       };
     });
   };
@@ -92,6 +124,8 @@ const Products = () => {
     if (currentValues.description !== original.description) return true;
     if (parseFloat(currentValues.price) !== original.price) return true;
     if (currentValues.categorie !== original.categorie?.id) return true;
+    if ((currentValues.brand ?? null) !== (original.brand?.id ?? null)) return true;
+    if ((currentValues.productStatus || "ACTIVE") !== (original.productStatus || "ACTIVE")) return true;
 
     // Kiểm tra thay đổi trong sizes
     const currentSizes = currentValues.sizes || [];
@@ -105,27 +139,28 @@ const Products = () => {
       const orig = originalSizes[i];
 
       if (!curr || !orig) return true;
-      if (curr.size !== orig.size.id) return true;
+      if (curr.size !== orig.size?.id) return true;
+      if ((curr.color ?? null) !== (orig.color?.id ?? null)) return true;
       if (parseInt(curr.quantity) !== orig.quantity) return true;
       if (parseFloat(curr.price) !== orig.price) return true;
+      if (Number(curr.compareAtPrice || 0) !== Number(orig.compareAtPrice || 0)) return true;
     }
 
-    // Kiểm tra ảnh
-    const currentImages = currentValues.images?.fileList || [];
-    const originalImages = original.images || [];
+    // Kiểm tra ảnh (cả thêm/xóa VÀ thay đổi thứ tự ảnh đại diện isPrimary)
+    const currentImages =
+      (Array.isArray(currentValues.images?.fileList)
+        ? currentValues.images.fileList
+        : FileList) || [];
+    const originalImages = processImageUrls(original.images || []);
 
     if (currentImages.length !== originalImages.length) return true;
 
-    // So sánh từng ảnh
-    for (const currImg of currentImages) {
-      if (currImg.originFileObj) return true; // Có ảnh mới
-
-      // Kiểm tra xem ảnh có trong ảnh gốc không
-      const imgUrl = currImg.imageUrl || currImg.url?.split("/").pop();
-      const exists = originalImages.some(
-        (origImg) => origImg.imageUrl === imgUrl
-      );
-      if (!exists) return true;
+    for (let i = 0; i < currentImages.length; i++) {
+      const currImg = currentImages[i];
+      if (currImg.originFileObj) return true;
+      const currUrl = currImg.imageUrl || currImg.url?.split("/").pop();
+      const origUrl = originalImages[i]?.imageUrl;
+      if (currUrl !== origUrl) return true;
     }
 
     return false; // Không có thay đổi
@@ -167,7 +202,10 @@ const Products = () => {
         return;
       }
 
-      const imagesFileList = values.images?.fileList || [];
+      const imagesFileList =
+        (Array.isArray(FileList) && FileList.length > 0
+          ? FileList
+          : values.images?.fileList) || [];
       let uploadedImages = [];
 
       // Xử lý ảnh khi cập nhật sản phẩm
@@ -212,12 +250,29 @@ const Products = () => {
       // Lọc bỏ các giá trị null
       uploadedImages = uploadedImages.filter((img) => img !== null);
 
+      const seenVariantPairs = new Set();
+      for (const s of values.sizes || []) {
+        const pairKey = `${s?.size ?? ""}__${s?.color ?? ""}`;
+        if (seenVariantPairs.has(pairKey)) {
+          message.error("Không được trùng lặp cùng kích cỡ và màu sắc trong một sản phẩm!");
+          return;
+        }
+        seenVariantPairs.add(pairKey);
+      }
+
       const normalizedSizes = (values.sizes || []).map((size) => {
         const variantPrice = Number(size.price) > 0 ? Number(size.price) : Number(values.price);
+        const comparePrice =
+          Number(size.compareAtPrice) > variantPrice ? Number(size.compareAtPrice) : null;
         return {
+          ...(size.id ? { id: size.id } : {}),
+          ...(size.sku ? { sku: size.sku } : {}),
           size: { id: size.size },
+          color: size.color ? { id: size.color } : null,
           quantity: Math.max(0, parseInt(size.quantity, 10) || 0),
           price: variantPrice,
+          compareAtPrice: comparePrice,
+          isActive: true,
         };
       });
 
@@ -228,16 +283,23 @@ const Products = () => {
 
       const computedTotalQty = normalizedSizes.reduce((sum, s) => sum + s.quantity, 0);
       const authoritativeBasePrice = Math.min(...normalizedSizes.map((s) => s.price));
+      const chosenProductStatus = values.productStatus || "ACTIVE";
 
       const newProduct = {
         name: values.name,
         description: values.description,
         quantity: computedTotalQty,
         categorie: { id: values.categorie },
-        images: uploadedImages.map((img) => ({ imageUrl: img.imageUrl })),
+        brand: values.brand ? { id: values.brand } : null,
+        productStatus: chosenProductStatus,
+        images: uploadedImages.map((img, idx) => ({
+          imageUrl: img.imageUrl,
+          isPrimary: idx === 0,
+          sortOrder: idx,
+        })),
         price: authoritativeBasePrice,
         sizes: normalizedSizes,
-        status: computedTotalQty > 0,
+        status: chosenProductStatus === "ACTIVE" && computedTotalQty > 0,
       };
 
       if (editingProduct) {
@@ -247,6 +309,9 @@ const Products = () => {
         await productsApi.create(newProduct);
         message.success("Thêm sản phẩm thành công!");
       }
+
+      // Đồng bộ tức thời danh mục sản phẩm ngoài Storefront (không cần F5)
+      refreshCatalog?.();
 
       setOpen(false);
       form.resetFields();
@@ -278,10 +343,16 @@ const Products = () => {
       ...record,
       totalQuantity: computedQty,
       categorie: record.categorie?.id,
+      brand: record.brand?.id ?? undefined,
+      productStatus: record.productStatus || "ACTIVE",
       sizes: (record.sizes || []).map((size) => ({
+        id: size.id,
+        sku: size.sku,
         size: size.size?.id,
+        color: size.color?.id ?? undefined,
         quantity: size.quantity,
         price: Number(size.price ?? record.price ?? 0),
+        compareAtPrice: size.compareAtPrice ? Number(size.compareAtPrice) : undefined,
       })),
       // Đảm bảo cấu trúc dữ liệu images được đặt đúng
       images: { fileList: processedImages },
@@ -298,6 +369,7 @@ const Products = () => {
     try {
       await productsApi.delete(id);
       message.success("Xóa sản phẩm thành công!");
+      refreshCatalog?.();
       setWorkSomeThing(!workSomeThing);
       setProducts(products.filter((p) => p.id !== id));
     } catch (error) {
@@ -319,18 +391,19 @@ const Products = () => {
     setTotalQuantity(updatedTotalQuantity);
   };
 
-  //kiểm tra kích cở trùng không
+  //kiểm tra cặp (kích cỡ + màu sắc) trùng không
   const handleSizeChange = (value, name) => {
     const sizes = form.getFieldValue("sizes") || [];
-    // Kiểm tra nếu kích cỡ đã tồn tại trong danh sách, ngoại trừ phần tử hiện tại (name)
-    const sizeExists = sizes.some(
-      (size, index) => index !== name && size.size === value
+    const currentColor = sizes[name]?.color ?? null;
+    const pairExists = sizes.some(
+      (s, index) =>
+        index !== name &&
+        s?.size === value &&
+        (s?.color ?? null) === currentColor
     );
-    if (sizeExists) {
-      message.error("Kích cỡ này đã tồn tại trong danh sách! Không thể thêm!");
-      return;
+    if (pairExists) {
+      message.warning("Biến thể cùng kích cỡ và màu sắc này đã tồn tại!");
     }
-    // Nếu chưa có, cập nhật lại kích cỡ
     const updatedSizes = sizes.map((size, index) =>
       index === name ? { ...size, size: value } : size
     );
@@ -339,26 +412,8 @@ const Products = () => {
     });
   };
 
-  //trùng ảnh và xóa ảnh
-  const handleUploadChange = ({ fileList: newFileList, file }) => {
-    // Kiểm tra nếu là thao tác xóa
-    if (file.status === "removed") {
-      // Nếu đang trong chế độ chỉnh sửa và file có imageUrl (ảnh cũ)
-      if (editingProduct && file.imageUrl) {
-        // Xóa ảnh từ server
-        uploadApi
-          .delete(file.imageUrl)
-          .then(() => {
-            message.success(`Đã xóa ảnh ${file.name}`);
-          })
-          .catch((error) => {
-            message.error(`Không thể xóa ảnh ${file.name}`);
-            console.error("Error deleting image:", error);
-          });
-      }
-    }
-
-    // Lọc ra danh sách ảnh không trùng lặp
+  // Trùng ảnh, xóa ảnh khỏi danh sách form (chỉ áp dụng vào DB khi bấm Lưu/Cập nhật), và chọn ảnh đại diện
+  const handleUploadChange = ({ fileList: newFileList }) => {
     const uniqueFiles = [];
     const fileNames = new Set();
 
@@ -366,6 +421,9 @@ const Products = () => {
       const fileName = file.imageUrl || file.name;
       if (!fileNames.has(fileName)) {
         fileNames.add(fileName);
+        if (!file.url && !file.preview && file.originFileObj) {
+          file.preview = URL.createObjectURL(file.originFileObj);
+        }
         uniqueFiles.push(file);
       } else {
         message.error(`Ảnh ${fileName} đã tồn tại!`);
@@ -373,6 +431,27 @@ const Products = () => {
     });
 
     setFileList(uniqueFiles);
+    form.setFieldsValue({ images: { fileList: uniqueFiles } });
+    setIsFormChanged(true);
+  };
+
+  const handleSetPrimaryImage = (targetIndex) => {
+    if (targetIndex <= 0 || targetIndex >= FileList.length) return;
+    const nextFiles = [...FileList];
+    const [picked] = nextFiles.splice(targetIndex, 1);
+    nextFiles.unshift(picked);
+    setFileList(nextFiles);
+    form.setFieldsValue({ images: { fileList: nextFiles } });
+    setIsFormChanged(true);
+    message.success("Đã đặt làm ảnh đại diện hiển thị ngoài cửa hàng (bấm Cập nhật để lưu).");
+  };
+
+  const handlePreviewImage = (file) => {
+    const src = file.url || file.preview || (file.originFileObj ? URL.createObjectURL(file.originFileObj) : "");
+    if (src) {
+      setPreviewImage(src);
+      setPreviewOpen(true);
+    }
   };
 
   //cancel
@@ -478,10 +557,14 @@ const Products = () => {
           <ProductForm
             form={form}
             categories={categories}
+            brands={brands}
+            colors={colors}
             sizes={sizes}
             totalQuantity={totalQuantity}
             FileList={FileList}
             handleUploadChange={handleUploadChange}
+            handleSetPrimaryImage={handleSetPrimaryImage}
+            handlePreviewImage={handlePreviewImage}
             handleSizeChange={handleSizeChange}
             handleSizeQuantityChange={handleSizeQuantityChange}
             handleFormValuesChange={handleFormValuesChange}

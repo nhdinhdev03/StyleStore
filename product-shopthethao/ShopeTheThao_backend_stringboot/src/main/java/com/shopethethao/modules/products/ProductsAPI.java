@@ -1,19 +1,18 @@
 package com.shopethethao.modules.products;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.Set;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.Optional;
+import java.util.Set;
 
-import org.springframework.beans.BeanUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -37,25 +36,26 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ProductDetailDTO;
 import com.shopethethao.dto.ResponseDTO;
+import com.shopethethao.modules.brands.Brand;
+import com.shopethethao.modules.brands.BrandDAO;
 import com.shopethethao.modules.categories.Categorie;
 import com.shopethethao.modules.categories.CategorieDAO;
+import com.shopethethao.modules.colors.Color;
+import com.shopethethao.modules.colors.ColorDAO;
+import com.shopethethao.modules.inventory.InventoryTransaction;
+import com.shopethethao.modules.inventory.InventoryTransactionDAO;
 import com.shopethethao.modules.productSizes.ProductSize;
 import com.shopethethao.modules.productSizes.ProductSizeDAO;
 import com.shopethethao.modules.product_Images.ProductImages;
-import com.shopethethao.modules.product_Images.ProductImagesDAO;
+import com.shopethethao.modules.products.services.ProductEmailService;
 import com.shopethethao.modules.size.Size;
 import com.shopethethao.modules.size.SizeDAO;
+import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.ProductService;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.SlugUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
-
-import com.shopethethao.modules.userHistory.UserActionType;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import com.shopethethao.modules.products.services.ProductEmailService;
 
 @RestController
 @RequestMapping("/api/products")
@@ -75,10 +75,16 @@ public class ProductsAPI {
     private CategorieDAO categorieDAO;
 
     @Autowired
+    private BrandDAO brandDAO;
+
+    @Autowired
     private SizeDAO sizeDAO;
 
     @Autowired
-    private ProductImagesDAO productImagesDAO;
+    private ColorDAO colorDAO;
+
+    @Autowired
+    private InventoryTransactionDAO inventoryTransactionDAO;
 
     @Autowired
     private ProductService productService;
@@ -89,20 +95,18 @@ public class ProductsAPI {
     @Autowired
     private ProductEmailService productEmailService;
 
-    // Lấy toàn bộ danh sách sản phẩm (không phân trang)
     @GetMapping("/get/all")
     public ResponseEntity<List<Product>> findAll() {
-        List<Product> products = productsDAO.findAll();
+        List<Product> products = productsDAO.findAll(Sort.by(Sort.Order.desc("id")));
         return ResponseEntity.ok(products);
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Product> getProductById(@PathVariable Integer id) {
         Optional<Product> product = productsDAO.findByIdWithSizes(id);
-        return product.isPresent() ? ResponseEntity.ok(product.get()) : ResponseEntity.notFound().build();
+        return product.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    // Lấy danh sách sản phẩm có phân trang
     @GetMapping
     public ResponseEntity<?> findAll(
             @RequestParam("page") Optional<Integer> pageNo,
@@ -117,21 +121,18 @@ public class ProductsAPI {
             }
             int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
 
-            // Create sort object based on parameters
-            Sort sort = sortDir.equalsIgnoreCase("asc") ? 
-                Sort.by(sortBy).ascending() : 
-                Sort.by(sortBy).descending();
+            String safeSortField = switch (sortBy) {
+                case "name", "createdAt", "updatedAt", "id" -> sortBy;
+                default -> "id";
+            };
+            Sort sort = sortDir.equalsIgnoreCase("asc")
+                    ? Sort.by(safeSortField).ascending()
+                    : Sort.by(safeSortField).descending();
 
             Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
-            Page<Product> page;
-
-            if (search != null && !search.trim().isEmpty()) {
-                // Search by name, description, or category name (case-insensitive)
-                page = productsDAO.findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCaseOrCategorie_NameContainingIgnoreCase(
-                    search.trim(), search.trim(), search.trim(), pageable);
-            } else {
-                page = productsDAO.findAll(pageable);
-            }
+            Page<Product> page = (search != null && !search.trim().isEmpty())
+                    ? productsDAO.searchProducts(search.trim(), pageable)
+                    : productsDAO.findAll(pageable);
 
             ResponseDTO<Product> responseDTO = new ResponseDTO<>();
             responseDTO.setData(page.getContent());
@@ -140,339 +141,403 @@ public class ProductsAPI {
 
             return ResponseEntity.ok(responseDTO);
         } catch (Exception e) {
+            logger.error("Error fetching paginated products", e);
             return new ResponseEntity<>("Server error, vui lòng thử lại sau!", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
-    // **Thêm mới sản phẩm**
     @PostMapping
+    @Transactional
     public ResponseEntity<?> createProductWithSizes(@RequestBody Product product) {
         try {
-
-            // Log with detailed information
             String userId = getCurrentUserId();
-            // Validate basic product info
             if (product.getName() == null || product.getName().trim().isEmpty()) {
                 return new ResponseEntity<>("Tên sản phẩm không được để trống!", HttpStatus.BAD_REQUEST);
             }
-
-            // Validate sizes
+            if (product.getCategorie() == null || product.getCategorie().getId() == null) {
+                return new ResponseEntity<>("Vui lòng chọn danh mục sản phẩm!", HttpStatus.BAD_REQUEST);
+            }
             if (product.getSizes() == null || product.getSizes().isEmpty()) {
-                return new ResponseEntity<>("Phải có ít nhất một kích cỡ cho sản phẩm!", HttpStatus.BAD_REQUEST);
+                return new ResponseEntity<>("Phải có ít nhất một biến thể kích cỡ cho sản phẩm!", HttpStatus.BAD_REQUEST);
             }
-
-            // Check for duplicate sizes before saving
-            for (int i = 0; i < product.getSizes().size(); i++) {
-                if (product.getSizes().get(i).getSize() == null
-                        || product.getSizes().get(i).getSize().getId() == null) {
-                    return new ResponseEntity<>("Thông tin kích cỡ không hợp lệ!", HttpStatus.BAD_REQUEST);
-                }
-
-                for (int j = i + 1; j < product.getSizes().size(); j++) {
-                    if (product.getSizes().get(i).getSize().getId()
-                            .equals(product.getSizes().get(j).getSize().getId())) {
-                        return new ResponseEntity<>(
-                                "Kích cỡ " + product.getSizes().get(i).getSize().getName() + " bị trùng lặp!",
-                                HttpStatus.BAD_REQUEST);
-                    }
-                }
-            }
-
-            // Validate image count
             if (product.getImages() != null && product.getImages().size() > 5) {
                 return new ResponseEntity<>("Số lượng hình ảnh không được vượt quá 5!", HttpStatus.BAD_REQUEST);
             }
 
-            // Validate image URLs
-            // if (product.getImages() != null) {
-            //     for (ProductImages img : product.getImages()) {
-            //         if (img.getImageUrl() == null || img.getImageUrl().trim().isEmpty()) {
-            //             return new ResponseEntity<>("URL hình ảnh không hợp lệ!", HttpStatus.BAD_REQUEST);
-            //         }
-            //         // Append base URL if not present
-            //         if (!img.getImageUrl().startsWith("http://")) {
-            //             img.setImageUrl("http://localhost:8081/api/upload/" + img.getImageUrl());
-            //         }
-            //     }
-            // }
+            Categorie managedCat = categorieDAO.findById(product.getCategorie().getId())
+                    .orElse(null);
+            if (managedCat == null) {
+                return new ResponseEntity<>("Danh mục không tồn tại!", HttpStatus.BAD_REQUEST);
+            }
+            product.setCategorie(managedCat);
 
-            // Validate and wire sizes + images before cascade save, and sync base price & total quantity
-            BigDecimal baseFallbackPrice = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
-            int totalQty = 0;
-            BigDecimal minVariantPrice = null;
-
-            for (ProductSize size : product.getSizes()) {
-                Optional<Size> existingSize = sizeDAO.findById(size.getSize().getId());
-                if (existingSize.isEmpty()) {
-                    return new ResponseEntity<>("Kích cỡ không tồn tại trong hệ thống!", HttpStatus.BAD_REQUEST);
-                }
-                BigDecimal resolvedSizePrice = (size.getPrice() != null && size.getPrice().compareTo(BigDecimal.ZERO) > 0)
-                        ? size.getPrice()
-                        : baseFallbackPrice;
-                if (resolvedSizePrice.compareTo(BigDecimal.ZERO) <= 0) {
-                    return new ResponseEntity<>("Giá bán theo kích cỡ phải lớn hơn 0!", HttpStatus.BAD_REQUEST);
-                }
-                int safeQty = Math.max(0, size.getQuantity());
-                size.setQuantity(safeQty);
-                size.setPrice(resolvedSizePrice);
-                size.setSize(existingSize.get());
-                size.setProduct(product);
-
-                totalQty += safeQty;
-                if (minVariantPrice == null || resolvedSizePrice.compareTo(minVariantPrice) < 0) {
-                    minVariantPrice = resolvedSizePrice;
-                }
+            if (product.getBrand() != null && product.getBrand().getId() != null) {
+                brandDAO.findById(product.getBrand().getId()).ifPresent(product::setBrand);
+            } else {
+                product.setBrand(null);
             }
 
+            product.setName(product.getName().trim());
+            product.setSlug(generateUniqueSlug(product.getSlug(), product.getName(), null));
+            if (product.getProductStatus() == null || product.getProductStatus().trim().isEmpty()) {
+                product.setProductStatus("ACTIVE");
+            }
+
+            // Validate variant combinations (size + color)
+            Set<String> variantComboKeys = new HashSet<>();
+            Set<String> reservedSkus = new HashSet<>();
+            BigDecimal fallbackPrice = product.getTransientFallbackPrice() != null
+                    ? product.getTransientFallbackPrice()
+                    : BigDecimal.ZERO;
+
+            for (ProductSize variant : product.getSizes()) {
+                if (variant.getSize() == null || variant.getSize().getId() == null) {
+                    return new ResponseEntity<>("Thông tin kích cỡ không hợp lệ!", HttpStatus.BAD_REQUEST);
+                }
+                Size existingSize = sizeDAO.findById(variant.getSize().getId()).orElse(null);
+                if (existingSize == null) {
+                    return new ResponseEntity<>("Kích cỡ không tồn tại trong hệ thống!", HttpStatus.BAD_REQUEST);
+                }
+                Color existingColor = null;
+                if (variant.getColor() != null && variant.getColor().getId() != null) {
+                    existingColor = colorDAO.findById(variant.getColor().getId()).orElse(null);
+                }
+
+                String comboKey = existingSize.getId() + "::" + (existingColor != null ? existingColor.getId() : "NULL");
+                if (!variantComboKeys.add(comboKey)) {
+                    return new ResponseEntity<>("Biến thể kích cỡ/màu sắc bị trùng lặp!", HttpStatus.BAD_REQUEST);
+                }
+
+                BigDecimal resolvedPrice = (variant.getPrice() != null && variant.getPrice().compareTo(BigDecimal.ZERO) > 0)
+                        ? variant.getPrice()
+                        : fallbackPrice;
+                if (resolvedPrice.compareTo(BigDecimal.ZERO) <= 0) {
+                    return new ResponseEntity<>("Giá bán theo kích cỡ phải lớn hơn 0!", HttpStatus.BAD_REQUEST);
+                }
+
+                variant.setSize(existingSize);
+                variant.setColor(existingColor);
+                variant.setPrice(resolvedPrice);
+                if (variant.getCompareAtPrice() != null && variant.getCompareAtPrice().compareTo(resolvedPrice) <= 0) {
+                    variant.setCompareAtPrice(null);
+                }
+                variant.setQuantity(Math.max(0, variant.getQuantity()));
+                variant.setIsActive(true);
+                variant.setSku(generateUniqueSku(variant.getSku(), null, product.getSlug(),
+                        existingSize.getName(), existingColor != null ? existingColor.getName() : null, null, reservedSkus));
+                variant.setProduct(product);
+            }
+
+            // Wire images cleanly with single primary image (UX_ProductImages_Primary)
             if (product.getImages() != null && !product.getImages().isEmpty()) {
+                int idx = 0;
                 for (ProductImages img : product.getImages()) {
                     if (img.getImageUrl() == null || img.getImageUrl().trim().isEmpty()) {
                         return new ResponseEntity<>("URL hình ảnh không hợp lệ!", HttpStatus.BAD_REQUEST);
                     }
+                    img.setImageUrl(img.getImageUrl().trim());
+                    img.setSortOrder(idx);
+                    img.setIsPrimary(idx == 0);
                     img.setProduct(product);
+                    idx++;
                 }
-            }
-
-            // Authoritative synchronization: Product.quantity = sum(sizes.quantity), Product.price = min(sizes.price)
-            product.setQuantity(totalQty);
-            if (minVariantPrice != null && minVariantPrice.compareTo(BigDecimal.ZERO) > 0) {
-                product.setPrice(minVariantPrice);
-            }
-            if (product.getStatus() == null) {
-                product.setStatus(totalQty > 0);
             }
 
             Product savedProduct = productsDAO.save(product);
 
-            // Gửi email thông báo sau khi lưu sản phẩm thành công
-            productEmailService.notifyUsersAboutNewProduct(savedProduct);
-
-            try {
-                // Create log message with admin username
-                Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-                String adminUsername = auth.getName(); // Get actual username
-                String logMessage = createProductLogMessage(adminUsername, savedProduct);
-
-                // Log the action with full details
-                safeLogUserAction(
-                        userId,
-                        UserActionType.CREATE_PRODUCT,
-                        logMessage);
-            } catch (Exception e) {
-                logger.warn("Failed to log product creation: {}", e.getMessage());
-                // Continue execution even if logging fails
+            // Log initial stock in Inventory_Transactions if stock > 0
+            for (ProductSize savedVar : savedProduct.getSizes()) {
+                if (savedVar.getQuantity() > 0) {
+                    InventoryTransaction tx = new InventoryTransaction();
+                    tx.setVariant(savedVar);
+                    tx.setChangeQty(savedVar.getQuantity());
+                    tx.setReason("ADJUST");
+                    tx.setCreatedAt(LocalDateTime.now());
+                    inventoryTransactionDAO.save(tx);
+                }
             }
 
-            return ResponseEntity.ok(savedProduct);
+            productEmailService.notifyUsersAboutNewProduct(savedProduct);
 
+            safeLogUserAction(userId, UserActionType.CREATE_PRODUCT,
+                    String.format("ADMIN đã tạo sản phẩm mới #%d: %s (Giá từ %,.0f đ, Tổng tồn: %d)",
+                            savedProduct.getId(), savedProduct.getName(),
+                            savedProduct.getPrice().doubleValue(), savedProduct.getQuantity()));
+
+            return ResponseEntity.ok(savedProduct);
         } catch (Exception e) {
             logger.error("Error creating product: {}", e.getMessage(), e);
             return new ResponseEntity<>("Lỗi khi thêm sản phẩm: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
-    // Cập nhật sản phẩm và kích cỡ
     @PutMapping("/{id}")
     @Transactional
     public ResponseEntity<?> updateProduct(@PathVariable("id") Integer id, @RequestBody Product product) {
         try {
             String userId = getCurrentUserId();
-
-            if (product == null) {
-                return new ResponseEntity<>("Dữ liệu sản phẩm không hợp lệ!", HttpStatus.BAD_REQUEST);
-            }
-
-            // Validate basic product info
-            if (product.getName() == null || product.getName().trim().isEmpty()) {
+            if (product == null || product.getName() == null || product.getName().trim().isEmpty()) {
                 return new ResponseEntity<>("Tên sản phẩm không được để trống!", HttpStatus.BAD_REQUEST);
             }
-
-            // Validate sizes
             if (product.getSizes() == null || product.getSizes().isEmpty()) {
-                return new ResponseEntity<>("Phải có ít nhất một kích cỡ cho sản phẩm!", HttpStatus.BAD_REQUEST);
+                return new ResponseEntity<>("Phải có ít nhất một biến thể kích cỡ cho sản phẩm!", HttpStatus.BAD_REQUEST);
+            }
+            if (product.getImages() != null && product.getImages().size() > 5) {
+                return new ResponseEntity<>("Số lượng hình ảnh không được vượt quá 5!", HttpStatus.BAD_REQUEST);
             }
 
             Optional<Product> existingProductOpt = productsDAO.findByIdWithSizes(id);
             if (existingProductOpt.isEmpty()) {
                 return new ResponseEntity<>("Sản phẩm không tồn tại!", HttpStatus.NOT_FOUND);
             }
-
             Product oldProduct = existingProductOpt.get();
 
+            String nextName = product.getName().trim();
+            boolean nameChanged = !Objects.equals(oldProduct.getName(), nextName);
+            oldProduct.setName(nextName);
+            oldProduct.setDescription(product.getDescription());
 
+            if (nameChanged || (product.getSlug() != null && !product.getSlug().trim().isEmpty())) {
+                oldProduct.setSlug(generateUniqueSlug(product.getSlug(), nextName, id));
+            }
+            if (product.getProductStatus() != null && !product.getProductStatus().trim().isEmpty()) {
+                oldProduct.setProductStatus(product.getProductStatus());
+            }
+
+            if (product.getCategorie() != null && product.getCategorie().getId() != null) {
+                categorieDAO.findById(product.getCategorie().getId()).ifPresent(oldProduct::setCategorie);
+            }
+            if (product.getBrand() != null && product.getBrand().getId() != null) {
+                brandDAO.findById(product.getBrand().getId()).ifPresent(oldProduct::setBrand);
+            } else if (product.getBrand() == null) {
+                // Keep existing brand unless explicitly cleared with id = 0
+            }
+
+            // Update images safely respecting UX_ProductImages_Primary (only 1 primary image per product)
             if (product.getImages() != null) {
-                // Validate image count
-                if (product.getImages().size() > 5) {
-                    return new ResponseEntity<>("Số lượng hình ảnh không được vượt quá 5!", HttpStatus.BAD_REQUEST);
-                }
-
-                // Validate each image URL
                 for (ProductImages img : product.getImages()) {
                     if (img == null || img.getImageUrl() == null || img.getImageUrl().trim().isEmpty()) {
                         return new ResponseEntity<>("URL hình ảnh không hợp lệ!", HttpStatus.BAD_REQUEST);
                     }
                 }
-
-                // Update images with proper references
-                List<ProductImages> newImages = new ArrayList<>();
-                for (ProductImages img : product.getImages()) {
-                    ProductImages newImage = new ProductImages();
-                    newImage.setImageUrl(img.getImageUrl());
-                    newImage.setProduct(oldProduct);
-                    newImages.add(newImage);
-                }
                 oldProduct.getImages().clear();
-                oldProduct.getImages().addAll(newImages);
-            }
-
-
-            // Store complete state before updates
-            Product oldState = new Product();
-            BeanUtils.copyProperties(oldProduct, oldState);
-            oldState.setSizes(new ArrayList<>(oldProduct.getSizes()));
-
-            if (oldProduct.getCategorie() != null) {
-                Categorie oldCategorie = new Categorie();
-                BeanUtils.copyProperties(oldProduct.getCategorie(), oldCategorie);
-                oldState.setCategorie(oldCategorie);
-            }
-
-            // Update basic properties
-            oldProduct.setName(product.getName());
-            oldProduct.setQuantity(product.getQuantity());
-            oldProduct.setPrice(product.getPrice());
-            oldProduct.setDescription(product.getDescription());
-            oldProduct.setStatus(product.getStatus());
-
-            // Update category if provided
-            if (product.getCategorie() != null) {
-                Optional<Categorie> newCategorie = categorieDAO.findById(product.getCategorie().getId());
-                if (newCategorie.isPresent()) {
-                    oldProduct.setCategorie(newCategorie.get());
-                }
-            }
-
-            // Handle sizes update
-            if (product.getSizes() != null) {
-                // Validate sizes first
-                Set<Integer> sizeIds = new HashSet<>();
-                for (ProductSize size : product.getSizes()) {
-                    if (size.getSize() == null || size.getSize().getId() == null) {
-                        return new ResponseEntity<>("Thông tin kích cỡ không hợp lệ!", HttpStatus.BAD_REQUEST);
-                    }
-                    if (!sizeIds.add(size.getSize().getId())) {
-                        return new ResponseEntity<>("Kích cỡ bị trùng lặp!", HttpStatus.BAD_REQUEST);
-                    }
-                }
-
-                // Clear existing sizes and flush to prevent unique constraint (product_id, size_id) collision
-                oldProduct.clearSizes();
                 productsDAO.flush();
 
-                BigDecimal fallbackBasePrice = product.getPrice() != null && product.getPrice().compareTo(BigDecimal.ZERO) > 0
-                        ? product.getPrice()
-                        : (oldProduct.getPrice() != null ? oldProduct.getPrice() : BigDecimal.ZERO);
-                int computedTotalQty = 0;
-                BigDecimal minVariantPrice = null;
-
-                // Add new sizes
-                for (ProductSize newSize : product.getSizes()) {
-                    Optional<Size> existingSize = sizeDAO.findById(newSize.getSize().getId());
-                    if (existingSize.isEmpty()) {
-                        return new ResponseEntity<>("Kích cỡ không tồn tại!", HttpStatus.BAD_REQUEST);
-                    }
-
-                    BigDecimal resolvedSizePrice = (newSize.getPrice() != null
-                            && newSize.getPrice().compareTo(BigDecimal.ZERO) > 0)
-                            ? newSize.getPrice()
-                            : fallbackBasePrice;
-                    if (resolvedSizePrice.compareTo(BigDecimal.ZERO) <= 0) {
-                        return new ResponseEntity<>("Giá bán theo kích cỡ phải lớn hơn 0!", HttpStatus.BAD_REQUEST);
-                    }
-
-                    int safeQty = Math.max(0, newSize.getQuantity());
-                    ProductSize size = new ProductSize();
-                    size.setSize(existingSize.get());
-                    size.setQuantity(safeQty);
-                    size.setPrice(resolvedSizePrice);
-                    oldProduct.addSize(size);
-
-                    computedTotalQty += safeQty;
-                    if (minVariantPrice == null || resolvedSizePrice.compareTo(minVariantPrice) < 0) {
-                        minVariantPrice = resolvedSizePrice;
-                    }
-                }
-
-                // Authoritative synchronization between Product and Product_Sizes
-                oldProduct.setQuantity(computedTotalQty);
-                if (minVariantPrice != null && minVariantPrice.compareTo(BigDecimal.ZERO) > 0) {
-                    oldProduct.setPrice(minVariantPrice);
-                }
-                if (product.getStatus() == null) {
-                    oldProduct.setStatus(computedTotalQty > 0);
+                int idx = 0;
+                for (ProductImages img : product.getImages()) {
+                    ProductImages newImage = new ProductImages();
+                    newImage.setImageUrl(img.getImageUrl().trim());
+                    newImage.setSortOrder(idx);
+                    newImage.setIsPrimary(idx == 0);
+                    newImage.setProduct(oldProduct);
+                    oldProduct.getImages().add(newImage);
+                    idx++;
                 }
             }
-            // Save the updated product (managed Categorie already set above)
+
+            // Update Product_Variants IN-PLACE so FK references in Detailed_Invoices / Receipt_Products remain intact!
+            BigDecimal fallbackBasePrice = product.getTransientFallbackPrice() != null
+                    && product.getTransientFallbackPrice().compareTo(BigDecimal.ZERO) > 0
+                    ? product.getTransientFallbackPrice()
+                    : oldProduct.getPrice();
+
+            Map<String, ProductSize> existingByCombo = new HashMap<>();
+            Map<Integer, ProductSize> existingById = new HashMap<>();
+            for (ProductSize existingVar : oldProduct.getSizes()) {
+                String key = existingVar.getSize().getId() + "::"
+                        + (existingVar.getColor() != null ? existingVar.getColor().getId() : "NULL");
+                existingByCombo.put(key, existingVar);
+                if (existingVar.getId() != null) {
+                    existingById.put(existingVar.getId(), existingVar);
+                }
+            }
+
+            Set<String> incomingCombos = new HashSet<>();
+            Set<Integer> matchedExistingIds = new HashSet<>();
+            Set<String> reservedSkus = new HashSet<>();
+            List<ProductSize> toAdd = new ArrayList<>();
+
+            for (ProductSize incoming : product.getSizes()) {
+                if (incoming.getSize() == null || incoming.getSize().getId() == null) {
+                    return new ResponseEntity<>("Thông tin kích cỡ không hợp lệ!", HttpStatus.BAD_REQUEST);
+                }
+                Size sizeEntity = sizeDAO.findById(incoming.getSize().getId()).orElse(null);
+                if (sizeEntity == null) {
+                    return new ResponseEntity<>("Kích cỡ không tồn tại!", HttpStatus.BAD_REQUEST);
+                }
+                Color colorEntity = null;
+                if (incoming.getColor() != null && incoming.getColor().getId() != null) {
+                    colorEntity = colorDAO.findById(incoming.getColor().getId()).orElse(null);
+                }
+
+                String comboKey = sizeEntity.getId() + "::" + (colorEntity != null ? colorEntity.getId() : "NULL");
+                if (!incomingCombos.add(comboKey)) {
+                    return new ResponseEntity<>("Kích cỡ / màu sắc bị trùng lặp!", HttpStatus.BAD_REQUEST);
+                }
+
+                BigDecimal resolvedPrice = (incoming.getPrice() != null && incoming.getPrice().compareTo(BigDecimal.ZERO) > 0)
+                        ? incoming.getPrice()
+                        : fallbackBasePrice;
+                if (resolvedPrice == null || resolvedPrice.compareTo(BigDecimal.ZERO) <= 0) {
+                    return new ResponseEntity<>("Giá bán theo kích cỡ phải lớn hơn 0!", HttpStatus.BAD_REQUEST);
+                }
+                int safeQty = Math.max(0, incoming.getQuantity());
+
+                ProductSize matched = (incoming.getId() != null && existingById.containsKey(incoming.getId()))
+                        ? existingById.get(incoming.getId())
+                        : existingByCombo.get(comboKey);
+
+                if (matched != null) {
+                    matchedExistingIds.add(matched.getId());
+                    int qtyDiff = safeQty - matched.getQuantity();
+                    matched.setSize(sizeEntity);
+                    matched.setColor(colorEntity);
+                    matched.setPrice(resolvedPrice);
+                    matched.setCompareAtPrice(incoming.getCompareAtPrice() != null
+                            && incoming.getCompareAtPrice().compareTo(resolvedPrice) > 0
+                            ? incoming.getCompareAtPrice()
+                            : null);
+                    matched.setQuantity(safeQty);
+                    matched.setIsActive(true);
+                    if (incoming.getSku() != null && !incoming.getSku().trim().isEmpty()) {
+                        matched.setSku(generateUniqueSku(incoming.getSku(), id, oldProduct.getSlug(),
+                                sizeEntity.getName(), colorEntity != null ? colorEntity.getName() : null,
+                                matched.getId(), reservedSkus));
+                    } else {
+                        reservedSkus.add(matched.getSku());
+                    }
+
+                    if (qtyDiff != 0) {
+                        InventoryTransaction tx = new InventoryTransaction();
+                        tx.setVariant(matched);
+                        tx.setChangeQty(qtyDiff);
+                        tx.setReason("ADJUST");
+                        tx.setCreatedAt(LocalDateTime.now());
+                        inventoryTransactionDAO.save(tx);
+                    }
+                } else {
+                    ProductSize created = new ProductSize();
+                    created.setSize(sizeEntity);
+                    created.setColor(colorEntity);
+                    created.setPrice(resolvedPrice);
+                    created.setCompareAtPrice(incoming.getCompareAtPrice() != null
+                            && incoming.getCompareAtPrice().compareTo(resolvedPrice) > 0
+                            ? incoming.getCompareAtPrice()
+                            : null);
+                    created.setQuantity(safeQty);
+                    created.setIsActive(true);
+                    created.setSku(generateUniqueSku(incoming.getSku(), id, oldProduct.getSlug(),
+                            sizeEntity.getName(), colorEntity != null ? colorEntity.getName() : null,
+                            null, reservedSkus));
+                    toAdd.add(created);
+                }
+            }
+
+            // Deactivate (or remove if unreferenced) variants omitted from incoming list
+            for (ProductSize oldVar : new ArrayList<>(oldProduct.getSizes())) {
+                if (oldVar.getId() != null && !matchedExistingIds.contains(oldVar.getId())) {
+                    if (inventoryTransactionDAO.existsByVariant_Id(oldVar.getId())) {
+                        oldVar.setIsActive(false);
+                        oldVar.setQuantity(0);
+                    } else {
+                        oldProduct.removeSize(oldVar);
+                    }
+                }
+            }
+
+            for (ProductSize newVar : toAdd) {
+                oldProduct.addSize(newVar);
+            }
+
             Product updatedProduct = productsDAO.save(oldProduct);
 
-            // Log changes
-            try {
-                Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-                String adminUsername = auth.getName();
-                String logMessage = createUpdateLogMessage(adminUsername, oldState, updatedProduct);
-
-                if (userId != null) {
-                    safeLogUserAction(userId, UserActionType.UPDATE_PRODUCT, logMessage);
-                    logger.info("Product update logged successfully for user {} and product {}", userId, id);
-                }
-            } catch (Exception e) {
-                logger.error("Failed to log product update: {}", e.getMessage(), e);
-            }
+            safeLogUserAction(userId, UserActionType.UPDATE_PRODUCT,
+                    String.format("ADMIN đã cập nhật sản phẩm #%d: %s (Giá từ %,.0f đ, Tổng tồn: %d)",
+                            updatedProduct.getId(), updatedProduct.getName(),
+                            updatedProduct.getPrice().doubleValue(), updatedProduct.getQuantity()));
 
             return ResponseEntity.ok(updatedProduct);
-
         } catch (Exception e) {
             logger.error("Error updating product {}: {}", id, e.getMessage(), e);
-            return new ResponseEntity<>("Lỗi hệ thống, vui lòng thử lại sau!", HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>("Lỗi hệ thống: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
-    // **Xóa sản phẩm và size liên quan**
     @DeleteMapping("/{id}")
     @Transactional
     public ResponseEntity<?> deleteProduct(@PathVariable("id") Integer id) {
-        try {
-            Optional<Product> productOpt = productsDAO.findById(id);
-            if (productOpt.isEmpty()) {
-                return new ResponseEntity<>("Sản phẩm không tồn tại!", HttpStatus.NOT_FOUND);
+        Optional<Product> productOpt = productsDAO.findByIdWithSizes(id);
+        if (productOpt.isEmpty()) {
+            return new ResponseEntity<>("Sản phẩm không tồn tại!", HttpStatus.NOT_FOUND);
+        }
+
+        Product product = productOpt.get();
+        String userId = getCurrentUserId();
+
+        boolean hasInventoryHistory = product.getSizes() != null
+                && product.getSizes().stream().anyMatch(v -> v.getId() != null && inventoryTransactionDAO.existsByVariant_Id(v.getId()));
+
+        if (hasInventoryHistory) {
+            // Follow SQLDUAN.sql rule: "ngừng bán = ARCHIVED, không xóa" when product has historical transactions
+            product.setProductStatus("ARCHIVED");
+            if (product.getSizes() != null) {
+                product.getSizes().forEach(v -> v.setIsActive(false));
             }
+            productsDAO.save(product);
+            safeLogUserAction(userId, UserActionType.DELETE_PRODUCT,
+                    String.format("ADMIN đã chuyển sản phẩm #%d (%s) sang trạng thái ARCHIVED (lưu trữ lịch sử đơn/kho).",
+                            product.getId(), product.getName()));
+            return ResponseEntity.ok("Sản phẩm có lịch sử giao dịch nên đã được chuyển sang lưu trữ (Ngừng bán)!");
+        }
 
-            Product product = productOpt.get();
-            String userId = getCurrentUserId();
-
-            // Create detailed log before deletion
-            String logMessage = createDeleteLogMessage(userId, product);
-
-            productSizeDAO.deleteByProductId(id);
-            productsDAO.deleteById(id);
-            productImagesDAO.deleteByProductId(id);
-
-            // Log the deletion with detailed information
-            safeLogUserAction(userId, UserActionType.DELETE_PRODUCT, logMessage);
-
-            return ResponseEntity.ok("Xóa sản phẩm và size thành công!");
+        try {
+            productsDAO.delete(product);
+            productsDAO.flush();
+            safeLogUserAction(userId, UserActionType.DELETE_PRODUCT,
+                    String.format("ADMIN đã xóa sản phẩm #%d: %s", id, product.getName()));
+            return ResponseEntity.ok("Xóa sản phẩm thành công!");
         } catch (DataIntegrityViolationException e) {
-            logger.error("Data integrity violation while deleting product {}: {}", id, e.getMessage());
-            return new ResponseEntity<>("Không thể xóa sản phẩm do dữ liệu tham chiếu!", HttpStatus.CONFLICT);
-        } catch (Exception e) {
-            logger.error("Error deleting product {}: {}", id, e.getMessage(), e);
-            return new ResponseEntity<>("Server error, vui lòng thử lại sau!", HttpStatus.INTERNAL_SERVER_ERROR);
+            product.setProductStatus("ARCHIVED");
+            productsDAO.save(product);
+            return ResponseEntity.ok("Sản phẩm có dữ liệu tham chiếu nên đã được chuyển sang trạng thái Ngừng bán!");
         }
     }
 
     @GetMapping("/details/{productId}")
     public List<ProductDetailDTO> getProductDetails(@PathVariable Integer productId) {
         return productService.getProductDetailsById(productId);
+    }
+
+    private String generateUniqueSlug(String rawSlug, String fallbackName, Integer currentProductId) {
+        String base = (rawSlug != null && !rawSlug.trim().isEmpty())
+                ? SlugUtil.toSlug(rawSlug)
+                : SlugUtil.toSlug(fallbackName);
+        String candidate = base;
+        int suffix = 2;
+        while (currentProductId == null
+                ? productsDAO.existsBySlug(candidate)
+                : productsDAO.existsBySlugAndIdNot(candidate, currentProductId)) {
+            candidate = base + "-" + suffix++;
+        }
+        return candidate;
+    }
+
+    private String generateUniqueSku(String rawSku, Integer productId, String productSlug,
+            String sizeName, String colorName, Integer currentVariantId, Set<String> reservedSkus) {
+        String base = (rawSku != null && !rawSku.trim().isEmpty())
+                ? rawSku.trim().toUpperCase()
+                : SlugUtil.buildVariantSku(productId, productSlug, sizeName, colorName);
+        if (base.length() > 58) base = base.substring(0, 58);
+        String candidate = base;
+        int suffix = 2;
+        while (reservedSkus.contains(candidate)
+                || (currentVariantId == null
+                        ? productSizeDAO.existsBySku(candidate)
+                        : productSizeDAO.existsBySkuAndIdNot(candidate, currentVariantId))) {
+            candidate = base + "-" + suffix++;
+        }
+        reservedSkus.add(candidate);
+        return candidate;
     }
 
     private String getCurrentUserId() {
@@ -484,480 +549,22 @@ public class ProductsAPI {
         return null;
     }
 
-    // Helper method to safely log user actions
     private void safeLogUserAction(String userId, UserActionType actionType, String message) {
         if (userId == null || userId.equals("anonymousUser")) {
-            logger.warn("Attempted to log action without valid user");
             return;
         }
-
         try {
-            userHistoryService.logUserAction(
-                    userId,
-                    actionType,
-                    message,
-                    getClientIp(),
-                    getDeviceInfo());
+            userHistoryService.logUserAction(userId, actionType, message, getClientIp(), request.getHeader("User-Agent"));
         } catch (Exception e) {
             logger.warn("Failed to log user action: {}", e.getMessage());
         }
     }
 
-    // Helper method to get client IP
     private String getClientIp() {
         String ipAddress = request.getHeader("X-Forwarded-For");
-        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
-            ipAddress = request.getHeader("Proxy-Client-IP");
-        }
-        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
-            ipAddress = request.getHeader("WL-Proxy-Client-IP");
-        }
         if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
             ipAddress = request.getRemoteAddr();
         }
         return ipAddress;
-    }
-
-    // Helper method to get device info
-    private String getDeviceInfo() {
-        return request.getHeader("User-Agent");
-    }
-
-    private String getCategoryName(Product product) {
-        if (product == null || product.getCategorie() == null) {
-            return "Chưa phân loại";
-        }
-
-        // Ensure category is loaded from database
-        try {
-            Integer categoryId = product.getCategorie().getId();
-            if (categoryId != null) {
-                Optional<Categorie> category = categorieDAO.findById(categoryId);
-                if (category.isPresent() && category.get().getName() != null &&
-                        !category.get().getName().trim().isEmpty()) {
-                    return category.get().getName();
-                }
-            }
-        } catch (Exception e) {
-            logger.error("Error loading category for product {}: {}",
-                    product.getId(), e.getMessage());
-        }
-
-        return "Chưa phân loại";
-    }
-
-    // Create detailed log message for product creation
-    private String createProductLogMessage(String adminUsername, Product savedProduct) {
-        StringBuilder logMessage = new StringBuilder();
-
-        String categoryName = getCategoryName(savedProduct);
-        // Format header section
-        logMessage.append(String.format("""
-                ADMIN: %s đã thêm sản phẩm mới
-
-                THÔNG TIN CƠ BẢN:
-                - ID: #%d
-                - Tên sản phẩm: %s
-                - Danh mục: %s
-                - Mô tả: %s
-                - Trạng thái: %s
-                """,
-                adminUsername,
-                savedProduct.getId(),
-                savedProduct.getName(),
-                categoryName,
-                savedProduct.getDescription() != null ? savedProduct.getDescription() : "Không có",
-                savedProduct.getStatus() != null && savedProduct.getStatus() ? "Hoạt động" : "Không hoạt động"));
-
-        // Format size and price section
-        if (savedProduct.getSizes() != null && !savedProduct.getSizes().isEmpty()) {
-            logMessage.append("\nCHI TIẾT KÍCH CỠ VÀ GIÁ:");
-            // Sort sizes by name for consistent display and preload all sizes to avoid N+1
-            // queries
-            Map<Integer, String> sizeNameCache = preloadSizeNames(savedProduct.getSizes());
-            savedProduct.getSizes().stream()
-                    .sorted((s1, s2) -> {
-                        // Handle possible null values with the preloaded cache
-                        String name1 = getSizeNameFromCache(s1, sizeNameCache);
-                        String name2 = getSizeNameFromCache(s2, sizeNameCache);
-                        return name1.compareTo(name2);
-                    })
-                    .forEach(size -> {
-                        logMessage.append(String.format("""
-
-                                ✦ Size %s:
-                                  - Số lượng: %d cái
-                                  - Giá bán: %s""",
-                                getSizeNameFromCache(size, sizeNameCache),
-                                size.getQuantity(),
-                                formatPrice(size.getPrice())));
-                    });
-
-            // Add total quantity and price range
-            int totalQuantity = savedProduct.getSizes().stream()
-                    .mapToInt(ProductSize::getQuantity)
-                    .sum();
-
-            BigDecimal minPrice = savedProduct.getSizes().stream()
-                    .map(ProductSize::getPrice)
-                    .filter(Objects::nonNull)
-                    .min(BigDecimal::compareTo)
-                    .orElse(BigDecimal.ZERO);
-
-            BigDecimal maxPrice = savedProduct.getSizes().stream()
-                    .map(ProductSize::getPrice)
-                    .filter(Objects::nonNull)
-                    .max(BigDecimal::compareTo)
-                    .orElse(BigDecimal.ZERO);
-
-            logMessage.append(String.format("""
-
-                    TỔNG QUAN:
-                    - Tổng số lượng: %d cái
-                    - Khoảng giá: %s → %s""",
-                    totalQuantity,
-                    formatPrice(minPrice),
-                    formatPrice(maxPrice)));
-        }
-
-        // Format images section with better error handling
-        if (savedProduct.getImages() != null && !savedProduct.getImages().isEmpty()) {
-            logMessage.append(String.format("""
-
-                    HÌNH ẢNH (%d):""",
-                    savedProduct.getImages().size()));
-
-            for (int i = 0; i < Math.min(savedProduct.getImages().size(), 3); i++) {
-                ProductImages image = savedProduct.getImages().get(i);
-                String imageUrl = image.getImageUrl();
-                if (imageUrl == null || imageUrl.trim().isEmpty()) {
-                    imageUrl = "Không có URL";
-                }
-                logMessage.append(String.format("""
-
-                        %d. %s""",
-                        i + 1,
-                        imageUrl));
-            }
-
-            if (savedProduct.getImages().size() > 3) {
-                logMessage.append(String.format("""
-
-                        ... và %d hình ảnh khác""",
-                        savedProduct.getImages().size() - 3));
-            }
-        } else {
-            logMessage.append("""
-
-                    HÌNH ẢNH (0): Không có hình ảnh""");
-        }
-
-        return logMessage.toString();
-    }
-
-    private Map<Integer, String> preloadSizeNames(List<ProductSize> sizes) {
-        Map<Integer, String> sizeNameMap = new HashMap<>();
-        if (sizes == null || sizes.isEmpty()) {
-            return sizeNameMap;
-        }
-
-        // Extract all size IDs that need to be loaded
-        Set<Integer> sizeIds = new HashSet<>();
-        for (ProductSize size : sizes) {
-            if (size.getSize() != null && size.getSize().getId() != null) {
-                sizeIds.add(size.getSize().getId());
-            }
-        }
-
-        // Batch query to get all sizes at once
-        if (!sizeIds.isEmpty()) {
-            List<Size> sizeList = sizeDAO.findAllById(sizeIds);
-            for (Size size : sizeList) {
-                if (size != null && size.getId() != null) {
-                    sizeNameMap.put(size.getId(), size.getName() != null ? size.getName() : "Chưa xác định");
-                }
-            }
-        }
-
-        return sizeNameMap;
-    }
-
-    private String getSizeNameFromCache(ProductSize productSize, Map<Integer, String> sizeNameCache) {
-        if (productSize == null || productSize.getSize() == null || productSize.getSize().getId() == null) {
-            return "Chưa xác định";
-        }
-        return sizeNameCache.getOrDefault(productSize.getSize().getId(), "Chưa xác định");
-    }
-
-    private String getSafeSizeName(ProductSize productSize) {
-        if (productSize == null) {
-            return "Chưa xác định";
-        }
-        if (productSize.getSize() == null) {
-            return "Chưa xác định";
-        }
-
-        // Attempt to get size from database if ID is available but name is null
-        if (productSize.getSize().getId() != null && productSize.getSize().getName() == null) {
-            Optional<Size> size = sizeDAO.findById(productSize.getSize().getId());
-            if (size.isPresent() && size.get().getName() != null) {
-                return size.get().getName();
-            }
-        }
-
-        return productSize.getSize().getName() != null ? productSize.getSize().getName() : "Chưa xác định";
-    }
-
-    private String createUpdateLogMessage(String adminUsername, Product oldProduct, Product updatedProduct) {
-        StringBuilder logMessage = new StringBuilder();
-
-        // Get category names with null safety
-        String oldCategoryName = oldProduct.getCategorie() != null && oldProduct.getCategorie().getName() != null
-                ? oldProduct.getCategorie().getName()
-                : "Không có danh mục";
-        String newCategoryName = updatedProduct.getCategorie() != null
-                && updatedProduct.getCategorie().getName() != null
-                        ? updatedProduct.getCategorie().getName()
-                        : "Không có danh mục";
-
-        // Format header
-        logMessage.append(String.format("""
-                ADMIN: %s đã cập nhật sản phẩm #%d
-                Thời gian: %s
-
-                [1] THÔNG TIN CƠ BẢN:""",
-                adminUsername,
-                updatedProduct.getId(),
-                LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy"))));
-
-        // Track basic changes
-        boolean hasBasicChanges = false;
-
-        if (!Objects.equals(oldProduct.getName(), updatedProduct.getName())) {
-            logMessage.append(formatDetailedChange("Tên sản phẩm", oldProduct.getName(), updatedProduct.getName()));
-            hasBasicChanges = true;
-        }
-
-        if (!Objects.equals(oldCategoryName, newCategoryName)) {
-            logMessage.append(formatDetailedChange("Danh mục", oldCategoryName, newCategoryName));
-            hasBasicChanges = true;
-        }
-
-        if (!Objects.equals(oldProduct.getDescription(), updatedProduct.getDescription())) {
-            logMessage.append(formatDetailedChange("Mô tả",
-                    oldProduct.getDescription() != null ? oldProduct.getDescription() : "Không có",
-                    updatedProduct.getDescription() != null ? updatedProduct.getDescription() : "Không có"));
-            hasBasicChanges = true;
-        }
-
-        if (!Objects.equals(oldProduct.getPrice(), updatedProduct.getPrice())) {
-            logMessage.append(formatDetailedChange("Giá bán",
-                    formatPrice(oldProduct.getPrice()),
-                    formatPrice(updatedProduct.getPrice())));
-            hasBasicChanges = true;
-        }
-
-        if (!Objects.equals(oldProduct.getStatus(), updatedProduct.getStatus())) {
-            logMessage.append(formatDetailedChange("Trạng thái",
-                    oldProduct.getStatus() != null && oldProduct.getStatus() ? "Hoạt động" : "Không hoạt động",
-                    updatedProduct.getStatus() != null && updatedProduct.getStatus() ? "Hoạt động"
-                            : "Không hoạt động"));
-            hasBasicChanges = true;
-        }
-
-        if (!hasBasicChanges) {
-            logMessage.append("\nKhông có thay đổi thông tin cơ bản");
-        }
-
-        // Size changes section
-        logMessage.append("\n\n[2] THAY ĐỔI KÍCH CỠ VÀ GIÁ:");
-
-        Map<Integer, ProductSize> oldSizes = oldProduct.getSizes().stream()
-                .collect(Collectors.toMap(s -> s.getSize().getId(), s -> s));
-        Map<Integer, ProductSize> newSizes = updatedProduct.getSizes().stream()
-                .collect(Collectors.toMap(s -> s.getSize().getId(), s -> s));
-
-        Set<Integer> allSizeIds = new HashSet<>();
-        allSizeIds.addAll(oldSizes.keySet());
-        allSizeIds.addAll(newSizes.keySet());
-
-        boolean hasSizeChanges = false;
-        int oldTotalQty = 0, newTotalQty = 0;
-        BigDecimal oldTotalValue = BigDecimal.ZERO;
-        BigDecimal newTotalValue = BigDecimal.ZERO;
-
-        // Sort size IDs for consistent display
-        List<Integer> sortedSizeIds = new ArrayList<>(allSizeIds);
-        sortedSizeIds.sort((id1, id2) -> {
-            String name1 = oldSizes.containsKey(id1) ? oldSizes.get(id1).getSize().getName()
-                    : newSizes.get(id1).getSize().getName();
-            String name2 = oldSizes.containsKey(id2) ? oldSizes.get(id2).getSize().getName()
-                    : newSizes.get(id2).getSize().getName();
-            return name1.compareTo(name2);
-        });
-
-        for (Integer sizeId : sortedSizeIds) {
-            ProductSize oldSize = oldSizes.get(sizeId);
-            ProductSize newSize = newSizes.get(sizeId);
-            String sizeName = oldSize != null ? oldSize.getSize().getName() : newSize.getSize().getName();
-
-            if (oldSize == null && newSize != null) {
-                logMessage.append(String.format("""
-
-                        ➕ THÊM MỚI Size %s:
-                           - Số lượng: %d cái
-                           - Giá bán: %s""",
-                        sizeName, newSize.getQuantity(), formatPrice(newSize.getPrice())));
-                hasSizeChanges = true;
-                BigDecimal newLinePrice = newSize.getPrice() != null ? newSize.getPrice() : BigDecimal.ZERO;
-                newTotalQty += newSize.getQuantity();
-                newTotalValue = newTotalValue.add(newLinePrice.multiply(BigDecimal.valueOf(newSize.getQuantity())));
-            } else if (oldSize != null && newSize == null) {
-                logMessage.append(String.format("""
-
-                        ➖ ĐÃ XÓA Size %s:
-                           - Số lượng: %d cái
-                           - Giá bán: %s""",
-                        sizeName, oldSize.getQuantity(), formatPrice(oldSize.getPrice())));
-                hasSizeChanges = true;
-                BigDecimal oldLinePrice = oldSize.getPrice() != null ? oldSize.getPrice() : BigDecimal.ZERO;
-                oldTotalQty += oldSize.getQuantity();
-                oldTotalValue = oldTotalValue.add(oldLinePrice.multiply(BigDecimal.valueOf(oldSize.getQuantity())));
-            } else if (oldSize != null && newSize != null &&
-                    (!Objects.equals(oldSize.getQuantity(), newSize.getQuantity()) ||
-                            (oldSize.getPrice() != null && newSize.getPrice() != null
-                                    ? oldSize.getPrice().compareTo(newSize.getPrice()) != 0
-                                    : !Objects.equals(oldSize.getPrice(), newSize.getPrice())))) {
-
-                BigDecimal oldPriceVal = oldSize.getPrice() != null ? oldSize.getPrice() : BigDecimal.ZERO;
-                BigDecimal newPriceVal = newSize.getPrice() != null ? newSize.getPrice() : BigDecimal.ZERO;
-
-                StringBuilder changes = new StringBuilder();
-                if (!Objects.equals(oldSize.getQuantity(), newSize.getQuantity())) {
-                    int diff = newSize.getQuantity() - oldSize.getQuantity();
-                    changes.append(String.format("    - Số lượng: %d → %d cái (%s%d)\n",
-                            oldSize.getQuantity(), newSize.getQuantity(),
-                            diff > 0 ? "+" : "", diff));
-                }
-                if (oldPriceVal.compareTo(newPriceVal) != 0) {
-                    BigDecimal diff = newPriceVal.subtract(oldPriceVal);
-                    changes.append(String.format("       - Giá bán: %s → %s (%s%s)",
-                            formatPrice(oldPriceVal), formatPrice(newPriceVal),
-                            diff.compareTo(BigDecimal.ZERO) > 0 ? "+" : "-", formatPrice(diff.abs())));
-                }
-
-                if (changes.length() > 0) {
-                    logMessage.append(String.format("""
-
-                            ✏️ Size %s:
-                            %s""", sizeName, changes));
-                    hasSizeChanges = true;
-                }
-
-                oldTotalQty += oldSize.getQuantity();
-                newTotalQty += newSize.getQuantity();
-                oldTotalValue = oldTotalValue.add(oldPriceVal.multiply(BigDecimal.valueOf(oldSize.getQuantity())));
-                newTotalValue = newTotalValue.add(newPriceVal.multiply(BigDecimal.valueOf(newSize.getQuantity())));
-            }
-        }
-
-        if (hasSizeChanges) {
-            int qtyDiff = newTotalQty - oldTotalQty;
-            BigDecimal valueDiff = newTotalValue.subtract(oldTotalValue);
-
-            logMessage.append(String.format("""
-
-                       📊 TỔNG KẾT THAY ĐỔI:
-                    - Tổng số lượng: %d → %d cái (%s%d)
-                      -Tổng giá trị: %s → %s
-                       -Chênh lệch: %s%s""",
-                    oldTotalQty, newTotalQty,
-                    qtyDiff >= 0 ? "+" : "", Math.abs(qtyDiff),
-                    formatPrice(oldTotalValue), formatPrice(newTotalValue),
-                    valueDiff.compareTo(BigDecimal.ZERO) >= 0 ? "+" : "",
-                    formatPrice(valueDiff.abs())));
-        } else {
-            logMessage.append("\n💡 Không có thay đổi về kích cỡ và giá");
-        }
-
-        return logMessage.toString();
-    }
-
-    // Create detailed log message for product deletion
-    private String createDeleteLogMessage(String adminUsername, Product product) {
-        StringBuilder logMessage = new StringBuilder();
-
-        // Get category name safely - check both category and category name for null
-        String categoryName = "Chưa phân loại";
-        if (product.getCategorie() != null && product.getCategorie().getName() != null &&
-                !product.getCategorie().getName().trim().isEmpty()) {
-            categoryName = product.getCategorie().getName();
-        }
-
-        logMessage.append(String.format("""
-                ADMIN: %s đã xóa sản phẩm
-                Chi tiết sản phẩm đã xóa:
-                - ID: #%d
-                - Tên sản phẩm: %s
-                - Danh mục: %s
-                """,
-                adminUsername,
-                product.getId(),
-                product.getName(),
-                categoryName));
-
-        // Add size-specific information with preloaded size names
-        if (product.getSizes() != null && !product.getSizes().isEmpty()) {
-            // Preload all size names at once
-            Map<Integer, String> sizeNameCache = preloadSizeNames(product.getSizes());
-
-            logMessage.append("\nChi tiết kích cỡ đã xóa:");
-            for (ProductSize size : product.getSizes()) {
-                logMessage.append(String.format("""
-
-                        ✦ Size: %s
-                          - Số lượng: %d cái
-                          - Giá: %s""",
-                        getSizeNameFromCache(size, sizeNameCache),
-                        size.getQuantity(),
-                        formatPrice(size.getPrice())));
-            }
-
-            // Add total quantity
-            int totalQuantity = product.getSizes().stream()
-                    .mapToInt(ProductSize::getQuantity)
-                    .sum();
-            logMessage.append(String.format("\n\nTổng số lượng đã xóa: %d cái", totalQuantity));
-        }
-
-        // Add image count
-        logMessage.append(String.format("\nSố lượng hình ảnh đã xóa: %d",
-                product.getImages() != null ? product.getImages().size() : 0));
-
-        return logMessage.toString();
-    }
-
-    private String formatPrice(BigDecimal price) {
-        if (price == null)
-            return "0 đ";
-        return String.format("%,.0f đ", price);
-    }
-
-    // Add overload for Integer
-    private String formatPrice(Integer price) {
-        if (price == null)
-            return "0 đ";
-        return String.format("%,d đ", price);
-    }
-
-    private String formatDetailedChange(String field, String oldValue, String newValue) {
-        return String.format("""
-
-                - %s:
-                │  - Cũ: %s
-                │  - Mới: %s""",
-                field,
-                oldValue != null ? oldValue : "Không có",
-                newValue != null ? newValue : "Không có");
     }
 }

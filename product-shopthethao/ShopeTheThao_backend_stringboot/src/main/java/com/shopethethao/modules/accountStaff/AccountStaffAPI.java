@@ -50,6 +50,7 @@ import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.modules.verification.Verifications;
 import com.shopethethao.modules.verification.VerificationsDAO;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.TokenHashUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
@@ -196,17 +197,17 @@ public class AccountStaffAPI {
             // Gán vai trò cho tài khoản
             account.setRoles(roles);
 
-            // **✅ LƯU ACCOUNT VÀO DB**
+            account.setImage(accountsUser.getImage());
             account = accountDao.save(account);
 
-            // Lưu thông tin xác thực cho tài khoản vừa tạo
-            account.setImage(accountsUser.getImage());
             Verifications verifications = new Verifications();
-            verifications.setAccount(account); // Thiết lập đối tượng `Account`
-            verifications.setCode("ADMIN-VERIFIED");
-            verifications.setActive(true);
+            verifications.setAccount(account);
+            verifications.setPurpose(Verifications.PURPOSE_VERIFY_EMAIL);
+            verifications.setCodeHash(TokenHashUtil.sha256("ADMIN-VERIFIED-" + account.getId()));
+            verifications.setAttemptCount(0);
             verifications.setCreatedAt(LocalDateTime.now());
             verifications.setExpiresAt(LocalDateTime.now().plusYears(10));
+            verifications.setUsedAt(LocalDateTime.now());
 
             verificationDAO.save(verifications);
 
@@ -353,12 +354,8 @@ public class AccountStaffAPI {
                         .body("Không tìm thấy thông tin nhân viên.");
             }
 
-            // Xoá tài khoản và LockReasons liên quan
             Account existingAccount = account.get();
-            // CascadeType.ALL ensures that LockReasons will be deleted as well
-            existingAccount.getLockReasons().clear(); // Clear the associated lock reasons if needed (optional)
-
-            accountService.deleteAccount(id); // Call deleteAccount method from AccountService
+            accountService.deleteAccount(id);
 
             // Log the staff account deletion
             String logMessage = String.format("""

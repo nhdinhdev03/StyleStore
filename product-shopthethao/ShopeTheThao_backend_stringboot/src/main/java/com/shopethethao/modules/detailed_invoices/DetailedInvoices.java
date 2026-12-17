@@ -1,9 +1,12 @@
 package com.shopethethao.modules.detailed_invoices;
 
 import java.math.BigDecimal;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shopethethao.modules.invoices.Invoice;
+import com.shopethethao.modules.productSizes.ProductSize;
 import com.shopethethao.modules.products.Product;
 import com.shopethethao.modules.size.Size;
 
@@ -30,36 +33,71 @@ import lombok.ToString;
 @Getter
 @Setter
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = {"invoice", "product", "size"})
+@ToString(exclude = {"invoice", "variant"})
 @AllArgsConstructor
 @NoArgsConstructor
 public class DetailedInvoices {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(columnDefinition = "INT IDENTITY(1,1)")
     private Integer id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "invoice_id", referencedColumnName = "id", nullable = false, foreignKey = @ForeignKey(name = "FK_DetailedInvoices_Invoice_New"))
+    @JoinColumn(name = "invoice_id", referencedColumnName = "id", nullable = false,
+                foreignKey = @ForeignKey(name = "FK_DetailedInvoices_Invoice_New"))
     @JsonBackReference("invoice-details")
     private Invoice invoice;
 
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "product_id", referencedColumnName = "id", nullable = false, foreignKey = @ForeignKey(name = "FK_DetailedInvoices_Product_New"))
-    private Product product;
+    @JoinColumn(name = "variant_id", referencedColumnName = "id", nullable = false,
+                foreignKey = @ForeignKey(name = "FK_DetailedInvoices_Variant"))
+    private ProductSize variant;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "size_id", referencedColumnName = "id", nullable = false, foreignKey = @ForeignKey(name = "FK_DetailedInvoices_Size"))
-    private Size size;
+    @Column(name = "product_name", nullable = false, length = 255)
+    private String productName;
 
-    @Min(value = 0, message = "Quantity must be greater than or equal to 0")
-    @Column(nullable = false)
+    @Column(name = "sku", nullable = false, length = 64)
+    private String sku;
+
+    @Column(name = "size_name", nullable = false, length = 50)
+    private String sizeName;
+
+    @Column(name = "color_name", length = 50)
+    private String colorName;
+
+    @Min(value = 1, message = "Quantity must be greater than or equal to 1")
+    @Column(name = "quantity", nullable = false)
     private int quantity;
 
-    @Column(name = "unit_price", nullable = false, precision = 18, scale = 2, columnDefinition = "DECIMAL(18,2) DEFAULT 0.00")
+    @Column(name = "unit_price", nullable = false, precision = 18, scale = 2)
     private BigDecimal unitPrice;
 
-    @Column(name = "payment_method", nullable = false, length = 200)
-    private String paymentMethod;
+    @Column(name = "line_total", insertable = false, updatable = false, precision = 18, scale = 2)
+    private BigDecimal lineTotal;
+
+    @JsonProperty("lineTotal")
+    public BigDecimal getLineTotal() {
+        if (lineTotal != null) {
+            return lineTotal;
+        }
+        return unitPrice != null ? unitPrice.multiply(BigDecimal.valueOf(quantity)) : BigDecimal.ZERO;
+    }
+
+    @JsonProperty("product")
+    public Product getProduct() {
+        return variant != null ? variant.getProduct() : null;
+    }
+
+    @JsonProperty("size")
+    public Object getSize() {
+        if (variant != null && variant.getSize() != null) {
+            return variant.getSize();
+        }
+        return sizeName != null ? Map.of("name", sizeName) : null;
+    }
+
+    @JsonProperty("paymentMethod")
+    public String getPaymentMethod() {
+        return invoice != null ? invoice.getPrimaryPaymentMethod() : "COD";
+    }
 }

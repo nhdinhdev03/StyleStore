@@ -21,16 +21,17 @@ public class Size {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false, unique = true, length = 50)
     private String name;
 
-    @Column(name = "description")
-    private String description;
+    @Column(name = "sort_order", nullable = false)
+    private Integer sortOrder = 0;
 
     @Override
     public String toString() {
-        return String.format("Size{id=%d, name='%s'}",
+        return String.format("Size{id=%d, name='%s', sortOrder=%d}",
                 this.getId(),
-                this.getName());
+                this.getName(),
+                this.getSortOrder());
     }
 }

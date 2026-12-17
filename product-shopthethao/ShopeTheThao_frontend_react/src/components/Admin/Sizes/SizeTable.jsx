@@ -43,20 +43,16 @@ const SizeTable = ({
       width: "30%",
     },
     {
-      title: "Mô tả",
-      dataIndex: "description",
-      key: "description",
+      title: "Thứ tự hiển thị",
+      dataIndex: "sortOrder",
+      key: "sortOrder",
       width: "30%",
-      render: (text) => (
-        <div style={{ 
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-          maxHeight: '100px',
-          overflow: 'auto'
-        }}>
-          {text || '-'}
-        </div>
-      )
+      sorter: (a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0),
+      render: (val) => (
+        <span className="font-mono font-semibold tabular-nums">
+          {val ?? 0}
+        </span>
+      ),
     },
     {
       ...ActionColumn(handleEditData, handleDelete),
@@ -72,7 +68,7 @@ SizeTable.propTypes = {
     PropTypes.shape({
       id: PropTypes.number.isRequired,
       name: PropTypes.string.isRequired,
-      description: PropTypes.string
+      sortOrder: PropTypes.number
       
     })
   ).isRequired,

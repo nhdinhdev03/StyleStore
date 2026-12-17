@@ -1,5 +1,5 @@
 import React from "react";
-import { Modal, Form, Input, Button } from "antd";
+import { Modal, Form, Input, InputNumber, Button } from "antd";
 import { CheckOutlined, RedoOutlined } from "@ant-design/icons";
 
 
@@ -31,23 +31,25 @@ const SizeModal = ({
           label="Tên kích thước"
           rules={[
             { required: true, message: "Vui lòng nhập tên kích thước!" },
-            { min: 1, max: 10, message: "Tên kích thước từ 1-10 ký tự!" }
+            { min: 1, max: 50, message: "Tên kích thước từ 1-50 ký tự!" }
           ]}
         >
-          <Input placeholder="Ví dụ: S, M, L, XL, XXL" />
+          <Input placeholder="Ví dụ: S, M, L, XL, XXL, 40, 41, 42, Freesize" />
         </Form.Item>
 
         <Form.Item
-          name="description"
-          label="Mô tả"
+          name="sortOrder"
+          label="Thứ tự hiển thị"
+          initialValue={0}
           rules={[
-            { max: 100, message: "Mô tả không được quá 100 ký tự!" }
+            { type: "number", min: 0, max: 9999, message: "Thứ tự từ 0 đến 9999!" }
           ]}
         >
-          <Input.TextArea
-            placeholder="Nhập mô tả cho kích thước (không bắt buộc)"
-            rows={4}
-            autoSize={{ minRows: 4, maxRows: 6 }}
+          <InputNumber
+            min={0}
+            max={9999}
+            style={{ width: "100%" }}
+            placeholder="Nhập thứ tự sắp xếp (ví dụ: 1, 2, 3...)"
           />
         </Form.Item>
 

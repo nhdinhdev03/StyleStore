@@ -15,13 +15,14 @@ import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
 import com.shopethethao.modules.refreshToken.RefreshToken;
 import com.shopethethao.modules.refreshToken.RefreshTokenRepository;
+import com.shopethethao.utils.TokenHashUtil;
 
 import jakarta.transaction.Transactional;
 
 @Service
 public class RefreshTokenService {
     private static final Logger logger = LoggerFactory.getLogger(RefreshTokenService.class);
-    
+
     @Value("${bezkoder.app.jwtRefreshExpirationMs}")
     private Long refreshTokenDurationMs;
 
@@ -31,68 +32,74 @@ public class RefreshTokenService {
     @Autowired
     private AccountDAO dao;
 
-    public Optional<RefreshToken> findByToken(String token) {
-        return refreshTokenRepository.findByToken(token);
+    public Optional<RefreshToken> findByToken(String rawToken) {
+        if (rawToken == null || rawToken.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<RefreshToken> found = refreshTokenRepository
+                .findByTokenHashAndRevokedAtIsNull(TokenHashUtil.sha256(rawToken));
+        found.ifPresent(rt -> rt.setToken(rawToken));
+        return found;
     }
 
     public RefreshToken createRefreshToken(String userId) {
         Optional<Account> accountOpt = dao.findById(userId);
-        if (!accountOpt.isPresent()) {
+        if (accountOpt.isEmpty()) {
             logger.warn("Account not found for ID: {}", userId);
             return null;
         }
-        
+
         try {
+            String rawToken = UUID.randomUUID().toString();
             RefreshToken refreshToken = new RefreshToken();
             refreshToken.setAccount(accountOpt.get());
             refreshToken.setExpiryDate(Instant.now().plusMillis(refreshTokenDurationMs));
-            refreshToken.setToken(UUID.randomUUID().toString());
-            return refreshTokenRepository.save(refreshToken);
+            refreshToken.setTokenHash(TokenHashUtil.sha256(rawToken));
+            refreshToken.setToken(rawToken);
+            RefreshToken saved = refreshTokenRepository.save(refreshToken);
+            saved.setToken(rawToken);
+            return saved;
         } catch (Exception e) {
             logger.error("Error creating refresh token: {}", e.getMessage());
             return null;
         }
     }
 
-    // Add a new method that creates accounts if they don't exist
     public RefreshToken createRefreshTokenForOAuth2User(String userId, String email, String fullname) {
-        RefreshToken refreshToken = new RefreshToken();
-        
-        // Try to find the account or create it if it doesn't exist
-        refreshToken.setAccount(dao.findById(userId).orElseGet(() -> {
-            // Create a new account for the OAuth2 user
+        Account account = dao.findById(userId).orElseGet(() -> {
             Account newAccount = new Account();
             newAccount.setId(userId);
             newAccount.setEmail(email);
             newAccount.setFullname(fullname);
             newAccount.setVerified(true);
             newAccount.setCreatedDate(new Date());
-            
-            // Set a random password (user won't use it)
             newAccount.setPassword(UUID.randomUUID().toString());
-            
-            // Save the new account
             return dao.save(newAccount);
-        }));
-        
+        });
+
+        String rawToken = UUID.randomUUID().toString();
+        RefreshToken refreshToken = new RefreshToken();
+        refreshToken.setAccount(account);
         refreshToken.setExpiryDate(Instant.now().plusMillis(refreshTokenDurationMs));
-        refreshToken.setToken(UUID.randomUUID().toString());
-        
-        return refreshTokenRepository.save(refreshToken);
+        refreshToken.setTokenHash(TokenHashUtil.sha256(rawToken));
+        RefreshToken saved = refreshTokenRepository.save(refreshToken);
+        saved.setToken(rawToken);
+        return saved;
     }
 
     public RefreshToken verifyExpiration(RefreshToken token) {
-        if (token.getExpiryDate().compareTo(Instant.now()) < 0) {
+        if (token.getRevokedAt() != null || token.getExpiryDate().compareTo(Instant.now()) < 0) {
             refreshTokenRepository.delete(token);
             throw new TokenRefreshException(token.getToken(),
                     "Mã thông báo làm mới đã hết hạn. Vui lòng thực hiện yêu cầu đăng nhập mới");
         }
-
         return token;
     }
 
     @Transactional
     public int deleteByAccountId(String userId) {
-        return refreshTokenRepository.deleteByAccount(dao.findById(userId).get());
+        return dao.findById(userId)
+                .map(refreshTokenRepository::deleteByAccount)
+                .orElse(0);
     }
 }

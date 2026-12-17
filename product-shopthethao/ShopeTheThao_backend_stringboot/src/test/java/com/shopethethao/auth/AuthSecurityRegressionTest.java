@@ -21,7 +21,7 @@ import com.shopethethao.modules.size.Size;
 
 class AuthSecurityRegressionTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
     @Test
     void userDetailsImpl_prefixesRolesAndEnforcesLockAndVerification() {

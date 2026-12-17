@@ -3,9 +3,8 @@ package com.shopethethao.modules.brands;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.shopethethao.modules.stock_receipts.StockReceipt;
+import com.shopethethao.modules.products.Product;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -32,16 +31,16 @@ public class Brand {
     @Column(name = "name", nullable = false, length = 200, unique = true)
     private String name;
 
-    @Column(name = "phone_number", nullable = false, length = 15)
+    @Column(name = "phone_number", length = 15)
     private String phoneNumber;
 
-    @Column(name = "email", length = 100)
+    @Column(name = "email", length = 254)
     private String email;
 
-    @Column(name = "address", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "address", length = 500)
     private String address;
 
     @JsonIgnore
     @OneToMany(mappedBy = "brand")
-    private List<StockReceipt> stockReceipts;
+    private List<Product> products;
 }

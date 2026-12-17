@@ -89,7 +89,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return status == null || status != 0;
+        return status == null || (status != 0 && status != 2);
     }
 
     @Override

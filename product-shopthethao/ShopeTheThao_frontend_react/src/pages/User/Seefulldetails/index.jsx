@@ -13,6 +13,7 @@ import {
   XCircle,
   Send,
   MessageSquare,
+  Star,
 } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import axiosClient from "api/global/axiosClient";
@@ -60,6 +61,7 @@ const Seefulldetails = () => {
   // Real DB comments
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState("");
+  const [commentRating, setCommentRating] = useState(5);
   const [commentSubmitting, setCommentSubmitting] = useState(false);
 
   const actionsRef = useRef(null);
@@ -80,6 +82,9 @@ const Seefulldetails = () => {
         if (normalized) {
           setProduct(normalized);
           const firstAvail =
+            [...(normalized.sizeVariants || [])]
+              .filter((v) => v.quantity > 0 && v.price > 0)
+              .sort((a, b) => a.price - b.price)[0] ||
             normalized.sizeVariants?.find((v) => v.quantity > 0) ||
             normalized.sizeVariants?.[0] ||
             null;
@@ -192,8 +197,18 @@ const Seefulldetails = () => {
     selectedVariant?.price > 0
       ? selectedVariant.price
       : getDiscountedPrice(product);
-  const hasDiscount =
-    product.discountPercentage > 0 && activePrice < product.price;
+  const activeCompareAt =
+    selectedVariant?.compareAtPrice > activePrice
+      ? selectedVariant.compareAtPrice
+      : Number(product.compareAtPrice) > activePrice
+      ? Number(product.compareAtPrice)
+      : 0;
+  const activeDiscountPct =
+    activeCompareAt > activePrice
+      ? Math.round(((activeCompareAt - activePrice) / activeCompareAt) * 100)
+      : 0;
+  const hasDiscount = activeCompareAt > activePrice && activeDiscountPct > 0;
+  const activeSku = selectedVariant?.sku || product.sku;
   const isOutOfStock = activeStock <= 0 || product.status === false;
   const liked = isInWishlist(product.id);
 
@@ -201,7 +216,9 @@ const Seefulldetails = () => {
     if (isOutOfStock) return;
     addToCart(product, {
       quantity,
+      variantId: selectedVariant?.variantId ?? selectedVariant?.productSizeId,
       sizeId: selectedVariant?.sizeId,
+      colorId: selectedVariant?.colorId,
       selectedSize: selectedVariant?.name,
     });
   };
@@ -210,7 +227,9 @@ const Seefulldetails = () => {
     if (isOutOfStock) return;
     const ok = addToCart(product, {
       quantity,
+      variantId: selectedVariant?.variantId ?? selectedVariant?.productSizeId,
       sizeId: selectedVariant?.sizeId,
+      colorId: selectedVariant?.colorId,
       selectedSize: selectedVariant?.name,
       silent: true,
     });
@@ -246,9 +265,11 @@ const Seefulldetails = () => {
       const res = await axiosClient.post("/comment", {
         productId: Number(product.id),
         content: commentText.trim(),
+        rating: commentRating,
       });
       setComments((prev) => [res.data, ...prev]);
       setCommentText("");
+      setCommentRating(5);
       message.success("Đã gửi nhận xét của bạn.");
     } catch (err) {
       message.error(
@@ -292,7 +313,7 @@ const Seefulldetails = () => {
               <div className="flex items-center gap-2">
                 <Badge tone="neutral">{product.category}</Badge>
                 <span className="text-xs font-mono text-ink-muted">
-                  SKU: {product.sku}
+                  SKU: {activeSku}
                 </span>
               </div>
               <button
@@ -324,10 +345,10 @@ const Seefulldetails = () => {
                 {hasDiscount && (
                   <>
                     <span className="text-sm font-mono text-ink-muted line-through tabular-nums">
-                      {formatVND(product.price)}
+                      {formatVND(activeCompareAt)}
                     </span>
                     <Badge tone="accent" size="xs">
-                      -{product.discountPercentage}%
+                      -{activeDiscountPct}%
                     </Badge>
                   </>
                 )}
@@ -365,7 +386,10 @@ const Seefulldetails = () => {
 
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Chọn kích cỡ sản phẩm">
                   {variants.map((variant) => {
-                    const isSelected = selectedVariant?.name === variant.name;
+                    const isSelected =
+                      (selectedVariant?.productSizeId &&
+                        selectedVariant.productSizeId === variant.productSizeId) ||
+                      selectedVariant?.name === variant.name;
                     const soldOut = variant.quantity <= 0;
                     return (
                       <button
@@ -529,7 +553,9 @@ const Seefulldetails = () => {
                     <div className="flex flex-wrap gap-2">
                       {product.attributes.map((attr, idx) => (
                         <Badge key={idx} tone="neutral">
-                          {typeof attr === "string" ? attr : attr?.name}
+                          {typeof attr === "string"
+                            ? attr
+                            : attr?.label || attr?.name || attr?.productAttribute?.name}
                         </Badge>
                       ))}
                     </div>
@@ -578,6 +604,14 @@ const Seefulldetails = () => {
                         {product.stock} sản phẩm
                       </td>
                     </tr>
+                    {product.attributes?.map((attr, idx) => (
+                      <tr key={`attr-${attr.name || idx}-${idx}`}>
+                        <th className="py-3 pr-6 text-left font-semibold text-ink-secondary">
+                          {attr.name || "Thông số"}
+                        </th>
+                        <td className="py-3 text-ink">{attr.value || attr.label}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -612,6 +646,28 @@ const Seefulldetails = () => {
               <div className="max-w-3xl flex flex-col gap-6">
                 {/* Comment composer */}
                 <form onSubmit={handlePostComment} className="flex flex-col gap-3 p-4 rounded-md bg-canvas border border-line">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-[0.05em] text-ink-secondary">
+                      Mức độ hài lòng
+                    </span>
+                    <div className="inline-flex items-center gap-1" role="radiogroup" aria-label="Chọn số sao đánh giá">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setCommentRating(star)}
+                          aria-label={`${star} sao`}
+                          className="p-1 bg-transparent border-0 text-amber-500 hover:scale-110 transition-transform"
+                        >
+                          <Star
+                            className={`w-4 h-4 ${
+                              star <= commentRating ? "fill-amber-500 text-amber-500" : "text-line-strong"
+                            }`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <TextArea
                     label="Viết nhận xét về sản phẩm"
                     rows={3}
@@ -654,9 +710,17 @@ const Seefulldetails = () => {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-sm font-semibold text-ink">
-                                {authorName}
-                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-semibold text-ink">
+                                  {authorName}
+                                </span>
+                                {c.rating > 0 && (
+                                  <span className="inline-flex items-center gap-0.5 text-xs font-mono text-amber-600">
+                                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                                    {c.rating}/5
+                                  </span>
+                                )}
+                              </div>
                               {c.createdAt && (
                                 <span className="text-xs font-mono text-ink-muted">
                                   {new Date(c.createdAt).toLocaleDateString("vi-VN")}

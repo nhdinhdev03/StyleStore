@@ -35,6 +35,7 @@ import {
 const STATUS_TABS = [
   { key: "ALL", label: "Tất cả" },
   { key: "PENDING", label: "Chờ xác nhận" },
+  { key: "CONFIRMED", label: "Đã xác nhận" },
   { key: "SHIPPING", label: "Đang giao" },
   { key: "DELIVERED", label: "Đã giao" },
   { key: "CANCELLED", label: "Đã hủy" },
@@ -181,7 +182,15 @@ function Checkorders() {
   };
 
   const stats = useMemo(() => {
-    const counts = { ALL: orders.length, PENDING: 0, SHIPPING: 0, DELIVERED: 0, CANCELLED: 0 };
+    const counts = {
+      ALL: orders.length,
+      PENDING: 0,
+      CONFIRMED: 0,
+      SHIPPING: 0,
+      DELIVERED: 0,
+      CANCELLED: 0,
+      RETURNED: 0,
+    };
     orders.forEach((o) => {
       const s = String(o.status || "").toUpperCase();
       if (counts[s] !== undefined) counts[s] += 1;

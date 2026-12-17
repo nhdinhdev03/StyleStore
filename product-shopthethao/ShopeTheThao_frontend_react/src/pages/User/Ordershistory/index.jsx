@@ -128,7 +128,7 @@ const Ordershistory = () => {
   const totalSpent = useMemo(
     () =>
       orders
-        .filter((o) => String(o.status).toUpperCase() !== "CANCELLED")
+        .filter((o) => !["CANCELLED", "RETURNED"].includes(String(o.status).toUpperCase()))
         .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0),
     [orders]
   );

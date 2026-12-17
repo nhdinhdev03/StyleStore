@@ -63,6 +63,7 @@ import com.shopethethao.modules.verification.Verifications;
 import com.shopethethao.modules.verification.VerificationsDAO;
 import com.shopethethao.service.UserHistorySSEService;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.TokenHashUtil;
 
 import jakarta.mail.MessagingException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -293,8 +294,9 @@ public class AuthController {
 
             Verifications verifications = new Verifications();
             verifications.setAccount(account);
-            verifications.setCode(otp);
-            verifications.setActive(false);
+            verifications.setPurpose(Verifications.PURPOSE_VERIFY_EMAIL);
+            verifications.setCodeHash(TokenHashUtil.sha256(otp));
+            verifications.setAttemptCount(0);
             verifications.setCreatedAt(LocalDateTime.now());
             verifications.setExpiresAt(LocalDateTime.now().plusMinutes(10));
             account.setVerifications(Collections.singletonList(verifications));
@@ -437,32 +439,45 @@ public class AuthController {
 
     @PostMapping("/verify-account")
     public ResponseEntity<?> verifyOtp(@RequestBody LoginRequest loginRequest) {
+        if (loginRequest.getOtp() == null || loginRequest.getOtp().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập mã OTP."));
+        }
         Account securityAccount = accountDAO.findById(loginRequest.getId())
                 .orElseThrow(
                         () -> new RuntimeException("Không tìm thấy người dùng với id này: " + loginRequest.getId()));
-        List<Verifications> verifications = verificationDAO.findByAccountId(securityAccount.getId());
-        boolean isOtpValid = false;
-        for (Verifications verification : verifications) {
-            if (verification.getCode().equals(loginRequest.getOtp())) {
-                // Kiểm tra xem OTP có hết hạn hay không
-                if (verification.getExpiresAt().isAfter(LocalDateTime.now())) {
-                    verification.setActive(true);
-                    verificationDAO.save(verification);
-                    securityAccount.setVerified(true);
-                    accountDAO.save(securityAccount);
-                    isOtpValid = true; // Dừng vòng lặp nếu OTP hợp lệ
-                    break;
-                } else {
-                    return ResponseEntity.badRequest()
-                            .body(new MessageResponse("Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới."));
-                }
-            }
+        List<Verifications> verifications = verificationDAO.findByAccountIdAndPurposeOrderByCreatedAtDesc(
+                securityAccount.getId(), Verifications.PURPOSE_VERIFY_EMAIL);
+
+        if (verifications.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Chưa có mã xác thực cho tài khoản này. Vui lòng yêu cầu gửi lại OTP."));
         }
 
-        if (!isOtpValid) {
+        Verifications latest = verifications.get(0);
+        if (latest.getUsedAt() != null) {
             return ResponseEntity.badRequest()
-                    .body(new MessageResponse("Mã OTP không chính xác hoặc không tồn tại."));
+                    .body(new MessageResponse("Mã OTP này đã được sử dụng. Vui lòng yêu cầu mã mới."));
         }
+        int attempts = latest.getAttemptCount() != null ? latest.getAttemptCount() : 0;
+        if (attempts >= 5) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Bạn đã nhập sai quá 5 lần. Vui lòng yêu cầu mã OTP mới."));
+        }
+        if (latest.getExpiresAt() != null && latest.getExpiresAt().isBefore(LocalDateTime.now())) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới."));
+        }
+        if (!TokenHashUtil.constantTimeEquals(latest.getCodeHash(), loginRequest.getOtp())) {
+            latest.setAttemptCount(attempts + 1);
+            verificationDAO.save(latest);
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Mã OTP không chính xác."));
+        }
+
+        latest.setUsedAt(LocalDateTime.now());
+        verificationDAO.save(latest);
+        securityAccount.setVerified(true);
+        accountDAO.save(securityAccount);
 
         return ResponseEntity.ok().body(new MessageResponse("Tài khoản đã được xác thực thành công."));
     }
@@ -487,25 +502,15 @@ public class AuthController {
             return ResponseEntity.badRequest()
                     .body(new MessageResponse("Không thể gửi OTP qua email, vui lòng thử lại sau."));
         }
-        // Cập nhật hoặc tạo mới Verification
-        List<Verifications> verifications = verificationDAO.findByAccountId(securityAccount.getId());
-        if (!verifications.isEmpty()) {
-            for (Verifications verification : verifications) {
-                verification.setCode(otp);
-                verification.setActive(true);
-                verification.setCreatedAt(LocalDateTime.now());
-                verification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
-                verificationDAO.save(verification);
-            }
-        } else {
-            Verifications newVerification = new Verifications();
-            newVerification.setAccount(securityAccount);
-            newVerification.setCode(otp);
-            newVerification.setActive(true);
-            newVerification.setCreatedAt(LocalDateTime.now());
-            newVerification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
-            verificationDAO.save(newVerification);
-        }
+
+        Verifications newVerification = new Verifications();
+        newVerification.setAccount(securityAccount);
+        newVerification.setPurpose(Verifications.PURPOSE_VERIFY_EMAIL);
+        newVerification.setCodeHash(TokenHashUtil.sha256(otp));
+        newVerification.setAttemptCount(0);
+        newVerification.setCreatedAt(LocalDateTime.now());
+        newVerification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
+        verificationDAO.save(newVerification);
 
         return ResponseEntity
                 .ok(new MessageResponse("Mã OTP đã được cập nhật. Vui lòng xác minh tài khoản trong vòng 10 phút."));
@@ -570,20 +575,16 @@ public class AuthController {
         }
 
         Account user = userOpt.get();
-        String code = otpUtil.generateOtp(); // Tạo OTP mới
+        String code = otpUtil.generateOtp();
 
-        // Find existing verification or create new one
-        Verifications verification = verificationDAO.findByAccountId(user.getId())
-                .stream()
-                .findFirst()
-                .orElse(new Verifications());
-
+        Verifications verification = new Verifications();
         verification.setAccount(user);
-        verification.setCode(code);
+        verification.setPurpose(Verifications.PURPOSE_RESET_PASSWORD);
+        verification.setCodeHash(TokenHashUtil.sha256(code));
+        verification.setAttemptCount(0);
         verification.setCreatedAt(LocalDateTime.now());
         verification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
-        verification.setActive(true);
-        verificationDAO.save(verification); // Lưu OTP vào cơ sở dữ liệu
+        verificationDAO.save(verification);
 
         try {
             emailUtil.sendOtpEmail(newOtp.getEmail(), code);
@@ -605,12 +606,17 @@ public class AuthController {
             return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu mới phải có ít nhất 8 ký tự."));
         }
 
-        Verifications verification = verificationDAO.findByCode(forgotPassword.getCode().trim())
+        Verifications verification = verificationDAO
+                .findFirstByCodeHashAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(
+                        TokenHashUtil.sha256(forgotPassword.getCode().trim()),
+                        Verifications.PURPOSE_RESET_PASSWORD)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "OTP không hợp lệ hoặc không tồn tại."));
+                        "OTP không hợp lệ hoặc đã được sử dụng."));
 
-        if (!Boolean.TRUE.equals(verification.getActive())) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Mã OTP đã được sử dụng hoặc không còn hiệu lực."));
+        int attempts = verification.getAttemptCount() != null ? verification.getAttemptCount() : 0;
+        if (attempts >= 5) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Mã OTP đã bị khóa do nhập sai quá số lần cho phép."));
         }
 
         boolean isExpired = verification.getExpiresAt() != null
@@ -618,8 +624,6 @@ public class AuthController {
                 : Duration.between(verification.getCreatedAt(), LocalDateTime.now()).toMinutes() > 10;
 
         if (isExpired) {
-            verification.setActive(false);
-            verificationDAO.save(verification);
             return ResponseEntity.badRequest().body(new MessageResponse("OTP đã hết hạn."));
         }
 
@@ -632,8 +636,7 @@ public class AuthController {
         user.setPassword(encoder.encode(forgotPassword.getNewPassword()));
         accountDAO.save(user);
 
-        // Hủy hiệu lực OTP và đăng xuất các phiên cũ
-        verification.setActive(false);
+        verification.setUsedAt(LocalDateTime.now());
         verificationDAO.save(verification);
         cleanupUserTokens(user.getId());
 
@@ -732,8 +735,8 @@ public class AuthController {
                 .map(token -> {
                     refreshTokenService.verifyExpiration(token);
                     Account account = token.getAccount();
-                    if (account.getStatus() != null && account.getStatus() == 0) {
-                        throw new TokenRefreshException(requestRefreshToken, "Tài khoản đã bị khóa!");
+                    if (account.getStatus() != null && (account.getStatus() == 0 || account.getStatus() == 2)) {
+                        throw new TokenRefreshException(requestRefreshToken, "Tài khoản đã bị khóa hoặc ngừng hoạt động!");
                     }
                     String newToken = jwtUtils.generateTokenFromUsername(account.getId());
                     tokenStore.saveNewToken(account.getId(), newToken);

@@ -17,10 +17,6 @@ public class ReceiptProductPK implements Serializable {
     @Column(name = "receipt_id")
     private Integer receiptId;
 
-    @Column(name = "product_id")
-    private Integer productId;
-
-
-
-    
+    @Column(name = "variant_id")
+    private Integer variantId;
 }

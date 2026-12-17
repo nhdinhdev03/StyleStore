@@ -56,17 +56,24 @@ const ProductColumns = (handleEditData, handleDelete) => [
     ),
   },
   {
-    title: "Danh mục",
+    title: "Danh mục · Thương hiệu",
     dataIndex: ["categorie", "name"],
     key: "categorie",
-    render: (text) => (
-      <Tooltip title={text || "Chưa phân loại"} placement="top">
-        <span className="ellipsis-text">
-          {text?.length > 25
-            ? `${text.substring(0, 22)}...`
-            : text || "Chưa phân loại"}
-        </span>
-      </Tooltip>
+    render: (text, record) => (
+      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <Tooltip title={text || "Chưa phân loại"} placement="top">
+          <span className="ellipsis-text font-medium">
+            {text?.length > 25
+              ? `${text.substring(0, 22)}...`
+              : text || "Chưa phân loại"}
+          </span>
+        </Tooltip>
+        {record?.brand?.name && (
+          <span className="text-xs text-ink-muted font-semibold">
+            {record.brand.name}
+          </span>
+        )}
+      </div>
     ),
   },
   {
@@ -120,7 +127,7 @@ const ProductColumns = (handleEditData, handleDelete) => [
     ),
   },
   {
-    title: "Kích cỡ · Tồn kho · Đơn giá",
+    title: "Biến thể (Size · Màu · Tồn · Giá)",
     dataIndex: "sizes",
     key: "sizes",
     render: (sizes, record) =>
@@ -128,10 +135,16 @@ const ProductColumns = (handleEditData, handleDelete) => [
         <Space direction="vertical" size={4}>
           {sizes.map((size, index) => (
             <div key={size.id || index} className="text-xs font-mono tabular-nums">
-              <strong>{size.size?.name || "Size"}</strong> · {size.quantity} SP ·{" "}
+              <strong>{size.size?.name || "Size"}</strong>
+              {size.color?.name ? ` (${size.color.name})` : ""} · {size.quantity} SP ·{" "}
               <span className="font-semibold">
                 {formatVND(size.price ?? record.price ?? 0)}
               </span>
+              {size.compareAtPrice > (size.price ?? 0) && (
+                <span style={{ textDecoration: "line-through", color: "#9ca3af", marginLeft: 6 }}>
+                  {formatVND(size.compareAtPrice)}
+                </span>
+              )}
             </div>
           ))}
         </Space>

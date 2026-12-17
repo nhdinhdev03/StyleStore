@@ -1,5 +1,5 @@
-import React from "react";
-import { Form, Select, DatePicker, InputNumber, Button, Row, Col, Divider } from "antd";
+import React, { useMemo } from "react";
+import { Form, Select, DatePicker, Input, InputNumber, Button, Row, Col, Divider } from "antd";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlus, faTrashAlt } from "@fortawesome/free-solid-svg-icons";
 import dayjs from "dayjs";
@@ -9,8 +9,28 @@ const vndFormatter = (value) =>
   `${value ?? ""}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const vndParser = (value) => (value ? value.replace(/\./g, "").replace(/[^\d]/g, "") : "");
 
-const StockReceiptForm = ({ form, suppliers = [], brands = [], products = [] }) => {
+const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
   const watchedProducts = Form.useWatch("receiptProducts", form) || [];
+
+  const variantOptions = useMemo(() => {
+    const list = [];
+    (products || []).forEach((p) => {
+      if (Array.isArray(p.sizes) && p.sizes.length > 0) {
+        p.sizes.forEach((ps) => {
+          const sizeLabel = ps.size?.name || "Mặc định";
+          const colorLabel = ps.color?.name ? ` · ${ps.color.name}` : "";
+          const skuLabel = ps.sku ? ` (${ps.sku})` : "";
+          list.push({
+            variantId: ps.id,
+            productId: p.id,
+            defaultPrice: Number(ps.price || p.price || 0),
+            label: `${p.name} — Size ${sizeLabel}${colorLabel}${skuLabel} · Tồn: ${ps.quantity ?? 0}`,
+          });
+        });
+      }
+    });
+    return list;
+  }, [products]);
 
   const totalPreviewQty = watchedProducts.reduce(
     (sum, item) => sum + (Number(item?.quantity) || 0),
@@ -21,28 +41,34 @@ const StockReceiptForm = ({ form, suppliers = [], brands = [], products = [] }) 
     0
   );
 
-  const handleSelectProduct = (selectedProductId, rowIndex) => {
-    const matched = products.find((p) => Number(p.id) === Number(selectedProductId));
+  const handleSelectVariant = (selectedVariantId, rowIndex) => {
+    const matched = variantOptions.find(
+      (v) => Number(v.variantId) === Number(selectedVariantId)
+    );
     if (!matched) return;
     const currentLines = form.getFieldValue("receiptProducts") || [];
     const currentRow = currentLines[rowIndex] || {};
-    if (!currentRow.price || Number(currentRow.price) <= 0) {
-      const nextLines = currentLines.map((row, idx) =>
-        idx === rowIndex
-          ? {
-              ...row,
-              productId: selectedProductId,
-              quantity: Number(row?.quantity) > 0 ? row.quantity : 10,
-              price: Number(matched.price) > 0 ? Number(matched.price) : undefined,
-            }
-          : row
-      );
-      form.setFieldsValue({ receiptProducts: nextLines });
-    }
+    const nextLines = currentLines.map((row, idx) =>
+      idx === rowIndex
+        ? {
+            ...row,
+            variantId: selectedVariantId,
+            productId: matched.productId,
+            quantity: Number(row?.quantity) > 0 ? row.quantity : 10,
+            price:
+              Number(currentRow?.price) > 0
+                ? currentRow.price
+                : matched.defaultPrice > 0
+                ? Math.round(matched.defaultPrice * 0.7)
+                : undefined,
+          }
+        : row
+    );
+    form.setFieldsValue({ receiptProducts: nextLines });
   };
 
-  const selectedProductIds = new Set(
-    watchedProducts.map((item) => item?.productId).filter(Boolean)
+  const selectedVariantIds = new Set(
+    watchedProducts.map((item) => item?.variantId).filter(Boolean)
   );
 
   return (
@@ -66,25 +92,7 @@ const StockReceiptForm = ({ form, suppliers = [], brands = [], products = [] }) 
           </Form.Item>
         </Col>
 
-        <Col xs={24} md={8}>
-          <Form.Item
-            label="Thương hiệu"
-            name="brandId"
-            rules={[{ required: true, message: "Vui lòng chọn thương hiệu!" }]}
-          >
-            <Select
-              showSearch
-              placeholder="Chọn thương hiệu"
-              optionFilterProp="label"
-              options={brands.map((b) => ({
-                value: b.id,
-                label: b.name,
-              }))}
-            />
-          </Form.Item>
-        </Col>
-
-        <Col xs={24} md={7}>
+        <Col xs={24} md={6}>
           <Form.Item
             label="Ngày nhập kho"
             name="orderDate"
@@ -97,10 +105,16 @@ const StockReceiptForm = ({ form, suppliers = [], brands = [], products = [] }) 
             />
           </Form.Item>
         </Col>
+
+        <Col xs={24} md={9}>
+          <Form.Item label="Ghi chú chứng từ" name="note">
+            <Input placeholder="Ví dụ: Nhập bổ sung lô hàng mùa giải mới..." maxLength={255} />
+          </Form.Item>
+        </Col>
       </Row>
 
       <Divider orientation="left" style={{ margin: "8px 0 16px" }}>
-        Danh sách sản phẩm nhập kho
+        Danh sách biến thể SKU nhập kho (Tự động cộng tồn kho)
       </Divider>
 
       <Form.List
@@ -110,7 +124,7 @@ const StockReceiptForm = ({ form, suppliers = [], brands = [], products = [] }) 
           {
             validator: async (_, fields) => {
               if (!fields || fields.length < 1) {
-                return Promise.reject(new Error("Phiếu nhập phải có ít nhất 1 sản phẩm!"));
+                return Promise.reject(new Error("Phiếu nhập phải có ít nhất 1 biến thể sản phẩm!"));
               }
             },
           },
@@ -136,24 +150,28 @@ const StockReceiptForm = ({ form, suppliers = [], brands = [], products = [] }) 
                     marginBottom: 10,
                   }}
                 >
+                  <Form.Item {...restField} name={[name, "productId"]} hidden>
+                    <Input type="hidden" />
+                  </Form.Item>
+
                   <Col xs={24} md={9}>
                     <Form.Item
                       {...restField}
-                      label="Sản phẩm"
-                      name={[name, "productId"]}
-                      rules={[{ required: true, message: "Chọn sản phẩm!" }]}
+                      label="Biến thể sản phẩm (Size · Màu · SKU)"
+                      name={[name, "variantId"]}
+                      rules={[{ required: true, message: "Chọn biến thể SKU!" }]}
                     >
                       <Select
                         showSearch
-                        placeholder="Tìm và chọn sản phẩm"
+                        placeholder="Tìm tên sản phẩm, size hoặc mã SKU"
                         optionFilterProp="label"
-                        onChange={(val) => handleSelectProduct(val, name)}
-                        options={products.map((product) => ({
-                          value: product.id,
-                          label: `${product.name} (${formatVND(product.price)})`,
+                        onChange={(val) => handleSelectVariant(val, name)}
+                        options={variantOptions.map((opt) => ({
+                          value: opt.variantId,
+                          label: opt.label,
                           disabled:
-                            selectedProductIds.has(product.id) &&
-                            rowItem.productId !== product.id,
+                            selectedVariantIds.has(opt.variantId) &&
+                            rowItem.variantId !== opt.variantId,
                         }))}
                       />
                     </Form.Item>
@@ -244,7 +262,7 @@ const StockReceiptForm = ({ form, suppliers = [], brands = [], products = [] }) 
                 onClick={() => add({ quantity: 10 })}
                 icon={<FontAwesomeIcon icon={faPlus} />}
               >
-                Thêm dòng sản phẩm
+                Thêm dòng biến thể
               </Button>
 
               <div

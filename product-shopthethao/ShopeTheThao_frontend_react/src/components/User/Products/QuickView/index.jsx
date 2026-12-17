@@ -13,7 +13,13 @@ const QuickView = ({ product, onClose }) => {
   useEffect(() => {
     if (!product) return;
     const variants = product.sizeVariants || [];
-    const firstAvailable = variants.find((v) => v.quantity > 0) || variants[0] || null;
+    const firstAvailable =
+      [...variants]
+        .filter((v) => v.quantity > 0 && v.price > 0)
+        .sort((a, b) => a.price - b.price)[0] ||
+      variants.find((v) => v.quantity > 0) ||
+      variants[0] ||
+      null;
     setSelectedVariant(firstAvailable);
     setQuantity(1);
   }, [product]);
@@ -26,6 +32,12 @@ const QuickView = ({ product, onClose }) => {
     : Number(product.stock ?? product.quantity ?? 0);
   const activePrice =
     selectedVariant?.price > 0 ? selectedVariant.price : getDiscountedPrice(product);
+  const activeCompareAt =
+    selectedVariant?.compareAtPrice > activePrice
+      ? selectedVariant.compareAtPrice
+      : Number(product.compareAtPrice) > activePrice
+      ? Number(product.compareAtPrice)
+      : 0;
   const isOutOfStock = activeStock <= 0 || product.status === false;
   const liked = isInWishlist(product.id);
 
@@ -33,7 +45,9 @@ const QuickView = ({ product, onClose }) => {
     if (isOutOfStock) return;
     const ok = addToCart(product, {
       quantity,
+      variantId: selectedVariant?.variantId ?? selectedVariant?.productSizeId,
       sizeId: selectedVariant?.sizeId,
+      colorId: selectedVariant?.colorId,
       selectedSize: selectedVariant?.name,
     });
     if (ok) onClose?.();
@@ -72,9 +86,9 @@ const QuickView = ({ product, onClose }) => {
             <span className="text-2xl font-mono font-bold text-ink tabular-nums">
               {formatVND(activePrice)}
             </span>
-            {product.discountPercentage > 0 && activePrice < product.price && (
+            {activeCompareAt > activePrice && (
               <span className="text-sm font-mono text-ink-muted line-through tabular-nums">
-                {formatVND(product.price)}
+                {formatVND(activeCompareAt)}
               </span>
             )}
           </div>
@@ -113,7 +127,10 @@ const QuickView = ({ product, onClose }) => {
               </div>
               <div className="flex flex-wrap gap-2">
                 {variants.map((v) => {
-                  const selected = selectedVariant?.name === v.name;
+                  const selected =
+                    (selectedVariant?.productSizeId &&
+                      selectedVariant.productSizeId === v.productSizeId) ||
+                    selectedVariant?.name === v.name;
                   const soldOut = v.quantity <= 0;
                   return (
                     <button

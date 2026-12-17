@@ -95,16 +95,19 @@ public class WebSecurityConfig {
                         "/api/auth/logout").permitAll();
                 auth.requestMatchers("/api/auth/change-password").authenticated();
 
-                // Public read-only storefront catalog, comments, cancel reasons, and uploaded images
+                // Public read-only storefront catalog, vouchers, colors, comments, cancel reasons, and uploaded images
                 auth.requestMatchers(HttpMethod.GET,
                         "/api/products", "/api/products/**",
                         "/api/categories", "/api/categories/**",
                         "/api/brands", "/api/brands/**",
                         "/api/size", "/api/size/**",
+                        "/api/colors", "/api/colors/**",
                         "/api/productsizes", "/api/productsizes/**",
+                        "/api/product-variants", "/api/product-variants/**",
                         "/api/productattributes", "/api/productattributes/**",
                         "/api/productattributemappings", "/api/productattributemappings/**",
                         "/api/productimages", "/api/productimages/**",
+                        "/api/vouchers/active", "/api/vouchers/validate",
                         "/api/comment/product/**", "/api/comment/get/all",
                         "/api/cancel-reason/**",
                         "/api/upload/**").permitAll();
@@ -113,7 +116,7 @@ public class WebSecurityConfig {
                 auth.requestMatchers(HttpMethod.POST, "/api/feedback/submit").permitAll();
 
                 // Authenticated customer + staff endpoints (fine-grained ownership checked in controllers)
-                auth.requestMatchers("/api/accounts/me", "/users/me", "/api/oauth2/user").authenticated();
+                auth.requestMatchers("/api/accounts/me", "/api/account-addresses/**", "/users/me", "/api/oauth2/user").authenticated();
                 auth.requestMatchers(HttpMethod.POST, "/api/invoice", "/api/comment", "/api/upload", "/api/upload/**").authenticated();
                 auth.requestMatchers(HttpMethod.GET, "/api/invoice/my-orders", "/api/invoice/get/**").authenticated();
                 auth.requestMatchers(HttpMethod.PUT, "/api/invoice/*/status", "/api/upload/**").authenticated();
@@ -127,7 +130,10 @@ public class WebSecurityConfig {
                         "/api/categories/**",
                         "/api/brands/**",
                         "/api/size/**",
+                        "/api/colors/**",
                         "/api/productsizes/**",
+                        "/api/product-variants/**",
+                        "/api/vouchers/**",
                         "/api/productattributes/**",
                         "/api/productattributemappings/**",
                         "/api/productimages/**",

@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
+import com.shopethethao.modules.products.ProductsDAO;
 import com.shopethethao.service.AdminLogService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,6 +42,9 @@ public class BrandAPI {
 
     @Autowired
     private BrandDAO brandsDAO;
+
+    @Autowired
+    private ProductsDAO productsDAO;
 
     @Autowired
     private AdminLogService adminLogService;
@@ -249,8 +253,8 @@ public class BrandAPI {
             }
 
             Brand brand = existingBrand.get();
-            if (!brand.getStockReceipts().isEmpty()) {
-                String errorMessage = "Không thể xóa thương hiệu này vì đang có phiếu nhập kho liên quan!";
+            if (productsDAO.existsByBrandId(id)) {
+                String errorMessage = "Không thể xóa thương hiệu này vì đang có sản phẩm thuộc thương hiệu!";
                 adminLogService.logAdminAction(
                     authentication.getName(), 
                     request, 

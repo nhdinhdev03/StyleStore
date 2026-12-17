@@ -1,5 +1,6 @@
 import React from "react";
-import { Form, Input, InputNumber, Select, Row, Col, Upload } from "antd";
+import { Form, Input, InputNumber, Select, Row, Col, Upload, Button } from "antd";
+import { StarFilled, StarOutlined } from "@ant-design/icons";
 import SizeFields from "./FormFields/SizeFields";
 
 const vndFormatter = (value) =>
@@ -9,10 +10,14 @@ const vndParser = (value) => (value ? value.replace(/\./g, "").replace(/[^\d]/g,
 const ProductForm = ({ 
   form, 
   categories, 
+  brands = [],
+  colors = [],
   sizes, 
   totalQuantity, 
   FileList, 
   handleUploadChange,
+  handleSetPrimaryImage,
+  handlePreviewImage,
   handleSizeChange, 
   handleSizeQuantityChange,
   handleFormValuesChange 
@@ -55,16 +60,10 @@ const ProductForm = ({
       </Row>
 
       <Row gutter={16}>
-        <Col span={12}>
-          <Form.Item name="totalQuantity" label="Tổng số lượng">
-            <Input value={totalQuantity} disabled />
-          </Form.Item>
-        </Col>
-
-        <Col span={12}>
+        <Col xs={24} sm={12}>
           <Form.Item
             name="categorie"
-            label="Chọn danh mục"
+            label="Danh mục"
             rules={[
               { required: true, message: "Vui lòng chọn danh mục" },
             ]}
@@ -73,12 +72,7 @@ const ProductForm = ({
               style={{ width: "100%" }}
               showSearch
               placeholder="Chọn danh mục"
-              optionFilterProp="children"
-              filterOption={(input, option) =>
-                (option?.label ?? "")
-                  .toLowerCase()
-                  .includes(input.toLowerCase())
-              }
+              optionFilterProp="label"
               options={categories?.map((categorie) => ({
                 value: categorie.id,
                 label: categorie.name,
@@ -86,31 +80,151 @@ const ProductForm = ({
             />
           </Form.Item>
         </Col>
+
+        <Col xs={24} sm={12}>
+          <Form.Item name="brand" label="Thương hiệu">
+            <Select
+              style={{ width: "100%" }}
+              showSearch
+              allowClear
+              placeholder="Chọn thương hiệu"
+              optionFilterProp="label"
+              options={brands?.map((b) => ({
+                value: b.id,
+                label: b.name,
+              }))}
+            />
+          </Form.Item>
+        </Col>
       </Row>
 
-      {/* Upload ảnh */}
-      <Row gutter={16} justify="space-between">
-        <Form.Item
-          label="Hình ảnh sản phẩm"
-          name="images"
-          rules={[
-            {
-              required: true,
-              message: "Vui lòng tải lên ít nhất một hình ảnh!",
-            },
-          ]}
-        >
-          <Upload
-            beforeUpload={() => false}
-            accept=".png, .jpg, .jpeg"
-            listType="picture-card"
-            fileList={FileList}
-            onChange={handleUploadChange}
-            multiple
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item name="totalQuantity" label="Tổng số lượng tồn kho">
+            <Input value={totalQuantity} disabled />
+          </Form.Item>
+        </Col>
+
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name="productStatus"
+            label="Trạng thái xuất bản"
+            initialValue="ACTIVE"
           >
-            {FileList.length < 5 && "+ Upload"}
-          </Upload>
-        </Form.Item>
+            <Select
+              options={[
+                { value: "ACTIVE", label: "Đang kinh doanh (ACTIVE)" },
+                { value: "DRAFT", label: "Bản nháp (DRAFT)" },
+                { value: "ARCHIVED", label: "Lưu trữ (ARCHIVED)" },
+              ]}
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+
+      {/* Upload ảnh + Phân vai trò hiển thị ngoài cửa hàng */}
+      <Row gutter={16}>
+        <Col span={24}>
+          <Form.Item
+            label="Hình ảnh sản phẩm (Tối đa 5 ảnh)"
+            name="images"
+            extra="Ảnh Vị trí #1 (Ảnh đại diện) sẽ hiển thị bên ngoài thẻ sản phẩm, giỏ hàng & thanh toán. Ảnh Vị trí #2 tự động hiển thị khi khách rê chuột (Hover) vào sản phẩm. Các ảnh còn lại hiển thị trong Gallery chi tiết."
+            rules={[
+              {
+                validator: () =>
+                  Array.isArray(FileList) && FileList.length > 0
+                    ? Promise.resolve()
+                    : Promise.reject(new Error("Vui lòng tải lên ít nhất một hình ảnh!")),
+              },
+            ]}
+          >
+            <Upload
+              beforeUpload={() => false}
+              accept=".png, .jpg, .jpeg, .webp"
+              listType="picture-card"
+              fileList={FileList}
+              onChange={handleUploadChange}
+              onPreview={handlePreviewImage}
+              multiple
+            >
+              {FileList.length < 5 && "+ Upload"}
+            </Upload>
+          </Form.Item>
+
+          {Array.isArray(FileList) && FileList.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 8,
+                marginTop: -8,
+                marginBottom: 16,
+                padding: "10px 12px",
+                background: "#fafaf8",
+                border: "1px solid #e6e4df",
+                borderRadius: 6,
+              }}
+            >
+              {FileList.map((file, idx) => {
+                const thumbSrc = file.url || file.preview || "";
+                const isCover = idx === 0;
+                const isHover = idx === 1;
+                return (
+                  <div
+                    key={file.uid || idx}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "6px 10px",
+                      borderRadius: 6,
+                      background: "#ffffff",
+                      border: isCover ? "1.5px solid #b83b23" : "1px solid #e5e7eb",
+                    }}
+                  >
+                    {thumbSrc && (
+                      <img
+                        src={thumbSrc}
+                        alt={`Ảnh ${idx + 1}`}
+                        style={{
+                          width: 34,
+                          height: 34,
+                          objectFit: "cover",
+                          borderRadius: 4,
+                        }}
+                      />
+                    )}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: isCover ? "#b83b23" : "#18181b" }}>
+                        {isCover ? (
+                          <>
+                            <StarFilled style={{ color: "#b83b23", marginRight: 4 }} />
+                            Ảnh #1 · Hiển thị bên ngoài
+                          </>
+                        ) : isHover ? (
+                          "Ảnh #2 · Hiển thị khi Hover"
+                        ) : (
+                          `Ảnh #${idx + 1} · Gallery chi tiết`
+                        )}
+                      </span>
+                      {!isCover && handleSetPrimaryImage && (
+                        <Button
+                          type="link"
+                          size="small"
+                          icon={<StarOutlined />}
+                          onClick={() => handleSetPrimaryImage(idx)}
+                          style={{ padding: 0, height: "auto", fontSize: 11, textAlign: "left" }}
+                        >
+                          Đặt làm ảnh hiển thị ngoài
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Col>
       </Row>
 
       <Row gutter={16}>
@@ -155,6 +269,7 @@ const ProductForm = ({
       <SizeFields
         form={form}
         sizes={sizes}
+        colors={colors}
         handleSizeChange={handleSizeChange}
         handleSizeQuantityChange={handleSizeQuantityChange}
       />

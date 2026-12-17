@@ -52,9 +52,10 @@ const Detailed_Invoices = () => {
     if (!searchText) return detailedInvoices;
     
     return detailedInvoices.filter(detail => 
-      (detail.product?.name?.toLowerCase().includes(searchText.toLowerCase())) ||
-      (detail.size?.name?.toLowerCase().includes(searchText.toLowerCase())) ||
-      (detail.product?.categorie?.name?.toLowerCase().includes(searchText.toLowerCase())) ||
+      ((detail.productName || detail.product?.name || "").toLowerCase().includes(searchText.toLowerCase())) ||
+      ((detail.productSku || "").toLowerCase().includes(searchText.toLowerCase())) ||
+      ((detail.sizeName || detail.size?.name || "").toLowerCase().includes(searchText.toLowerCase())) ||
+      ((detail.product?.categorie?.name || "").toLowerCase().includes(searchText.toLowerCase())) ||
       (detail.id?.toString().includes(searchText)) ||
       (detail.quantity?.toString().includes(searchText)) ||
       (detail.unitPrice?.toString().includes(searchText))
@@ -74,33 +75,42 @@ const Detailed_Invoices = () => {
       dataIndex: 'product',
       key: 'product',
       width: 300,
-      render: (product) => (
+      render: (product, record) => (
         <div className="product-info-cell">
           <div className="product-image">
             {product?.images && product.images.length > 0 ? (
               <img
                 src={getUploadImageUrl(product.images[0].imageUrl)}
-                alt={product.name}
+                alt={record.productName || product?.name}
               />
             ) : (
               <div className="image-placeholder">N/A</div>
             )}
           </div>
           <div className="product-details">
-            <div className="product-name">{product?.name}</div>
-            <div className="product-category">{product?.categorie?.name}</div>
+            <div className="product-name">{record.productName || product?.name || "—"}</div>
+            <div className="product-category">
+              {record.productSku ? `${record.productSku} · ` : ""}
+              {product?.categorie?.name || ""}
+            </div>
           </div>
         </div>
       ),
     },
     {
-      title: "Kích thước",
+      title: "Biến thể",
       dataIndex: 'size',
       key: 'size',
-      width: 100,
-      render: (size) => (
-        <Tag color="blue">{size?.name || "—"}</Tag>
-      ),
+      width: 140,
+      render: (size, record) => {
+        const sName = record.sizeName || size?.name || "—";
+        const cName = record.colorName;
+        return (
+          <Tag color="blue">
+            {cName ? `${sName} · ${cName}` : sName}
+          </Tag>
+        );
+      },
     },
     {
       title: "Số lượng",
@@ -141,11 +151,14 @@ const Detailed_Invoices = () => {
       dataIndex: 'paymentMethod',
       key: 'paymentMethod',
       width: 200,
-      render: (method) => (
-        <Tag color={method === 'Tiền mặt' ? 'orange' : 'purple'}>
-          {method}
-        </Tag>
-      ),
+      render: (method, record) => {
+        const displayMethod = method || record.invoice?.paymentMethod || "COD";
+        return (
+          <Tag color={displayMethod === 'Tiền mặt' || displayMethod === 'COD' ? 'orange' : 'purple'}>
+            {displayMethod}
+          </Tag>
+        );
+      },
     },
   ];
 

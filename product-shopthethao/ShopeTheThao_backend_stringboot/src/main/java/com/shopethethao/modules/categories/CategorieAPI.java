@@ -33,6 +33,7 @@ import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.modules.products.ProductsDAO;
 import com.shopethethao.service.AdminLogService;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.SlugUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -112,6 +113,19 @@ public class CategorieAPI {
                 return new ResponseEntity<>("Tên danh mục đã tồn tại!", HttpStatus.CONFLICT);
             }
 
+            String baseSlug = (category.getSlug() != null && !category.getSlug().trim().isEmpty())
+                    ? SlugUtil.toSlug(category.getSlug())
+                    : SlugUtil.toSlug(category.getName());
+            String uniqueSlug = baseSlug;
+            int suffix = 2;
+            while (dao.existsBySlug(uniqueSlug)) {
+                uniqueSlug = baseSlug + "-" + suffix++;
+            }
+            category.setSlug(uniqueSlug);
+            if (category.getIsActive() == null) {
+                category.setIsActive(true);
+            }
+
             Categorie savedCategory = dao.save(category);
 
             // Create detailed log message with admin info
@@ -165,11 +179,33 @@ public class CategorieAPI {
             LocalDateTime updateTime = LocalDateTime.now();
 
             // Track name changes with detailed formatting
-            if (!existingCategory.getName().equals(categorie.getName())) {
+            if (categorie.getName() != null && !existingCategory.getName().equals(categorie.getName().trim())) {
+                String trimmedName = categorie.getName().trim();
                 changes.add(String.format("- Tên danh mục:%n  + Cũ: '%s'%n  + Mới: '%s'",
                         existingCategory.getName(),
-                        categorie.getName()));
-                existingCategory.setName(categorie.getName());
+                        trimmedName));
+                existingCategory.setName(trimmedName);
+
+                String baseSlug = (categorie.getSlug() != null && !categorie.getSlug().trim().isEmpty())
+                        ? SlugUtil.toSlug(categorie.getSlug())
+                        : SlugUtil.toSlug(trimmedName);
+                String uniqueSlug = baseSlug;
+                int suffix = 2;
+                while (dao.existsBySlugAndIdNot(uniqueSlug, id)) {
+                    uniqueSlug = baseSlug + "-" + suffix++;
+                }
+                existingCategory.setSlug(uniqueSlug);
+            } else if (categorie.getSlug() != null && !categorie.getSlug().trim().isEmpty()) {
+                String desiredSlug = SlugUtil.toSlug(categorie.getSlug());
+                if (!desiredSlug.equals(existingCategory.getSlug()) && !dao.existsBySlugAndIdNot(desiredSlug, id)) {
+                    existingCategory.setSlug(desiredSlug);
+                    changes.add("- Slug: " + desiredSlug);
+                }
+            }
+
+            if (categorie.getIsActive() != null && !Objects.equals(existingCategory.getIsActive(), categorie.getIsActive())) {
+                existingCategory.setIsActive(categorie.getIsActive());
+                changes.add("- Trạng thái hiển thị: " + (categorie.getIsActive() ? "Hoạt động" : "Ẩn"));
             }
 
             // Track description changes with detailed formatting
@@ -241,7 +277,7 @@ public class CategorieAPI {
 
             String categoryName = categoryToDelete.get().getName();
 
-            // ✅ Xóa danh mục nếu không có sản phẩm liên quan
+            //  Xóa danh mục nếu không có sản phẩm liên quan
             dao.deleteById(id);
 
             // Create detailed log message

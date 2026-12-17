@@ -47,6 +47,7 @@ import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.modules.verification.Verifications;
 import com.shopethethao.modules.verification.VerificationsDAO;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.TokenHashUtil;
 
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -79,7 +80,7 @@ public class AccountAPI {
     @Autowired
     private UserHistoryService userHistoryService;
 
-    // ✅ Lấy thông tin hồ sơ của chính người dùng đang đăng nhập
+    //  Lấy thông tin hồ sơ của chính người dùng đang đăng nhập
     @GetMapping("/me")
     public ResponseEntity<?> getMyProfile() {
         String userId = getCurrentUserId();
@@ -93,7 +94,7 @@ public class AccountAPI {
                         .body(new MessageResponse("Không tìm thấy tài khoản.")));
     }
 
-    // ✅ Người dùng tự cập nhật thông tin cá nhân (không cho phép thay đổi role/status/password/points)
+    //  Người dùng tự cập nhật thông tin cá nhân (không cho phép thay đổi role/status/password/points)
     @PutMapping("/me")
     public ResponseEntity<?> updateMyProfile(@RequestBody java.util.Map<String, Object> payload) {
         String userId = getCurrentUserId();
@@ -161,7 +162,7 @@ public class AccountAPI {
         return ResponseEntity.ok(saved);
     }
 
-    // ✅ Lấy tất cả tài khoản
+    //  Lấy tất cả tài khoản
     @GetMapping("/get/all")
     public ResponseEntity<List<Account>> findAll() {
         List<Account> accounts = accountDao.findAll();
@@ -169,7 +170,7 @@ public class AccountAPI {
         return ResponseEntity.ok(accounts);
     }
 
-    // ✅ Lấy danh sách tài khoản có phân trang
+    //  Lấy danh sách tài khoản có phân trang
     @GetMapping
     public ResponseEntity<?> getAllUsers(
             @RequestParam("page") Optional<Integer> pageNo,
@@ -264,15 +265,16 @@ public class AccountAPI {
                 }
             }
             account.setRoles(roles);
-            account = accountDao.save(account);
-            // Lưu thông tin xác thực cho tài khoản vừa tạo
             account.setImage(accountsUser.getImage());
+            account = accountDao.save(account);
             Verifications verifications = new Verifications();
-            verifications.setAccount(account); 
-            verifications.setCode("ADMIN-VERIFIED");
-            verifications.setActive(true);
+            verifications.setAccount(account);
+            verifications.setPurpose(Verifications.PURPOSE_VERIFY_EMAIL);
+            verifications.setCodeHash(TokenHashUtil.sha256("ADMIN-VERIFIED-" + account.getId()));
+            verifications.setAttemptCount(0);
             verifications.setCreatedAt(LocalDateTime.now());
             verifications.setExpiresAt(LocalDateTime.now().plusYears(10));
+            verifications.setUsedAt(LocalDateTime.now());
             verificationDAO.save(verifications);
             // Create detailed log message
             StringBuilder rolesStr = new StringBuilder();
@@ -420,10 +422,7 @@ public class AccountAPI {
                         .body("Tài khoản không tồn tại.");
             }
 
-            // Xoá tài khoản và LockReasons liên quan
             Account existingAccount = account.get();
-            existingAccount.getLockReasons().clear(); 
-
             accountService.deleteAccount(id); 
 
             // Create detailed log message before deletion

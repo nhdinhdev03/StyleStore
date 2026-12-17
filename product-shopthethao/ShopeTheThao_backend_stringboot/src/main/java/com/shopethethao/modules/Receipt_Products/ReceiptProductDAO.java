@@ -11,7 +11,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ReceiptProductDAO extends JpaRepository<ReceiptProduct, ReceiptProductPK> {
     List<ReceiptProduct> findByStockReceiptId(int stockReceiptId);
-    List<ReceiptProduct> findByProductId(int productId);
+
+    List<ReceiptProduct> findByVariant_Id(int variantId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM ReceiptProduct rp WHERE rp.stockReceipt.id = :stockReceiptId")

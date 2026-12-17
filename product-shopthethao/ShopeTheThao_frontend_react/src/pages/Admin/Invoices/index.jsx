@@ -443,9 +443,11 @@ const commonColumns = {
     render: (status) => {
       const statusConfig = {
         "Chờ xử lý": { color: "gold", icon: <ClockCircleOutlined /> },
+        "Đã xác nhận": { color: "cyan", icon: <CheckCircleOutlined /> },
         "Đang giao hàng": { color: "processing", icon: <SyncOutlined spin /> },
         "Đã giao hàng": { color: "success", icon: <CheckCircleOutlined /> },
         "Đã hủy": { color: "error", icon: <CloseCircleOutlined /> },
+        "Đã hoàn trả": { color: "default", icon: <UndoOutlined /> },
       };
       const config = statusConfig[status] || { color: "default", icon: null };
       return (
@@ -873,9 +875,11 @@ const columnsCancelled = [
     const getStatusBadge = (status) => {
       const statusConfig = {
         "Chờ xử lý": { color: "#faad14", text: "Chờ xử lý" },
+        "Đã xác nhận": { color: "#13c2c2", text: "Đã xác nhận" },
         "Đang giao hàng": { color: "#1890ff", text: "Đang giao hàng" },
         "Đã giao hàng": { color: "#52c41a", text: "Đã giao hàng" },
         "Đã hủy": { color: "#ff4d4f", text: "Đã hủy" },
+        "Đã hoàn trả": { color: "#71717a", text: "Đã hoàn trả" },
       };
       const config = statusConfig[status] || { color: "default", text: status };
       return <Tag color={config.color}>{config.text}</Tag>;
@@ -948,8 +952,9 @@ const columnsCancelled = [
                 column={1}
                 styles={{ label: { fontWeight: "bold" } }}
               >
-                <Descriptions.Item label="Tên khách hàng">
-                  {invoiceDetails.fullnames}
+                <Descriptions.Item label="Người nhận">
+                  {invoiceDetails.recipientName || invoiceDetails.fullnames}
+                  {invoiceDetails.recipientPhone ? ` · ${invoiceDetails.recipientPhone}` : ""}
                 </Descriptions.Item>
                 <Descriptions.Item label="Mã khách hàng">
                   {invoiceDetails.userId}
@@ -957,6 +962,12 @@ const columnsCancelled = [
                 <Descriptions.Item label="Địa chỉ">
                   {invoiceDetails.address}
                 </Descriptions.Item>
+                {invoiceDetails.paymentMethod && (
+                  <Descriptions.Item label="Thanh toán">
+                    {invoiceDetails.paymentMethod}
+                    {invoiceDetails.paymentStatus ? ` (${invoiceDetails.paymentStatus})` : ""}
+                  </Descriptions.Item>
+                )}
               </Descriptions>
             </Card>
           </Col>
@@ -1072,14 +1083,36 @@ const columnsCancelled = [
                 summary={() => (
                   <Table.Summary fixed>
                     {itemsSubtotal !== authoritativeTotal && (
-                      <Table.Summary.Row>
-                        <Table.Summary.Cell index={0} colSpan={5} align="right">
-                          <Text type="secondary">Tạm tính hàng hóa:</Text>
-                        </Table.Summary.Cell>
-                        <Table.Summary.Cell index={1} align="right">
-                          <Text>{fmtVnd(itemsSubtotal)}</Text>
-                        </Table.Summary.Cell>
-                      </Table.Summary.Row>
+                      <>
+                        <Table.Summary.Row>
+                          <Table.Summary.Cell index={0} colSpan={5} align="right">
+                            <Text type="secondary">Tạm tính hàng hóa:</Text>
+                          </Table.Summary.Cell>
+                          <Table.Summary.Cell index={1} align="right">
+                            <Text>{fmtVnd(invoiceDetails.subtotal || itemsSubtotal)}</Text>
+                          </Table.Summary.Cell>
+                        </Table.Summary.Row>
+                        {Number(invoiceDetails.discountAmount) > 0 && (
+                          <Table.Summary.Row>
+                            <Table.Summary.Cell index={0} colSpan={5} align="right">
+                              <Text type="secondary">Giảm giá voucher:</Text>
+                            </Table.Summary.Cell>
+                            <Table.Summary.Cell index={1} align="right">
+                              <Text type="success">-{fmtVnd(invoiceDetails.discountAmount)}</Text>
+                            </Table.Summary.Cell>
+                          </Table.Summary.Row>
+                        )}
+                        {Number(invoiceDetails.shippingFee) > 0 && (
+                          <Table.Summary.Row>
+                            <Table.Summary.Cell index={0} colSpan={5} align="right">
+                              <Text type="secondary">Phí vận chuyển:</Text>
+                            </Table.Summary.Cell>
+                            <Table.Summary.Cell index={1} align="right">
+                              <Text>{fmtVnd(invoiceDetails.shippingFee)}</Text>
+                            </Table.Summary.Cell>
+                          </Table.Summary.Row>
+                        )}
+                      </>
                     )}
                     <Table.Summary.Row>
                       <Table.Summary.Cell index={0} colSpan={5} align="right">

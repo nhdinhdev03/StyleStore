@@ -1,14 +1,22 @@
 package com.shopethethao.modules.account;
 
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.shopethethao.modules.accountAddress.AccountAddress;
 import com.shopethethao.modules.accountRole.AccountRole;
 import com.shopethethao.modules.comments.Comment;
 import com.shopethethao.modules.lock_reasons.LockReasons;
 import com.shopethethao.modules.role.Role;
 import com.shopethethao.modules.userHistory.UserHistory;
 import com.shopethethao.modules.verification.Verifications;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,28 +28,25 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
-import java.util.Date;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import jakarta.persistence.Transient;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import java.util.ArrayList;
-
 
 @Entity
 @Table(name = "Accounts")
 @Getter
 @Setter
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = {"password", "accountRoles", "comments", "verifications", "roles", "lockReasons", "userHistories"})
+@ToString(exclude = {"password", "addresses", "accountRoles", "comments", "verifications", "roles", "lockReasons", "userHistories"})
 @NoArgsConstructor
 @AllArgsConstructor
 public class Account {
@@ -50,51 +55,59 @@ public class Account {
     @Column(length = 100, columnDefinition = "NVARCHAR(100)")
     private String id;
 
-    @Column(unique = true, length = 15)
+    @Column(length = 15)
     private String phone;
 
     @Column(length = 100)
     private String fullname;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
-    private String address;
-
-    @Column(nullable = false, unique = true, length = 350)
+    @Column(nullable = false, unique = true, length = 254)
     private String email;
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    @Column(nullable = false, length = 255)
+    @Column(name = "password_hash", nullable = false, length = 255)
     private String password;
 
     @Temporal(TemporalType.DATE)
     private Date birthday;
 
     @Enumerated(EnumType.STRING)
-    @Column(length = 10)
+    @Column(length = 1)
     private Gender gender;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "image_url", length = 1000)
     private String image;
 
-    @Column(nullable = false, columnDefinition = "INT DEFAULT 1")
+    @Column(nullable = false)
     private Integer status = 1;
 
     @Temporal(TemporalType.TIMESTAMP)
-    @Column(name = "created_date", nullable = false, columnDefinition = "DATETIME DEFAULT GETDATE()")
+    @Column(name = "created_at", nullable = false)
     private Date createdDate = new Date();
 
-    @Column(nullable = false, columnDefinition = "BIT DEFAULT 0")
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "updated_at", nullable = false)
+    private Date updatedDate = new Date();
+
+    @Column(nullable = false)
     private Boolean verified = false;
 
-    @Column(nullable = false, columnDefinition = "INT DEFAULT 0")
+    @Column(nullable = false)
     private int points = 0;
+
+    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @JsonManagedReference("account-addresses")
+    private List<AccountAddress> addresses = new ArrayList<>();
+
+    @Transient
+    private String transientAddress;
 
     @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
     private List<AccountRole> accountRoles;
 
     @JsonIgnore
-    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "account")
     private List<Comment> comments;
 
     @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
@@ -102,14 +115,17 @@ public class Account {
     private List<Verifications> verifications;
 
     @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(name = "Accounts_Roles", joinColumns = @JoinColumn(name = "account_id"), inverseJoinColumns = @JoinColumn(name = "role_id"))
+    @JoinTable(
+            name = "Accounts_Roles",
+            joinColumns = @JoinColumn(name = "account_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id"))
     private Set<Role> roles = new HashSet<>();
 
-    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "account")
     @JsonManagedReference
     private List<LockReasons> lockReasons;
 
-    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "account")
     @JsonIgnore
     private List<UserHistory> userHistories = new ArrayList<>();
 
@@ -119,7 +135,76 @@ public class Account {
         this.fullname = fullname;
         this.email = email;
         this.password = password;
-
     }
 
+    @PrePersist
+    protected void onCreate() {
+        Date now = new Date();
+        if (createdDate == null) createdDate = now;
+        updatedDate = now;
+        syncAddressToDefaultEntity();
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedDate = new Date();
+        syncAddressToDefaultEntity();
+    }
+
+    @JsonProperty("address")
+    public String getAddress() {
+        if (transientAddress != null) {
+            return transientAddress;
+        }
+        if (addresses != null && !addresses.isEmpty()) {
+            AccountAddress def = addresses.stream()
+                    .filter(a -> Boolean.TRUE.equals(a.getIsDefault()))
+                    .findFirst()
+                    .orElse(addresses.get(0));
+            return def.getFullAddress();
+        }
+        return null;
+    }
+
+    @JsonProperty("address")
+    public void setAddress(String rawAddress) {
+        this.transientAddress = rawAddress;
+        syncAddressToDefaultEntity();
+    }
+
+    public void syncAddressToDefaultEntity() {
+        if (transientAddress == null || transientAddress.trim().isEmpty()) {
+            return;
+        }
+        String trimmed = transientAddress.trim();
+        if (addresses == null) {
+            addresses = new ArrayList<>();
+        }
+        AccountAddress target = addresses.stream()
+                .filter(a -> Boolean.TRUE.equals(a.getIsDefault()))
+                .findFirst()
+                .orElse(addresses.isEmpty() ? null : addresses.get(0));
+
+        String[] parts = trimmed.split(",");
+        String street = parts[0].trim();
+        String ward = parts.length >= 2 ? parts[parts.length - 2].trim() : "Chưa cập nhật";
+        String province = parts.length >= 3 ? parts[parts.length - 1].trim()
+                : (parts.length == 2 ? parts[1].trim() : "Việt Nam");
+
+        if (street.isEmpty()) street = trimmed;
+        if (ward.isEmpty()) ward = "Chưa cập nhật";
+        if (province.isEmpty()) province = "Việt Nam";
+
+        if (target == null) {
+            target = new AccountAddress();
+            target.setAccount(this);
+            target.setIsDefault(true);
+            addresses.add(target);
+        }
+        target.setRecipientName(fullname != null && !fullname.trim().isEmpty() ? fullname.trim() : (id != null ? id : "Khách hàng"));
+        target.setPhone(phone != null && !phone.trim().isEmpty() ? phone.trim() : "0900000000");
+        target.setStreet(street.length() > 255 ? street.substring(0, 255) : street);
+        target.setWard(ward.length() > 100 ? ward.substring(0, 100) : ward);
+        target.setProvince(province.length() > 100 ? province.substring(0, 100) : province);
+    }
 }

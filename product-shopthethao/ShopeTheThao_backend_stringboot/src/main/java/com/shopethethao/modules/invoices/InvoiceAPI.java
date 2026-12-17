@@ -126,7 +126,14 @@ public class InvoiceAPI {
     public ResponseEntity<?> getPendingInvoices(
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit) {
-        return getInvoicesByStatus(InvoiceStatus.PENDING, pageNo, limit);
+        return getInvoicesByStatuses(List.of(InvoiceStatus.PENDING, InvoiceStatus.CONFIRMED), pageNo, limit);
+    }
+
+    @GetMapping("/confirmed")
+    public ResponseEntity<?> getConfirmedInvoices(
+            @RequestParam("page") Optional<Integer> pageNo,
+            @RequestParam("limit") Optional<Integer> limit) {
+        return getInvoicesByStatus(InvoiceStatus.CONFIRMED, pageNo, limit);
     }
 
     @GetMapping("/shipping")
@@ -147,11 +154,25 @@ public class InvoiceAPI {
     public ResponseEntity<?> getCancelledInvoices(
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit) {
-        return getInvoicesByStatus(InvoiceStatus.CANCELLED, pageNo, limit);
+        return getInvoicesByStatuses(List.of(InvoiceStatus.CANCELLED, InvoiceStatus.RETURNED), pageNo, limit);
+    }
+
+    @GetMapping("/returned")
+    public ResponseEntity<?> getReturnedInvoices(
+            @RequestParam("page") Optional<Integer> pageNo,
+            @RequestParam("limit") Optional<Integer> limit) {
+        return getInvoicesByStatus(InvoiceStatus.RETURNED, pageNo, limit);
     }
 
     private ResponseEntity<?> getInvoicesByStatus(
             InvoiceStatus status,
+            Optional<Integer> pageNo,
+            Optional<Integer> limit) {
+        return getInvoicesByStatuses(List.of(status), pageNo, limit);
+    }
+
+    private ResponseEntity<?> getInvoicesByStatuses(
+            List<InvoiceStatus> statuses,
             Optional<Integer> pageNo,
             Optional<Integer> limit) {
         int pageNum = pageNo.orElse(1);
@@ -163,7 +184,9 @@ public class InvoiceAPI {
         Sort sort = Sort.by(Sort.Order.desc("id"));
         Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
 
-        Page<Invoice> page = invoiceDAO.findByStatus(status, pageable);
+        Page<Invoice> page = statuses.size() == 1
+                ? invoiceDAO.findByStatus(statuses.get(0), pageable)
+                : invoiceDAO.findByStatusIn(statuses, pageable);
         List<InvoiceListDTO> dtoList = page.getContent().stream()
                 .map(this::convertToListDTO)
                 .collect(Collectors.toList());
@@ -181,9 +204,18 @@ public class InvoiceAPI {
         dto.setInvoiceId("#" + invoice.getId());
         dto.setOrderDate(invoice.getOrderDate());
         dto.setAddress(invoice.getAddress());
+        dto.setRecipientName(invoice.getRecipientName());
+        dto.setRecipientPhone(invoice.getRecipientPhone());
+        dto.setSubtotal(invoice.getSubtotal());
+        dto.setDiscountAmount(invoice.getDiscountAmount());
+        dto.setShippingFee(invoice.getShippingFee());
         dto.setTotalAmount(invoice.getTotalAmount());
+        dto.setPaymentMethod(invoice.getPrimaryPaymentMethod());
+        dto.setPaymentStatus(invoice.getPrimaryPaymentStatus());
         dto.setStatus(invoice.getStatus().toString());
-        dto.setCustomerName(invoice.getUser() != null ? invoice.getUser().getFullname() : null);
+        dto.setCustomerName(invoice.getRecipientName() != null && !invoice.getRecipientName().isEmpty()
+                ? invoice.getRecipientName()
+                : (invoice.getUser() != null ? invoice.getUser().getFullname() : null));
         dto.setCancelReason(invoice.getCancelReason() != null ? invoice.getCancelReason().getReason() : null);
         return dto;
     }

@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -41,14 +42,12 @@ public class SizeAPI {
     @Autowired
     private AdminLogService adminLogService;
 
-    // Fetch all sizes
     @GetMapping("/get/all")
     public ResponseEntity<List<Size>> findAll() {
-        List<Size> sizes = sizeDAO.findAll();
+        List<Size> sizes = sizeDAO.findAll(Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.asc("id")));
         return ResponseEntity.ok(sizes);
     }
 
-    // Fetch sizes with pagination and search functionality
     @GetMapping
     public ResponseEntity<?> findAll(
             @RequestParam("page") Optional<Integer> pageNo,
@@ -59,14 +58,12 @@ public class SizeAPI {
                 return new ResponseEntity<>("Page not found", HttpStatus.NOT_FOUND);
             }
 
-            Sort sort = Sort.by(Sort.Order.desc("id"));
+            Sort sort = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.asc("id"));
             Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
             Page<Size> page;
 
             if (search != null && !search.trim().isEmpty()) {
-                // Search by name or description containing the search term (case-insensitive)
-                page = sizeDAO.findByNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(
-                        search.trim(), search.trim(), pageable);
+                page = sizeDAO.findByNameContainingIgnoreCase(search.trim(), pageable);
             } else {
                 page = sizeDAO.findAll(pageable);
             }
@@ -82,62 +79,45 @@ public class SizeAPI {
         }
     }
 
-    // Add a new size
     @PostMapping
     public ResponseEntity<?> addSize(
             @RequestBody Size size,
             Authentication authentication,
             HttpServletRequest request) {
         try {
-            // Validate required fields
             if (size.getName() == null || size.getName().trim().isEmpty()) {
                 String errorMessage = "Tên size không được để trống!";
-                adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    "THÊM THẤT BẠI: " + errorMessage,
-                    "SIZE");
+                adminLogService.logAdminAction(authentication.getName(), request, "THÊM THẤT BẠI: " + errorMessage, "SIZE");
                 return new ResponseEntity<>(errorMessage, HttpStatus.BAD_REQUEST);
             }
 
-            // Normalize the size name
             size.setName(size.getName().trim());
+            if (size.getSortOrder() == null) {
+                size.setSortOrder(0);
+            }
 
-            // Check for duplicate size name
-            Optional<Size> existingSize = sizeDAO.findByName(size.getName());
+            Optional<Size> existingSize = sizeDAO.findByNameIgnoreCase(size.getName());
             if (existingSize.isPresent()) {
                 String errorMessage = String.format("Size '%s' đã tồn tại!", size.getName());
-                adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    "THÊM THẤT BẠI: " + errorMessage,
-                    "SIZE");
+                adminLogService.logAdminAction(authentication.getName(), request, "THÊM THẤT BẠI: " + errorMessage, "SIZE");
                 return new ResponseEntity<>(errorMessage, HttpStatus.CONFLICT);
             }
 
             Size savedSize = sizeDAO.save(size);
 
-            // Create detailed log message
             String logMessage = String.format("""
                 Thêm kích thước - %s
                 Chi tiết:
                 - Mã: %d
                 - Tên kích thước: %s
-                - Mô tả: %s""",
+                - Thứ tự sắp xếp: %d""",
                     authentication.getName(),
                     savedSize.getId(),
                     savedSize.getName(),
-                    savedSize.getDescription() != null ? savedSize.getDescription() : "Không có"
-            );
+                    savedSize.getSortOrder());
 
-            // Log user action
-            adminLogService.logAdminAction(
-                authentication.getName(),
-                request,
-                logMessage,
-                "SIZE");
+            adminLogService.logAdminAction(authentication.getName(), request, logMessage, "SIZE");
 
-            // Return success response with details
             Map<String, Object> response = new HashMap<>();
             response.put("size", savedSize);
             response.put("message", String.format("ADMIN: %s đã tạo size mới thành công!", authentication.getName()));
@@ -147,16 +127,11 @@ public class SizeAPI {
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             String errorMessage = "Không thể thêm size: " + e.getMessage();
-            adminLogService.logAdminAction(
-                authentication.getName(), 
-                request, 
-                "LỖI: " + errorMessage,
-                "SIZE");
+            adminLogService.logAdminAction(authentication.getName(), request, "LỖI: " + errorMessage, "SIZE");
             return new ResponseEntity<>(errorMessage, HttpStatus.BAD_REQUEST);
         }
     }
 
-    // Edit an existing size
     @PutMapping("/{id}")
     public ResponseEntity<?> updateSize(
             @PathVariable("id") Integer id,
@@ -167,23 +142,19 @@ public class SizeAPI {
             Optional<Size> optionalSize = sizeDAO.findById(id);
             if (optionalSize.isEmpty()) {
                 String errorMessage = String.format("Size #%d không tồn tại!", id);
-                adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    "CẬP NHẬT THẤT BẠI: " + errorMessage,
-                    "SIZE");
+                adminLogService.logAdminAction(authentication.getName(), request, "CẬP NHẬT THẤT BẠI: " + errorMessage, "SIZE");
                 return new ResponseEntity<>(errorMessage, HttpStatus.NOT_FOUND);
             }
 
-            // Check for duplicate size name
-            Optional<Size> duplicateSize = sizeDAO.findByName(size.getName());
+            if (size.getName() == null || size.getName().trim().isEmpty()) {
+                return new ResponseEntity<>("Tên size không được để trống!", HttpStatus.BAD_REQUEST);
+            }
+            size.setName(size.getName().trim());
+
+            Optional<Size> duplicateSize = sizeDAO.findByNameIgnoreCase(size.getName());
             if (duplicateSize.isPresent() && !duplicateSize.get().getId().equals(id)) {
                 String errorMessage = String.format("Size '%s' đã tồn tại!", size.getName());
-                adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    "CẬP NHẬT THẤT BẠI: " + errorMessage,
-                    "SIZE");
+                adminLogService.logAdminAction(authentication.getName(), request, "CẬP NHẬT THẤT BẠI: " + errorMessage, "SIZE");
                 return new ResponseEntity<>(errorMessage, HttpStatus.CONFLICT);
             }
 
@@ -191,27 +162,21 @@ public class SizeAPI {
             List<String> changes = new ArrayList<>();
             LocalDateTime updateTime = LocalDateTime.now();
 
-            // Track name changes
             if (!existingSize.getName().equals(size.getName())) {
                 changes.add(String.format("- Tên size:%n  + Cũ: '%s'%n  + Mới: '%s'",
-                        existingSize.getName(),
-                        size.getName()));
+                        existingSize.getName(), size.getName()));
                 existingSize.setName(size.getName());
             }
 
-            // Track description changes
-            if (!Objects.equals(existingSize.getDescription(), size.getDescription())) {
-                changes.add(String.format("- Mô tả:%n  + Cũ: '%s'%n  + Mới: '%s'",
-                        existingSize.getDescription() != null ? existingSize.getDescription() : "Không có",
-                        size.getDescription() != null ? size.getDescription() : "Không có"));
-                existingSize.setDescription(size.getDescription());
+            Integer nextOrder = size.getSortOrder() != null ? size.getSortOrder() : existingSize.getSortOrder();
+            if (!Objects.equals(existingSize.getSortOrder(), nextOrder)) {
+                changes.add(String.format("- Thứ tự hiển thị: %d -> %d",
+                        existingSize.getSortOrder() != null ? existingSize.getSortOrder() : 0, nextOrder));
+                existingSize.setSortOrder(nextOrder);
             }
 
-            // If there are changes, save and create detailed log
             if (!changes.isEmpty()) {
                 Size updatedSize = sizeDAO.save(existingSize);
-
-                // Create detailed change log
                 String changeLog = String.format("""
                     Cập nhật kích thước - %s
                     Chi tiết thay đổi:
@@ -219,14 +184,8 @@ public class SizeAPI {
                         authentication.getName(),
                         String.join(System.lineSeparator(), changes));
 
-                // Log the admin action
-                adminLogService.logAdminAction(
-                    authentication.getName(),
-                    request,
-                    changeLog,
-                    "SIZE");
+                adminLogService.logAdminAction(authentication.getName(), request, changeLog, "SIZE");
 
-                // Return success response with details
                 Map<String, Object> response = new HashMap<>();
                 response.put("size", updatedSize);
                 response.put("changes", changes);
@@ -236,70 +195,37 @@ public class SizeAPI {
                 return ResponseEntity.ok(response);
             } else {
                 String message = String.format("Không có thay đổi nào được thực hiện cho size #%d", id);
-                adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    message,
-                    "SIZE");
                 return new ResponseEntity<>(message, HttpStatus.OK);
             }
-
         } catch (Exception e) {
             String errorMessage = String.format("Lỗi khi cập nhật size #%d: %s", id, e.getMessage());
-            adminLogService.logAdminAction(
-                authentication.getName(), 
-                request, 
-                "LỖI: " + errorMessage,
-                "SIZE");
+            adminLogService.logAdminAction(authentication.getName(), request, "LỖI: " + errorMessage, "SIZE");
             return new ResponseEntity<>(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
-    // Delete a size
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteSize(
             @PathVariable("id") Integer id,
             Authentication authentication,
             HttpServletRequest request) {
         try {
-            // Kiểm tra size tồn tại
             Optional<Size> sizeToDelete = sizeDAO.findById(id);
             if (sizeToDelete.isEmpty()) {
-                String errorMessage = String.format("Size #%d không tồn tại!", id);
-                adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    "XÓA THẤT BẠI: " + errorMessage,
-                    "SIZE");
-                return new ResponseEntity<>(errorMessage, HttpStatus.NOT_FOUND);
+                return new ResponseEntity<>(String.format("Size #%d không tồn tại!", id), HttpStatus.NOT_FOUND);
             }
 
             Size size = sizeToDelete.get();
+            sizeDAO.deleteById(id);
 
-            // Create detailed log message before deletion
             String logMessage = String.format("""
                 Xóa kích thước - %s
                 Chi tiết:
                 - Mã: %d
-                - Tên kích thước: %s
-                - Mô tả: %s""",
-                    authentication.getName(),
-                    id,
-                    size.getName(),
-                    size.getDescription() != null ? size.getDescription() : "Không có"
-            );
+                - Tên kích thước: %s""",
+                    authentication.getName(), id, size.getName());
+            adminLogService.logAdminAction(authentication.getName(), request, logMessage, "SIZE");
 
-            // Thực hiện xóa
-            sizeDAO.deleteById(id);
-
-            // Log user action
-            adminLogService.logAdminAction(
-                authentication.getName(),
-                request,
-                logMessage,
-                "SIZE");
-
-            // Return success response with details
             Map<String, Object> response = new HashMap<>();
             response.put("message", String.format("ADMIN: %s đã xóa size '%s' thành công!",
                     authentication.getName(), size.getName()));
@@ -308,15 +234,10 @@ public class SizeAPI {
             response.put("sizeInfo", size);
 
             return ResponseEntity.ok(response);
-
+        } catch (DataIntegrityViolationException e) {
+            return new ResponseEntity<>("Không thể xóa kích thước này vì đang được sử dụng bởi biến thể sản phẩm!", HttpStatus.CONFLICT);
         } catch (Exception e) {
-            String errorMessage = "Lỗi khi xóa size: " + e.getMessage();
-            adminLogService.logAdminAction(
-                authentication.getName(), 
-                request, 
-                "LỖI: " + errorMessage,
-                "SIZE");
-            return new ResponseEntity<>(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>("Lỗi khi xóa size: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 }

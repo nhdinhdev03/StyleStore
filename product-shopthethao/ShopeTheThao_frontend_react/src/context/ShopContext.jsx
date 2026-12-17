@@ -22,21 +22,30 @@ const STORAGE_KEYS = {
 export const VALID_COUPONS = {
   SPORT10: {
     code: "SPORT10",
+    discountType: "PERCENT",
     percent: 10,
+    value: 10,
     minOrder: 500000,
-    label: "Giảm 10% cho đơn từ 500.000₫",
+    maxDiscount: 300000,
+    label: "Giảm 10% (tối đa 300.000₫) cho đơn từ 500.000₫",
   },
   STYLESTORE15: {
     code: "STYLESTORE15",
+    discountType: "PERCENT",
     percent: 15,
+    value: 15,
     minOrder: 1500000,
-    label: "Giảm 15% cho đơn từ 1.500.000₫",
+    maxDiscount: 500000,
+    label: "Giảm 15% (tối đa 500.000₫) cho đơn từ 1.500.000₫",
   },
   RUN20: {
     code: "RUN20",
+    discountType: "PERCENT",
     percent: 20,
+    value: 20,
     minOrder: 3000000,
-    label: "Giảm 20% cho đơn từ 3.000.000₫",
+    maxDiscount: 1000000,
+    label: "Giảm 20% (tối đa 1.000.000₫) cho đơn từ 3.000.000₫",
   },
 };
 
@@ -55,12 +64,7 @@ const safeParse = (key, fallback) => {
 
 export const getDiscountedPrice = (product) => {
   if (!product) return 0;
-  const basePrice = Number(product.price) || 0;
-  const discount = Number(product.discountPercentage ?? product.discount ?? 0);
-  if (discount > 0 && discount < 100) {
-    return Math.round(basePrice * (1 - discount / 100));
-  }
-  return basePrice;
+  return Number(product.price) || 0;
 };
 
 export const formatVND = (amount) => {
@@ -90,33 +94,69 @@ const inferBrandFromName = (name = "") => {
 
 export const normalizeApiProduct = (raw) => {
   if (!raw) return null;
-  const rawImages = Array.isArray(raw.images)
-    ? raw.images
-        .map((img) => (typeof img === "string" ? img : img?.imageUrl))
-        .filter(Boolean)
+  const sortedRawImages = Array.isArray(raw.images)
+    ? [...raw.images].sort((a, b) => {
+        if (typeof a === "string" || typeof b === "string") return 0;
+        const aPri = a?.isPrimary ? 1 : 0;
+        const bPri = b?.isPrimary ? 1 : 0;
+        if (bPri !== aPri) return bPri - aPri;
+        const orderDiff = Number(a?.sortOrder ?? 0) - Number(b?.sortOrder ?? 0);
+        if (orderDiff !== 0) return orderDiff;
+        return Number(a?.id ?? 0) - Number(b?.id ?? 0);
+      })
     : [];
+
+  const rawImages = sortedRawImages
+    .map((img) => (typeof img === "string" ? img : img?.imageUrl))
+    .filter(Boolean);
 
   const resolvedImages = rawImages
     .map((src) => resolveProductImage(src))
     .filter((src) => src && src !== PRODUCT_PLACEHOLDER_SVG);
 
-  const sizeEntries = Array.isArray(raw.sizes)
-    ? raw.sizes
-        .map((ps) => ({
-          productSizeId: ps.id,
-          sizeId: ps.size?.id ?? ps.sizeId,
-          name: ps.size?.name || ps.name || String(ps.sizeId || "Tiêu chuẩn"),
-          description: ps.size?.description || "",
-          quantity: Number(ps.quantity ?? 0),
-          price: Number(ps.price ?? raw.price ?? 0),
-        }))
-        .filter((s) => s.name)
+  const rawVariants = Array.isArray(raw.sizes)
+    ? raw.sizes.filter((ps) => ps && ps.isActive !== false)
     : [];
+
+  const sizeCounts = rawVariants.reduce((acc, ps) => {
+    const sName = ps.size?.name || ps.name || String(ps.sizeId || "Tiêu chuẩn");
+    acc[sName] = (acc[sName] || 0) + 1;
+    return acc;
+  }, {});
+
+  const sizeEntries = rawVariants
+    .map((ps) => {
+      const sizeName = ps.size?.name || ps.name || String(ps.sizeId || "Tiêu chuẩn");
+      const colorName = ps.color?.name || null;
+      const displayName =
+        colorName && (sizeCounts[sizeName] > 1 || rawVariants.some((v) => v.color?.name))
+          ? `${sizeName} · ${colorName}`
+          : sizeName;
+      return {
+        productSizeId: ps.id,
+        variantId: ps.id,
+        sku: ps.sku || "",
+        sizeId: ps.size?.id ?? ps.sizeId,
+        sizeName,
+        colorId: ps.color?.id ?? null,
+        colorName,
+        colorHex: ps.color?.hexCode || null,
+        name: displayName,
+        sortOrder: Number(ps.size?.sortOrder ?? 0),
+        quantity: Number(ps.quantity ?? 0),
+        price: Number(ps.price ?? raw.price ?? 0),
+        compareAtPrice: Number(ps.compareAtPrice ?? 0),
+      };
+    })
+    .filter((s) => s.name);
 
   const totalSizeStock = sizeEntries.reduce((sum, s) => sum + Math.max(0, s.quantity), 0);
   const effectiveStock = sizeEntries.length > 0 ? totalSizeStock : Number(raw.quantity ?? 0);
 
-  const positiveVariantPrices = sizeEntries.map((s) => s.price).filter((p) => p > 0);
+  // Display price follows purchasable (in-stock) variants first so card price == default add-to-cart price
+  const inStockEntries = sizeEntries.filter((s) => s.quantity > 0);
+  const pricingEntries = inStockEntries.length > 0 ? inStockEntries : sizeEntries;
+  const positiveVariantPrices = pricingEntries.map((s) => s.price).filter((p) => p > 0);
   const minVariantPrice =
     positiveVariantPrices.length > 0
       ? Math.min(...positiveVariantPrices)
@@ -132,38 +172,78 @@ export const normalizeApiProduct = (raw) => {
     ? maxVariantPrice
     : price;
 
+  const cheapestEntry =
+    pricingEntries.find((s) => s.price === price) || pricingEntries[0] || null;
+  const compareAtPrice =
+    cheapestEntry?.compareAtPrice > price
+      ? cheapestEntry.compareAtPrice
+      : Number(raw.compareAtPrice ?? 0) > price
+      ? Number(raw.compareAtPrice)
+      : 0;
+  const computedDiscountPct =
+    compareAtPrice > price
+      ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100)
+      : Number(raw.discountPercentage ?? 0);
+
+  const normalizedAttributes = Array.isArray(raw.attributes)
+    ? raw.attributes
+        .map((attr) => {
+          if (typeof attr === "string") {
+            return { id: attr, name: attr, value: "", label: attr };
+          }
+          const attrName = attr?.productAttribute?.name || attr?.name || "";
+          const attrVal = attr?.value || "";
+          if (!attrName && !attrVal) return null;
+          return {
+            id: attr?.productAttribute?.id ?? attr?.id ?? attrName,
+            name: attrName,
+            value: attrVal,
+            label: attrName && attrVal ? `${attrName}: ${attrVal}` : attrName || attrVal,
+          };
+        })
+        .filter(Boolean)
+    : [];
+
   const categoryName = raw.categorie?.name || raw.categoryName || raw.category || "Thể thao";
   const categoryId = raw.categorie?.id ?? raw.categoryId ?? null;
   const brand = raw.brand?.name || raw.brand || inferBrandFromName(raw.name);
+  const isProductActive =
+    raw.status !== false &&
+    String(raw.productStatus || "ACTIVE").toUpperCase() !== "ARCHIVED";
 
   return {
     id: raw.id,
-    sku: `SS-${String(raw.id).padStart(4, "0")}`,
+    slug: raw.slug || "",
+    sku: cheapestEntry?.sku || `SS-${String(raw.id).padStart(4, "0")}`,
     name: raw.name || "Sản phẩm thể thao",
     description: raw.description || "",
     price,
     maxPrice,
+    compareAtPrice,
     hasPriceRange: maxPrice > price,
-    discountPercentage: Number(raw.discountPercentage ?? 0),
+    discountPercentage: computedDiscountPct,
     stock: effectiveStock,
     quantity: effectiveStock,
-    status: raw.status !== false,
-    inStock: effectiveStock > 0 && raw.status !== false,
+    status: isProductActive,
+    productStatus: raw.productStatus || "ACTIVE",
+    inStock: effectiveStock > 0 && isProductActive,
     category: categoryName,
     categoryId,
     brand,
+    brandId: raw.brand?.id ?? null,
     thumbnail: resolvedImages[0] || PRODUCT_PLACEHOLDER_SVG,
     alternateThumbnail: resolvedImages[1] || null,
     images: resolvedImages.length > 0 ? resolvedImages : [PRODUCT_PLACEHOLDER_SVG],
     sizes: sizeEntries.map((s) => s.name),
     sizeVariants: sizeEntries,
-    attributes: Array.isArray(raw.attributes) ? raw.attributes : [],
+    attributes: normalizedAttributes,
     rating: Number(raw.rating ?? 0),
     reviews: Number(raw.reviewCount ?? 0),
   };
 };
 
-const buildCartKey = (productId, sizeName) => `${productId}__${sizeName || "Tiêu chuẩn"}`;
+const buildCartKey = (productId, sizeName, variantId = null) =>
+  variantId ? `${productId}__v${variantId}` : `${productId}__${sizeName || "Tiêu chuẩn"}`;
 
 const ShopContext = createContext(null);
 
@@ -171,6 +251,7 @@ export const ShopProvider = ({ children }) => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
+  const [availableCoupons, setAvailableCoupons] = useState(VALID_COUPONS);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(null);
 
@@ -214,10 +295,11 @@ export const ShopProvider = ({ children }) => {
     setCatalogError(null);
 
     try {
-      const [prodRes, catRes, brandRes] = await Promise.allSettled([
+      const [prodRes, catRes, brandRes, voucherRes] = await Promise.allSettled([
         axiosClient.get("/products/get/all", { signal: controller.signal }),
         axiosClient.get("/categories/get/all", { signal: controller.signal }),
         axiosClient.get("/brands/get/all", { signal: controller.signal }),
+        axiosClient.get("/vouchers/active", { signal: controller.signal }),
       ]);
 
       if (controller.signal.aborted) return;
@@ -228,6 +310,32 @@ export const ShopProvider = ({ children }) => {
 
       if (brandRes.status === "fulfilled" && Array.isArray(brandRes.value.data)) {
         setBrands(brandRes.value.data);
+      }
+
+      if (voucherRes.status === "fulfilled" && Array.isArray(voucherRes.value.data)) {
+        const mappedCoupons = { ...VALID_COUPONS };
+        voucherRes.value.data.forEach((v) => {
+          if (!v?.code) return;
+          const code = String(v.code).trim().toUpperCase();
+          const type = String(v.discountType || "PERCENT").toUpperCase();
+          const val = Number(v.value || 0);
+          const minOrder = Number(v.minOrderAmount || 0);
+          const maxDiscount = Number(v.maxDiscount || 0);
+          mappedCoupons[code] = {
+            code,
+            discountType: type,
+            percent: type === "PERCENT" ? val : 0,
+            value: val,
+            minOrder,
+            maxDiscount,
+            label:
+              v.description ||
+              (type === "PERCENT"
+                ? `Giảm ${val}%${maxDiscount > 0 ? ` (tối đa ${formatVND(maxDiscount)})` : ""} cho đơn từ ${formatVND(minOrder)}`
+                : `Giảm ${formatVND(val)} cho đơn từ ${formatVND(minOrder)}`),
+          };
+        });
+        setAvailableCoupons(mappedCoupons);
       }
 
       if (prodRes.status === "fulfilled" && Array.isArray(prodRes.value.data)) {
@@ -246,8 +354,15 @@ export const ShopProvider = ({ children }) => {
             if (!liveProd) return item;
             const variants = Array.isArray(liveProd.sizeVariants) ? liveProd.sizeVariants : [];
             const matchedVariant =
-              (item.sizeId && variants.find((v) => String(v.sizeId) === String(item.sizeId))) ||
-              (item.size && variants.find((v) => v.name === item.size)) ||
+              (item.variantId &&
+                variants.find((v) => String(v.variantId) === String(item.variantId))) ||
+              (item.sizeId &&
+                variants.find(
+                  (v) =>
+                    String(v.sizeId) === String(item.sizeId) &&
+                    (!item.colorId || String(v.colorId) === String(item.colorId))
+                )) ||
+              (item.size && variants.find((v) => v.name === item.size || v.sizeName === item.size)) ||
               null;
             const authoritativePrice =
               matchedVariant?.price > 0 ? matchedVariant.price : getDiscountedPrice(liveProd);
@@ -260,21 +375,31 @@ export const ShopProvider = ({ children }) => {
                 ? Math.min(Number(item.quantity) || 1, authoritativeStock)
                 : Number(item.quantity) || 1;
             const resolvedSizeId = matchedVariant?.sizeId ?? item.sizeId ?? null;
+            const resolvedVariantId = matchedVariant?.variantId ?? item.variantId ?? null;
             if (
               Number(item.price) !== Number(authoritativePrice) ||
               Number(item.stock) !== Number(authoritativeStock) ||
               Number(item.quantity) !== Number(clampedQty) ||
-              item.sizeId !== resolvedSizeId
+              item.sizeId !== resolvedSizeId ||
+              item.variantId !== resolvedVariantId
             ) {
               changed = true;
               return {
                 ...item,
                 name: liveProd.name,
                 price: authoritativePrice,
-                originalPrice: Number(liveProd.price) || authoritativePrice,
+                originalPrice:
+                  matchedVariant?.compareAtPrice > authoritativePrice
+                    ? matchedVariant.compareAtPrice
+                    : Number(liveProd.compareAtPrice) > authoritativePrice
+                    ? Number(liveProd.compareAtPrice)
+                    : authoritativePrice,
                 stock: authoritativeStock,
                 quantity: clampedQty,
                 sizeId: resolvedSizeId,
+                variantId: resolvedVariantId,
+                colorId: matchedVariant?.colorId ?? item.colorId ?? null,
+                sku: matchedVariant?.sku || item.sku || liveProd.sku,
               };
             }
             return item;
@@ -373,18 +498,31 @@ export const ShopProvider = ({ children }) => {
     if (!product) return false;
     const qty = Math.max(1, Number(options.quantity) || 1);
 
-    // Resolve chosen size variant
+    // Resolve chosen size/color variant
     const variants = Array.isArray(product.sizeVariants) ? product.sizeVariants : [];
     let chosenVariant = null;
-    if (options.sizeId) {
-      chosenVariant = variants.find((v) => String(v.sizeId) === String(options.sizeId));
+    const requestedVariantId = options.variantId ?? options.productSizeId ?? null;
+    if (requestedVariantId) {
+      chosenVariant = variants.find(
+        (v) => String(v.variantId ?? v.productSizeId) === String(requestedVariantId)
+      );
     }
     if (!chosenVariant && (options.selectedSize || options.size)) {
       const targetName = options.selectedSize || options.size;
-      chosenVariant = variants.find((v) => v.name === targetName);
+      chosenVariant =
+        variants.find((v) => v.name === targetName) ||
+        variants.find((v) => v.sizeName === targetName);
+    }
+    if (!chosenVariant && options.sizeId) {
+      chosenVariant = variants.find((v) => String(v.sizeId) === String(options.sizeId));
     }
     if (!chosenVariant && variants.length > 0) {
-      chosenVariant = variants.find((v) => v.quantity > 0) || variants[0];
+      // Default to the cheapest in-stock variant so it matches the price shown on cards
+      const inStock = variants.filter((v) => v.quantity > 0 && v.price > 0);
+      chosenVariant =
+        inStock.sort((a, b) => a.price - b.price)[0] ||
+        variants.find((v) => v.quantity > 0) ||
+        variants[0];
     }
 
     const sizeName =
@@ -394,6 +532,8 @@ export const ShopProvider = ({ children }) => {
       product.sizes?.[0] ||
       "Tiêu chuẩn";
     const sizeId = chosenVariant?.sizeId ?? options.sizeId ?? null;
+    const variantId = chosenVariant?.variantId ?? chosenVariant?.productSizeId ?? null;
+    const colorId = chosenVariant?.colorId ?? options.colorId ?? null;
     const maxStock =
       chosenVariant !== null
         ? Number(chosenVariant.quantity ?? 0)
@@ -406,7 +546,13 @@ export const ShopProvider = ({ children }) => {
 
     const unitPrice =
       chosenVariant?.price > 0 ? chosenVariant.price : getDiscountedPrice(product);
-    const cartKey = buildCartKey(product.id, sizeName);
+    const originalPrice =
+      chosenVariant?.compareAtPrice > unitPrice
+        ? chosenVariant.compareAtPrice
+        : Number(product.compareAtPrice) > unitPrice
+        ? Number(product.compareAtPrice)
+        : unitPrice;
+    const cartKey = buildCartKey(product.id, sizeName, variantId);
 
     setCartItems((prev) => {
       const existingIdx = prev.findIndex((item) => item.cartKey === cartKey);
@@ -418,7 +564,10 @@ export const ShopProvider = ({ children }) => {
           quantity: nextQty,
           stock: maxStock,
           price: unitPrice,
+          originalPrice,
           sizeId,
+          variantId,
+          colorId,
         };
         return updated;
       }
@@ -428,12 +577,14 @@ export const ShopProvider = ({ children }) => {
           cartKey,
           id: product.id,
           productId: product.id,
-          sku: product.sku || `SS-${String(product.id).padStart(4, "0")}`,
+          variantId,
+          colorId,
+          sku: chosenVariant?.sku || product.sku || `SS-${String(product.id).padStart(4, "0")}`,
           name: product.name,
           brand: product.brand || "StyleStore",
           category: product.category || "Thể thao",
           price: unitPrice,
-          originalPrice: Number(product.price) || unitPrice,
+          originalPrice,
           quantity: Math.min(maxStock, qty),
           stock: maxStock,
           size: sizeName,
@@ -509,13 +660,23 @@ export const ShopProvider = ({ children }) => {
       0
     );
     let discountPercent = 0;
-    if (appliedCoupon && VALID_COUPONS[appliedCoupon.code]) {
-      const rule = VALID_COUPONS[appliedCoupon.code];
-      if (subtotal >= rule.minOrder) {
-        discountPercent = rule.percent;
+    let discountAmount = 0;
+    const activeRule = appliedCoupon
+      ? availableCoupons[appliedCoupon.code] || VALID_COUPONS[appliedCoupon.code] || appliedCoupon
+      : null;
+    if (activeRule && subtotal >= Number(activeRule.minOrder || 0)) {
+      const type = String(activeRule.discountType || "PERCENT").toUpperCase();
+      if (type === "AMOUNT") {
+        discountAmount = Math.min(subtotal, Math.round(Number(activeRule.value || 0)));
+      } else {
+        discountPercent = Number(activeRule.percent ?? activeRule.value ?? 0);
+        discountAmount = Math.round((subtotal * discountPercent) / 100);
+        const cap = Number(activeRule.maxDiscount || 0);
+        if (cap > 0 && discountAmount > cap) {
+          discountAmount = cap;
+        }
       }
     }
-    const discountAmount = Math.round((subtotal * discountPercent) / 100);
     const afterDiscount = Math.max(0, subtotal - discountAmount);
     // Match Backend OrderCheckoutService: free shipping threshold applies to subtotal >= 500,000₫
     const shippingFee =
@@ -533,7 +694,7 @@ export const ShopProvider = ({ children }) => {
       total,
       amountToFreeShipping,
     };
-  }, [selectedCartItems, appliedCoupon]);
+  }, [selectedCartItems, appliedCoupon, availableCoupons]);
 
   const applyCoupon = useCallback(
     (rawCode) => {
@@ -542,13 +703,13 @@ export const ShopProvider = ({ children }) => {
         message.warning("Vui lòng nhập mã giảm giá.");
         return { ok: false, message: "Vui lòng nhập mã giảm giá." };
       }
-      const rule = VALID_COUPONS[normalized];
+      const rule = availableCoupons[normalized] || VALID_COUPONS[normalized];
       if (!rule) {
         const msg = "Mã giảm giá không hợp lệ hoặc đã hết hạn.";
         message.error(msg);
         return { ok: false, message: msg };
       }
-      if (cartTotals.subtotal < rule.minOrder) {
+      if (cartTotals.subtotal < Number(rule.minOrder || 0)) {
         const msg = `Mã ${rule.code} áp dụng cho đơn từ ${formatVND(rule.minOrder)}.`;
         message.warning(msg);
         return { ok: false, message: msg };
@@ -557,7 +718,7 @@ export const ShopProvider = ({ children }) => {
       message.success(`Đã áp dụng mã ${rule.code} (${rule.label})`);
       return { ok: true, coupon: rule };
     },
-    [cartTotals.subtotal]
+    [cartTotals.subtotal, availableCoupons]
   );
 
   const removeCoupon = useCallback(() => {
@@ -612,6 +773,8 @@ export const ShopProvider = ({ children }) => {
       }
 
       const body = {
+        recipientName: checkoutPayload.fullName || null,
+        recipientPhone: checkoutPayload.phone || null,
         address: [
           checkoutPayload.address,
           checkoutPayload.ward,
@@ -620,18 +783,14 @@ export const ShopProvider = ({ children }) => {
         ]
           .filter(Boolean)
           .join(", "),
-        note: [
-          checkoutPayload.fullName ? `Người nhận: ${checkoutPayload.fullName}` : "",
-          checkoutPayload.phone ? `SĐT: ${checkoutPayload.phone}` : "",
-          checkoutPayload.note || "",
-        ]
-          .filter(Boolean)
-          .join(" | "),
-        paymentMethod: checkoutPayload.paymentMethodLabel || checkoutPayload.paymentMethod,
+        note: checkoutPayload.note || "",
+        paymentMethod: checkoutPayload.paymentMethod || checkoutPayload.paymentMethodLabel,
         couponCode: appliedCoupon?.code || null,
         items: itemsToOrder.map((item) => ({
+          variantId: item.variantId ? Number(item.variantId) : null,
           productId: Number(item.productId || item.id),
           sizeId: item.sizeId ? Number(item.sizeId) : null,
+          colorId: item.colorId ? Number(item.colorId) : null,
           sizeName: item.size,
           quantity: Number(item.quantity),
         })),
@@ -661,6 +820,7 @@ export const ShopProvider = ({ children }) => {
       products,
       categories,
       brands,
+      availableCoupons,
       catalogLoading,
       catalogError,
       refreshCatalog: fetchCatalog,
@@ -694,6 +854,7 @@ export const ShopProvider = ({ children }) => {
       products,
       categories,
       brands,
+      availableCoupons,
       catalogLoading,
       catalogError,
       fetchCatalog,

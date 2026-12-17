@@ -20,7 +20,11 @@ public class AccountValidationUtil {
                 "Tài khoản chưa được xác thực: Vui lòng thực hiện xác thực tài khoản để đăng nhập !.");
         }
         
-        if (account.getStatus() == 0) {
+        if (account.getStatus() != null && account.getStatus() == 2) {
+            throw new AccountLockedException("Tài khoản này đã ngừng hoạt động.");
+        }
+
+        if (account.getStatus() != null && account.getStatus() == 0) {
             throw new AccountLockedException(
                 "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.");
         }

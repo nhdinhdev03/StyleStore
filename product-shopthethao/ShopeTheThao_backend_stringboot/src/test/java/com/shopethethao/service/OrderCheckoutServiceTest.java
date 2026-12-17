@@ -68,6 +68,7 @@ class OrderCheckoutServiceTest {
         runningShoe = new Product();
         runningShoe.setId(1);
         runningShoe.setName("Giay Chay Bo Pro");
+        runningShoe.setSlug("giay-chay-bo-pro");
         runningShoe.setStatus(true);
         runningShoe.setQuantity(10);
         runningShoe.setPrice(new BigDecimal("1000000"));
@@ -78,10 +79,13 @@ class OrderCheckoutServiceTest {
 
         shoeSize42 = new ProductSize();
         shoeSize42.setId(10);
+        shoeSize42.setSku("SS-1-42");
         shoeSize42.setProduct(runningShoe);
         shoeSize42.setSize(size42);
         shoeSize42.setQuantity(5);
         shoeSize42.setPrice(new BigDecimal("1000000"));
+        shoeSize42.setIsActive(true);
+        runningShoe.setSizes(List.of(shoeSize42));
     }
 
     @Test
@@ -121,8 +125,6 @@ class OrderCheckoutServiceTest {
         });
         when(accountDAO.findById("user1")).thenReturn(Optional.of(activeCustomer));
         when(productSizeDAO.findByProductIdAndSizeIdForUpdate(1, 1)).thenReturn(Optional.of(shoeSize42));
-        when(productSizeDAO.findByProductId(1)).thenReturn(List.of(shoeSize42));
-        when(productsDAO.findById(1)).thenReturn(Optional.of(runningShoe));
         when(invoiceDAO.save(any(Invoice.class))).thenAnswer(inv -> {
             Invoice i = inv.getArgument(0);
             i.setId(99);
@@ -171,8 +173,10 @@ class OrderCheckoutServiceTest {
 
         DetailedInvoices line = new DetailedInvoices();
         line.setInvoice(invoice);
-        line.setProduct(runningShoe);
-        line.setSize(size42);
+        line.setVariant(shoeSize42);
+        line.setProductName(runningShoe.getName());
+        line.setSku(shoeSize42.getSku());
+        line.setSizeName(size42.getName());
         line.setQuantity(2);
 
         CancelReason reason = new CancelReason();
@@ -186,9 +190,7 @@ class OrderCheckoutServiceTest {
         when(invoiceDAO.findById(88)).thenReturn(Optional.of(invoice));
         when(cancelReasonDAO.findById(1)).thenReturn(Optional.of(reason));
         when(detailedInvoicesDAO.findByInvoiceId(88)).thenReturn(Collections.singletonList(line));
-        when(productSizeDAO.findByProductIdAndSizeIdForUpdate(1, 1)).thenReturn(Optional.of(shoeSize42));
-        when(productSizeDAO.findByProductId(1)).thenReturn(List.of(shoeSize42));
-        when(productsDAO.findById(1)).thenReturn(Optional.of(runningShoe));
+        when(productSizeDAO.findByIdForUpdate(10)).thenReturn(Optional.of(shoeSize42));
 
         checkoutService.updateInvoiceStatus(88, req, "user1", false);
 

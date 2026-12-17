@@ -25,23 +25,35 @@ const ProductSizes = () => {
           p.sizes.forEach((ps) => {
             flattened.push({
               id: ps.id || `${p.id}-${ps.size?.id}`,
+              sku: ps.sku || `SS-${String(p.id).padStart(4, "0")}`,
               productId: p.id,
               productName: p.name,
+              brand: p.brand?.name || "—",
               category: p.categorie?.name || "—",
               sizeName: ps.size?.name || "Tiêu chuẩn",
+              colorName: ps.color?.name || "—",
+              colorHex: ps.color?.hexCode || null,
               quantity: Number(ps.quantity ?? 0),
               price: Number(ps.price ?? p.price ?? 0),
+              compareAtPrice: Number(ps.compareAtPrice ?? 0),
+              isActive: ps.isActive !== false,
             });
           });
         } else {
           flattened.push({
             id: `prod-${p.id}`,
+            sku: `SS-${String(p.id).padStart(4, "0")}`,
             productId: p.id,
             productName: p.name,
+            brand: p.brand?.name || "—",
             category: p.categorie?.name || "—",
             sizeName: "Mặc định",
+            colorName: "—",
+            colorHex: null,
             quantity: Number(p.quantity ?? 0),
             price: Number(p.price ?? 0),
+            compareAtPrice: Number(p.compareAtPrice ?? 0),
+            isActive: true,
           });
         }
       });
@@ -64,8 +76,11 @@ const ProductSizes = () => {
       list = list.filter(
         (r) =>
           (r.productName || "").toLowerCase().includes(q) ||
+          (r.sku || "").toLowerCase().includes(q) ||
+          (r.brand || "").toLowerCase().includes(q) ||
           (r.category || "").toLowerCase().includes(q) ||
-          (r.sizeName || "").toLowerCase().includes(q)
+          (r.sizeName || "").toLowerCase().includes(q) ||
+          (r.colorName || "").toLowerCase().includes(q)
       );
     }
     if (stockFilter === "low") {
@@ -131,32 +146,64 @@ const ProductSizes = () => {
         }
         columns={[
           {
+            key: "sku",
+            title: "Mã SKU",
+            render: (_, row) => (
+              <span className="font-mono text-xs font-semibold text-ink-secondary">
+                {row.sku}
+              </span>
+            ),
+          },
+          {
             key: "product",
-            title: "Sản phẩm",
+            title: "Sản phẩm · Thương hiệu",
             render: (_, row) => (
               <div>
                 <p className="font-semibold text-ink">{row.productName}</p>
-                <p className="text-xs text-ink-muted">{row.category}</p>
+                <p className="text-xs text-ink-muted">
+                  {row.brand !== "—" ? `${row.brand} · ` : ""}
+                  {row.category}
+                </p>
               </div>
             ),
           },
           {
             key: "size",
-            title: "Kích cỡ",
+            title: "Kích cỡ · Màu sắc",
             render: (_, row) => (
-              <span className="px-2.5 py-1 rounded-xs bg-surface-subtle border border-line font-mono text-xs font-semibold">
-                {row.sizeName}
-              </span>
+              <div className="inline-flex items-center gap-1.5 flex-wrap">
+                <span className="px-2.5 py-1 rounded-xs bg-surface-subtle border border-line font-mono text-xs font-semibold">
+                  {row.sizeName}
+                </span>
+                {row.colorName && row.colorName !== "—" && (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xs bg-surface border border-line text-xs">
+                    {row.colorHex && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-line-strong inline-block"
+                        style={{ backgroundColor: row.colorHex }}
+                      />
+                    )}
+                    {row.colorName}
+                  </span>
+                )}
+              </div>
             ),
           },
           {
             key: "price",
-            title: "Đơn giá",
+            title: "Giá bán / Giá gốc",
             align: "right",
             render: (_, row) => (
-              <span className="font-mono font-semibold tabular-nums">
-                {formatVND(row.price)}
-              </span>
+              <div className="flex flex-col items-end">
+                <span className="font-mono font-semibold tabular-nums text-ink">
+                  {formatVND(row.price)}
+                </span>
+                {row.compareAtPrice > row.price && (
+                  <span className="font-mono text-[11px] text-ink-muted line-through tabular-nums">
+                    {formatVND(row.compareAtPrice)}
+                  </span>
+                )}
+              </div>
             ),
           },
           {

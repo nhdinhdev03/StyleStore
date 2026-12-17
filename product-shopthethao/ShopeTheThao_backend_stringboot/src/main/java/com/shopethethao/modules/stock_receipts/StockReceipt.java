@@ -1,14 +1,12 @@
 package com.shopethethao.modules.stock_receipts;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
-import com.shopethethao.modules.brands.Brand;
+import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.receipt_Products.ReceiptProduct;
 import com.shopethethao.modules.suppliers.Supplier;
-
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,9 +16,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Temporal;
-import jakarta.persistence.TemporalType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -31,9 +28,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class StockReceipt {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(columnDefinition = "INT IDENTITY(1,1)")
     private Integer id;
 
     @ManyToOne
@@ -41,18 +38,23 @@ public class StockReceipt {
     private Supplier supplier;
 
     @ManyToOne
-    @JoinColumn(name = "brand_id", nullable = false)
-    private Brand brand;
+    @JoinColumn(name = "created_by", nullable = false)
+    private Account createdBy;
 
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    @Temporal(TemporalType.DATE)
-    @Column(name = "order_date", nullable = false, columnDefinition = "DATE DEFAULT GETDATE()")
-    private LocalDate order_date;
+    @Column(name = "order_date", nullable = false)
+    private LocalDateTime order_date;
+
+    @Column(name = "note", length = 200)
+    private String note;
 
     @OneToMany(mappedBy = "stockReceipt", orphanRemoval = true)
     @JsonManagedReference
     private List<ReceiptProduct> receiptProducts;
 
-    
-
+    @PrePersist
+    protected void onCreate() {
+        if (order_date == null) {
+            order_date = LocalDateTime.now();
+        }
+    }
 }
