@@ -274,7 +274,7 @@ public class AuthController {
 
             String otp = otpUtil.generateOtp();
             try {
-                emailUtil.sendOtpEmail(email, otp);
+                emailUtil.sendOtpEmail(email, otp, EmailUtil.OtpEmailType.REGISTER);
             } catch (MessagingException e) {
                 logger.error("Không gửi được email OTP tới {}: {}", email, e.getMessage());
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -334,7 +334,7 @@ public class AuthController {
 
         String otp = otpUtil.generateOtp();
         try {
-            emailUtil.sendOtpEmail(account.getEmail(), otp);
+            emailUtil.sendOtpEmail(account.getEmail(), otp, EmailUtil.OtpEmailType.LOGIN);
         } catch (MessagingException e) {
             logger.error("Không gửi được OTP đăng nhập tới {}: {}", account.getEmail(), e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -471,7 +471,7 @@ public class AuthController {
             // Tạo và gửi OTP
             String otp = otpUtil.generateOtp();
             try {
-                emailUtil.sendOtpEmail(signUpRequest.getEmail(), otp);
+                emailUtil.sendOtpEmail(signUpRequest.getEmail(), otp, EmailUtil.OtpEmailType.REGISTER);
             } catch (MessagingException e) {
                 logger.error("Không gửi được email OTP tới {}: {}", signUpRequest.getEmail(), e.getMessage());
                 throw new RuntimeException("Không thể gửi OTP, vui lòng thử lại sau!");
@@ -779,7 +779,7 @@ public class AuthController {
         Account securityAccount = securityAccountOpt.get();
         String otp = otpUtil.generateOtp();
         try {
-            emailUtil.sendOtpEmail(email, otp);
+            emailUtil.sendOtpEmail(email, otp, EmailUtil.OtpEmailType.VERIFY);
         } catch (MessagingException e) {
             return ResponseEntity.badRequest()
                     .body(new MessageResponse("Không thể gửi OTP qua email, vui lòng thử lại sau."));
@@ -869,7 +869,7 @@ public class AuthController {
         verificationDAO.save(verification);
 
         try {
-            emailUtil.sendOtpEmail(newOtp.getEmail(), code);
+            emailUtil.sendOtpEmail(newOtp.getEmail(), code, EmailUtil.OtpEmailType.RESET_PASSWORD);
         } catch (MessagingException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new MessageResponse("Không thể gửi email. Vui lòng thử lại sau."));

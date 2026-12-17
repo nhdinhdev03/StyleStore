@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Spin, message, Result, Button } from 'antd';
+import { Spin, Result, Button } from 'antd';
+import { toast as message } from 'components/ui/Toast';
 import { ROUTES } from 'router';
 import { getRedirectPath } from 'utils/roleManager';
 import authApi from 'api/Admin/Auth/auth';
@@ -53,7 +54,11 @@ const OAuth2RedirectHandler = () => {
         await authApi.processOAuth2Login(`Bearer ${token}`, refreshToken, userData);
 
         // Display success message
-        message.success(`Chào mừng ${name} đã đăng nhập thành công!`);
+        message.success(
+          'Đăng nhập thành công!',
+          `Chào mừng ${name || email || 'bạn'} quay trở lại StyleStore.`,
+          5000
+        );
         
         // Determine redirect path based on roles and navigate
         const redirectPath = getRedirectPath(roles);

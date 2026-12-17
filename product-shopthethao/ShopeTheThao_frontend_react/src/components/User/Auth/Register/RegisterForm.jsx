@@ -6,7 +6,7 @@ import authApi from "api/Admin/Auth/auth";
 import { ROUTES } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 
-const RegisterForm = ({ onLoginClick }) => {
+const RegisterForm = ({ onLoginClick, onAuthSuccessStart, onAuthSuccessFail }) => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1); // 1: Nhập Email -> 2: Nhập OTP & tự động đăng nhập
   const [loading, setLoading] = useState(false);
@@ -67,15 +67,22 @@ const RegisterForm = ({ onLoginClick }) => {
 
     setLoading(true);
     setError("");
+    onAuthSuccessStart?.();
     try {
-      await authApi.getVerifyAccount({
+      const result = await authApi.getVerifyAccount({
         id: accountId,
         email: email.trim().toLowerCase(),
         otp: cleanOtp,
       });
-      message.success("Đăng ký thành công! Chào mừng bạn đến với StyleStore.");
+      const displayName = result?.fullname || email.trim().toLowerCase();
+      message.success(
+        "Đăng ký thành công!",
+        `Chào mừng ${displayName} đến với StyleStore. Tài khoản của bạn đã được đăng nhập tự động.`,
+        5500
+      );
       navigate(ROUTES.HOME, { replace: true });
     } catch (err) {
+      onAuthSuccessFail?.();
       const serverMsg =
         err.response?.data?.message || "Mã OTP không chính xác hoặc đã hết hạn.";
       setError(serverMsg);

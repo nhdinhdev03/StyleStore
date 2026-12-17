@@ -20,34 +20,35 @@ const emitToast = (payload) => {
 
 export const toast = {
   show: (opts) => emitToast(opts),
-  success: (title, description) =>
-    emitToast({ title, description, tone: "success" }),
-  error: (title, description) =>
-    emitToast({ title, description, tone: "error", duration: 5000 }),
-  warning: (title, description) =>
-    emitToast({ title, description, tone: "warning" }),
-  info: (title, description) => emitToast({ title, description, tone: "info" }),
+  success: (title, description, duration = 4500) =>
+    emitToast({ title, description, tone: "success", duration }),
+  error: (title, description, duration = 5000) =>
+    emitToast({ title, description, tone: "error", duration }),
+  warning: (title, description, duration = 4200) =>
+    emitToast({ title, description, tone: "warning", duration }),
+  info: (title, description, duration = 3800) =>
+    emitToast({ title, description, tone: "info", duration }),
 };
 
 const TONE_MAP = {
   success: {
     Icon: CheckCircle2,
-    classes: "border-[var(--ss-success-border)] bg-surface text-ink",
+    classes: "border-[var(--ss-success-border)] border-l-4 border-l-[var(--ss-success)] bg-[#F3FAF6] text-ink",
     iconClass: "text-[var(--ss-success)]",
   },
   error: {
     Icon: AlertCircle,
-    classes: "border-[var(--ss-danger-border)] bg-surface text-ink",
+    classes: "border-[var(--ss-danger-border)] border-l-4 border-l-[var(--ss-danger)] bg-[#FEF5F5] text-ink",
     iconClass: "text-[var(--ss-danger)]",
   },
   warning: {
     Icon: AlertTriangle,
-    classes: "border-[var(--ss-warning-border)] bg-surface text-ink",
+    classes: "border-[var(--ss-warning-border)] border-l-4 border-l-[var(--ss-warning)] bg-[#FFFBEB] text-ink",
     iconClass: "text-[var(--ss-warning)]",
   },
   info: {
     Icon: Info,
-    classes: "border-line bg-surface text-ink",
+    classes: "border-line border-l-4 border-l-brand bg-surface text-ink",
     iconClass: "text-[var(--ss-info)]",
   },
 };
@@ -108,7 +109,7 @@ export const ToastProvider = ({ children }) => {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="fixed bottom-4 right-4 z-toast flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none ss-safe-bottom"
+        className="fixed top-20 right-4 z-[9999] flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
       >
         <AnimatePresence initial={false}>
           {toasts.map((item) => {
@@ -118,11 +119,11 @@ export const ToastProvider = ({ children }) => {
               <motion.div
                 key={item.id}
                 role="status"
-                initial={{ opacity: 0, y: 12, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-md border shadow-ss-md ${cfg.classes}`}
+                initial={{ opacity: 0, x: 24, scale: 0.96 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: 24, scale: 0.96 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className={`pointer-events-auto flex items-start gap-3 p-4 rounded-md border shadow-ss-lg ${cfg.classes}`}
               >
                 <Icon
                   className={`w-5 h-5 mt-0.5 shrink-0 ${cfg.iconClass}`}

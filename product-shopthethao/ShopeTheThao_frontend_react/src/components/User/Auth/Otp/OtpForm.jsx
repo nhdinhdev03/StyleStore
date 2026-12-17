@@ -64,10 +64,19 @@ const OtpForm = () => {
       });
       localStorage.removeItem("pendingVerification");
       if (result?.token) {
-        message.success("Xác thực thành công! Chào mừng bạn đến với StyleStore.");
+        const displayName = result?.fullname || email.trim() || userId;
+        message.success(
+          "Đăng ký & Xác thực thành công!",
+          `Chào mừng ${displayName} đến với StyleStore. Bạn đã được đăng nhập tự động.`,
+          5500
+        );
         navigate(ROUTES.HOME, { replace: true });
       } else {
-        message.success("Xác thực tài khoản thành công! Bạn có thể đăng nhập ngay.");
+        message.success(
+          "Xác thực tài khoản thành công!",
+          "Bạn có thể đăng nhập ngay bây giờ.",
+          5000
+        );
         navigate(ROUTES.AUTH.LOGIN);
       }
     } catch (err) {

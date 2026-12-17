@@ -1,9 +1,14 @@
 package com.shopethethao.auth.otp.util;
 
+import java.io.UnsupportedEncodingException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
@@ -11,22 +16,127 @@ import org.springframework.stereotype.Component;
 import com.shopethethao.modules.products.Product;
 
 import jakarta.mail.MessagingException;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 
 @Component
 public class EmailUtil {
-  @Autowired
+
+  private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+  private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
+  private static final int OTP_EXPIRY_MINUTES = 10;
+
+  public enum OtpEmailType {
+    REGISTER(
+        "ĐĂNG KÝ TÀI KHOẢN",
+        "[StyleStore] Mã xác thực đăng ký tài khoản: %s",
+        "Hoàn tất đăng ký tài khoản StyleStore",
+        "Xác thực email & kích hoạt tài khoản mới",
+        "Cảm ơn bạn đã lựa chọn StyleStore. Vui lòng nhập mã xác thực 6 chữ số bên dưới để hoàn tất đăng ký và truy cập ngay vào cửa hàng."),
+    LOGIN(
+        "ĐĂNG NHẬP NHANH OTP",
+        "[StyleStore] Mã đăng nhập nhanh: %s",
+        "Xác nhận đăng nhập tài khoản",
+        "Đăng nhập nhanh không cần mật khẩu qua Email OTP",
+        "Chúng tôi nhận được yêu cầu đăng nhập nhanh vào tài khoản StyleStore gắn với địa chỉ email này. Vui lòng nhập mã xác thực bên dưới để tiếp tục."),
+    RESET_PASSWORD(
+        "KHÔI PHỤC MẬT KHẨU",
+        "[StyleStore] Mã xác thực đặt lại mật khẩu: %s",
+        "Yêu cầu đặt lại mật khẩu",
+        "Xác thực khôi phục & đặt lại mật khẩu",
+        "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản StyleStore của bạn. Vui lòng sử dụng mã OTP bên dưới để thiết lập mật khẩu mới."),
+    VERIFY(
+        "XÁC THỰC TÀI KHOẢN",
+        "[StyleStore] Mã xác thực tài khoản (OTP): %s",
+        "Mã xác thực OTP mới của bạn",
+        "Xác thực bảo mật tài khoản StyleStore",
+        "Dưới đây là mã xác thực OTP mới được cấp cho tài khoản StyleStore của bạn. Vui lòng nhập mã này trên trang xác thực.");
+
+    private final String badge;
+    private final String subjectPattern;
+    private final String heading;
+    private final String purposeLabel;
+    private final String description;
+
+    OtpEmailType(String badge, String subjectPattern, String heading, String purposeLabel, String description) {
+      this.badge = badge;
+      this.subjectPattern = subjectPattern;
+      this.heading = heading;
+      this.purposeLabel = purposeLabel;
+      this.description = description;
+    }
+
+    public String getBadge() {
+      return badge;
+    }
+
+    public String formatSubject(String otp) {
+      return String.format(subjectPattern, otp);
+    }
+
+    public String getHeading() {
+      return heading;
+    }
+
+    public String getPurposeLabel() {
+      return purposeLabel;
+    }
+
+    public String getDescription() {
+      return description;
+    }
+  }
 
   private final JavaMailSender javaMailSender;
+
+  @Value("${spring.mail.username:nhdinhpc03@gmail.com}")
+  private String senderEmail;
+
+  @Value("${app.frontend.url:http://localhost:3000}")
+  private String frontendUrl;
 
   public EmailUtil(JavaMailSender javaMailSender) {
     this.javaMailSender = javaMailSender;
   }
 
-  // Phương thức chung để gửi email
+  private void applyBrandSender(MimeMessageHelper helper) throws MessagingException {
+    if (senderEmail != null && !senderEmail.isBlank()) {
+      try {
+        helper.setFrom(new InternetAddress(senderEmail, "StyleStore Vietnam", "UTF-8"));
+      } catch (UnsupportedEncodingException e) {
+        helper.setFrom(senderEmail);
+      }
+    }
+  }
+
+  private String getSupportEmail() {
+    return (senderEmail != null && !senderEmail.isBlank()) ? senderEmail : "cskh@stylestore.vn";
+  }
+
+  private String getFrontendBaseUrl() {
+    if (frontendUrl == null || frontendUrl.isBlank()) {
+      return "http://localhost:3000";
+    }
+    return frontendUrl.endsWith("/") ? frontendUrl.substring(0, frontendUrl.length() - 1) : frontendUrl;
+  }
+
+  private static String escapeHtml(String input) {
+    if (input == null) {
+      return "";
+    }
+    return input
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;");
+  }
+
+  // Phương thức chung để gửi email HTML với tên hiển thị thương hiệu StyleStore Vietnam
   public void sendEmail(String to, String subject, String htmlContent) throws MessagingException {
     MimeMessage mimeMessage = javaMailSender.createMimeMessage();
     MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+    applyBrandSender(helper);
     helper.setTo(to);
     helper.setSubject(subject);
     helper.setText(htmlContent, true);
@@ -34,339 +144,400 @@ public class EmailUtil {
     javaMailSender.send(mimeMessage);
   }
 
-  // Tạo nội dung email OTP và gửi
+  // Tương thích ngược với các lời gọi 2 tham số
   public void sendOtpEmail(String to, String otp) throws MessagingException {
-    String subject = "Shope Thể  Thao Nhdinh OTP";
-    String htmlContent = createHtmlContent("Mã OTP của bạn là: ", otp);
+    sendOtpEmail(to, otp, OtpEmailType.VERIFY);
+  }
+
+  // Gửi email OTP phân loại rõ mục đích (Đăng ký / Đăng nhập / Đặt lại mật khẩu / Xác thực)
+  public void sendOtpEmail(String to, String otp, OtpEmailType type) throws MessagingException {
+    OtpEmailType safeType = type != null ? type : OtpEmailType.VERIFY;
+    String subject = safeType.formatSubject(otp);
+    String htmlContent = createOtpEmailHtml(to, otp, safeType);
     sendEmail(to, subject, htmlContent);
   }
 
   // Phương thức gửi email góp ý từ khách hàng
   public void sendFeedbackEmail(String fromEmail, String feedbackMessage) throws MessagingException {
-    String adminEmail = "nhdinhpc03@gmail.com"; // Email của admin
-    String subject = "Góp ý từ khách hàng - Shop Thể Thao Nhdinh";
+    String adminEmail = getSupportEmail();
+    String subject = "[StyleStore] Góp ý mới từ khách hàng: " + fromEmail;
     String htmlContent = createFeedbackHtmlContent(fromEmail, feedbackMessage);
-    
+
     MimeMessage mimeMessage = javaMailSender.createMimeMessage();
     MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+    applyBrandSender(helper);
     helper.setTo(adminEmail);
     helper.setSubject(subject);
     helper.setText(htmlContent, true);
-    helper.setReplyTo(fromEmail); // Set Reply-To để có thể phản hồi trực tiếp
+    helper.setReplyTo(fromEmail);
 
     javaMailSender.send(mimeMessage);
   }
 
   // Phương thức gửi email phản hồi góp ý
-  public void sendFeedbackResponseEmail(String email, String originalMessage, String response) throws MessagingException {
-    String subject = "Phản hồi góp ý của bạn - ShopTheThao";
-    String content = String.format("""
-        Kính gửi quý khách,
-        
-        Cảm ơn bạn đã gửi góp ý cho ShopTheThao. Dưới đây là phản hồi của chúng tôi:
-        
-        Góp ý của bạn:
-        "%s"
-        
-        Phản hồi của chúng tôi:
-        "%s"
-        
-        Trân trọng,
-        ShopTheThao Team
-        """, originalMessage, response);
-        
-    sendEmail(email, subject, content);
+  public void sendFeedbackResponseEmail(String email, String originalMessage, String response)
+      throws MessagingException {
+    String subject = "[StyleStore] Phản hồi góp ý của quý khách";
+    String safeOriginal = escapeHtml(originalMessage).replace("\n", "<br/>");
+    String safeResponse = escapeHtml(response).replace("\n", "<br/>");
+    String bodyHtml = """
+        <p style="margin:0 0 12px 0;font-size:15px;line-height:1.6;color:#1F1F1F;">Kính gửi quý khách,</p>
+        <p style="margin:0 0 20px 0;font-size:14px;line-height:1.65;color:#4B5563;">
+          Cảm ơn quý khách đã gửi góp ý cho <strong>StyleStore Vietnam</strong>. Đội ngũ Chăm sóc Khách hàng xin phản hồi như sau:
+        </p>
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F7F6F3;border:1px solid #E4E2DC;border-radius:8px;margin-bottom:16px;">
+          <tr>
+            <td style="padding:16px 18px;">
+              <p style="margin:0 0 6px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#6B7280;">Nội dung góp ý của bạn</p>
+              <p style="margin:0;font-size:14px;line-height:1.6;color:#374151;">%s</p>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E4E2DC;border-left:4px solid #B83B23;border-radius:8px;margin-bottom:20px;">
+          <tr>
+            <td style="padding:16px 18px;">
+              <p style="margin:0 0 6px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#B83B23;">Phản hồi từ StyleStore</p>
+              <p style="margin:0;font-size:14px;line-height:1.65;color:#111111;">%s</p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:0;font-size:13px;line-height:1.6;color:#6B7280;">
+          Nếu quý khách cần hỗ trợ thêm, vui lòng phản hồi trực tiếp email này hoặc liên hệ hotline <strong>1900 6868</strong>.
+        </p>
+        """.formatted(safeOriginal, safeResponse);
+
+    String html = wrapBrandEmailLayout(
+        "PHẢN HỒI HỖ TRỢ KHÁCH HÀNG",
+        "Phản hồi góp ý từ StyleStore Vietnam",
+        "Đội ngũ StyleStore đã phản hồi góp ý của bạn.",
+        bodyHtml);
+
+    sendEmail(email, subject, html);
   }
 
   public void sendNewProductEmail(String to, Product product) throws MessagingException {
-    String subject = "Sản phẩm mới tại Shop Thể Thao Nhdinh";
+    String subject = "[StyleStore] Sản phẩm mới ra mắt: " + (product.getName() != null ? product.getName() : "");
     String htmlContent = createNewProductEmailContent(product);
     sendEmail(to, subject, htmlContent);
   }
 
-  private String createNewProductEmailContent(Product product) {
-    // Lấy danh sách hình ảnh
-    List<String> imageUrls = new ArrayList<>();
-    if (product.getImages() != null && !product.getImages().isEmpty()) {
-        // Lấy tối đa 3 hình ảnh
-        product.getImages().stream()
-            .limit(3)
-            .filter(img -> img.getImageUrl() != null && !img.getImageUrl().trim().isEmpty())
-            .forEach(img -> imageUrls.add(img.getImageUrl()));
-    }
-    
-    if (imageUrls.isEmpty()) {
-        imageUrls.add("https://via.placeholder.com/600x400?text=Ch%C6%B0a%20c%C3%B3%20h%C3%ACnh%20%E1%BA%A3nh");
-    }
+  private String createOtpEmailHtml(String recipientEmail, String otp, OtpEmailType type) {
+    ZonedDateTime now = ZonedDateTime.now(VIETNAM_ZONE);
+    ZonedDateTime expiresAt = now.plusMinutes(OTP_EXPIRY_MINUTES);
+    String requestedAtStr = now.format(DATE_TIME_FMT) + " (GMT+7)";
+    String expiresAtStr = expiresAt.format(DATE_TIME_FMT) + " (GMT+7)";
 
-    // Format giá sản phẩm
-    String formattedPrice = String.format("%,.0f", product.getPrice());
-    
-    // Tạo gallery hình ảnh
-    StringBuilder imageGallery = new StringBuilder();
-    if (imageUrls.size() == 1) {
-        // Hiển thị 1 hình ảnh lớn
-        imageGallery.append(String.format(
-            "<div style='text-align: center; margin-bottom: 20px;'>" +
-            "<img src='%s' alt='%s' style='width: 100%%; max-width: 600px; height: auto; border-radius: 8px;'>" +
-            "</div>",
-            imageUrls.get(0),
-            product.getName()
-        ));
-    } else {
-        // Hiển thị nhiều hình ảnh dạng gallery
-        imageGallery.append("<div style='display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;'>");
-        for (String url : imageUrls) {
-            imageGallery.append(String.format(
-                "<div style='flex: 1; min-width: 30%%; max-width: 32%%; border-radius: 8px; overflow: hidden;'>" +
-                "<img src='%s' alt='%s' style='width: 100%%; height: 150px; object-fit: cover;'>" +
-                "</div>",
-                url,
-                product.getName()
-            ));
-        }
-        imageGallery.append("</div>");
-    }
-    
-    // Chuẩn bị thông tin kích thước
-    StringBuilder sizesInfo = new StringBuilder();
-    if (product.getSizes() != null && !product.getSizes().isEmpty()) {
-        sizesInfo.append("<table style='width: 100%; border-collapse: collapse; margin-top: 20px;'>");
-        sizesInfo.append("<thead style='background-color: #f8f9fa;'>");
-        sizesInfo.append("<tr>");
-        sizesInfo.append("<th style='padding: 12px; text-align: left; border: 1px solid #dee2e6;'>Kích thước</th>");
-        sizesInfo.append("<th style='padding: 12px; text-align: center; border: 1px solid #dee2e6;'>Số lượng</th>");
-        sizesInfo.append("<th style='padding: 12px; text-align: right; border: 1px solid #dee2e6;'>Giá bán</th>");
-        sizesInfo.append("</tr>");
-        sizesInfo.append("</thead>");
-        sizesInfo.append("<tbody>");
-        
-        // Sắp xếp theo tên size
-        product.getSizes().stream()
-            .sorted((a, b) -> {
-                if (a.getSize() == null || b.getSize() == null || 
-                    a.getSize().getName() == null || b.getSize().getName() == null) {
-                    return 0;
-                }
-                return a.getSize().getName().compareTo(b.getSize().getName());
-            })
-            .forEach(size -> {
-                String sizeName = size.getSize() != null && size.getSize().getName() != null ? 
-                    size.getSize().getName() : "Chưa xác định";
-                    
-                sizesInfo.append(String.format(
-                    "<tr>" +
-                    "<td style='padding: 12px; text-align: left; border: 1px solid #dee2e6;'>%s</td>" +
-                    "<td style='padding: 12px; text-align: center; border: 1px solid #dee2e6;'>%d</td>" +
-                    "<td style='padding: 12px; text-align: right; border: 1px solid #dee2e6; color: #e41e31;'>%,d ₫</td>" +
-                    "</tr>",
-                    sizeName,
-                    size.getQuantity(),
-                    size.getPrice()
-                ));
-            });
-            
-        sizesInfo.append("</tbody>");
-        sizesInfo.append("</table>");
-    } else {
-        sizesInfo.append("<p style='color: #666; font-style: italic; margin-top: 20px;'>Chưa có thông tin kích thước</p>");
-    }
-    
-    // Tạo nội dung HTML với CSS inline
+    String safeEmail = escapeHtml(recipientEmail);
+    String safeOtp = escapeHtml(otp);
+    String preheader = "Mã OTP StyleStore của bạn là " + safeOtp
+        + " (hiệu lực " + OTP_EXPIRY_MINUTES + " phút). Tuyệt đối không chia sẻ mã này.";
+
+    String bodyHtml = String.format("""
+        <p style="margin:0 0 8px 0;font-size:15px;line-height:1.6;color:#111111;">Xin chào quý khách,</p>
+        <p style="margin:0 0 22px 0;font-size:14px;line-height:1.65;color:#4B5563;">%s</p>
+
+        <!-- OTP Highlight Card -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#F7F6F3;border:1px solid #E4E2DC;border-radius:10px;margin:0 0 22px 0;">
+          <tr>
+            <td align="center" style="padding:26px 20px;">
+              <p style="margin:0 0 10px 0;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#6B7280;">
+                MÃ XÁC THỰC MỘT LẦN (OTP)
+              </p>
+              <div style="display:inline-block;background-color:#FFFFFF;border:1.5px dashed #111111;border-radius:8px;padding:14px 28px;margin:0 0 14px 0;">
+                <span style="font-family:'Courier New',Consolas,Monaco,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:#111111;padding-left:10px;">%s</span>
+              </div>
+              <p style="margin:0;font-size:13px;color:#B83B23;font-weight:600;">
+                Có hiệu lực trong vòng %d phút (đến %s)
+              </p>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Request Verification Details -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:8px;border-collapse:separate;margin:0 0 22px 0;">
+          <tr>
+            <td colspan="2" style="background-color:#FAFAFA;padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#374151;border-radius:8px 8px 0 0;">
+              Thông tin yêu cầu xác thực
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:10px 16px;font-size:13px;color:#6B7280;border-bottom:1px solid #F3F4F6;width:38%%;">Email áp dụng</td>
+            <td style="padding:10px 16px;font-size:13px;color:#111111;font-weight:600;border-bottom:1px solid #F3F4F6;word-break:break-all;">%s</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 16px;font-size:13px;color:#6B7280;border-bottom:1px solid #F3F4F6;">Mục đích</td>
+            <td style="padding:10px 16px;font-size:13px;color:#111111;font-weight:600;border-bottom:1px solid #F3F4F6;">%s</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 16px;font-size:13px;color:#6B7280;border-bottom:1px solid #F3F4F6;">Thời gian yêu cầu</td>
+            <td style="padding:10px 16px;font-size:13px;color:#111111;border-bottom:1px solid #F3F4F6;">%s</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 16px;font-size:13px;color:#6B7280;">Giới hạn bảo mật</td>
+            <td style="padding:10px 16px;font-size:13px;color:#111111;">Tối đa 5 lần nhập sai • Dùng 1 lần duy nhất</td>
+          </tr>
+        </table>
+
+        <!-- Anti-phishing / Security Notice -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#FFF7ED;border:1px solid #FED7AA;border-left:4px solid #B83B23;border-radius:8px;">
+          <tr>
+            <td style="padding:14px 16px;">
+              <p style="margin:0 0 6px 0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#9A3412;">
+                Lưu ý bảo mật quan trọng
+              </p>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#7C2D12;">
+                • <strong>Không chia sẻ mã OTP</strong> này cho bất kỳ ai, kể cả người tự xưng là nhân viên giao hàng hoặc bộ phận CSKH.<br/>
+                • <strong>StyleStore Vietnam</strong> không bao giờ gọi điện hay nhắn tin yêu cầu cung cấp mã OTP hoặc mật khẩu.<br/>
+                • Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email — tài khoản của bạn vẫn được bảo vệ an toàn.
+              </p>
+            </td>
+          </tr>
+        </table>
+        """,
+        escapeHtml(type.getDescription()),
+        safeOtp,
+        OTP_EXPIRY_MINUTES,
+        expiresAtStr,
+        safeEmail,
+        escapeHtml(type.getPurposeLabel()),
+        requestedAtStr);
+
+    return wrapBrandEmailLayout(type.getBadge(), type.getHeading(), preheader, bodyHtml);
+  }
+
+  private String wrapBrandEmailLayout(String badge, String heading, String preheader, String bodyHtml) {
+    int year = LocalDate.now(VIETNAM_ZONE).getYear();
+    String siteUrl = getFrontendBaseUrl();
+    String supportEmail = escapeHtml(getSupportEmail());
+
     return String.format("""
         <!DOCTYPE html>
-        <html lang='vi'>
+        <html lang="vi">
         <head>
-            <meta charset='UTF-8'>
-            <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-            <title>Sản phẩm mới tại Shop Thể Thao Nhdinh</title>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>%s - StyleStore Vietnam</title>
         </head>
-        <body style='font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f4; color: #333;'>
-            <div style='max-width: 650px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.1);'>
-                <!-- Header -->
-                <div style='background: linear-gradient(135deg, #e41e31 0%%, #c11b19 100%%); padding: 24px; text-align: center;'>
-                    <h1 style='color: #ffffff; margin: 0; font-size: 28px; font-weight: 700;'>SẢN PHẨM MỚI</h1>
-                    <p style='color: #ffffff; opacity: 0.9; margin-top: 5px;'>Shop Thể Thao Nhdinh</p>
-                </div>
-                
-                <!-- Main Content -->
-                <div style='padding: 30px;'>
-                    <!-- Product Title -->
-                    <h2 style='font-size: 24px; margin-top: 0; margin-bottom: 5px; color: #222;'>%s</h2>
-                    
-                    <!-- Category Badge -->
-                    <div style='margin-bottom: 20px;'>
-                        <span style='display: inline-block; background-color: #0f5bff; color: white; padding: 5px 12px; border-radius: 30px; font-size: 13px; font-weight: 500;'>%s</span>
-                    </div>
-                    
-                    <!-- Image Gallery -->
-                    %s
-                    
-                    <!-- Product Price -->
-                    <div style='background-color: #f9f9f9; border-left: 4px solid #e41e31; padding: 15px; margin-bottom: 15px;'>
-                        <p style='margin: 0; font-size: 14px; color: #666;'>Giá niêm yết:</p>
-                        <div style='font-size: 26px; font-weight: 700; color: #e41e31;'>%s ₫</div>
-                    </div>
-                    
-                    <!-- Description -->
-                    <div style='margin-bottom: 25px;'>
-                        <h3 style='font-size: 18px; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 8px;'>Mô tả sản phẩm</h3>
-                        <p style='line-height: 1.6; color: #444;'>%s</p>
-                    </div>
-                    
-                    <!-- Sizes & Prices -->
-                    <div style='margin-bottom: 30px;'>
-                        <h3 style='font-size: 18px; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 8px;'>Kích thước & Giá</h3>
-                        %s
-                    </div>
-                    
-                    <!-- CTA Button -->
-                    <div style='text-align: center; margin: 30px 0;'>
-                        <a href='http://localhost:4200/products/%d' style='display: inline-block; background-color: #e41e31; color: white; font-weight: 600; padding: 14px 30px; text-decoration: none; border-radius: 30px; font-size: 16px;'>XEM CHI TIẾT SẢN PHẨM</a>
-                    </div>
-                </div>
-                
-                <!-- Footer -->
-                <div style='background-color: #f8f9fa; padding: 20px; text-align: center; border-top: 1px solid #eee;'>
-                    <!-- Social Media Links -->
-                    <div style='margin-bottom: 15px;'>
-                        <a href='https://www.facebook.com/nhdinh03' style='display: inline-block; margin: 0 10px; color: #3b5998; text-decoration: none;'>
-                            <span>Facebook</span>
-                        </a>
-                        <a href='https://www.instagram.com/nhdinhdz' style='display: inline-block; margin: 0 10px; color: #e1306c; text-decoration: none;'>
-                            <span>Instagram</span>
-                        </a>
-                        <a href='https://www.tiktok.com/@nhdinhdz' style='display: inline-block; margin: 0 10px; color: #000000; text-decoration: none;'>
-                            <span>TikTok</span>
-                        </a>
-                    </div>
-                    
-                    <!-- Address & Copyright -->
-                    <p style='color: #666; font-size: 13px; margin-bottom: 5px;'>Địa chỉ: 65 A2, An Sơn, Thống Nhất, Nha Trang, Khánh Hòa</p>
-                    <p style='color: #666; font-size: 13px; margin: 0;'>© %d Shop Thể Thao Nhdinh. Bản quyền thuộc về Nhdinh.</p>
-                </div>
-            </div>
-            
-            <!-- Unsubscribe text at bottom -->
-            <div style='max-width: 650px; margin: 10px auto; text-align: center; font-size: 12px; color: #999;'>
-                <p>Email này được gửi tự động để thông báo về sản phẩm mới. Nếu bạn không muốn nhận email này nữa, vui lòng <a href='http://localhost:4200/account/unsubscribe' style='color: #666;'>hủy đăng ký</a>.</p>
-            </div>
+        <body style="margin:0;padding:0;background-color:#F3F2EE;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+          <!-- Hidden Preheader -->
+          <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">%s</div>
+
+          <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#F3F2EE;padding:28px 12px;">
+            <tr>
+              <td align="center">
+                <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%%;background-color:#FFFFFF;border:1px solid #E4E2DC;border-radius:12px;overflow:hidden;">
+                  <!-- Brand Header -->
+                  <tr>
+                    <td style="background-color:#111111;padding:24px 32px;">
+                      <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+                        <tr>
+                          <td style="vertical-align:middle;">
+                            <table role="presentation" cellpadding="0" cellspacing="0">
+                              <tr>
+                                <td style="background-color:#FFFFFF;color:#111111;font-weight:900;font-size:14px;width:32px;height:32px;text-align:center;line-height:32px;border-radius:4px;font-family:Arial,sans-serif;">SS</td>
+                                <td style="padding-left:10px;">
+                                  <div style="font-size:18px;font-weight:800;letter-spacing:0.04em;color:#FFFFFF;line-height:1.1;">STYLE<span style="color:#E05A3F;">STORE</span></div>
+                                  <div style="font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:#A1A1AA;margin-top:2px;">THỜI TRANG &amp; THỂ THAO CHÍNH HÃNG</div>
+                                </td>
+                              </tr>
+                            </table>
+                          </td>
+                          <td align="right" style="vertical-align:middle;">
+                            <span style="display:inline-block;background-color:#262626;border:1px solid #3F3F46;color:#F4F4F5;font-size:10px;font-weight:700;letter-spacing:0.08em;padding:5px 10px;border-radius:999px;">%s</span>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <!-- Terracotta Accent Bar -->
+                  <tr>
+                    <td style="height:3px;background-color:#B83B23;font-size:0;line-height:0;">&nbsp;</td>
+                  </tr>
+
+                  <!-- Main Heading & Body -->
+                  <tr>
+                    <td style="padding:30px 32px 26px 32px;">
+                      <h1 style="margin:0 0 14px 0;font-size:21px;font-weight:800;line-height:1.3;color:#111111;">%s</h1>
+                      %s
+                    </td>
+                  </tr>
+
+                  <!-- Support & Trust Footer -->
+                  <tr>
+                    <td style="background-color:#F7F6F3;border-top:1px solid #E4E2DC;padding:22px 32px;">
+                      <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+                        <tr>
+                          <td style="font-size:12px;line-height:1.7;color:#4B5563;">
+                            <strong style="color:#111111;font-size:13px;">StyleStore Vietnam</strong> — Hệ thống bán lẻ Thời trang &amp; Dụng cụ Thể thao Chính hãng<br/>
+                            Hotline CSKH: <strong style="color:#111111;">1900 6868</strong> (08:00 – 22:00 hàng ngày)<br/>
+                            Email hỗ trợ: <a href="mailto:%s" style="color:#B83B23;text-decoration:none;font-weight:600;">%s</a> &nbsp;|&nbsp;
+                            Website: <a href="%s" style="color:#111111;text-decoration:underline;">%s</a><br/>
+                            Địa chỉ: 65 A2, An Sơn, Thống Nhất, Nha Trang, Khánh Hòa
+                          </td>
+                        </tr>
+                        <tr>
+                          <td style="padding-top:14px;border-top:1px solid #E4E2DC;margin-top:14px;font-size:11px;color:#9CA3AF;">
+                            Email này được gửi tự động từ hệ thống xác thực của StyleStore Vietnam. Vui lòng không trả lời email này.<br/>
+                            © %d StyleStore Vietnam. Bảo lưu mọi quyền.
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
         </body>
         </html>
         """,
-        // Thông tin sản phẩm
-        product.getName(),
-        product.getCategorie() != null && product.getCategorie().getName() != null ? 
-            product.getCategorie().getName() : "Sản phẩm mới",
-        imageGallery.toString(),
+        escapeHtml(heading),
+        escapeHtml(preheader),
+        escapeHtml(badge),
+        escapeHtml(heading),
+        bodyHtml,
+        supportEmail,
+        supportEmail,
+        escapeHtml(siteUrl),
+        escapeHtml(siteUrl),
+        year);
+  }
+
+  private String createNewProductEmailContent(Product product) {
+    List<String> imageUrls = new ArrayList<>();
+    if (product.getImages() != null && !product.getImages().isEmpty()) {
+      product.getImages().stream()
+          .limit(3)
+          .filter(img -> img.getImageUrl() != null && !img.getImageUrl().trim().isEmpty())
+          .forEach(img -> imageUrls.add(img.getImageUrl()));
+    }
+
+    String safeName = escapeHtml(product.getName() != null ? product.getName() : "Sản phẩm mới");
+    String safeCategory = escapeHtml(
+        product.getCategorie() != null && product.getCategorie().getName() != null
+            ? product.getCategorie().getName()
+            : "Sản phẩm mới");
+    String safeDesc = escapeHtml(
+        product.getDescription() != null && !product.getDescription().isBlank()
+            ? product.getDescription()
+            : "Sản phẩm thể thao chính hãng mới cập bến tại StyleStore.");
+
+    String formattedPrice = product.getPrice() != null
+        ? String.format("%,.0f", product.getPrice())
+        : "Liên hệ";
+
+    StringBuilder imageHtml = new StringBuilder();
+    if (!imageUrls.isEmpty()) {
+      imageHtml.append("<div style='text-align:center;margin:0 0 20px 0;'>");
+      imageHtml.append(String.format(
+          "<img src='%s' alt='%s' style='width:100%%;max-width:536px;height:auto;border-radius:8px;border:1px solid #E4E2DC;'>",
+          escapeHtml(imageUrls.get(0)), safeName));
+      imageHtml.append("</div>");
+    }
+
+    StringBuilder sizesInfo = new StringBuilder();
+    if (product.getSizes() != null && !product.getSizes().isEmpty()) {
+      sizesInfo.append("<table role='presentation' width='100%%' cellpadding='0' cellspacing='0' style='border-collapse:collapse;border:1px solid #E5E7EB;margin-top:12px;'>");
+      sizesInfo.append("<tr style='background-color:#F7F6F3;'>");
+      sizesInfo.append("<th style='padding:10px 12px;text-align:left;font-size:12px;color:#374151;border-bottom:1px solid #E5E7EB;'>Kích thước</th>");
+      sizesInfo.append("<th style='padding:10px 12px;text-align:center;font-size:12px;color:#374151;border-bottom:1px solid #E5E7EB;'>Tồn kho</th>");
+      sizesInfo.append("<th style='padding:10px 12px;text-align:right;font-size:12px;color:#374151;border-bottom:1px solid #E5E7EB;'>Giá bán</th>");
+      sizesInfo.append("</tr>");
+
+      product.getSizes().stream()
+          .sorted((a, b) -> {
+            if (a.getSize() == null || b.getSize() == null
+                || a.getSize().getName() == null || b.getSize().getName() == null) {
+              return 0;
+            }
+            return a.getSize().getName().compareTo(b.getSize().getName());
+          })
+          .forEach(size -> {
+            String sizeName = size.getSize() != null && size.getSize().getName() != null
+                ? escapeHtml(size.getSize().getName())
+                : "Tiêu chuẩn";
+            String sizePrice = size.getPrice() != null
+                ? String.format("%,.0f ₫", size.getPrice().doubleValue())
+                : formattedPrice + " ₫";
+            sizesInfo.append(String.format(
+                "<tr>"
+                    + "<td style='padding:10px 12px;font-size:13px;color:#111111;border-bottom:1px solid #F3F4F6;'>%s</td>"
+                    + "<td style='padding:10px 12px;font-size:13px;color:#4B5563;text-align:center;border-bottom:1px solid #F3F4F6;'>%d</td>"
+                    + "<td style='padding:10px 12px;font-size:13px;color:#B83B23;font-weight:700;text-align:right;border-bottom:1px solid #F3F4F6;'>%s</td>"
+                    + "</tr>",
+                sizeName,
+                size.getQuantity(),
+                sizePrice));
+          });
+      sizesInfo.append("</table>");
+    }
+
+    String productUrl = getFrontendBaseUrl() + "/seefulldetails/" + product.getId();
+
+    String bodyHtml = String.format("""
+        <div style="margin-bottom:14px;">
+          <span style="display:inline-block;background-color:#F7F6F3;border:1px solid #E4E2DC;color:#374151;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">%s</span>
+        </div>
+        %s
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#F7F6F3;border-left:4px solid #B83B23;border-radius:6px;margin-bottom:18px;">
+          <tr>
+            <td style="padding:14px 16px;">
+              <div style="font-size:12px;color:#6B7280;">Giá khởi điểm</div>
+              <div style="font-size:24px;font-weight:800;color:#B83B23;">%s ₫</div>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:0 0 18px 0;font-size:14px;line-height:1.65;color:#4B5563;">%s</p>
+        %s
+        <div style="text-align:center;margin:26px 0 8px 0;">
+          <a href="%s" style="display:inline-block;background-color:#111111;color:#FFFFFF;font-weight:700;padding:13px 28px;text-decoration:none;border-radius:6px;font-size:14px;">Xem chi tiết sản phẩm</a>
+        </div>
+        """,
+        safeCategory,
+        imageHtml.toString(),
         formattedPrice,
-        product.getDescription() != null ? product.getDescription() : "Chưa có mô tả",
+        safeDesc,
         sizesInfo.toString(),
-        product.getId(),
-        java.time.LocalDate.now().getYear()
-    );
+        escapeHtml(productUrl));
+
+    return wrapBrandEmailLayout(
+        "SẢN PHẨM MỚI",
+        safeName,
+        "Khám phá sản phẩm thể thao chính hãng mới nhất tại StyleStore: " + safeName,
+        bodyHtml);
   }
 
-  // Phương thức trợ giúp để tạo nội dung HTML cho email
-  private String createHtmlContent(String message, String dynamicPart) {
-    return "<!DOCTYPE html>" +
-        "<html lang='en'>" +
-        "<head>" +
-        "<meta charset='UTF-8'>" +
-        "<meta name='viewport' content='width=device-width, initial-scale=1.0'>" +
-        "<style>" +
-        "body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 0; }" +
-        ".container { max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.1); }" +
-        ".header { background: linear-gradient(135deg, #0052cc, #0078d4); padding: 30px 20px; border-radius: 10px 10px 0 0; text-align: center; }" +
-        ".header img { width: 150px; height: auto; margin-bottom: 15px; }" +
-        ".header h1 { color: #ffffff; font-size: 28px; margin: 0; text-transform: uppercase; letter-spacing: 2px; }" +
-        ".content { padding: 40px 30px; color: #333333; }" +
-        ".message-box { background-color: #f8f9fa; border-radius: 8px; padding: 25px; margin: 20px 0; text-align: center; }" +
-        ".otp-code { font-size: 32px; font-weight: bold; color: #0052cc; letter-spacing: 5px; margin: 15px 0; display: block; }" +
-        ".notice { font-size: 14px; color: #666666; margin: 15px 0; line-height: 1.6; }" +
-        ".footer { background-color: #f8f9fa; padding: 20px; border-radius: 0 0 10px 10px; text-align: center; }" +
-        ".social-links { margin: 20px 0; }" +
-        ".social-links a { color: #0052cc; text-decoration: none; margin: 0 10px; }" +
-        ".warning { color: #dc3545; font-size: 13px; margin-top: 15px; }" +
-        "@media only screen and (max-width: 600px) {" +
-        "  .container { margin: 10px; }" +
-        "  .header h1 { font-size: 24px; }" +
-        "  .content { padding: 20px; }" +
-        "  .otp-code { font-size: 28px; }" +
-        "}" +
-        "</style>" +
-        "</head>" +
-        "<body>" +
-        "<div class='container'>" +
-        "  <div class='header'>" +
-        "    <h1>Shop Thể Thao Nhdinh</h1>" +
-        "  </div>" +
-        "  <div class='content'>" +
-        "    <h2>Xác thực tài khoản</h2>" +
-        "    <p>Xin chào quý khách,</p>" +
-        "    <div class='message-box'>" +
-        "      <p>" + message + "</p>" +
-        "      <span class='otp-code'>" + dynamicPart + "</span>" +
-        "      <p class='notice'>Mã OTP có hiệu lực trong vòng 1 phút.</p>" +
-        "    </div>" +
-        "    <p class='warning'>Vui lòng không chia sẻ mã này với bất kỳ ai.</p>" +
-        "  </div>" +
-        "  <div class='footer'>" +
-        "    <p>Cảm ơn bạn đã tin tưởng Shop Thể Thao Nhdinh!</p>" +
-        "    <div class='social-links'>" +
-        "      <a href='https://www.facebook.com/nhdinh03'>Facebook</a> | " +
-        "      <a href='instagram.com/nhdinhdz'>Instagram</a> | " +
-        "      <a href='https://www.tiktok.com/@nhdinhdz'>TikTok</a>" +
-        "    </div>" +
-        "    <p>© 2025 Shop Thể Thao Nhdinh. All rights reserved.</p>" +
-        "  </div>" +
-        "</div>" +
-        "</body>" +
-        "</html>";
-  }
-
-  // Tạo nội dung HTML cho email góp ý
   private String createFeedbackHtmlContent(String fromEmail, String feedbackMessage) {
-    return "<!DOCTYPE html>" +
-        "<html lang='en'>" +
-        "<head>" +
-        "<meta charset='UTF-8'>" +
-        "<meta name='viewport' content='width=device-width, initial-scale=1.0'>" +
-        "<style>" +
-        "body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 0; }" +
-        ".container { max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.1); }" +
-        ".header { background: linear-gradient(135deg, #0052cc, #0078d4); padding: 30px 20px; border-radius: 10px 10px 0 0; text-align: center; }" +
-        ".header h1 { color: #ffffff; font-size: 28px; margin: 0; text-transform: uppercase; letter-spacing: 2px; }" +
-        ".content { padding: 40px 30px; color: #333333; }" +
-        ".message-box { background-color: #f8f9fa; border-radius: 8px; padding: 25px; margin: 20px 0; }" +
-        ".message-header { font-weight: bold; margin-bottom: 10px; color: #0052cc; }" +
-        ".message-content { white-space: pre-line; line-height: 1.6; }" +
-        ".customer-info { margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; }" +
-        ".footer { background-color: #f8f9fa; padding: 20px; border-radius: 0 0 10px 10px; text-align: center; }" +
-        "</style>" +
-        "</head>" +
-        "<body>" +
-        "<div class='container'>" +
-        "  <div class='header'>" +
-        "    <h1>Góp Ý Khách Hàng</h1>" +
-        "  </div>" +
-        "  <div class='content'>" +
-        "    <p>Bạn đã nhận được góp ý mới từ khách hàng:</p>" +
-        "    <div class='message-box'>" +
-        "      <div class='message-header'>Nội dung góp ý:</div>" +
-        "      <div class='message-content'>" + feedbackMessage.replace("\n", "<br/>") + "</div>" +
-        "    </div>" +
-        "    <div class='customer-info'>" +
-        "      <p><strong>Email khách hàng:</strong> " + fromEmail + "</p>" +
-        "      <p><strong>Thời gian gửi:</strong> " + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")) + "</p>" +
-        "    </div>" +
-        "  </div>" +
-        "  <div class='footer'>" +
-        "    <p>© " + java.time.LocalDate.now().getYear() + " Shop Thể Thao Nhdinh. All rights reserved.</p>" +
-        "  </div>" +
-        "</div>" +
-        "</body>" +
-        "</html>";
-  }
+    String sentTime = ZonedDateTime.now(VIETNAM_ZONE).format(DATE_TIME_FMT) + " (GMT+7)";
+    String bodyHtml = String.format("""
+        <p style="margin:0 0 16px 0;font-size:14px;color:#4B5563;">Hệ thống vừa tiếp nhận một góp ý mới từ khách hàng:</p>
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F7F6F3;border:1px solid #E4E2DC;border-left:4px solid #111111;border-radius:8px;margin-bottom:18px;">
+          <tr>
+            <td style="padding:16px 18px;">
+              <p style="margin:0 0 8px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#6B7280;">Nội dung góp ý</p>
+              <p style="margin:0;font-size:14px;line-height:1.65;color:#111111;">%s</p>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:8px;">
+          <tr>
+            <td style="padding:10px 14px;font-size:13px;color:#6B7280;border-bottom:1px solid #F3F4F6;width:35%%;">Email khách hàng</td>
+            <td style="padding:10px 14px;font-size:13px;color:#111111;font-weight:600;border-bottom:1px solid #F3F4F6;">%s</td>
+          </tr>
+          <tr>
+            <td style="padding:10px 14px;font-size:13px;color:#6B7280;">Thời gian gửi</td>
+            <td style="padding:10px 14px;font-size:13px;color:#111111;">%s</td>
+          </tr>
+        </table>
+        """,
+        escapeHtml(feedbackMessage).replace("\n", "<br/>"),
+        escapeHtml(fromEmail),
+        sentTime);
 
+    return wrapBrandEmailLayout(
+        "GÓP Ý KHÁCH HÀNG",
+        "Góp ý mới từ khách hàng",
+        "Khách hàng " + fromEmail + " vừa gửi góp ý tới StyleStore.",
+        bodyHtml);
+  }
 }

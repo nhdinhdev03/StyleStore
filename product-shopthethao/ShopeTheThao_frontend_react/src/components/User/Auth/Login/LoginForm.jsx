@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ShieldCheck, Truck, Sparkles, KeyRound, Mail, RefreshCw } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
@@ -35,6 +35,7 @@ const LoginForm = () => {
   const [otpError, setOtpError] = useState("");
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpCountdown, setOtpCountdown] = useState(0);
+  const manualRedirectRef = useRef(false);
 
   useEffect(() => {
     if (otpCountdown <= 0) return;
@@ -43,7 +44,7 @@ const LoginForm = () => {
   }, [otpCountdown]);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && !manualRedirectRef.current) {
       const target = location.state?.from || ROUTES.HOME;
       navigate(target, { replace: true });
     }
@@ -73,6 +74,7 @@ const LoginForm = () => {
     e.preventDefault();
     if (!validate()) return;
 
+    manualRedirectRef.current = true;
     try {
       const response = await login({
         id: formData.id.trim(),
@@ -83,10 +85,18 @@ const LoginForm = () => {
       const from = location.state?.from;
       const target =
         from && !defaultRedirect.startsWith("/nhdinh") ? from : defaultRedirect;
+      const displayName = response?.fullname || response?.email || response?.id || "";
 
-      message.success(getLoginMessage(response.roles));
+      message.success(
+        "Đăng nhập thành công!",
+        displayName
+          ? `${getLoginMessage(response.roles)} Xin chào ${displayName}.`
+          : getLoginMessage(response.roles),
+        5000
+      );
       navigate(target, { replace: true });
     } catch (err) {
+      manualRedirectRef.current = false;
       const errorMessage =
         err.response?.data?.message ||
         "Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản và mật khẩu.";
@@ -134,6 +144,7 @@ const LoginForm = () => {
     }
     setOtpLoading(true);
     setOtpError("");
+    manualRedirectRef.current = true;
     try {
       const response = await authApi.verifyLoginOtp({
         email: otpEmail.trim().toLowerCase(),
@@ -143,9 +154,15 @@ const LoginForm = () => {
       const from = location.state?.from;
       const target =
         from && !defaultRedirect.startsWith("/nhdinh") ? from : defaultRedirect;
-      message.success(getLoginMessage(response.roles));
+      const displayName = response?.fullname || response?.email || otpEmail.trim();
+      message.success(
+        "Đăng nhập thành công!",
+        `Chào mừng ${displayName} quay trở lại StyleStore.`,
+        5000
+      );
       navigate(target, { replace: true });
     } catch (err) {
+      manualRedirectRef.current = false;
       const serverMsg =
         err.response?.data?.message || "Mã OTP không đúng hoặc đã hết hạn.";
       setOtpError(serverMsg);
@@ -484,7 +501,15 @@ const LoginForm = () => {
             )}
 
             {mode === "register" && (
-              <RegisterForm onLoginClick={() => setMode("login")} />
+              <RegisterForm
+                onLoginClick={() => setMode("login")}
+                onAuthSuccessStart={() => {
+                  manualRedirectRef.current = true;
+                }}
+                onAuthSuccessFail={() => {
+                  manualRedirectRef.current = false;
+                }}
+              />
             )}
 
             {mode === "forgot" && (
