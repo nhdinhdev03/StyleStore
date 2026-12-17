@@ -4,12 +4,16 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +42,7 @@ import com.shopethethao.dto.AccountServiceDTO;
 import com.shopethethao.dto.AccountsUserDto;
 import com.shopethethao.dto.PAGEAUTHDTO;
 import com.shopethethao.dto.ResponseDTO;
+import com.shopethethao.dto.UpdateAccountRolesRequest;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountAPI;
 import com.shopethethao.modules.account.AccountDAO;
@@ -60,7 +65,16 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/accountStaff")
 public class AccountStaffAPI {
     
-        private static final Logger logger = LoggerFactory.getLogger(AccountAPI.class);
+    private static final Logger logger = LoggerFactory.getLogger(AccountAPI.class);
+
+    public static final List<ERole> STAFF_ROLE_NAMES = List.of(
+            ERole.ADMIN,
+            ERole.MANAGER,
+            ERole.STAFF,
+            ERole.SELLER,
+            ERole.SUPPLIER,
+            ERole.SUPPORT,
+            ERole.MARKETING);
 
     @Autowired
     private AccountDAO accountDao;
@@ -92,28 +106,37 @@ public class AccountStaffAPI {
         try {
             int page = pageNo.orElse(1);
             int pageSize = limit.orElse(10);
-            ERole roleEnum = ERole.fromString(roleName);           
-            Role role = roleDAO.findByName(roleEnum)
-                    .orElseThrow(() -> new RuntimeException("Error: Role " + roleName + " không tìm thấy"));
-                    
-            // Count total items first
-            long totalItems = accountDao.countByRolesAndStatus(role, 1);
-            
+            boolean fetchAllStaffRoles = roleName == null || roleName.trim().isEmpty()
+                    || "ALL".equalsIgnoreCase(roleName.trim());
+
+            Role role = null;
+            long totalItems;
+            if (fetchAllStaffRoles) {
+                totalItems = accountDao.countDistinctByRoleNamesAndStatus(STAFF_ROLE_NAMES, 1);
+            } else {
+                ERole roleEnum = ERole.fromString(roleName);
+                role = roleDAO.findByName(roleEnum)
+                        .orElseThrow(() -> new RuntimeException("Error: Role " + roleName + " không tìm thấy"));
+                totalItems = accountDao.countByRolesAndStatus(role, 1);
+            }
+
             // Calculate total pages
             int totalPages = (int) Math.ceil((double) totalItems / pageSize);
-            
+
             // Adjust page number if current page would be empty
             if (page > totalPages && totalPages > 0) {
                 page = totalPages;
             }
-            
+
             Sort sort = Sort.by(
                 Sort.Order.desc("createdDate"),
                 Sort.Order.desc("id")
-            );   
-            
+            );
+
             Pageable pageable = PageRequest.of(page - 1, pageSize, sort);
-            Page<Account> accountPage = accountDao.findByRolesAndStatus(role, 1, pageable);
+            Page<Account> accountPage = fetchAllStaffRoles
+                    ? accountDao.findDistinctByRoleNamesAndStatus(STAFF_ROLE_NAMES, 1, pageable)
+                    : accountDao.findByRolesAndStatus(role, 1, pageable);
             List<Account> accounts = accountPage.getContent();
                         
             PAGEAUTHDTO<Account> responseDTO = new PAGEAUTHDTO<>();
@@ -194,7 +217,12 @@ public class AccountStaffAPI {
                 }
             }
 
-            // Gán vai trò cho tài khoản
+            // Gán vai trò cho tài khoản (chỉ ADMIN mới được phép cấp quyền ADMIN)
+            boolean assignsAdmin = roles.stream().anyMatch(r -> r.getName() == ERole.ADMIN);
+            if (assignsAdmin && !isCurrentUserStrictAdmin()) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Chỉ quản trị viên (ADMIN) mới có quyền cấp vai trò ADMIN."));
+            }
             account.setRoles(roles);
 
             account.setImage(accountsUser.getImage());
@@ -342,6 +370,156 @@ public class AccountStaffAPI {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new MessageResponse("Lỗi hệ thống: " + e.getMessage()));
         }
+    }
+
+    // ✅ Đổi vai trò / chức vụ cho nhân viên (Chỉ ADMIN)
+    @Transactional
+    @PutMapping("/{id}/roles")
+    public ResponseEntity<?> updateAccountRoles(
+            @PathVariable("id") String id,
+            @RequestBody(required = false) UpdateAccountRolesRequest payload,
+            HttpServletRequest request) {
+        if (!isCurrentUserStrictAdmin()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Chỉ quản trị viên (ADMIN) mới có quyền thay đổi vai trò nhân viên."));
+        }
+
+        if (payload == null) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Vui lòng chọn ít nhất một vai trò."));
+        }
+
+        Optional<Account> existingOpt = accountDao.findByIdWithRoles(id);
+        if (existingOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new MessageResponse("Không tìm thấy tài khoản nhân viên."));
+        }
+
+        Account account = existingOpt.get();
+        if (account.getDeletedAt() != null) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Không thể thay đổi vai trò của tài khoản đã bị xóa."));
+        }
+
+        Set<Role> resolvedRoles = new HashSet<>();
+        if (payload.getRoleIds() != null) {
+            for (Long roleId : payload.getRoleIds()) {
+                if (roleId == null) {
+                    continue;
+                }
+                Role found = roleDAO.findById(roleId).orElse(null);
+                if (found == null) {
+                    return ResponseEntity.badRequest()
+                            .body(new MessageResponse("Không tìm thấy vai trò với ID: " + roleId));
+                }
+                resolvedRoles.add(found);
+            }
+        }
+        if (payload.getRoles() != null) {
+            for (String rawRole : payload.getRoles()) {
+                if (rawRole == null || rawRole.trim().isEmpty()) {
+                    continue;
+                }
+                try {
+                    ERole roleEnum = ERole.fromString(rawRole);
+                    Role found = roleDAO.findByName(roleEnum).orElse(null);
+                    if (found == null) {
+                        return ResponseEntity.badRequest()
+                                .body(new MessageResponse("Không tìm thấy vai trò: " + rawRole));
+                    }
+                    resolvedRoles.add(found);
+                } catch (IllegalArgumentException e) {
+                    return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
+                }
+            }
+        }
+
+        if (resolvedRoles.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Vui lòng chọn ít nhất một vai trò hợp lệ."));
+        }
+
+        String currentUserId = getCurrentUserId();
+        boolean hadAdmin = account.getRoles() != null
+                && account.getRoles().stream().anyMatch(r -> r.getName() == ERole.ADMIN);
+        boolean willHaveAdmin = resolvedRoles.stream().anyMatch(r -> r.getName() == ERole.ADMIN);
+
+        if (currentUserId != null && currentUserId.equals(id) && !willHaveAdmin) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Bạn không thể tự gỡ quyền ADMIN của chính tài khoản đang đăng nhập."));
+        }
+
+        if (hadAdmin && !willHaveAdmin) {
+            long activeAdminCount = accountDao.countDistinctByRoleNameAndStatus(ERole.ADMIN, 1);
+            if (activeAdminCount <= 1) {
+                return ResponseEntity.badRequest()
+                        .body(new MessageResponse("Không thể gỡ quyền ADMIN vì đây là quản trị viên hoạt động duy nhất trong hệ thống."));
+            }
+        }
+
+        String oldRolesText = formatRoles(account.getRoles());
+        String newRolesText = formatRoles(resolvedRoles);
+
+        Set<Long> oldIds = account.getRoles() != null
+                ? account.getRoles().stream().map(Role::getId).collect(Collectors.toSet())
+                : Set.of();
+        Set<Long> newIds = resolvedRoles.stream().map(Role::getId).collect(Collectors.toSet());
+
+        if (oldIds.equals(newIds)) {
+            Map<String, Object> unchanged = new HashMap<>();
+            unchanged.put("message", "Vai trò của tài khoản không có thay đổi.");
+            unchanged.put("id", account.getId());
+            unchanged.put("roles", account.getRoles());
+            return ResponseEntity.ok(unchanged);
+        }
+
+        account.setRoles(resolvedRoles);
+        accountDao.saveAndFlush(account);
+
+        String reasonText = payload.getReason() != null && !payload.getReason().trim().isEmpty()
+                ? payload.getReason().trim()
+                : "Không ghi chú";
+
+        String logMessage = String.format("""
+                ADMIN: %s đã thay đổi vai trò tài khoản #%s (%s)
+                - Vai trò cũ: %s
+                - Vai trò mới: %s
+                - Lý do / Ghi chú: %s""",
+                currentUserId,
+                account.getId(),
+                account.getFullname() != null ? account.getFullname() : account.getId(),
+                oldRolesText,
+                newRolesText,
+                reasonText);
+
+        userHistoryService.logUserAction(
+                currentUserId,
+                UserActionType.UPDATE_ROLE,
+                logMessage,
+                getClientIp(request),
+                getClientInfo(request));
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("message", "Cập nhật vai trò nhân viên thành công!");
+        response.put("id", account.getId());
+        response.put("roles", resolvedRoles);
+        return ResponseEntity.ok(response);
+    }
+
+    private boolean isCurrentUserStrictAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
+
+    private String formatRoles(Set<Role> roles) {
+        if (roles == null || roles.isEmpty()) {
+            return "Chưa có";
+        }
+        return roles.stream()
+                .map(r -> r.getName().name())
+                .sorted(Comparator.naturalOrder())
+                .collect(Collectors.joining(", "));
     }
 
     // ✅ Xóa tài khoản và LockReasons liên quan

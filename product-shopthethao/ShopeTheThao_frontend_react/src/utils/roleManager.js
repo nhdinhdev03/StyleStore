@@ -15,7 +15,11 @@ export const getHighestRole = (userRoles) => {
     ROLES.MANAGER,
     ROLES.SUPPLIER,
     ROLES.STAFF,
+    ROLES.SELLER,
+    ROLES.SUPPORT,
+    ROLES.MARKETING,
     ROLES.USER,
+    ROLES.CUSTOMER,
   ];
 
   if (!Array.isArray(userRoles) || userRoles.length === 0) {
@@ -66,7 +70,15 @@ export const isStrictAdmin = (userRoles) => {
 };
 
 export const isAdminRole = (userRoles) => {
-  const adminRoles = [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPPLIER, ROLES.STAFF];
+  const adminRoles = [
+    ROLES.ADMIN,
+    ROLES.MANAGER,
+    ROLES.SUPPLIER,
+    ROLES.STAFF,
+    ROLES.SELLER,
+    ROLES.SUPPORT,
+    ROLES.MARKETING,
+  ];
   const highestRole = getHighestRole(userRoles);
   return adminRoles.includes(highestRole);
 };

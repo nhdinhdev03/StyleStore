@@ -1,18 +1,21 @@
 import React from "react";
 import { Space, Tooltip, Popconfirm } from "antd";
-import { Pencil, Trash2, Lock, Unlock } from "lucide-react";
+import { Pencil, Trash2, Lock, Unlock, UserCog } from "lucide-react";
 import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 
 const ActionColumn = (handleEditData, handleDelete, options = {}) => {
-  const { onToggleLock } = options;
+  const { onToggleLock, onChangeRole } = options;
   const showLockToggle = typeof onToggleLock === "function";
+  const showRoleChange =
+    typeof onChangeRole === "function" && isStrictAdmin(getStoredRoles());
+  const extraCount = (showLockToggle ? 1 : 0) + (showRoleChange ? 1 : 0);
 
   return {
     title: "Thao tác",
     key: "actions",
     align: "center",
-    width: showLockToggle ? 152 : 112,
+    width: 112 + extraCount * 40,
     render: (_, record) => {
       const isActive = record?.status === 1;
       const isAdmin = isStrictAdmin(getStoredRoles());
@@ -28,6 +31,19 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
               <Pencil size={15} strokeWidth={2} aria-hidden="true" />
             </button>
           </Tooltip>
+
+          {showRoleChange && (
+            <Tooltip title="Đổi vai trò / chức vụ">
+              <button
+                type="button"
+                className="ss-action-btn ss-action-btn--info"
+                onClick={() => onChangeRole(record)}
+                aria-label={`Đổi vai trò ${record?.id ?? ""}`}
+              >
+                <UserCog size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          )}
 
           {showLockToggle &&
             (isActive ? (

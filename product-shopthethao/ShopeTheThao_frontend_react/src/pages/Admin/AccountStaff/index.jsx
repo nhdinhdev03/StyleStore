@@ -23,11 +23,12 @@ import { Users, UserCheck, ShieldCheck, Lock } from "lucide-react";
 import PaginationComponent from "components/User/PaginationComponent";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
-import { accountsUserApi, accountsstaffApi, lockreasonsApi } from "api/Admin";
+import { accountsUserApi, accountsstaffApi, lockreasonsApi, rolesApi } from "api/Admin";
 import "./accountsStaff.scss";
 import uploadApi from "api/service/uploadApi";
 import dayjs from "dayjs";
 import AccountStaffModal from "components/Admin/AccountStaff/AccountStaffModal";
+import AccountStaffRoleModal from "components/Admin/AccountStaff/AccountStaffRoleModal";
 import AccountLockModal from "components/Admin/Accounts/AccountLockModal";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import UserStatCard from "components/Admin/Accounts/UserStatCard";
@@ -37,6 +38,8 @@ import {
   AccountVerifiedTag,
 } from "components/Admin/Accounts/AccountStatusBadges";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import { getRoleMeta } from "hooks/roles";
+import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import ErrorBoundary from "antd/es/alert/ErrorBoundary";
 
 const AccountStaff = () => {
@@ -66,8 +69,26 @@ const AccountStaff = () => {
 
   const [form] = Form.useForm();
   const [searchText, setSearchText] = useState("");
+  const [roleFilter, setRoleFilter] = useState("ALL");
+  const [availableRoles, setAvailableRoles] = useState([]);
   const [lockTarget, setLockTarget] = useState(null);
   const [lockLoading, setLockLoading] = useState(false);
+  const [roleTarget, setRoleTarget] = useState(null);
+  const [roleLoading, setRoleLoading] = useState(false);
+
+  const isAdmin = useMemo(() => isStrictAdmin(getStoredRoles()), []);
+  const currentUserId = useMemo(() => {
+    try {
+      const raw = localStorage.getItem("user");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return parsed?.id || parsed?.username || null;
+      }
+    } catch {
+      // Ignore parse error
+    }
+    return null;
+  }, []);
 
   const totalPages = useMemo(() => {
     return pagination.totalItems > 0
@@ -79,7 +100,11 @@ const AccountStaff = () => {
     setStaffState((prev) => ({ ...prev, loading: true }));
     setSummaryLoading(true);
     const [pageResult, summaryResult] = await Promise.allSettled([
-      accountsstaffApi.getByPage(pagination.currentPage, pagination.pageSize),
+      accountsstaffApi.getByPageWithRole(
+        pagination.currentPage,
+        pagination.pageSize,
+        roleFilter
+      ),
       accountsUserApi.getSummary(),
     ]);
 
@@ -114,7 +139,24 @@ const AccountStaff = () => {
       setSummary(summaryResult.value);
     }
     setSummaryLoading(false);
-  }, [pagination.currentPage, pagination.pageSize]);
+  }, [pagination.currentPage, pagination.pageSize, roleFilter]);
+
+  useEffect(() => {
+    let active = true;
+    rolesApi
+      .getAll()
+      .then((res) => {
+        if (active && Array.isArray(res?.data)) {
+          setAvailableRoles(res.data);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: role modal will retry if needed
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     fetchStaffData();
@@ -278,6 +320,26 @@ const AccountStaff = () => {
     }
   };
 
+  const handleConfirmChangeRole = async (payload) => {
+    if (!roleTarget) return;
+    setRoleLoading(true);
+    try {
+      const res = await accountsstaffApi.updateRoles(roleTarget.id, payload);
+      message.success(
+        res?.data?.message || "Cập nhật vai trò nhân viên thành công!"
+      );
+      setRoleTarget(null);
+      setStaffState((prev) => ({ ...prev, refresh: !prev.refresh }));
+    } catch (error) {
+      message.error(
+        error?.response?.data?.message ||
+          "Không thể cập nhật vai trò nhân viên!"
+      );
+    } finally {
+      setRoleLoading(false);
+    }
+  };
+
   const handlePageSizeChange = (value) => {
     setPagination((prev) => ({
       ...prev,
@@ -310,7 +372,10 @@ const AccountStaff = () => {
         birthday: values.birthday?.isValid()
           ? values.birthday.format("YYYY-MM-DD")
           : null,
-        role: ["STAFF"],
+        role:
+          Array.isArray(values.role) && values.role.length > 0
+            ? values.role
+            : ["STAFF"],
         status: modalState.editUser ? (modalState.editUser.status ?? 1) : 1,
         lockReasons: modalState.editUser?.lockReasons || [],
       };
@@ -428,18 +493,23 @@ const AccountStaff = () => {
           ),
         },
         {
-          title: "Vai trò",
+          title: "Vai trò / Chức vụ",
           dataIndex: "roles",
           key: "roles",
-          width: 150,
+          width: 190,
           render: (roles) => (
-            <Space size={[0, 4]} wrap>
+            <Space size={[4, 4]} wrap>
               {Array.isArray(roles) && roles.length > 0 ? (
-                roles.map((role) => (
-                  <Tag color="blue" key={role.id}>
-                    {role.name}
-                  </Tag>
-                ))
+                roles.map((role) => {
+                  const meta = getRoleMeta(role.name);
+                  return (
+                    <Tooltip key={role.id} title={role.description || meta.description || role.name}>
+                      <Tag color={meta.color} style={{ marginInlineEnd: 0 }}>
+                        {meta.label}
+                      </Tag>
+                    </Tooltip>
+                  );
+                })
               ) : (
                 <Tag color="default">Chưa có</Tag>
               )}
@@ -451,6 +521,7 @@ const AccountStaff = () => {
     {
       ...ActionColumn(handleEditData, handleDelete, {
         onToggleLock: handleToggleLock,
+        onChangeRole: isAdmin ? (record) => setRoleTarget(record) : undefined,
       }),
       fixed: "right",
     },
@@ -509,6 +580,18 @@ const AccountStaff = () => {
             handleStatusChange={handleStatusChange}
             handleResetForm={handleCancel}
             handleModalOk={handleModalOk}
+            availableRoles={availableRoles}
+            canAssignAdmin={isAdmin}
+          />
+
+          <AccountStaffRoleModal
+            open={Boolean(roleTarget)}
+            account={roleTarget}
+            availableRoles={availableRoles}
+            currentUserId={currentUserId}
+            loading={roleLoading}
+            onCancel={() => setRoleTarget(null)}
+            onConfirm={handleConfirmChangeRole}
           />
 
           <AccountLockModal
@@ -568,16 +651,46 @@ const AccountStaff = () => {
             </Col>
           </Row>
 
-          <Row gutter={[16, 16]} className="header-actions">
-            <Col xs={24} sm={24} md={24} lg={24}>
+          <Row gutter={[16, 16]} className="header-actions" align="middle">
+            <Col xs={24} sm={16} md={17} lg={18}>
               <Input
-                placeholder="Tìm kiếm theo tên, email, số điện thoại..."
+                placeholder="Tìm kiếm theo tên, email, số điện thoại, chức vụ..."
                 prefix={<SearchOutlined />}
                 value={searchText}
                 onChange={(e) => handleSearch(e.target.value)}
                 className="search-input"
                 allowClear
               />
+            </Col>
+            <Col xs={24} sm={8} md={7} lg={6}>
+              <Select
+                value={roleFilter}
+                onChange={(val) => {
+                  setRoleFilter(val);
+                  setPagination((prev) => ({ ...prev, currentPage: 1 }));
+                }}
+                style={{ width: "100%" }}
+                placeholder="Lọc theo chức vụ"
+              >
+                <Select.Option value="ALL">
+                  Tất cả chức vụ nhân sự ({roleFilter === "ALL" ? pagination.totalItems : "tất cả"})
+                </Select.Option>
+                {availableRoles
+                  .filter(
+                    (r) =>
+                      !["USER", "CUSTOMER", "GUEST", "VIP"].includes(
+                        String(r.name || "").toUpperCase()
+                      )
+                  )
+                  .map((r) => {
+                    const meta = getRoleMeta(r.name);
+                    return (
+                      <Select.Option key={r.id} value={r.name}>
+                        {meta.label} ({r.name})
+                      </Select.Option>
+                    );
+                  })}
+              </Select>
             </Col>
           </Row>
 

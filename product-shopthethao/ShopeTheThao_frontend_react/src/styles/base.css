@@ -346,6 +346,18 @@ textarea {
   color: #166534;
 }
 
+.ss-action-btn--info {
+  background-color: #eef2ff;
+  border-color: #c7d2fe;
+  color: #4338ca;
+}
+
+.ss-action-btn--info:hover {
+  background-color: #e0e7ff;
+  border-color: #4338ca;
+  color: #3730a3;
+}
+
 .ss-action-btn--warning {
   background-color: #fffbeb;
   border-color: #fcd34d;

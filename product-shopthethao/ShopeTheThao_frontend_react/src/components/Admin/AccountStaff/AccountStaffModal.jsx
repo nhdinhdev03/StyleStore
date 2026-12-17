@@ -23,6 +23,7 @@ import {
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { Modal as AntModal } from "antd";
+import { getRoleMeta } from "hooks/roles";
 
 const AccountStaffModal = ({
   open,
@@ -37,6 +38,8 @@ const AccountStaffModal = ({
   handleStatusChange,
   handleResetForm,
   handleModalOk,
+  availableRoles = [],
+  canAssignAdmin = false,
 }) => {
   // Thêm biến kiểm tra tài khoản bị khóa
   // Add state to track if form should be disabled
@@ -118,6 +121,7 @@ const AccountStaffModal = ({
           verified: true,
           status: statusChecked,
           birthday: null, // Add explicit null initialization
+          role: ["STAFF"],
         }}
       >
         <Row gutter={16}>
@@ -356,6 +360,59 @@ const AccountStaffModal = ({
                   </Tooltip>
                 </Space>
               </div>
+            </Col>
+          )}
+
+          {/* Initial Role(s) when creating new staff */}
+          {!editUser && availableRoles.length > 0 && (
+            <Col xs={24}>
+              <Form.Item
+                name="role"
+                label="Chức vụ / Vai trò ban đầu"
+                rules={[
+                  {
+                    required: true,
+                    type: "array",
+                    min: 1,
+                    message: "Vui lòng chọn ít nhất một vai trò!",
+                  },
+                ]}
+              >
+                <Select
+                  mode="multiple"
+                  placeholder="Chọn chức vụ cho nhân viên"
+                  optionLabelProp="label"
+                >
+                  {availableRoles
+                    .filter(
+                      (r) =>
+                        canAssignAdmin ||
+                        String(r.name || "").toUpperCase() !== "ADMIN"
+                    )
+                    .map((r) => {
+                      const meta = getRoleMeta(r.name);
+                      return (
+                        <Select.Option
+                          key={r.id}
+                          value={r.name}
+                          label={`${meta.label} (${r.name})`}
+                        >
+                          <Space>
+                            <Tag color={meta.color} style={{ marginInlineEnd: 0 }}>
+                              {r.name}
+                            </Tag>
+                            <span>{meta.label}</span>
+                            {r.description && (
+                              <span style={{ color: "#64748b", fontSize: 12 }}>
+                                — {r.description}
+                              </span>
+                            )}
+                          </Space>
+                        </Select.Option>
+                      );
+                    })}
+                </Select>
+              </Form.Item>
             </Col>
           )}
 
