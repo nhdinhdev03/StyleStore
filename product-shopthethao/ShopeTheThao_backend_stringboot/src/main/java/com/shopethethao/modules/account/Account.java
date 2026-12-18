@@ -215,15 +215,39 @@ public class Account {
                 .findFirst()
                 .orElse(addresses.isEmpty() ? null : addresses.get(0));
 
-        String[] parts = trimmed.split(",");
-        String street = parts[0].trim();
-        String ward = parts.length >= 2 ? parts[parts.length - 2].trim() : "Chưa cập nhật";
-        String province = parts.length >= 3 ? parts[parts.length - 1].trim()
-                : (parts.length == 2 ? parts[1].trim() : "Việt Nam");
+        // If target already has this exact formatted address, keep its structured codes intact
+        if (target != null && trimmed.equalsIgnoreCase(target.getFullAddress())) {
+            return;
+        }
 
-        if (street.isEmpty()) street = trimmed;
-        if (ward.isEmpty()) ward = "Chưa cập nhật";
-        if (province.isEmpty()) province = "Việt Nam";
+        String[] rawParts = trimmed.split(",");
+        List<String> cleanParts = new ArrayList<>();
+        for (String p : rawParts) {
+            String t = p.trim();
+            if (!t.isEmpty() && !AccountAddress.isPlaceholderValue(t)) {
+                cleanParts.add(t);
+            }
+        }
+        if (cleanParts.isEmpty()) {
+            return;
+        }
+
+        String street;
+        String ward;
+        String province;
+        if (cleanParts.size() >= 3) {
+            province = cleanParts.get(cleanParts.size() - 1);
+            ward = cleanParts.get(cleanParts.size() - 2);
+            street = String.join(", ", cleanParts.subList(0, cleanParts.size() - 2));
+        } else if (cleanParts.size() == 2) {
+            street = cleanParts.get(0);
+            ward = "Chưa cập nhật";
+            province = cleanParts.get(1);
+        } else {
+            street = cleanParts.get(0);
+            ward = "Chưa cập nhật";
+            province = "Việt Nam";
+        }
 
         if (target == null) {
             target = new AccountAddress();

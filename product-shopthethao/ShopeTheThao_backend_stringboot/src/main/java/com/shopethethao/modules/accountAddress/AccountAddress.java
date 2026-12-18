@@ -1,6 +1,7 @@
 package com.shopethethao.modules.accountAddress;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shopethethao.modules.account.Account;
 
 import jakarta.persistence.Column;
@@ -47,8 +48,17 @@ public class AccountAddress {
     @Column(name = "province", nullable = false, length = 100)
     private String province;
 
+    @Column(name = "province_code", length = 20)
+    private String provinceCode;
+
     @Column(name = "ward", nullable = false, length = 100)
     private String ward;
+
+    @Column(name = "ward_code", length = 20)
+    private String wardCode;
+
+    @Column(name = "postal_code", length = 20)
+    private String postalCode;
 
     @Column(name = "street", nullable = false, length = 255)
     private String street;
@@ -56,16 +66,31 @@ public class AccountAddress {
     @Column(name = "is_default", nullable = false)
     private Boolean isDefault = false;
 
+    public static boolean isPlaceholderValue(String value) {
+        if (value == null) return true;
+        String trimmed = value.trim();
+        return trimmed.isEmpty()
+                || "chưa cập nhật".equalsIgnoreCase(trimmed)
+                || "chua cap nhat".equalsIgnoreCase(trimmed)
+                || "việt nam".equalsIgnoreCase(trimmed)
+                || "viet nam".equalsIgnoreCase(trimmed);
+    }
+
+    @JsonProperty("needsLocationUpdate")
+    public boolean isNeedsLocationUpdate() {
+        return isPlaceholderValue(province) || isPlaceholderValue(ward);
+    }
+
     public String getFullAddress() {
         StringBuilder sb = new StringBuilder();
         if (street != null && !street.trim().isEmpty()) {
             sb.append(street.trim());
         }
-        if (ward != null && !ward.trim().isEmpty()) {
+        if (!isPlaceholderValue(ward)) {
             if (sb.length() > 0) sb.append(", ");
             sb.append(ward.trim());
         }
-        if (province != null && !province.trim().isEmpty()) {
+        if (!isPlaceholderValue(province)) {
             if (sb.length() > 0) sb.append(", ");
             sb.append(province.trim());
         }

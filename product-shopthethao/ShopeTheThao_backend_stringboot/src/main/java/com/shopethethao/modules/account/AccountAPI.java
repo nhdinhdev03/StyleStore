@@ -134,7 +134,11 @@ public class AccountAPI {
         }
         if (payload.containsKey("address")) {
             Object addr = payload.get("address");
-            account.setAddress(addr != null ? String.valueOf(addr).trim() : null);
+            String nextAddr = addr != null ? String.valueOf(addr).trim() : null;
+            String currentAddr = account.getAddress();
+            if (nextAddr != null && !nextAddr.isEmpty() && !nextAddr.equalsIgnoreCase(currentAddr)) {
+                account.setAddress(nextAddr);
+            }
         }
         if (payload.containsKey("image")) {
             Object img = payload.get("image");

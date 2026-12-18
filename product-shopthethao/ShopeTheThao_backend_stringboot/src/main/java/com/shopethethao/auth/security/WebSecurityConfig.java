@@ -102,7 +102,7 @@ public class WebSecurityConfig {
                         "/api/auth/logout").permitAll();
                 auth.requestMatchers("/api/auth/change-password").authenticated();
 
-                // Public read-only storefront catalog, vouchers, colors, comments, cancel reasons, and uploaded images
+                // Public read-only storefront catalog, locations, vouchers, colors, comments, cancel reasons, and uploaded images
                 auth.requestMatchers(HttpMethod.GET,
                         "/api/products", "/api/products/**",
                         "/api/categories", "/api/categories/**",
@@ -114,6 +114,7 @@ public class WebSecurityConfig {
                         "/api/productattributes", "/api/productattributes/**",
                         "/api/productattributemappings", "/api/productattributemappings/**",
                         "/api/productimages", "/api/productimages/**",
+                        "/api/locations", "/api/locations/**",
                         "/api/vouchers/active", "/api/vouchers/validate",
                         "/api/comment/product/**", "/api/comment/get/all",
                         "/api/cancel-reason/**",

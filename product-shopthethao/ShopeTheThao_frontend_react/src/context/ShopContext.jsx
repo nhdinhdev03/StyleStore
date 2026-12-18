@@ -819,7 +819,6 @@ export const ShopProvider = ({ children }) => {
         address: [
           checkoutPayload.address,
           checkoutPayload.ward,
-          checkoutPayload.district,
           checkoutPayload.province,
         ]
           .filter(Boolean)

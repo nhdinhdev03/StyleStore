@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   CheckCircle2,
@@ -13,24 +13,32 @@ import {
   Truck,
   RefreshCw,
   UserCheck,
+  MapPin,
+  Plus,
 } from "lucide-react";
 import { useShop, formatVND } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import authApi from "api/Admin/Auth/auth";
 import axiosClient from "api/global/axiosClient";
+import locationApi from "api/service/locationApi";
 import { toast } from "components/ui/Toast";
 import { ROUTES } from "constants/routeConstants";
-import { VIETNAM_LOCATIONS } from "constants/vietnamLocations";
+import {
+  cleanAddressStreet,
+  formatVietnamAddress,
+  isPlaceholderAddressPart,
+} from "constants/vietnamLocations";
 import {
   Breadcrumb,
   Button,
   Input,
-  Select,
   TextArea,
+  Checkbox,
   RadioGroup,
   ProductImage,
   EmptyState,
   LoadingState,
+  VietnamAddressPicker,
 } from "components/ui";
 
 const PAYMENT_OPTIONS = [
@@ -61,96 +69,8 @@ const generateIdempotencyKey = () => {
   return `ss-ord-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 };
 
-const normalizeGeoText = (str) =>
-  String(str || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .replace(/\b(tp\.?|thanh pho|tinh|quan|huyen|phuong|xa)\b/g, "")
-    .replace(/[^a-z0-9]/g, "")
-    .trim();
-
-const parseVietnameseAddress = (rawAddress) => {
-  const full = String(rawAddress || "").trim();
-  if (!full) {
-    return { street: "", province: "", district: "", ward: "" };
-  }
-  const segments = full
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  let matchedProvince = "";
-  let matchedDistrict = "";
-  let matchedWard = "";
-  const usedIndexes = new Set();
-
-  const provinceNames = Object.keys(VIETNAM_LOCATIONS);
-  for (let i = segments.length - 1; i >= 0; i--) {
-    const segNorm = normalizeGeoText(segments[i]);
-    if (!segNorm) continue;
-    const found = provinceNames.find((p) => {
-      const pNorm = normalizeGeoText(p);
-      return segNorm === pNorm || segNorm.includes(pNorm) || pNorm.includes(segNorm);
-    });
-    if (found) {
-      matchedProvince = found;
-      usedIndexes.add(i);
-      break;
-    }
-  }
-
-  if (matchedProvince) {
-    const districtNames = Object.keys(VIETNAM_LOCATIONS[matchedProvince] || {});
-    for (let i = segments.length - 1; i >= 0; i--) {
-      if (usedIndexes.has(i)) continue;
-      const segNorm = normalizeGeoText(segments[i]);
-      if (!segNorm) continue;
-      const found = districtNames.find((d) => {
-        const dNorm = normalizeGeoText(d);
-        return segNorm === dNorm || segNorm.includes(dNorm) || dNorm.includes(segNorm);
-      });
-      if (found) {
-        matchedDistrict = found;
-        usedIndexes.add(i);
-        break;
-      }
-    }
-  }
-
-  if (matchedProvince && matchedDistrict) {
-    const wardNames = VIETNAM_LOCATIONS[matchedProvince]?.[matchedDistrict] || [];
-    for (let i = segments.length - 1; i >= 0; i--) {
-      if (usedIndexes.has(i)) continue;
-      const segNorm = normalizeGeoText(segments[i]);
-      if (!segNorm) continue;
-      const found = wardNames.find((w) => {
-        const wNorm = normalizeGeoText(w);
-        return segNorm === wNorm || segNorm.includes(wNorm) || wNorm.includes(segNorm);
-      });
-      if (found) {
-        matchedWard = found;
-        usedIndexes.add(i);
-        break;
-      }
-    }
-  }
-
-  const remainingStreet = segments
-    .filter((_, idx) => !usedIndexes.has(idx))
-    .join(", ");
-
-  return {
-    street: remainingStreet || full,
-    province: matchedProvince,
-    district: matchedDistrict,
-    ward: matchedWard,
-  };
-};
-
 const getShippingPrefsKey = (userId) =>
-  userId ? `ss_checkout_shipping_${userId}` : null;
+  userId ? `ss_checkout_shipping_v2_${userId}` : null;
 
 const readShippingPrefs = (userId) => {
   const key = getShippingPrefsKey(userId);
@@ -195,13 +115,19 @@ const Checkout = () => {
     email: "",
     phone: "",
     address: "",
+    provinceCode: "",
     province: "",
-    district: "",
+    wardCode: "",
     ward: "",
+    postalCode: "",
     note: "",
     shippingMethod: "standard",
     paymentMethod: "cod",
   });
+
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState(null);
+  const [saveAsDefaultAddress, setSaveAsDefaultAddress] = useState(false);
 
   const [errors, setErrors] = useState({});
   const [couponInput, setCouponInput] = useState("");
@@ -219,7 +145,8 @@ const Checkout = () => {
   useEffect(() => {
     if (!isAuthenticated && !redirectedRef.current) {
       redirectedRef.current = true;
-      const returnPath = `${location.pathname}${location.search || ""}` || ROUTES.USER.CHECKOUT;
+      const returnPath =
+        `${location.pathname}${location.search || ""}` || ROUTES.USER.CHECKOUT;
       sessionStorage.setItem("postLoginRedirect", returnPath);
       toast.info(
         "Vui lòng đăng nhập để thanh toán",
@@ -232,113 +159,203 @@ const Checkout = () => {
     }
   }, [isAuthenticated, navigate, location.pathname, location.search]);
 
-  // Apply profile data to form without overwriting fields edited during this session
-  const applyProfileToForm = (profileData) => {
-    if (!profileData) return;
-    const savedPrefs = readShippingPrefs(profileData.id);
-    const parsedAddr = parseVietnameseAddress(profileData.address);
+  const applySavedAddressToForm = (addr, profileFallback = null, force = false) => {
+    const dirty = dirtyFieldsRef.current;
+    const cleanProvince = isPlaceholderAddressPart(addr?.province)
+      ? ""
+      : addr?.province || "";
+    const cleanWard = isPlaceholderAddressPart(addr?.ward)
+      ? ""
+      : addr?.ward || "";
+    const cleanStreet = cleanAddressStreet(addr?.street || "");
 
-    // Prefer parsed address from latest DB profile; fall back to saved checkout geo prefs
-    const nextProvince = parsedAddr.province || savedPrefs?.province || "";
-    const nextDistrict =
-      parsedAddr.district ||
-      (nextProvince && nextProvince === savedPrefs?.province ? savedPrefs?.district || "" : "");
-    const nextWard =
-      parsedAddr.ward ||
-      (nextDistrict && nextDistrict === savedPrefs?.district ? savedPrefs?.ward || "" : "");
-    const nextStreet = parsedAddr.street || savedPrefs?.address || "";
-
-    setFormData((prev) => {
-      const dirty = dirtyFieldsRef.current;
-      return {
-        ...prev,
-        fullName: dirty.has("fullName")
+    setFormData((prev) => ({
+      ...prev,
+      fullName:
+        !force && dirty.has("fullName")
           ? prev.fullName
-          : profileData.fullname || prev.fullName || "",
-        email: dirty.has("email")
+          : addr?.recipientName || profileFallback?.fullname || prev.fullName || "",
+      email:
+        !force && dirty.has("email")
           ? prev.email
-          : profileData.email || prev.email || "",
-        phone: dirty.has("phone")
+          : profileFallback?.email || prev.email || "",
+      phone:
+        !force && dirty.has("phone")
           ? prev.phone
-          : profileData.phone || prev.phone || "",
-        address: dirty.has("address")
-          ? prev.address
-          : nextStreet || prev.address || "",
-        province: dirty.has("province")
+          : addr?.phone || profileFallback?.phone || prev.phone || "",
+      provinceCode:
+        !force && dirty.has("province")
+          ? prev.provinceCode
+          : cleanProvince
+            ? addr?.provinceCode || ""
+            : "",
+      province:
+        !force && dirty.has("province")
           ? prev.province
-          : nextProvince || prev.province || "",
-        district: dirty.has("district")
-          ? prev.district
-          : nextDistrict || prev.district || "",
-        ward: dirty.has("ward")
+          : cleanProvince,
+      wardCode:
+        !force && dirty.has("ward")
+          ? prev.wardCode
+          : cleanWard
+            ? addr?.wardCode || ""
+            : "",
+      ward:
+        !force && dirty.has("ward")
           ? prev.ward
-          : nextWard || prev.ward || "",
-        note: dirty.has("note")
-          ? prev.note
-          : savedPrefs?.note || prev.note || "",
-      };
-    });
-    setProfileSynced(true);
+          : cleanWard,
+      postalCode:
+        !force && dirty.has("ward")
+          ? prev.postalCode
+          : addr?.postalCode || "",
+      address:
+        !force && dirty.has("address")
+          ? prev.address
+          : cleanStreet,
+    }));
   };
 
-  // Pre-fill immediately from cached user AND fetch latest profile from Backend (/accounts/me)
+  // Pre-fill immediately from cached user AND fetch latest profile + saved addresses from Backend
   useEffect(() => {
     if (!isAuthenticated) return;
     let active = true;
 
     const cachedUser = user || authApi.getUserData();
     if (cachedUser) {
-      applyProfileToForm(cachedUser);
+      const savedPrefs = readShippingPrefs(cachedUser.id);
+      setFormData((prev) => ({
+        ...prev,
+        fullName: prev.fullName || cachedUser.fullname || "",
+        email: prev.email || cachedUser.email || "",
+        phone: prev.phone || cachedUser.phone || "",
+        provinceCode: prev.provinceCode || savedPrefs?.provinceCode || "",
+        province: prev.province || savedPrefs?.province || "",
+        wardCode: prev.wardCode || savedPrefs?.wardCode || "",
+        ward: prev.ward || savedPrefs?.ward || "",
+        postalCode: prev.postalCode || savedPrefs?.postalCode || "",
+        address: prev.address || cleanAddressStreet(savedPrefs?.address || ""),
+        note: prev.note || savedPrefs?.note || "",
+      }));
     }
 
-    const fetchLatestProfile = async () => {
-      try {
-        const res = await axiosClient.get("/accounts/me");
-        if (!active || !res?.data || typeof res.data !== "object") return;
-        const fresh = res.data;
+    const hydrateCheckout = async () => {
+      const [freshProfile, addrList] = await Promise.all([
+        axiosClient
+          .get("/accounts/me")
+          .then((res) => (res?.data && typeof res.data === "object" ? res.data : null))
+          .catch(() => null),
+        locationApi.getMyAddresses().catch(() => null),
+      ]);
+
+      if (!active) return;
+
+      if (freshProfile) {
         authApi.updateStoredUser({
-          fullname: fresh.fullname,
-          email: fresh.email,
-          phone: fresh.phone,
-          address: fresh.address,
-          birthday: fresh.birthday,
-          gender: fresh.gender,
-          image: fresh.image,
-          hasPassword: fresh.hasPassword !== false,
+          fullname: freshProfile.fullname,
+          email: freshProfile.email,
+          phone: freshProfile.phone,
+          address: freshProfile.address,
+          birthday: freshProfile.birthday,
+          gender: freshProfile.gender,
+          image: freshProfile.image,
+          hasPassword: freshProfile.hasPassword !== false,
         });
-        applyProfileToForm(fresh);
-      } catch {
-        // Fallback already applied from cachedUser
+      }
+
+      const effectiveProfile = freshProfile || cachedUser;
+      const list = Array.isArray(addrList) ? addrList : [];
+      setSavedAddresses(list);
+
+      if (list.length > 0) {
+        const defaultAddr = list.find((a) => a.isDefault) || list[0];
+        setSelectedAddressId(defaultAddr.id);
+        applySavedAddressToForm(defaultAddr, effectiveProfile, false);
+        const isIncomplete =
+          defaultAddr.needsLocationUpdate ||
+          isPlaceholderAddressPart(defaultAddr.province) ||
+          isPlaceholderAddressPart(defaultAddr.ward);
+        setSaveAsDefaultAddress(isIncomplete);
+      } else if (effectiveProfile) {
+        const savedPrefs = readShippingPrefs(effectiveProfile.id);
+        setFormData((prev) => {
+          const dirty = dirtyFieldsRef.current;
+          return {
+            ...prev,
+            fullName: dirty.has("fullName")
+              ? prev.fullName
+              : effectiveProfile.fullname || prev.fullName || "",
+            email: dirty.has("email")
+              ? prev.email
+              : effectiveProfile.email || prev.email || "",
+            phone: dirty.has("phone")
+              ? prev.phone
+              : effectiveProfile.phone || prev.phone || "",
+            provinceCode: dirty.has("province")
+              ? prev.provinceCode
+              : savedPrefs?.provinceCode || prev.provinceCode || "",
+            province: dirty.has("province")
+              ? prev.province
+              : savedPrefs?.province || prev.province || "",
+            wardCode: dirty.has("ward")
+              ? prev.wardCode
+              : savedPrefs?.wardCode || prev.wardCode || "",
+            ward: dirty.has("ward")
+              ? prev.ward
+              : savedPrefs?.ward || prev.ward || "",
+            postalCode: dirty.has("ward")
+              ? prev.postalCode
+              : savedPrefs?.postalCode || prev.postalCode || "",
+            address: dirty.has("address")
+              ? prev.address
+              : cleanAddressStreet(savedPrefs?.address || effectiveProfile.address || prev.address),
+          };
+        });
+        setSaveAsDefaultAddress(true);
+      }
+
+      if (effectiveProfile) {
+        setProfileSynced(true);
       }
     };
 
-    fetchLatestProfile();
+    hydrateCheckout();
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, user?.id]);
 
-  const provinces = useMemo(() => Object.keys(VIETNAM_LOCATIONS), []);
-  const districts = useMemo(
-    () =>
-      formData.province && VIETNAM_LOCATIONS[formData.province]
-        ? Object.keys(VIETNAM_LOCATIONS[formData.province])
-        : [],
-    [formData.province]
-  );
-  const wards = useMemo(
-    () =>
-      formData.province &&
-      formData.district &&
-      VIETNAM_LOCATIONS[formData.province]?.[formData.district]
-        ? VIETNAM_LOCATIONS[formData.province][formData.district]
-        : [],
-    [formData.province, formData.district]
-  );
+  const handleSelectSavedAddress = (addr) => {
+    setSelectedAddressId(addr.id);
+    dirtyFieldsRef.current.clear();
+    applySavedAddressToForm(addr, user || authApi.getUserData(), true);
+    const isIncomplete =
+      addr.needsLocationUpdate ||
+      isPlaceholderAddressPart(addr.province) ||
+      isPlaceholderAddressPart(addr.ward);
+    setSaveAsDefaultAddress(isIncomplete);
+    setErrors({});
+  };
 
-  const validateField = (name, value) => {
-    const trimmed = String(value || "").trim();
+  const handleUseNewAddress = () => {
+    setSelectedAddressId("new");
+    dirtyFieldsRef.current.add("province");
+    dirtyFieldsRef.current.add("ward");
+    dirtyFieldsRef.current.add("address");
+    setFormData((prev) => ({
+      ...prev,
+      provinceCode: "",
+      province: "",
+      wardCode: "",
+      ward: "",
+      postalCode: "",
+      address: "",
+    }));
+    setSaveAsDefaultAddress(true);
+    setErrors({});
+  };
+
+  const validateField = (name, value, currentForm = formData) => {
+    const trimmed = String(value ?? "").trim();
     switch (name) {
       case "fullName":
         if (!trimmed) return "Vui lòng nhập họ và tên người nhận.";
@@ -360,13 +377,12 @@ const Checkout = () => {
         if (!trimmed) return "Vui lòng nhập số nhà, tên đường.";
         return "";
       case "province":
-        if (!trimmed) return "Vui lòng chọn Tỉnh / Thành phố.";
-        return "";
-      case "district":
-        if (!trimmed) return "Vui lòng chọn Quận / Huyện.";
+        if (!currentForm.provinceCode && !trimmed)
+          return "Vui lòng chọn Tỉnh / Thành phố.";
         return "";
       case "ward":
-        if (!trimmed) return "Vui lòng chọn Phường / Xã.";
+        if (!currentForm.wardCode && !trimmed)
+          return "Vui lòng chọn Phường / Xã / Đặc khu.";
         return "";
       default:
         return "";
@@ -377,25 +393,42 @@ const Checkout = () => {
     dirtyFieldsRef.current.add(name);
     setFormData((prev) => {
       const next = { ...prev, [name]: value };
-      if (name === "province") {
-        dirtyFieldsRef.current.add("district");
-        dirtyFieldsRef.current.add("ward");
-        next.district = "";
-        next.ward = "";
-      } else if (name === "district") {
-        dirtyFieldsRef.current.add("ward");
-        next.ward = "";
+      if (errors[name]) {
+        setErrors((prevErr) => ({
+          ...prevErr,
+          [name]: validateField(name, value, next),
+        }));
       }
       return next;
     });
+  };
 
-    if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: validateField(name, value) }));
-    }
+  const handleAddressLocationChange = (nextLoc) => {
+    dirtyFieldsRef.current.add("province");
+    dirtyFieldsRef.current.add("ward");
+    dirtyFieldsRef.current.add("address");
+    setFormData((prev) => {
+      const next = {
+        ...prev,
+        provinceCode: nextLoc.provinceCode ?? "",
+        province: nextLoc.province ?? "",
+        wardCode: nextLoc.wardCode ?? "",
+        ward: nextLoc.ward ?? "",
+        postalCode: nextLoc.postalCode ?? "",
+        address: nextLoc.street ?? prev.address,
+      };
+      setErrors((prevErr) => ({
+        ...prevErr,
+        province: next.province ? "" : prevErr.province,
+        ward: next.ward ? "" : prevErr.ward,
+        address: next.address ? "" : prevErr.address,
+      }));
+      return next;
+    });
   };
 
   const handleFieldBlur = (name) => {
-    const msg = validateField(name, formData[name]);
+    const msg = validateField(name, formData[name], formData);
     if (msg) {
       setErrors((prev) => ({ ...prev, [name]: msg }));
     }
@@ -406,14 +439,13 @@ const Checkout = () => {
       "fullName",
       "email",
       "phone",
-      "address",
       "province",
-      "district",
       "ward",
+      "address",
     ];
     const nextErrors = {};
     requiredFields.forEach((field) => {
-      const err = validateField(field, formData[field]);
+      const err = validateField(field, formData[field], formData);
       if (err) nextErrors[field] = err;
     });
     setErrors(nextErrors);
@@ -437,23 +469,61 @@ const Checkout = () => {
 
     setSubmitting(true);
     try {
+      const cleanPhone = formData.phone.replace(/[\s\-().]/g, "");
+      const cleanStreet = cleanAddressStreet(formData.address);
       const chosenPayment = PAYMENT_OPTIONS.find(
         (p) => p.value === formData.paymentMethod
       );
+
+      // Persist clean address to Account_Addresses if user opted in
+      if (saveAsDefaultAddress) {
+        const addrPayload = {
+          recipientName: formData.fullName.trim(),
+          phone: cleanPhone,
+          provinceCode: formData.provinceCode || null,
+          province: formData.province.trim(),
+          wardCode: formData.wardCode || null,
+          ward: formData.ward.trim(),
+          postalCode: formData.postalCode || null,
+          street: cleanStreet,
+          isDefault: true,
+        };
+        try {
+          if (selectedAddressId && selectedAddressId !== "new") {
+            await locationApi.updateMyAddress(selectedAddressId, addrPayload);
+          } else {
+            await locationApi.createMyAddress(addrPayload);
+          }
+          authApi.updateStoredUser({
+            address: formatVietnamAddress({
+              street: cleanStreet,
+              ward: formData.ward,
+              province: formData.province,
+            }),
+          });
+        } catch {
+          // Non-blocking: never prevent checkout order submission if address-book save fails
+        }
+      }
+
       const response = await submitOrder(
         {
           ...formData,
-          phone: formData.phone.replace(/[\s\-().]/g, ""),
+          address: cleanStreet,
+          phone: cleanPhone,
           paymentMethodLabel: chosenPayment?.label || formData.paymentMethod,
         },
         idempotencyKeyRef.current
       );
+
       if (user?.id) {
         saveShippingPrefs(user.id, {
+          provinceCode: formData.provinceCode,
           province: formData.province,
-          district: formData.district,
+          wardCode: formData.wardCode,
           ward: formData.ward,
-          address: formData.address,
+          postalCode: formData.postalCode,
+          address: cleanStreet,
           note: formData.note,
         });
       }
@@ -474,7 +544,12 @@ const Checkout = () => {
 
   // While redirecting unauthenticated user to Login
   if (!isAuthenticated) {
-    return <LoadingState fullPage label="Đang chuyển hướng đến trang đăng nhập..." />;
+    return (
+      <LoadingState
+        fullPage
+        label="Đang chuyển hướng đến trang đăng nhập..."
+      />
+    );
   }
 
   // Order Confirmation State
@@ -483,6 +558,13 @@ const Checkout = () => {
       createdOrder.invoiceId ||
       (createdOrder.id ? `#${createdOrder.id}` : "Đã ghi nhận");
     const serverTotal = createdOrder.totalAmount ?? cartTotals.total;
+    const confirmedAddress =
+      createdOrder.address ||
+      formatVietnamAddress({
+        street: formData.address,
+        ward: formData.ward,
+        province: formData.province,
+      });
 
     return (
       <div className="bg-canvas min-h-[70dvh] py-12 sm:py-16">
@@ -501,25 +583,32 @@ const Checkout = () => {
               Đơn hàng của bạn đã được hệ thống ghi nhận và đang chờ xác nhận xuất kho.
               {formData.email && (
                 <>
-                  {" "}Email xác nhận chi tiết đã được gửi tới{" "}
+                  {" "}
+                  Email xác nhận chi tiết đã được gửi tới{" "}
                   <strong className="text-ink">{formData.email}</strong>.
                 </>
               )}
             </p>
 
             <dl className="mt-6 p-4 rounded-md bg-canvas border border-line-subtle text-sm flex flex-col gap-2.5 text-left">
-              <div className="flex items-center justify-between">
-                <dt className="text-ink-secondary">Mã đơn hàng</dt>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-ink-secondary shrink-0">Mã đơn hàng</dt>
                 <dd className="font-mono font-bold text-ink m-0">{orderCode}</dd>
               </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-ink-secondary">Tổng thanh toán</dt>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-ink-secondary shrink-0">Giao tới</dt>
+                <dd className="font-medium text-ink m-0 text-right">
+                  {confirmedAddress}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-ink-secondary shrink-0">Tổng thanh toán</dt>
                 <dd className="font-mono font-bold text-accent m-0 tabular-nums">
                   {formatVND(serverTotal)}
                 </dd>
               </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-ink-secondary">Dự kiến giao hàng</dt>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-ink-secondary shrink-0">Dự kiến giao hàng</dt>
                 <dd className="font-medium text-ink m-0">2 – 4 ngày làm việc</dd>
               </div>
             </dl>
@@ -609,7 +698,10 @@ const Checkout = () => {
             <ul className="list-disc pl-5 text-xs text-ink flex flex-col gap-1">
               {errorEntries.map(([field, msg]) => (
                 <li key={field}>
-                  <a href={`#checkout-${field}`} className="underline hover:text-[var(--ss-danger)]">
+                  <a
+                    href={`#checkout-${field}`}
+                    className="underline hover:text-[var(--ss-danger)]"
+                  >
                     {msg}
                   </a>
                 </li>
@@ -664,6 +756,77 @@ const Checkout = () => {
                 )}
               </div>
 
+              {/* Saved Address Book Switcher */}
+              {savedAddresses.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-[0.04em] text-ink-secondary">
+                      Chọn nhanh từ sổ địa chỉ
+                    </span>
+                    <Link
+                      to={ROUTES.USER.PROFILE}
+                      className="text-xs font-medium text-brand hover:underline"
+                    >
+                      Quản lý sổ địa chỉ
+                    </Link>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {savedAddresses.map((addr) => {
+                      const active = selectedAddressId === addr.id;
+                      const formatted = formatVietnamAddress({
+                        street: addr.street,
+                        ward: addr.ward,
+                        province: addr.province,
+                      });
+                      return (
+                        <button
+                          key={addr.id}
+                          type="button"
+                          onClick={() => handleSelectSavedAddress(addr)}
+                          className={[
+                            "p-3 rounded-sm border text-left transition-all cursor-pointer flex flex-col gap-1",
+                            active
+                              ? "border-brand bg-brand-soft/60 ring-1 ring-brand/20"
+                              : "border-line bg-canvas/60 hover:border-line-strong hover:bg-surface",
+                          ].join(" ")}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-ink truncate">
+                              {addr.recipientName}
+                            </span>
+                            {addr.isDefault && (
+                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--ss-success-bg)] text-[var(--ss-success)] shrink-0">
+                                Mặc định
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-mono text-ink-muted">
+                            {addr.phone}
+                          </span>
+                          <span className="text-xs text-ink-secondary line-clamp-1 flex items-center gap-1">
+                            <MapPin className="w-3 h-3 shrink-0 text-ink-muted" aria-hidden="true" />
+                            <span className="truncate">{formatted || addr.street}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={handleUseNewAddress}
+                      className={[
+                        "p-3 rounded-sm border border-dashed text-left transition-all cursor-pointer flex items-center justify-center gap-1.5 text-xs font-semibold min-h-[74px]",
+                        selectedAddressId === "new"
+                          ? "border-brand bg-brand-soft/60 text-brand"
+                          : "border-line-control bg-transparent text-ink-secondary hover:border-brand hover:text-ink",
+                      ].join(" ")}
+                    >
+                      <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Giao tới địa chỉ mới</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <Input
                 id="checkout-fullName"
                 label="Họ và tên người nhận"
@@ -703,54 +866,31 @@ const Checkout = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <Select
-                  id="checkout-province"
-                  label="Tỉnh / Thành phố"
-                  required
-                  placeholder="Chọn Tỉnh/Thành"
-                  options={provinces}
-                  value={formData.province}
-                  error={errors.province}
-                  onChange={(e) => handleFieldChange("province", e.target.value)}
-                  onBlur={() => handleFieldBlur("province")}
-                />
-                <Select
-                  id="checkout-district"
-                  label="Quận / Huyện"
-                  required
-                  disabled={!formData.province}
-                  placeholder="Chọn Quận/Huyện"
-                  options={districts}
-                  value={formData.district}
-                  error={errors.district}
-                  onChange={(e) => handleFieldChange("district", e.target.value)}
-                  onBlur={() => handleFieldBlur("district")}
-                />
-                <Select
-                  id="checkout-ward"
-                  label="Phường / Xã"
-                  required
-                  disabled={!formData.district}
-                  placeholder="Chọn Phường/Xã"
-                  options={wards}
-                  value={formData.ward}
-                  error={errors.ward}
-                  onChange={(e) => handleFieldChange("ward", e.target.value)}
-                  onBlur={() => handleFieldBlur("ward")}
-                />
-              </div>
+              {/* Official 2-level Vietnam Address Picker (34 Provinces -> 3,321 Wards) */}
+              <VietnamAddressPicker
+                idPrefix="checkout"
+                value={{
+                  provinceCode: formData.provinceCode,
+                  province: formData.province,
+                  wardCode: formData.wardCode,
+                  ward: formData.ward,
+                  postalCode: formData.postalCode,
+                  street: formData.address,
+                }}
+                errors={{
+                  province: errors.province,
+                  ward: errors.ward,
+                  address: errors.address,
+                }}
+                onChange={handleAddressLocationChange}
+                onBlurField={handleFieldBlur}
+              />
 
-              <Input
-                id="checkout-address"
-                label="Địa chỉ cụ thể"
-                required
-                autoComplete="street-address"
-                placeholder="Số nhà, tên đường, tòa nhà..."
-                value={formData.address}
-                error={errors.address}
-                onChange={(e) => handleFieldChange("address", e.target.value)}
-                onBlur={() => handleFieldBlur("address")}
+              <Checkbox
+                id="checkout-save-default-address"
+                label="Lưu địa chỉ này làm địa chỉ giao hàng mặc định trong hồ sơ"
+                checked={saveAsDefaultAddress}
+                onChange={(e) => setSaveAsDefaultAddress(e.target.checked)}
               />
 
               <TextArea
@@ -818,7 +958,10 @@ const Checkout = () => {
 
             <ul className="divide-y divide-line-subtle max-h-[300px] overflow-y-auto pr-1">
               {itemsToOrder.map((item) => (
-                <li key={item.cartKey} className="py-3 first:pt-0 flex items-center gap-3">
+                <li
+                  key={item.cartKey}
+                  className="py-3 first:pt-0 flex items-center gap-3"
+                >
                   <div className="relative w-14 h-16 rounded-xs overflow-hidden bg-surface-subtle border border-line-subtle shrink-0">
                     <ProductImage
                       src={item.image}
@@ -929,7 +1072,10 @@ const Checkout = () => {
             </Button>
 
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink-muted">
-              <ShieldCheck className="w-3.5 h-3.5 text-[var(--ss-success)] shrink-0" aria-hidden="true" />
+              <ShieldCheck
+                className="w-3.5 h-3.5 text-[var(--ss-success)] shrink-0"
+                aria-hidden="true"
+              />
               <span>Chống trùng lặp đơn hàng & xác thực tồn kho thời gian thực</span>
             </p>
           </aside>

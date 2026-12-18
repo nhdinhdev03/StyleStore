@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   User,
@@ -10,22 +10,50 @@ import {
   Camera,
   Save,
   ShieldCheck,
+  Plus,
+  Pencil,
+  Trash2,
+  CheckCircle2,
+  AlertTriangle,
+  Phone,
+  Star,
 } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import axiosClient from "api/global/axiosClient";
 import uploadApi from "api/service/uploadApi";
+import locationApi from "api/service/locationApi";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES } from "constants/routeConstants";
+import {
+  cleanAddressStreet,
+  formatVietnamAddress,
+  isPlaceholderAddressPart,
+} from "constants/vietnamLocations";
 import {
   Breadcrumb,
   Button,
   Input,
-  TextArea,
+  Checkbox,
   RadioGroup,
   LoadingState,
   Avatar,
+  ConfirmDialog,
+  VietnamAddressPicker,
 } from "components/ui";
+
+const EMPTY_ADDRESS_FORM = {
+  id: null,
+  recipientName: "",
+  phone: "",
+  provinceCode: "",
+  province: "",
+  wardCode: "",
+  ward: "",
+  postalCode: "",
+  street: "",
+  isDefault: true,
+};
 
 const UserProfile = () => {
   const navigate = useNavigate();
@@ -48,6 +76,16 @@ const UserProfile = () => {
     hasPassword: true,
   });
 
+  // Address book state
+  const [addresses, setAddresses] = useState([]);
+  const [addressesLoading, setAddressesLoading] = useState(false);
+  const [addressFormOpen, setAddressFormOpen] = useState(false);
+  const [addressForm, setAddressForm] = useState(EMPTY_ADDRESS_FORM);
+  const [addressErrors, setAddressErrors] = useState({});
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [deletingAddressId, setDeletingAddressId] = useState(null);
+  const [settingDefaultId, setSettingDefaultId] = useState(null);
+
   const [pwdForm, setPwdForm] = useState({
     oldPassword: "",
     newPassword: "",
@@ -56,30 +94,60 @@ const UserProfile = () => {
   const [pwdErrors, setPwdErrors] = useState({});
   const [changingPwd, setChangingPwd] = useState(false);
 
+  const syncDefaultAddressToStorage = useCallback((addressList) => {
+    if (!Array.isArray(addressList)) return;
+    const def = addressList.find((a) => a.isDefault) || addressList[0] || null;
+    const formatted = def
+      ? formatVietnamAddress({
+          street: def.street,
+          ward: def.ward,
+          province: def.province,
+        })
+      : "";
+    setProfile((prev) => ({ ...prev, address: formatted }));
+    authApi.updateStoredUser({ address: formatted });
+  }, []);
+
+  const loadAddresses = useCallback(async () => {
+    setAddressesLoading(true);
+    try {
+      const list = await locationApi.getMyAddresses();
+      setAddresses(list);
+      syncDefaultAddressToStorage(list);
+      return list;
+    } catch {
+      return [];
+    } finally {
+      setAddressesLoading(false);
+    }
+  }, [syncDefaultAddressToStorage]);
+
   useEffect(() => {
     const loadUser = async () => {
       try {
         const stored = authApi.getUser();
-        let fresh = null;
-        try {
-          const res = await axiosClient.get("/accounts/me");
-          if (res?.data && typeof res.data === "object") {
-            fresh = res.data;
-            authApi.updateStoredUser({
-              fullname: fresh.fullname,
-              email: fresh.email,
-              phone: fresh.phone,
-              address: fresh.address,
-              birthday: fresh.birthday,
-              gender: fresh.gender,
-              image: fresh.image,
-              hasPassword: fresh.hasPassword !== false,
-            });
-          }
-        } catch {
-          // Fallback to stored user if /accounts/me fails
+        const [meResult, addrList] = await Promise.all([
+          axiosClient
+            .get("/accounts/me")
+            .then((res) => (res?.data && typeof res.data === "object" ? res.data : null))
+            .catch(() => null),
+          locationApi.getMyAddresses().catch(() => null),
+        ]);
+
+        if (meResult) {
+          authApi.updateStoredUser({
+            fullname: meResult.fullname,
+            email: meResult.email,
+            phone: meResult.phone,
+            address: meResult.address,
+            birthday: meResult.birthday,
+            gender: meResult.gender,
+            image: meResult.image,
+            hasPassword: meResult.hasPassword !== false,
+          });
         }
-        const source = fresh || stored;
+
+        const source = meResult || stored;
         if (source) {
           setProfile({
             id: source.id || "",
@@ -93,6 +161,11 @@ const UserProfile = () => {
             hasPassword: source.hasPassword !== false,
           });
         }
+
+        if (Array.isArray(addrList)) {
+          setAddresses(addrList);
+          syncDefaultAddressToStorage(addrList);
+        }
       } catch {
         message.error("Không thể tải thông tin hồ sơ.");
       } finally {
@@ -100,7 +173,7 @@ const UserProfile = () => {
       }
     };
     loadUser();
-  }, []);
+  }, [syncDefaultAddressToStorage]);
 
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -138,7 +211,6 @@ const UserProfile = () => {
       const payload = {
         fullname: profile.fullname.trim(),
         phone: profile.phone?.trim() || null,
-        address: profile.address?.trim() || null,
         birthday: profile.birthday || null,
         gender: profile.gender || "M",
         image: profile.image || null,
@@ -160,6 +232,136 @@ const UserProfile = () => {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Address Book Handlers
+  const openAddAddressForm = () => {
+    setAddressForm({
+      ...EMPTY_ADDRESS_FORM,
+      recipientName: profile.fullname || "",
+      phone: profile.phone || "",
+      isDefault: addresses.length === 0,
+    });
+    setAddressErrors({});
+    setAddressFormOpen(true);
+  };
+
+  const openEditAddressForm = (addr) => {
+    const cleanProvince = isPlaceholderAddressPart(addr.province) ? "" : addr.province || "";
+    const cleanWard = isPlaceholderAddressPart(addr.ward) ? "" : addr.ward || "";
+    setAddressForm({
+      id: addr.id,
+      recipientName: addr.recipientName || profile.fullname || "",
+      phone: addr.phone || profile.phone || "",
+      provinceCode: addr.provinceCode || "",
+      province: cleanProvince,
+      wardCode: addr.wardCode || "",
+      ward: cleanWard,
+      postalCode: addr.postalCode || "",
+      street: cleanAddressStreet(addr.street),
+      isDefault: Boolean(addr.isDefault),
+    });
+    setAddressErrors({});
+    setAddressFormOpen(true);
+  };
+
+  const validateAddressForm = (form) => {
+    const errs = {};
+    if (!String(form.recipientName || "").trim()) {
+      errs.recipientName = "Vui lòng nhập họ và tên người nhận.";
+    }
+    const digits = String(form.phone || "").replace(/[\s\-().]/g, "");
+    if (!digits) {
+      errs.phone = "Vui lòng nhập số điện thoại nhận hàng.";
+    } else if (!/^0[0-9]{9,10}$/.test(digits)) {
+      errs.phone = "Số điện thoại phải bắt đầu bằng 0 và gồm 10–11 chữ số.";
+    }
+    if (!form.provinceCode && !String(form.province || "").trim()) {
+      errs.province = "Vui lòng chọn Tỉnh / Thành phố.";
+    }
+    if (!form.wardCode && !String(form.ward || "").trim()) {
+      errs.ward = "Vui lòng chọn Phường / Xã / Đặc khu.";
+    }
+    if (!String(form.street || "").trim()) {
+      errs.street = "Vui lòng nhập số nhà, tên đường cụ thể.";
+    }
+    return errs;
+  };
+
+  const handleSaveAddress = async (e) => {
+    e.preventDefault();
+    const errs = validateAddressForm(addressForm);
+    setAddressErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setSavingAddress(true);
+    try {
+      const payload = {
+        recipientName: addressForm.recipientName.trim(),
+        phone: addressForm.phone.replace(/[\s\-().]/g, ""),
+        provinceCode: addressForm.provinceCode || null,
+        province: addressForm.province.trim(),
+        wardCode: addressForm.wardCode || null,
+        ward: addressForm.ward.trim(),
+        postalCode: addressForm.postalCode || null,
+        street: cleanAddressStreet(addressForm.street),
+        isDefault: Boolean(addressForm.isDefault),
+      };
+
+      if (addressForm.id) {
+        await locationApi.updateMyAddress(addressForm.id, payload);
+        message.success("Đã cập nhật địa chỉ giao hàng.");
+      } else {
+        await locationApi.createMyAddress(payload);
+        message.success("Đã thêm địa chỉ giao hàng mới.");
+      }
+
+      await loadAddresses();
+      setAddressFormOpen(false);
+      setAddressForm(EMPTY_ADDRESS_FORM);
+      setAddressErrors({});
+    } catch (err) {
+      message.error(
+        err?.response?.data?.message ||
+          "Không thể lưu địa chỉ giao hàng. Vui lòng kiểm tra lại."
+      );
+    } finally {
+      setSavingAddress(false);
+    }
+  };
+
+  const handleSetDefaultAddress = async (id) => {
+    setSettingDefaultId(id);
+    try {
+      await locationApi.setDefaultAddress(id);
+      await loadAddresses();
+      message.success("Đã đặt làm địa chỉ giao hàng mặc định.");
+    } catch (err) {
+      message.error(
+        err?.response?.data?.message || "Không thể thay đổi địa chỉ mặc định."
+      );
+    } finally {
+      setSettingDefaultId(null);
+    }
+  };
+
+  const handleConfirmDeleteAddress = async () => {
+    if (!deletingAddressId) return;
+    try {
+      await locationApi.deleteMyAddress(deletingAddressId);
+      await loadAddresses();
+      if (addressForm.id === deletingAddressId) {
+        setAddressFormOpen(false);
+        setAddressForm(EMPTY_ADDRESS_FORM);
+      }
+      message.success("Đã xóa địa chỉ khỏi sổ địa chỉ.");
+    } catch (err) {
+      message.error(
+        err?.response?.data?.message || "Không thể xóa địa chỉ lúc này."
+      );
+    } finally {
+      setDeletingAddressId(null);
     }
   };
 
@@ -267,27 +469,45 @@ const UserProfile = () => {
             <nav aria-label="Điều hướng tài khoản" className="flex flex-col gap-1">
               {[
                 { key: "profile", label: "Thông tin cá nhân", Icon: User },
-                { key: "address", label: "Địa chỉ giao hàng", Icon: MapPin },
+                {
+                  key: "address",
+                  label: "Địa chỉ giao hàng",
+                  Icon: MapPin,
+                  count: addresses.length,
+                },
                 {
                   key: "security",
                   label: profile.hasPassword ? "Đổi mật khẩu & Bảo mật" : "Tạo mật khẩu & Bảo mật",
                   Icon: Lock,
                 },
-              ].map(({ key, label, Icon }) => {
+              ].map(({ key, label, Icon, count }) => {
                 const active = activeTab === key;
                 return (
                   <button
                     key={key}
                     type="button"
                     onClick={() => setActiveTab(key)}
-                    className={`flex items-center gap-2.5 min-h-[42px] px-3 rounded-sm text-sm font-medium text-left border-0 transition-colors ${
+                    className={`flex items-center justify-between gap-2.5 min-h-[42px] px-3 rounded-sm text-sm font-medium text-left border-0 transition-colors ${
                       active
                         ? "bg-brand text-ink-inverse"
                         : "bg-transparent text-ink-secondary hover:bg-surface-subtle hover:text-ink"
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{label}</span>
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{label}</span>
+                    </span>
+                    {typeof count === "number" && count > 0 && (
+                      <span
+                        className={`text-[11px] font-mono px-1.5 py-0.5 rounded-full shrink-0 ${
+                          active
+                            ? "bg-white/20 text-white"
+                            : "bg-canvas text-ink-muted border border-line-subtle"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -423,40 +643,272 @@ const UserProfile = () => {
             )}
 
             {activeTab === "address" && (
-              <form
-                onSubmit={handleSaveProfile}
-                className="bg-surface border border-line rounded-md p-6 sm:p-8 flex flex-col gap-5"
-              >
-                <div>
-                  <h2 className="text-lg font-display font-bold text-ink">
-                    Địa chỉ giao hàng mặc định
-                  </h2>
-                  <p className="text-xs text-ink-muted mt-0.5">
-                    Địa chỉ này sẽ được tự động điền khi bạn thanh toán đơn hàng.
-                  </p>
+              <div className="bg-surface border border-line rounded-md p-6 sm:p-8 flex flex-col gap-6">
+                <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-line-subtle">
+                  <div>
+                    <h2 className="text-lg font-display font-bold text-ink">
+                      Sổ địa chỉ giao hàng
+                    </h2>
+                    <p className="text-xs text-ink-muted mt-0.5">
+                      Địa chỉ mặc định sẽ tự động điền khi thanh toán. Dữ liệu chuẩn địa giới hành chính Việt Nam 2 cấp (34 Tỉnh/Thành · 3.321 Phường/Xã).
+                    </p>
+                  </div>
+                  {!addressFormOpen && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={openAddAddressForm}
+                      leftIcon={<Plus className="w-4 h-4" />}
+                    >
+                      Thêm địa chỉ mới
+                    </Button>
+                  )}
                 </div>
 
-                <TextArea
-                  label="Địa chỉ chi tiết"
-                  rows={4}
-                  placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố..."
-                  value={profile.address}
-                  onChange={(e) =>
-                    setProfile((p) => ({ ...p, address: e.target.value }))
-                  }
-                />
-
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    loading={saving}
-                    leftIcon={<Save className="w-4 h-4" />}
+                {/* Add / Edit Address Form */}
+                {(addressFormOpen || (addresses.length === 0 && !addressesLoading)) && (
+                  <form
+                    onSubmit={handleSaveAddress}
+                    noValidate
+                    className="p-5 rounded-md bg-canvas/70 border border-line-strong flex flex-col gap-4"
                   >
-                    Lưu địa chỉ
-                  </Button>
-                </div>
-              </form>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-display font-bold text-ink">
+                        {addressForm.id
+                          ? "Cập nhật địa chỉ giao hàng"
+                          : "Thêm địa chỉ giao hàng mới"}
+                      </h3>
+                      {addresses.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddressFormOpen(false);
+                            setAddressForm(EMPTY_ADDRESS_FORM);
+                            setAddressErrors({});
+                          }}
+                          className="text-xs font-medium text-ink-muted hover:text-ink bg-transparent border-0 cursor-pointer"
+                        >
+                          Đóng
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        id="profile-addr-recipient"
+                        label="Họ và tên người nhận"
+                        required
+                        placeholder="Nguyễn Văn A"
+                        value={addressForm.recipientName}
+                        error={addressErrors.recipientName}
+                        onChange={(e) => {
+                          setAddressForm((f) => ({ ...f, recipientName: e.target.value }));
+                          if (addressErrors.recipientName) {
+                            setAddressErrors((prev) => ({ ...prev, recipientName: "" }));
+                          }
+                        }}
+                      />
+                      <Input
+                        id="profile-addr-phone"
+                        label="Số điện thoại nhận hàng"
+                        type="tel"
+                        required
+                        placeholder="0901 234 567"
+                        value={addressForm.phone}
+                        error={addressErrors.phone}
+                        onChange={(e) => {
+                          setAddressForm((f) => ({ ...f, phone: e.target.value }));
+                          if (addressErrors.phone) {
+                            setAddressErrors((prev) => ({ ...prev, phone: "" }));
+                          }
+                        }}
+                      />
+                    </div>
+
+                    <VietnamAddressPicker
+                      idPrefix="profile-addr"
+                      value={{
+                        provinceCode: addressForm.provinceCode,
+                        province: addressForm.province,
+                        wardCode: addressForm.wardCode,
+                        ward: addressForm.ward,
+                        postalCode: addressForm.postalCode,
+                        street: addressForm.street,
+                      }}
+                      errors={{
+                        province: addressErrors.province,
+                        ward: addressErrors.ward,
+                        street: addressErrors.street,
+                      }}
+                      onChange={(nextLoc) => {
+                        setAddressForm((f) => ({ ...f, ...nextLoc }));
+                        setAddressErrors((prev) => ({
+                          ...prev,
+                          province: nextLoc.province ? "" : prev.province,
+                          ward: nextLoc.ward ? "" : prev.ward,
+                          street: nextLoc.street ? "" : prev.street,
+                        }));
+                      }}
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-line-subtle">
+                      <Checkbox
+                        id="profile-addr-default"
+                        label="Đặt làm địa chỉ giao hàng mặc định"
+                        checked={
+                          addresses.length === 0 ? true : Boolean(addressForm.isDefault)
+                        }
+                        disabled={
+                          addresses.length === 0 ||
+                          (Boolean(addressForm.id) &&
+                            Boolean(
+                              addresses.find((a) => a.id === addressForm.id)?.isDefault
+                            ))
+                        }
+                        onChange={(e) =>
+                          setAddressForm((f) => ({ ...f, isDefault: e.target.checked }))
+                        }
+                      />
+
+                      <div className="flex items-center gap-2.5 ml-auto">
+                        {addresses.length > 0 && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setAddressFormOpen(false);
+                              setAddressForm(EMPTY_ADDRESS_FORM);
+                              setAddressErrors({});
+                            }}
+                          >
+                            Hủy
+                          </Button>
+                        )}
+                        <Button
+                          type="submit"
+                          variant="primary"
+                          size="sm"
+                          loading={savingAddress}
+                          leftIcon={<Save className="w-4 h-4" />}
+                        >
+                          {addressForm.id ? "Lưu cập nhật" : "Lưu địa chỉ"}
+                        </Button>
+                      </div>
+                    </div>
+                  </form>
+                )}
+
+                {/* Saved Address List */}
+                {addressesLoading ? (
+                  <LoadingState label="Đang tải sổ địa chỉ..." />
+                ) : addresses.length > 0 ? (
+                  <div className="flex flex-col gap-3">
+                    {addresses.map((addr) => {
+                      const displayAddress = formatVietnamAddress({
+                        street: addr.street,
+                        ward: addr.ward,
+                        province: addr.province,
+                      });
+                      const isIncomplete =
+                        addr.needsLocationUpdate ||
+                        isPlaceholderAddressPart(addr.province) ||
+                        isPlaceholderAddressPart(addr.ward);
+                      const isEditingThis = addressFormOpen && addressForm.id === addr.id;
+
+                      return (
+                        <article
+                          key={addr.id}
+                          className={[
+                            "p-4 sm:p-5 rounded-md border transition-colors",
+                            addr.isDefault
+                              ? "border-brand bg-brand-soft/30"
+                              : "border-line bg-surface hover:border-line-strong",
+                            isEditingThis ? "ring-2 ring-brand/20" : "",
+                          ].join(" ")}
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-display font-bold text-ink">
+                                  {addr.recipientName}
+                                </span>
+                                <span className="text-line-strong" aria-hidden="true">|</span>
+                                <span className="inline-flex items-center gap-1 text-xs font-mono text-ink-secondary">
+                                  <Phone className="w-3 h-3 text-ink-muted" aria-hidden="true" />
+                                  {addr.phone}
+                                </span>
+                                {addr.isDefault && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--ss-success-bg)] text-[var(--ss-success)] border border-[var(--ss-success-border)]">
+                                    <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                                    Mặc định
+                                  </span>
+                                )}
+                                {addr.postalCode && (
+                                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-canvas border border-line-subtle text-ink-muted">
+                                    {addr.postalCode}
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="text-sm text-ink-secondary leading-relaxed m-0 flex items-start gap-1.5">
+                                <MapPin
+                                  className="w-4 h-4 text-ink-muted mt-0.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>{displayAddress || addr.street}</span>
+                              </p>
+
+                              {isIncomplete && (
+                                <div className="mt-1 inline-flex flex-wrap items-center gap-2 text-xs text-[var(--ss-warning)] bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] px-2.5 py-1.5 rounded-xs w-fit">
+                                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span>
+                                    Địa chỉ chưa có Tỉnh/Thành phố & Phường/Xã chuẩn — nhấn Chỉnh sửa để cập nhật.
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              {!addr.isDefault && (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  loading={settingDefaultId === addr.id}
+                                  onClick={() => handleSetDefaultAddress(addr.id)}
+                                  leftIcon={<Star className="w-3.5 h-3.5" />}
+                                >
+                                  Đặt mặc định
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => openEditAddressForm(addr)}
+                                leftIcon={<Pencil className="w-3.5 h-3.5" />}
+                              >
+                                Chỉnh sửa
+                              </Button>
+                              <button
+                                type="button"
+                                onClick={() => setDeletingAddressId(addr.id)}
+                                aria-label={`Xóa địa chỉ của ${addr.recipientName}`}
+                                title="Xóa địa chỉ"
+                                className="inline-flex items-center justify-center w-9 h-9 rounded-sm border border-line bg-surface text-ink-muted hover:text-[var(--ss-danger)] hover:border-[var(--ss-danger-border)] hover:bg-[var(--ss-danger-bg)] transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
             )}
 
             {activeTab === "security" && (
@@ -528,6 +980,17 @@ const UserProfile = () => {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deletingAddressId)}
+        onClose={() => setDeletingAddressId(null)}
+        onConfirm={handleConfirmDeleteAddress}
+        title="Xóa địa chỉ giao hàng?"
+        description="Địa chỉ này sẽ bị xóa khỏi sổ địa chỉ của bạn. Các đơn hàng đã đặt trước đó không bị ảnh hưởng."
+        confirmLabel="Xóa địa chỉ"
+        cancelLabel="Hủy"
+        danger
+      />
     </div>
   );
 };
