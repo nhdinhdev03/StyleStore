@@ -21,5 +21,9 @@ export const getUploadImageUrl = (imageName, fallback = "") => {
   }
   const cleanBase = API_BASE_URL.replace(/\/+$/, "");
   const cleanName = imageName.replace(/^\/+/, "");
-  return `${cleanBase}/upload/${cleanName}`;
+  const encodedName = cleanName
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+  return `${cleanBase}/upload/${encodedName}`;
 };
