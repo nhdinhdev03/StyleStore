@@ -205,11 +205,18 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
           >
             {({ close }) => (
               <div className="py-1">
-                <div className="px-3.5 py-2.5 border-b border-line-subtle bg-surface-subtle/50">
-                  <p className="text-sm font-bold text-ink truncate m-0">
-                    {user?.fullname || user?.id || "Quản trị viên"}
-                  </p>
-                  <p className="text-xs text-ink-muted truncate m-0 mt-0.5">{user?.email || ""}</p>
+                <div className="px-3.5 py-3 border-b border-line-subtle bg-surface-subtle/50 flex items-center gap-2.5">
+                  <UserAvatar
+                    src={user?.image}
+                    name={user?.fullname || user?.id || "A"}
+                    size={36}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-ink truncate m-0">
+                      {user?.fullname || user?.id || "Quản trị viên"}
+                    </p>
+                    <p className="text-xs text-ink-muted truncate m-0 mt-0.5">{user?.email || ""}</p>
+                  </div>
                 </div>
                 <Link
                   to={ROUTES.USER.PROFILE}

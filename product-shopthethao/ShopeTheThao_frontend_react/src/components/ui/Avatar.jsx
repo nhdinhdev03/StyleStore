@@ -53,12 +53,17 @@ export const Avatar = ({
   const radiusClass = shape === "square" ? "rounded-md" : "rounded-full";
   const showImage = Boolean(resolvedSrc) && !imgError;
 
+  const hasCustomBg = /\bbg-[^\s]+/.test(className);
+  const hasCustomText = /\btext-(?:ink|white|black|brand|accent|slate|gray|red|emerald|amber|blue|\[)/.test(className);
+
   return (
     <span
       style={{ width: dim, height: dim }}
       className={[
         "relative inline-flex items-center justify-center shrink-0 overflow-hidden select-none",
-        "bg-surface-muted text-ink font-semibold border border-line",
+        "font-semibold border border-line",
+        !hasCustomBg ? "bg-brand" : "",
+        !hasCustomText ? "text-white" : "",
         radiusClass,
         preset.text,
         className,

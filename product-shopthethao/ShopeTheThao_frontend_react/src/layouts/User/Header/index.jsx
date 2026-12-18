@@ -445,11 +445,19 @@ const Header = ({ onMobileMenuToggle }) => {
             >
               {({ close }) => (
                 <div className="py-1">
-                  <div className="px-4 py-3 border-b border-line-subtle bg-surface-subtle/50">
-                    <p className="text-sm font-bold text-ink truncate">
-                      {user?.fullname || user?.id}
-                    </p>
-                    <p className="text-xs text-ink-muted truncate mt-0.5">{user?.email}</p>
+                  <div className="px-4 py-3 border-b border-line-subtle bg-surface-subtle/50 flex items-center gap-3">
+                    <Avatar
+                      src={user?.image}
+                      name={user?.fullname || user?.id || "U"}
+                      size="sm"
+                      className="bg-brand text-ink-inverse border-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-ink truncate">
+                        {user?.fullname || user?.id}
+                      </p>
+                      <p className="text-xs text-ink-muted truncate mt-0.5">{user?.email}</p>
+                    </div>
                   </div>
                   <div className="py-1.5">
                     <Link

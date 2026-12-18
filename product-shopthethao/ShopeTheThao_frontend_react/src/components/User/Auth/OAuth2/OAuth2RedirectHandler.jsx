@@ -37,6 +37,7 @@ const OAuth2RedirectHandler = () => {
         const userId = params.get("userId") || "";
         const email = params.get("email") || "";
         const name = params.get("name") || "";
+        const image = params.get("image") || "";
         const rolesParam = params.get("roles") || "";
         const authProvider = params.get("authProvider") || "GOOGLE";
         const isNewUser = params.get("isNewUser") === "true";
@@ -58,6 +59,7 @@ const OAuth2RedirectHandler = () => {
           id: userId,
           fullname: name,
           email,
+          image,
           roles,
           authProvider,
           hasPassword: authProvider.includes("LOCAL"),

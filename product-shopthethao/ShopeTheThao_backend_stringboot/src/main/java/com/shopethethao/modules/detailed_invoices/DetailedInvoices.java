@@ -100,4 +100,42 @@ public class DetailedInvoices {
     public String getPaymentMethod() {
         return invoice != null ? invoice.getPrimaryPaymentMethod() : "COD";
     }
+
+    @JsonProperty("invoiceId")
+    public Integer resolveInvoiceId() {
+        return invoice != null ? invoice.getId() : null;
+    }
+
+    @JsonProperty("orderDate")
+    public java.time.LocalDateTime resolveOrderDate() {
+        return invoice != null ? invoice.getOrderDate() : null;
+    }
+
+    @JsonProperty("orderStatus")
+    public String resolveOrderStatus() {
+        return invoice != null && invoice.getStatus() != null ? invoice.getStatus().name() : null;
+    }
+
+    @JsonProperty("customerName")
+    public String resolveCustomerName() {
+        if (invoice == null) return null;
+        if (invoice.getRecipientName() != null && !invoice.getRecipientName().isBlank()) {
+            return invoice.getRecipientName();
+        }
+        return invoice.getUser() != null ? invoice.getUser().getFullname() : null;
+    }
+
+    @JsonProperty("customerPhone")
+    public String resolveCustomerPhone() {
+        if (invoice == null) return null;
+        if (invoice.getRecipientPhone() != null && !invoice.getRecipientPhone().isBlank()) {
+            return invoice.getRecipientPhone();
+        }
+        return invoice.getUser() != null ? invoice.getUser().getPhone() : null;
+    }
+
+    @JsonProperty("productSku")
+    public String resolveProductSku() {
+        return sku;
+    }
 }

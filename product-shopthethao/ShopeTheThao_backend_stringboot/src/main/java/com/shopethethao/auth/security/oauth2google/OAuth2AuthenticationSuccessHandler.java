@@ -116,6 +116,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         fragment.append("&userId=").append(encode(account.getId()));
         fragment.append("&email=").append(encode(account.getEmail()));
         fragment.append("&name=").append(encode(account.getFullname() != null ? account.getFullname() : ""));
+        fragment.append("&image=").append(encode(account.getImage() != null ? account.getImage() : ""));
         fragment.append("&roles=").append(encode(String.join(",", roles)));
         fragment.append("&authProvider=").append(encode(account.getAuthProvider() != null ? account.getAuthProvider() : "GOOGLE"));
         fragment.append("&isNewUser=").append(result.isNewUser());
