@@ -1,13 +1,19 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Mail, ShieldCheck, ArrowLeft, RefreshCw } from "lucide-react";
+import { Mail, ShieldCheck, ArrowLeft, RefreshCw, Sparkles } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import { ROUTES } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 import GoogleSignInButton from "../Google/GoogleSignInButton";
+import { AuthStepIndicator } from "../AuthShared";
 
-const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSuccessFail }) => {
+const RegisterForm = ({
+  onLoginClick,
+  redirectTo,
+  onAuthSuccessStart,
+  onAuthSuccessFail,
+}) => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1); // 1: Nhập Email -> 2: Nhập OTP & tự động đăng nhập
   const [loading, setLoading] = useState(false);
@@ -113,26 +119,21 @@ const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSucc
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between mb-1">
-        <div>
-          <h2 className="text-xl font-display font-bold text-ink">
-            {step === 1 ? "Đăng ký nhanh bằng Email" : "Nhập mã xác thực OTP"}
-          </h2>
-          <p className="text-xs text-ink-muted mt-0.5">
-            {step === 1
-              ? "Chỉ cần email & mã OTP — không cần tạo mật khẩu ngay."
-              : "Nhập mã 6 số vừa gửi tới email để hoàn tất & vào thẳng cửa hàng."}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5" aria-hidden="true">
-          <span className="w-6 h-1.5 rounded-full bg-brand" />
-          <span
-            className={`w-6 h-1.5 rounded-full ${
-              step === 2 ? "bg-brand" : "bg-line"
-            }`}
-          />
-        </div>
+      <div>
+        <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-[-0.02em] text-ink">
+          {step === 1 ? "Tạo tài khoản nhanh" : "Nhập mã xác thực OTP"}
+        </h2>
+        <p className="text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed">
+          {step === 1
+            ? "Chỉ cần email & mã OTP — hoàn tất trong 30 giây, không bắt buộc đặt mật khẩu ngay."
+            : "Nhập mã 6 chữ số vừa gửi tới hộp thư của bạn để kích hoạt và vào thẳng cửa hàng."}
+        </p>
       </div>
+
+      <AuthStepIndicator
+        currentStep={step}
+        steps={["Nhập Email", "Xác thực OTP"]}
+      />
 
       {step === 1 ? (
         <form onSubmit={handleRequestOtp} noValidate className="flex flex-col gap-4">
@@ -151,19 +152,21 @@ const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSucc
             }}
           />
 
-          <div className="px-3.5 py-2.5 rounded-sm bg-canvas border border-line-subtle text-xs text-ink-secondary flex items-start gap-2.5">
-            <Mail className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="px-3.5 py-3 rounded-md bg-[var(--bg-editorial)] border border-line-subtle text-xs text-ink-secondary flex items-start gap-2.5 leading-relaxed">
+            <Sparkles className="w-4 h-4 text-accent shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Các thông tin cá nhân (họ tên, số điện thoại, địa chỉ, mật khẩu) có thể tự bổ sung sau bất kỳ lúc nào trong mục <strong>Hồ sơ cá nhân</strong>.
+              Họ tên, số điện thoại, địa chỉ giao hàng và mật khẩu có thể bổ sung linh hoạt bất kỳ lúc nào trong mục{" "}
+              <strong className="text-ink font-semibold">Hồ sơ cá nhân</strong>.
             </span>
           </div>
 
           <Button
             type="submit"
-            variant="accent"
+            variant="primary"
             size="lg"
             fullWidth
             loading={loading}
+            leftIcon={<Mail className="w-4 h-4" />}
           >
             {loading ? "Đang gửi mã OTP..." : "Tiếp tục & Nhận mã OTP"}
           </Button>
@@ -173,7 +176,7 @@ const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSucc
               <div className="w-full border-t border-line-subtle" />
             </div>
             <div className="relative flex justify-center">
-              <span className="bg-surface px-3 text-xs text-ink-muted">
+              <span className="bg-surface px-3 text-[11px] font-medium uppercase tracking-wider text-ink-muted">
                 Hoặc tiếp tục với
               </span>
             </div>
@@ -210,9 +213,9 @@ const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSucc
         </form>
       ) : (
         <form onSubmit={handleVerifyAndComplete} noValidate className="flex flex-col gap-4">
-          <div className="px-3.5 py-2.5 rounded-sm bg-canvas border border-line-subtle flex items-center justify-between gap-2 text-xs">
+          <div className="px-3.5 py-2.5 rounded-md bg-[var(--bg-editorial)] border border-line-subtle flex items-center justify-between gap-2 text-xs">
             <span className="text-ink-secondary truncate">
-              Email: <strong className="text-ink">{email}</strong>
+              Email: <strong className="text-ink font-semibold">{email}</strong>
             </span>
             <button
               type="button"
@@ -221,7 +224,7 @@ const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSucc
                 setOtp("");
                 setError("");
               }}
-              className="inline-flex items-center gap-1 font-semibold text-accent hover:underline bg-transparent border-0 shrink-0"
+              className="inline-flex items-center gap-1 font-semibold text-accent hover:underline bg-transparent border-0 shrink-0 min-h-[32px] px-1"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               Đổi email
@@ -229,13 +232,14 @@ const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSucc
           </div>
 
           <Input
-            label="Mã xác thực OTP"
+            label="Mã xác thực OTP (6 chữ số)"
             required
             autoFocus
             maxLength={6}
             inputMode="numeric"
             autoComplete="one-time-code"
-            placeholder="Nhập mã 6 chữ số"
+            placeholder="● ● ● ● ● ●"
+            inputClassName="font-mono tracking-[0.28em] text-center text-base font-bold"
             value={otp}
             error={error}
             onChange={(e) => {
@@ -246,7 +250,7 @@ const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSucc
 
           <Button
             type="submit"
-            variant="accent"
+            variant="primary"
             size="lg"
             fullWidth
             loading={loading}
@@ -261,21 +265,24 @@ const RegisterForm = ({ onLoginClick, redirectTo, onAuthSuccessStart, onAuthSucc
               type="button"
               disabled={countdown > 0 || resending}
               onClick={handleResendOtp}
-              className="inline-flex items-center gap-1 font-semibold text-ink hover:text-accent disabled:opacity-50 bg-transparent border-0"
+              className="inline-flex items-center gap-1.5 font-semibold text-ink hover:text-accent disabled:opacity-50 bg-transparent border-0 min-h-[36px]"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`} aria-hidden="true" />
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
               {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại mã OTP"}
             </button>
           </div>
         </form>
       )}
 
-      <p className="text-center text-xs text-ink-secondary pt-2 border-t border-line-subtle">
-        Đã có tài khoản?{" "}
+      <p className="text-center text-xs text-ink-secondary pt-3 mt-1 border-t border-line-subtle">
+        Đã có tài khoản StyleStore?{" "}
         <button
           type="button"
           onClick={onLoginClick}
-          className="font-semibold text-ink hover:text-accent underline bg-transparent border-0"
+          className="font-semibold text-ink hover:text-accent underline underline-offset-4 bg-transparent border-0"
         >
           Đăng nhập ngay
         </button>

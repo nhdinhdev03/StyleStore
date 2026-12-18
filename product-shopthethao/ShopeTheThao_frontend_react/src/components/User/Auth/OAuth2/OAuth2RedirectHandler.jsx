@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Spin, Result, Button } from "antd";
+import { AlertCircle, ArrowLeft } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import { ROUTES } from "router";
 import { getRedirectPath } from "utils/roleManager";
 import authApi from "api/Admin/Auth/auth";
+import { Button, LoadingState } from "components/ui";
+import { AuthBrandLockup, SovereigntyMark } from "../AuthShared";
 
 const OAuth2RedirectHandler = () => {
   const [loading, setLoading] = useState(true);
@@ -84,33 +86,50 @@ const OAuth2RedirectHandler = () => {
 
   if (loading) {
     return (
-      <div className="min-h-dvh flex flex-col items-center justify-center bg-canvas px-4">
-        <Spin size="large" />
-        <h2 className="mt-6 mb-2 text-lg font-display font-bold text-ink">
-          Đang xử lý đăng nhập Google...
-        </h2>
-        <p className="text-sm text-ink-muted">Vui lòng đợi trong giây lát</p>
-      </div>
+      <LoadingState
+        fullPage
+        label="Đang xác thực tài khoản Google..."
+        subtitle="Vui lòng đợi trong giây lát để hoàn tất phiên đăng nhập."
+      />
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-canvas px-4">
-        <Result
-          status="error"
-          title="Đăng nhập thất bại"
-          subTitle={error}
-          extra={[
-            <Button
-              type="primary"
-              key="login"
-              onClick={() => navigate(ROUTES.AUTH.LOGIN)}
-            >
-              Trở về trang đăng nhập
-            </Button>,
-          ]}
-        />
+      <div
+        data-theme="store"
+        className="min-h-dvh flex flex-col items-center justify-center bg-[var(--bg-editorial)] px-4 py-10"
+      >
+        <div className="w-full max-w-md flex flex-col items-center gap-6">
+          <AuthBrandLockup variant="light" />
+          <div className="w-full bg-surface border border-line rounded-lg shadow-ss-md overflow-hidden">
+            <div className="h-[3px] w-full bg-accent" aria-hidden="true" />
+            <div className="p-6 sm:p-8 flex flex-col items-center text-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-red-50 text-accent flex items-center justify-center">
+                <AlertCircle className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div>
+                <h1 className="text-xl font-display font-extrabold text-ink">
+                  Đăng nhập Google thất bại
+                </h1>
+                <p className="text-sm text-ink-secondary mt-1.5 leading-relaxed">
+                  {error}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="primary"
+                size="lg"
+                fullWidth
+                leftIcon={<ArrowLeft className="w-4 h-4" />}
+                onClick={() => navigate(ROUTES.AUTH.LOGIN)}
+              >
+                Trở về trang đăng nhập
+              </Button>
+            </div>
+          </div>
+          <SovereigntyMark variant="light" />
+        </div>
       </div>
     );
   }

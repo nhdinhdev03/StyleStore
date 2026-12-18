@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ShieldCheck, ArrowLeft } from "lucide-react";
+import { ShieldCheck, ArrowLeft, RefreshCw } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import { ROUTES } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
+import { AuthBrandLockup, SovereigntyMark } from "../AuthShared";
 
 const OtpForm = () => {
   const navigate = useNavigate();
@@ -19,9 +20,7 @@ const OtpForm = () => {
   const [countdown, setCountdown] = useState(0);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    const user = localStorage.getItem("user");
-    if (token && user) {
+    if (authApi.isAuthenticated()) {
       navigate(ROUTES.HOME, { replace: true });
       return;
     }
@@ -115,82 +114,122 @@ const OtpForm = () => {
   };
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-canvas px-4 py-12">
-      <div className="w-full max-w-md bg-surface border border-line rounded-lg p-6 sm:p-8 shadow-ss-xs">
-        <Link
-          to={ROUTES.AUTH.LOGIN}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink mb-6"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          Quay lại đăng nhập
-        </Link>
+    <div
+      data-theme="store"
+      className="min-h-dvh flex flex-col items-center justify-center bg-[var(--bg-editorial)] px-4 py-10"
+    >
+      <div className="w-full max-w-md flex flex-col gap-6">
+        {/* Top Brand + Back Navigation */}
+        <div className="flex items-center justify-between">
+          <AuthBrandLockup variant="light" />
+          <Link
+            to={ROUTES.AUTH.LOGIN}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink px-3 py-2 rounded-full bg-surface border border-line transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Đăng nhập</span>
+          </Link>
+        </div>
 
-        <div className="flex items-start gap-3 mb-6">
-          <div className="w-10 h-10 rounded-sm bg-brand-soft text-brand flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h1 className="text-xl font-display font-bold text-ink">
-              Xác thực tài khoản
-            </h1>
-            <p className="text-xs text-ink-muted mt-1">
-              Nhập mã OTP đã được gửi tới email đăng ký của bạn.
-            </p>
+        {/* Main Card */}
+        <div className="bg-surface border border-line rounded-lg shadow-ss-md overflow-hidden">
+          <div
+            className="h-[3px] w-full bg-gradient-to-r from-brand via-brand to-accent"
+            aria-hidden="true"
+          />
+          <div className="p-6 sm:p-8">
+            <div className="flex items-start gap-3.5 mb-6">
+              <div className="w-11 h-11 rounded-md bg-brand text-white flex items-center justify-center shrink-0 shadow-ss-xs">
+                <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div>
+                <h1 className="text-xl font-display font-extrabold tracking-[-0.02em] text-ink">
+                  Xác thực tài khoản
+                </h1>
+                <p className="text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed">
+                  Nhập mã OTP 6 chữ số đã được gửi tới email đăng ký của bạn.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleVerify} noValidate className="flex flex-col gap-4">
+              {userId && (
+                <div className="px-3.5 py-2.5 rounded-md bg-[var(--bg-editorial)] border border-line-subtle text-xs text-ink-secondary">
+                  Mã tài khoản:{" "}
+                  <strong className="font-mono font-semibold text-ink">
+                    {userId}
+                  </strong>
+                </div>
+              )}
+
+              <Input
+                label="Mã xác thực OTP"
+                required
+                autoFocus
+                maxLength={6}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="● ● ● ● ● ●"
+                inputClassName="font-mono tracking-[0.28em] text-center text-base font-bold"
+                value={otp}
+                error={error}
+                onChange={(e) => {
+                  setOtp(e.target.value.replace(/\s+/g, ""));
+                  if (error) setError("");
+                }}
+              />
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={loading}
+                leftIcon={<ShieldCheck className="w-4 h-4" />}
+              >
+                {loading ? "Đang xác thực..." : "Xác thực ngay"}
+              </Button>
+            </form>
+
+            <div className="mt-6 pt-5 border-t border-line-subtle flex flex-col gap-3">
+              <p className="text-xs font-medium text-ink-secondary">
+                Chưa nhận được mã? Nhập email để gửi lại mã mới:
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Nhập email đăng ký"
+                  aria-label="Email nhận lại OTP"
+                  className="flex-1 min-w-0 min-h-[44px] px-3 text-xs sm:text-sm bg-[var(--bg-editorial)] border border-line rounded-sm focus:bg-surface focus:border-brand focus:outline-none transition-colors"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  disabled={countdown > 0}
+                  loading={resending}
+                  leftIcon={
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
+                    />
+                  }
+                  onClick={handleResend}
+                >
+                  {countdown > 0 ? `${countdown}s` : "Gửi lại"}
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <form onSubmit={handleVerify} noValidate className="flex flex-col gap-4">
-          {userId && (
-            <div className="px-3.5 py-2.5 rounded-sm bg-canvas border border-line-subtle text-xs text-ink-secondary">
-              Tài khoản: <strong className="font-mono text-ink">{userId}</strong>
-            </div>
-          )}
-
-          <Input
-            label="Mã xác thực OTP"
-            required
-            maxLength={6}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="Nhập mã 6 ký tự"
-            inputClassName="font-mono tracking-[0.22em] font-semibold"
-            value={otp}
-            error={error}
-            onChange={(e) => {
-              setOtp(e.target.value);
-              if (error) setError("");
-            }}
-          />
-
-          <Button type="submit" variant="primary" size="lg" fullWidth loading={loading}>
-            Xác thực ngay
-          </Button>
-        </form>
-
-        <div className="mt-6 pt-5 border-t border-line-subtle flex flex-col gap-3">
-          <p className="text-xs font-medium text-ink-secondary">
-            Chưa nhận được mã? Gửi lại mã xác thực:
+        {/* Sovereignty Mark */}
+        <div className="flex flex-col items-center gap-2 text-center">
+          <SovereigntyMark variant="light" />
+          <p className="text-[11px] text-ink-muted">
+            © {new Date().getFullYear()} StyleStore Vietnam
           </p>
-          <div className="flex gap-2">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Nhập email đăng ký"
-              aria-label="Email nhận lại OTP"
-              className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-canvas border border-line rounded-sm focus:bg-surface focus:border-brand focus:outline-none"
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={countdown > 0}
-              loading={resending}
-              onClick={handleResend}
-            >
-              {countdown > 0 ? `${countdown}s` : "Gửi lại"}
-            </Button>
-          </div>
         </div>
       </div>
     </div>
