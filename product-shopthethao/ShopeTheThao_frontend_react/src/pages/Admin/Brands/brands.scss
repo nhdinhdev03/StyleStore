@@ -77,7 +77,7 @@ $font-xxl: 24px;
     @include heading-xl;
     margin-bottom: 16px;
     color: #111827;
-    border-left: 4px solid #1677ff;
+    border-left: none;
     padding-left: 12px;
   }
   
@@ -100,13 +100,13 @@ $font-xxl: 24px;
       }
       
       .ant-input-prefix {
-        color: #1677ff;
+        color: var(--ss-primary);
         margin-right: 8px;
       }
       
       &:hover, &:focus {
-        border-color: #1677ff;
-        box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.1);
+        border-color: var(--ss-primary);
+        box-shadow: 0 0 0 2px rgba(15, 17, 21, 0.08);
       }
 
       @include responsive($breakpoint-mobile-l) {
@@ -159,8 +159,8 @@ $font-xxl: 24px;
     }
     
     .ant-table-thead > tr > th {
-      background-color: #f0f5ff;
-      color: #1677ff;
+      background-color: var(--ss-surface-subtle);
+      color: var(--ss-primary);
       font-weight: 600;
       border-right: 1px solid #f0f0f0;
       

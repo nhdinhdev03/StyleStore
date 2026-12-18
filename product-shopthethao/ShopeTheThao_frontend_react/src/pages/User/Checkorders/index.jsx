@@ -264,7 +264,7 @@ function Checkorders() {
           />
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink">
+              <h1 className="text-2xl sm:text-3xl font-editorial font-semibold text-ink">
                 Đơn hàng của tôi
               </h1>
               <p className="text-sm text-ink-secondary mt-1">

@@ -35,6 +35,7 @@ import {
   Button,
   Badge,
   TextArea,
+  Avatar,
 } from "components/ui";
 import QuickView from "components/User/Products/QuickView";
 
@@ -479,8 +480,8 @@ const Seefulldetails = () => {
                   aria-pressed={liked}
                   className={`w-12 h-[50px] rounded-sm border inline-flex items-center justify-center shrink-0 transition-colors ${
                     liked
-                      ? "bg-accent-soft border-[#f5c8be] text-accent"
-                      : "bg-surface border-line text-ink hover:border-brand"
+                      ? "bg-accent-soft border-[var(--p-brick-100)] text-accent"
+                      : "bg-surface border-line-control text-ink hover:border-brand"
                   }`}
                 >
                   <Heart className={`w-5 h-5 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
@@ -718,9 +719,12 @@ const Seefulldetails = () => {
                         c.account?.fullname || c.userFullname || c.account?.id || "Khách hàng";
                       return (
                         <li key={c.id} className="py-4 flex items-start gap-3.5">
-                          <div className="w-9 h-9 rounded-full bg-brand text-ink-inverse text-xs font-bold flex items-center justify-center uppercase shrink-0">
-                            {authorName.slice(0, 1)}
-                          </div>
+                          <Avatar
+                            src={c.account?.image}
+                            name={authorName}
+                            size="sm"
+                            className="bg-brand text-ink-inverse border-0"
+                          />
                           <div className="flex-1 min-w-0">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
@@ -793,8 +797,11 @@ const Seefulldetails = () => {
         <div className="lg:hidden fixed inset-x-0 bottom-0 z-sticky bg-surface/95 backdrop-blur-md border-t border-line px-4 pt-3 ss-safe-bottom shadow-ss-lg">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs text-ink-muted truncate">{product.name}</p>
-              <p className="text-base font-mono font-bold text-ink tabular-nums">
+              <p className="text-xs text-ink-muted truncate">
+                {product.name}
+                {selectedVariant?.name ? ` · ${selectedVariant.name}` : ""}
+              </p>
+              <p className="text-base font-mono font-bold text-ink ss-price">
                 {formatVND(activePrice)}
               </p>
             </div>

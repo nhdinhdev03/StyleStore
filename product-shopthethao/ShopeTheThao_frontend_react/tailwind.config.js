@@ -35,6 +35,7 @@ module.exports = {
           DEFAULT: "rgb(var(--ss-border-rgb) / <alpha-value>)",
           strong: "rgb(var(--ss-border-strong-rgb) / <alpha-value>)",
           subtle: "rgb(var(--ss-border-subtle-rgb) / <alpha-value>)",
+          control: "rgb(var(--ss-border-control-rgb) / <alpha-value>)",
         },
         status: {
           success: "rgb(var(--ss-success-rgb) / <alpha-value>)",
@@ -44,7 +45,8 @@ module.exports = {
         },
       },
       fontFamily: {
-        display: ["'Plus Jakarta Sans'", "'Be Vietnam Pro'", "sans-serif"],
+        editorial: ["'Plus Jakarta Sans'", "'Be Vietnam Pro'", "sans-serif"],
+        display: ["var(--ss-font-display)"],
         sans: ["'Be Vietnam Pro'", "-apple-system", "BlinkMacSystemFont", "'Segoe UI'", "sans-serif"],
         mono: ["'JetBrains Mono'", "ui-monospace", "SFMono-Regular", "monospace"],
       },
@@ -68,6 +70,7 @@ module.exports = {
         drawer: "80",
         modal: "100",
         toast: "120",
+        tooltip: "200",
       },
       transitionDuration: {
         fast: "150ms",

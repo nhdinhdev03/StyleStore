@@ -1,31 +1,31 @@
 import React from "react";
 import { ArrowUpRight } from "lucide-react";
 
-const TONE_STYLES = {
+const TONE_CLASSES = {
   neutral: {
-    value: "#141413",
-    iconBg: "#f5f5f3",
-    iconColor: "#141413",
+    value: "text-ink",
+    iconBox: "bg-surface-subtle text-ink",
+    action: "text-ink",
   },
   success: {
-    value: "#15803d",
-    iconBg: "#f0fdf4",
-    iconColor: "#15803d",
+    value: "text-[var(--ss-success)]",
+    iconBox: "bg-[var(--ss-success-bg)] text-[var(--ss-success)]",
+    action: "text-[var(--ss-success)]",
   },
   warning: {
-    value: "#b45309",
-    iconBg: "#fffbeb",
-    iconColor: "#b45309",
+    value: "text-[var(--ss-warning)]",
+    iconBox: "bg-[var(--ss-warning-bg)] text-[var(--ss-warning)]",
+    action: "text-[var(--ss-warning)]",
   },
   danger: {
-    value: "#b91c1c",
-    iconBg: "#fef2f2",
-    iconColor: "#b91c1c",
+    value: "text-[var(--ss-danger)]",
+    iconBox: "bg-[var(--ss-danger-bg)] text-[var(--ss-danger)]",
+    action: "text-[var(--ss-danger)]",
   },
   info: {
-    value: "#1d4ed8",
-    iconBg: "#eff6ff",
-    iconColor: "#1d4ed8",
+    value: "text-[var(--ss-info)]",
+    iconBox: "bg-[var(--ss-info-bg)] text-[var(--ss-info)]",
+    action: "text-[var(--ss-info)]",
   },
 };
 
@@ -39,7 +39,7 @@ const UserStatCard = ({
   onClick,
   actionLabel,
 }) => {
-  const palette = TONE_STYLES[tone] || TONE_STYLES.neutral;
+  const palette = TONE_CLASSES[tone] || TONE_CLASSES.neutral;
   const isClickable = typeof onClick === "function";
 
   const handleKeyDown = (event) => {
@@ -56,26 +56,24 @@ const UserStatCard = ({
       tabIndex={isClickable ? 0 : undefined}
       onClick={isClickable ? onClick : undefined}
       onKeyDown={handleKeyDown}
-      className={`h-full rounded-xl border border-[#e7e5e0] bg-white px-4 py-3.5 transition-all duration-150 ${
+      className={`h-full rounded-lg border border-line bg-surface px-4 py-3.5 transition-[border-color,box-shadow] duration-fast ${
         isClickable
-          ? "cursor-pointer hover:border-[#141413] hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#141413]"
+          ? "cursor-pointer hover:border-brand hover:shadow-ss-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           : ""
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-medium text-[#6b6a65] truncate">{title}</div>
+          <div className="text-xs font-medium text-ink-muted truncate">{title}</div>
           <div
-            className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums"
-            style={{ color: palette.value, lineHeight: 1.15 }}
+            className={`mt-1.5 text-2xl font-mono font-bold tracking-tight tabular-nums leading-tight ${palette.value}`}
           >
             {loading ? "—" : Number(value ?? 0).toLocaleString("vi-VN")}
           </div>
         </div>
         {icon && (
           <div
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-            style={{ backgroundColor: palette.iconBg, color: palette.iconColor }}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${palette.iconBox}`}
             aria-hidden="true"
           >
             {icon}
@@ -84,12 +82,11 @@ const UserStatCard = ({
       </div>
 
       {(subtitle || isClickable) && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-[#6b6a65]">
+        <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-ink-muted">
           <span className="truncate">{subtitle || ""}</span>
           {isClickable && (
             <span
-              className="inline-flex shrink-0 items-center gap-0.5 font-medium"
-              style={{ color: palette.iconColor }}
+              className={`inline-flex shrink-0 items-center gap-0.5 font-semibold ${palette.action}`}
             >
               {actionLabel || "Xem danh sách"}
               <ArrowUpRight size={13} strokeWidth={2} aria-hidden="true" />

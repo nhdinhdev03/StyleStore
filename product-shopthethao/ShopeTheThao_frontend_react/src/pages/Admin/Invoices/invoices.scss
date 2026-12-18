@@ -17,7 +17,7 @@
 
         .anticon {
           font-size: 20px;
-          color: #1890ff;
+          color: var(--ss-primary);
         }
 
         .title-text {
@@ -45,7 +45,7 @@
 
         .anticon {
           margin-right: 8px;
-          color: #1890ff;
+          color: var(--ss-primary);
         }
       }
     }
@@ -113,7 +113,7 @@
     border-bottom: 2px solid #f0f0f0;
 
     &:hover {
-      background: #f5f5f5 !important;
+      background: var(--ss-surface-subtle);
     }
   }
 
@@ -171,7 +171,7 @@
   &.shipping {
     background: #e6f7ff;
     border-color: #91d5ff;
-    color: #1890ff;
+    color: var(--ss-primary);
   }
 
   &.delivered {
@@ -195,7 +195,7 @@
     font-size: 24px;
     font-weight: 700;
     color: #111827;
-    border-left: 4px solid #1677ff;
+    border-left: none;
     padding-left: 12px;
     margin-bottom: 16px;
   }
@@ -212,13 +212,13 @@
       }
       
       .search-icon {
-        color: #1677ff;
+        color: var(--ss-primary);
         margin-right: 8px;
       }
       
       &:hover, &:focus {
-        border-color: #1677ff;
-        box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.1);
+        border-color: var(--ss-primary);
+        box-shadow: 0 0 0 2px rgba(15, 17, 21, 0.08);
       }
     }
   }
@@ -237,7 +237,7 @@
       &.ant-tabs-tab-active {
         .ant-tabs-tab-btn {
           font-weight: 600;
-          color: #1677ff;
+          color: var(--ss-primary);
         }
       }
     }

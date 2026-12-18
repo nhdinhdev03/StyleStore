@@ -136,8 +136,8 @@ const GoogleSignInButton = ({
     if (!el) return undefined;
 
     const updateWidth = () => {
-      const measured = Math.floor(el.getBoundingClientRect().width || 360);
-      setButtonWidth(Math.min(400, Math.max(200, measured)));
+      const measured = Math.floor(el.getBoundingClientRect().width || 320);
+      setButtonWidth(Math.min(400, Math.max(200, measured - 4)));
     };
     updateWidth();
 
@@ -259,7 +259,7 @@ const GoogleSignInButton = ({
         ref={gsiContainerRef}
         className={
           showOfficialButton && gsiReady
-            ? "w-full flex justify-center min-h-[44px]"
+            ? "w-full max-w-full overflow-hidden flex justify-center min-h-[44px]"
             : "sr-only"
         }
         aria-hidden={!(showOfficialButton && gsiReady)}

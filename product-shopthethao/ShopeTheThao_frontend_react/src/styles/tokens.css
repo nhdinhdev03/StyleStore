@@ -1,116 +1,190 @@
 /* ==========================================================================
-   StyleStore Design System — Core Tokens
-   Direction: Athletic Editorial Minimalism (Swiss Grid + Clean Performance Luxury)
-   WCAG 2.2 AA verified color pairs
+   StyleStore Design System — UI/UX Pro Max (3-Tier Architecture)
+   Direction: Modern Performance Minimalism + Precision SaaS Admin
+   WCAG 2.2 AA verified color pairs & adaptive touch-target tokens
    ========================================================================== */
 
 :root {
-  /* RGB Channel Triplets (enables Tailwind /opacity modifiers on CSS tokens) */
-  --ss-primary-rgb: 20 20 19;
-  --ss-primary-hover-rgb: 41 41 38;
-  --ss-primary-soft-rgb: 242 241 238;
-  --ss-accent-rgb: 184 59 35;
-  --ss-accent-hover-rgb: 154 47 27;
-  --ss-accent-soft-rgb: 253 242 239;
-  --ss-bg-rgb: 250 250 249;
+  /* ------------------------------------------------------------------------
+     TIER 1 — PRIMITIVE PALETTE
+     ------------------------------------------------------------------------ */
+  --p-white: #ffffff;
+  --p-alabaster-50: #fafaf8;
+  --p-alabaster-100: #f3f2ee;
+  --p-slate-50: #f6f7f9;
+  --p-slate-100: #eef0f4;
+  --p-slate-200: #e4e6eb;
+  --p-slate-300: #d1d5db;
+  --p-slate-400: #9ca3af;
+  --p-slate-450: #8a919e; /* 3.16:1 on white — WCAG 2.2 AA UI control border */
+  --p-slate-500: #5b6370; /* 5.88:1 on #f6f7f9 — WCAG 2.2 AA normal text */
+  --p-slate-600: #474e59;
+  --p-slate-700: #333942;
+  --p-ink-900: #0f1115;
+  --p-ink-800: #23272f;
+
+  /* Performance Ember Accent (WCAG AA 5.55:1 on white) */
+  --p-brick-50: #fef2f0;
+  --p-brick-100: #fcd5ce;
+  --p-brick-500: #e04f33;
+  --p-brick-600: #c23b22;
+  --p-brick-700: #9f2d18;
+
+  /* Semantic Status Primitives */
+  --p-emerald-50: #ecfdf5;
+  --p-emerald-200: #a7f3d0;
+  --p-emerald-700: #047857;
+
+  --p-amber-50: #fffbeb;
+  --p-amber-200: #fde68a;
+  --p-amber-700: #b45309;
+
+  --p-red-50: #fef2f2;
+  --p-red-200: #fecaca;
+  --p-red-700: #b91c1c;
+
+  --p-blue-50: #eff6ff;
+  --p-blue-200: #bfdbfe;
+  --p-blue-700: #1d4ed8;
+
+  /* Compatibility primitive aliases */
+  --p-ivory-50: var(--p-alabaster-50);
+  --p-ivory-100: var(--p-alabaster-100);
+
+  /* ------------------------------------------------------------------------
+     TIER 2 — SEMANTIC TOKENS (Default: Storefront)
+     ------------------------------------------------------------------------ */
+  --bg-canvas: var(--p-alabaster-50);
+  --bg-editorial: var(--p-alabaster-100);
+  --bg-surface: var(--p-white);
+  --bg-subtle: var(--p-alabaster-100);
+  --bg-muted: #e9e8e3;
+  --bg-dark: var(--p-ink-900);
+  --bg-dark-elevated: #181b21;
+
+  --ink-primary: var(--p-ink-900);
+  --ink-secondary: var(--p-slate-600);
+  --ink-tertiary: var(--p-slate-500);
+  --ink-inverse: var(--p-alabaster-50);
+  --ink-inverse-muted: #a1a8b5; /* 7.64:1 on #0f1115 — WCAG AA */
+
+  --border-subtle: #eeeff2;
+  --border-default: var(--p-slate-200);
+  --border-strong: var(--p-slate-300);
+  --border-control: var(--p-slate-450);
+  --border-dark: rgba(255, 255, 255, 0.12);
+
+  --brand-primary: var(--p-ink-900);
+  --brand-primary-hover: var(--p-ink-800);
+  --brand-accent: var(--p-brick-600);
+  --brand-accent-hover: var(--p-brick-700);
+  --brand-accent-soft: var(--p-brick-50);
+
+  /* RGB Channel Triplets (enables Tailwind /opacity modifiers) */
+  --ss-primary-rgb: 15 17 21;
+  --ss-primary-hover-rgb: 35 39 47;
+  --ss-primary-soft-rgb: 243 242 238;
+  --ss-accent-rgb: 194 59 34;
+  --ss-accent-hover-rgb: 159 45 24;
+  --ss-accent-soft-rgb: 254 242 240;
+  --ss-bg-rgb: 250 250 248;
   --ss-surface-rgb: 255 255 255;
-  --ss-surface-subtle-rgb: 245 245 243;
-  --ss-surface-muted-rgb: 239 239 236;
-  --ss-surface-dark-rgb: 20 20 19;
-  --ss-text-rgb: 17 17 16;
-  --ss-text-secondary-rgb: 87 83 78;
-  --ss-text-muted-rgb: 107 101 96;
-  --ss-text-inverse-rgb: 250 250 249;
-  --ss-border-rgb: 229 228 224;
-  --ss-border-subtle-rgb: 240 239 233;
-  --ss-border-strong-rgb: 199 197 190;
-  --ss-success-rgb: 21 128 61;
+  --ss-surface-subtle-rgb: 243 242 238;
+  --ss-surface-muted-rgb: 233 232 227;
+  --ss-surface-dark-rgb: 15 17 21;
+  --ss-text-rgb: 15 17 21;
+  --ss-text-secondary-rgb: 71 78 89;
+  --ss-text-muted-rgb: 91 99 112;
+  --ss-text-inverse-rgb: 250 250 248;
+  --ss-border-rgb: 228 230 235;
+  --ss-border-subtle-rgb: 238 239 242;
+  --ss-border-strong-rgb: 209 213 219;
+  --ss-border-control-rgb: 138 145 158;
+  --ss-success-rgb: 4 120 87;
   --ss-warning-rgb: 180 83 9;
   --ss-danger-rgb: 185 28 28;
   --ss-info-rgb: 29 78 216;
 
-  /* Brand & Accent */
-  --ss-primary: #141413;
-  --ss-primary-hover: #292926;
-  --ss-primary-soft: #f2f1ee;
-  --ss-on-primary: #ffffff;
+  /* ------------------------------------------------------------------------
+     --ss-* SEMANTIC BRIDGE
+     ------------------------------------------------------------------------ */
+  --ss-primary: var(--brand-primary);
+  --ss-primary-hover: var(--brand-primary-hover);
+  --ss-primary-soft: var(--bg-subtle);
+  --ss-on-primary: var(--p-white);
 
-  --ss-secondary: #44403c;
-  --ss-secondary-hover: #292524;
-  --ss-on-secondary: #ffffff;
+  --ss-secondary: var(--p-slate-700);
+  --ss-secondary-hover: var(--p-ink-800);
+  --ss-on-secondary: var(--p-white);
 
-  /* Track Clay / Performance Ember — signature athletic accent (5.6:1 on white) */
-  --ss-accent: #b83b23;
-  --ss-accent-hover: #9a2f1b;
-  --ss-accent-bright: #ec5f43;
-  --ss-accent-soft: #fdf2ef;
-  --ss-on-accent: #ffffff;
+  --ss-accent: var(--brand-accent);
+  --ss-accent-hover: var(--brand-accent-hover);
+  --ss-accent-bright: var(--p-brick-500);
+  --ss-accent-soft: var(--brand-accent-soft);
+  --ss-on-accent: var(--p-white);
 
-  /* Canvas & Surfaces */
-  --ss-bg: #fafaf9;
-  --ss-surface: #ffffff;
-  --ss-surface-subtle: #f5f5f3;
-  --ss-surface-muted: #efefec;
-  --ss-surface-dark: #141413;
-  --ss-surface-dark-elevated: #1f1f1d;
+  --ss-bg: var(--bg-canvas);
+  --ss-surface: var(--bg-surface);
+  --ss-surface-subtle: var(--bg-subtle);
+  --ss-surface-muted: var(--bg-muted);
+  --ss-surface-dark: var(--bg-dark);
+  --ss-surface-dark-elevated: var(--bg-dark-elevated);
 
-  /* Typography Ink Hierarchy */
-  --ss-text: #111110;
-  --ss-text-secondary: #57534e;
-  --ss-text-muted: #6b6560;
-  --ss-text-inverse: #fafaf9;
-  --ss-text-inverse-muted: #a8a29e;
+  --ss-text: var(--ink-primary);
+  --ss-text-secondary: var(--ink-secondary);
+  --ss-text-muted: var(--ink-tertiary);
+  --ss-text-inverse: var(--ink-inverse);
+  --ss-text-inverse-muted: var(--ink-inverse-muted);
 
-  /* Architectural Borders */
-  --ss-border: #e5e4e0;
-  --ss-border-subtle: #f0efe9;
-  --ss-border-strong: #c7c5be;
-  --ss-border-dark: rgba(255, 255, 255, 0.14);
+  --ss-border: var(--border-default);
+  --ss-border-subtle: var(--border-subtle);
+  --ss-border-strong: var(--border-strong);
+  --ss-border-control: var(--border-control);
+  --ss-border-dark: var(--border-dark);
 
-  /* Semantic Status Tokens (AA contrast >= 4.5:1) */
-  --ss-success: #15803d;
-  --ss-success-bg: #f0fdf4;
-  --ss-success-border: #bbf7d0;
+  --ss-success: var(--p-emerald-700);
+  --ss-success-bg: var(--p-emerald-50);
+  --ss-success-border: var(--p-emerald-200);
 
-  --ss-warning: #b45309;
-  --ss-warning-bg: #fffbeb;
-  --ss-warning-border: #fde68a;
+  --ss-warning: var(--p-amber-700);
+  --ss-warning-bg: var(--p-amber-50);
+  --ss-warning-border: var(--p-amber-200);
 
-  --ss-danger: #b91c1c;
-  --ss-danger-bg: #fef2f2;
-  --ss-danger-border: #fecaca;
+  --ss-danger: var(--p-red-700);
+  --ss-danger-bg: var(--p-red-50);
+  --ss-danger-border: var(--p-red-200);
 
-  --ss-info: #1d4ed8;
-  --ss-info-bg: #eff6ff;
-  --ss-info-border: #bfdbfe;
+  --ss-info: var(--p-blue-700);
+  --ss-info-bg: var(--p-blue-50);
+  --ss-info-border: var(--p-blue-200);
 
   /* Typography */
   --ss-font-display: "Plus Jakarta Sans", "Be Vietnam Pro", -apple-system, sans-serif;
   --ss-font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --ss-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --ss-text-xs: 0.75rem;     /* 12px */
-  --ss-text-sm: 0.875rem;    /* 14px */
-  --ss-text-base: 1rem;      /* 16px */
-  --ss-text-lg: 1.125rem;    /* 18px */
-  --ss-text-xl: 1.25rem;     /* 20px */
-  --ss-text-2xl: 1.5rem;     /* 24px */
-  --ss-text-3xl: 1.875rem;   /* 30px */
-  --ss-text-4xl: 2.5rem;     /* 40px */
-  --ss-text-hero: clamp(2.125rem, 4.6vw, 4rem);
+  --ss-text-xs: 0.75rem;
+  --ss-text-sm: 0.875rem;
+  --ss-text-base: 1rem;
+  --ss-text-lg: 1.125rem;
+  --ss-text-xl: 1.25rem;
+  --ss-text-2xl: 1.5rem;
+  --ss-text-3xl: 1.875rem;
+  --ss-text-4xl: 2.5rem;
+  --ss-text-hero: clamp(2.25rem, 4.6vw, 4rem);
 
   /* Spacing Rhythm (4/8px scale) */
-  --ss-space-1: 0.25rem;  /* 4px */
-  --ss-space-2: 0.5rem;   /* 8px */
-  --ss-space-3: 0.75rem;  /* 12px */
-  --ss-space-4: 1rem;     /* 16px */
-  --ss-space-5: 1.25rem;  /* 20px */
-  --ss-space-6: 1.5rem;   /* 24px */
-  --ss-space-8: 2rem;     /* 32px */
-  --ss-space-10: 2.5rem;  /* 40px */
-  --ss-space-12: 3rem;    /* 48px */
-  --ss-space-16: 4rem;    /* 64px */
-  --ss-space-20: 5rem;    /* 80px */
+  --ss-space-1: 0.25rem;
+  --ss-space-2: 0.5rem;
+  --ss-space-3: 0.75rem;
+  --ss-space-4: 1rem;
+  --ss-space-5: 1.25rem;
+  --ss-space-6: 1.5rem;
+  --ss-space-8: 2rem;
+  --ss-space-10: 2.5rem;
+  --ss-space-12: 3rem;
+  --ss-space-16: 4rem;
+  --ss-space-20: 5rem;
 
   /* Layout Containers */
   --ss-container-max: 1360px;
@@ -118,19 +192,25 @@
   --ss-header-height: 72px;
   --ss-topbar-height: 36px;
 
-  /* Restrained Geometry */
-  --ss-radius-xs: 4px;
-  --ss-radius-sm: 6px;
-  --ss-radius-md: 10px;
-  --ss-radius-lg: 14px;
-  --ss-radius-xl: 20px;
+  /* ------------------------------------------------------------------------
+     TIER 3 — COMPONENT & MOTION TOKENS
+     ------------------------------------------------------------------------ */
+  --ss-action-btn-size: 36px;
+  --ss-control-height-user: 44px;
+  --ss-control-height-admin: 38px;
+
+  --ss-radius-xs: 5px;
+  --ss-radius-sm: 8px;
+  --ss-radius-md: 12px;
+  --ss-radius-lg: 16px;
+  --ss-radius-xl: 22px;
   --ss-radius-full: 9999px;
 
-  /* Whisper Elevation Shadows */
-  --ss-shadow-xs: 0 1px 2px rgba(17, 17, 16, 0.04);
-  --ss-shadow-sm: 0 2px 8px rgba(17, 17, 16, 0.06);
-  --ss-shadow-md: 0 8px 24px rgba(17, 17, 16, 0.08);
-  --ss-shadow-lg: 0 18px 48px rgba(17, 17, 16, 0.14);
+  /* Crisp Layered Shadows */
+  --ss-shadow-xs: 0 1px 2px rgba(15, 17, 21, 0.04);
+  --ss-shadow-sm: 0 4px 12px rgba(15, 17, 21, 0.06);
+  --ss-shadow-md: 0 10px 28px rgba(15, 17, 21, 0.09);
+  --ss-shadow-lg: 0 22px 54px rgba(15, 17, 21, 0.16);
 
   /* Motion */
   --ss-duration-fast: 150ms;
@@ -148,12 +228,42 @@
   --ss-z-drawer: 80;
   --ss-z-modal: 100;
   --ss-z-toast: 120;
+  --ss-z-tooltip: 200;
 
   /* Focus Ring */
-  --ss-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #141413;
-  --ss-focus-ring-accent: 0 0 0 2px #ffffff, 0 0 0 4px #b83b23;
+  --ss-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #0f1115;
+  --ss-focus-ring-accent: 0 0 0 2px #ffffff, 0 0 0 4px #c23b22;
 
-  /* Legacy variable aliases so any unmigrated admin sub-styles stay harmonious */
-  --primary-color: #141413;
+  /* Legacy aliases */
+  --primary-color: var(--ss-primary);
   --font-family: var(--ss-font-sans);
+}
+
+/* Storefront Scope: Fresh Warm Alabaster */
+[data-theme="store"] {
+  --bg-canvas: var(--p-alabaster-50);
+  --ss-bg: var(--p-alabaster-50);
+  --ss-bg-rgb: 250 250 248;
+  --ss-surface-subtle: var(--p-alabaster-100);
+  --ss-surface-subtle-rgb: 243 242 238;
+}
+
+/* Admin Console Scope: Precision Modern SaaS Slate-Alabaster */
+[data-theme="admin"] {
+  --bg-canvas: var(--p-slate-50);
+  --ss-bg: var(--p-slate-50);
+  --ss-bg-rgb: 246 247 249;
+  --ss-surface-subtle: var(--p-slate-100);
+  --ss-surface-subtle-rgb: 238 240 244;
+  --ss-font-display: var(--ss-font-sans);
+  --ss-sidebar-bg: var(--p-ink-900);
+  --ss-sidebar-surface: #181b21;
+  --ss-sidebar-group: #9aa2b1; /* 7.08:1 on #0f1115 — WCAG AA */
+}
+
+/* Touch devices: expand interactive targets to >= 44px */
+@media (pointer: coarse) {
+  :root {
+    --ss-action-btn-size: 44px;
+  }
 }

@@ -238,8 +238,10 @@ const HomeIndex = () => {
                       <p className="text-sm font-display font-bold text-ink truncate mt-0.5 group-hover:text-accent transition-colors">
                         {heroSpotlightProduct.name}
                       </p>
-                      <p className="text-xs font-mono font-bold text-ink-secondary mt-0.5 tabular-nums">
-                        {formatVND(getDiscountedPrice(heroSpotlightProduct))}
+                      <p className="text-xs font-mono font-bold text-ink-secondary mt-0.5 ss-price">
+                        {heroSpotlightProduct.hasPriceRange
+                          ? `Từ ${formatVND(getDiscountedPrice(heroSpotlightProduct))}`
+                          : formatVND(getDiscountedPrice(heroSpotlightProduct))}
                       </p>
                     </div>
                     <span className="w-9 h-9 rounded-full bg-brand text-ink-inverse inline-flex items-center justify-center shrink-0 group-hover:bg-accent transition-colors">
@@ -278,68 +280,84 @@ const HomeIndex = () => {
           3. ASYMMETRIC EDITORIAL CATEGORIES BENTO
          ================================================================ */}
       {categoryCards.length > 0 && (
-        <section id="categories-section" className="ss-container py-14 lg:py-20">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-            <div>
-              <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-accent font-semibold">
-                Danh mục tuyển chọn
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-ink mt-1">
-                Trang bị cho mọi nhịp tập luyện
-              </h2>
+        <section id="categories-section" className="bg-surface-subtle/60 border-b border-line-subtle">
+          <div className="ss-container py-14 lg:py-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+              <div>
+                <p className="ss-micro text-accent">
+                  Danh mục tuyển chọn
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-ink mt-1.5">
+                  Trang bị cho mọi nhịp tập luyện
+                </h2>
+              </div>
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink hover:text-accent transition-colors w-fit"
+              >
+                <span>Tất cả danh mục</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
             </div>
-            <Link
-              to="/products"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink hover:text-accent transition-colors w-fit"
-            >
-              <span>Tất cả danh mục</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
-            {categoryCards.map((cat, index) => {
-              const spanClass =
-                index === 0
-                  ? "lg:col-span-6 lg:row-span-2"
-                  : index === 1 || index === 2
-                  ? "lg:col-span-3"
-                  : "lg:col-span-4";
-              const heightClass =
-                index === 0 ? "min-h-[260px] lg:min-h-[360px]" : "min-h-[172px]";
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
+              {categoryCards.map((cat, index) => {
+                const spanClass =
+                  index === 0
+                    ? "lg:col-span-6 lg:row-span-2"
+                    : index === 1 || index === 2
+                    ? "lg:col-span-3"
+                    : "lg:col-span-4";
+                const heightClass =
+                  index === 0 ? "min-h-[260px] lg:min-h-[360px]" : "min-h-[180px]";
 
-              return (
-                <Link
-                  key={cat.id}
-                  to={`/products?category=${encodeURIComponent(cat.name)}`}
-                  className={`group relative rounded-md overflow-hidden border border-line bg-surface p-6 flex flex-col justify-between hover:border-brand transition-colors ${spanClass} ${heightClass}`}
-                >
-                  <div className="flex items-start justify-between gap-3 relative z-10">
-                    <span className="px-2.5 py-1 rounded-xs bg-surface-subtle border border-line-subtle text-[11px] font-mono font-semibold text-ink-secondary tabular-nums">
-                      {cat.count > 0 ? `${cat.count} sản phẩm` : "Khám phá"}
-                    </span>
-                    <span className="w-9 h-9 rounded-full bg-surface border border-line text-ink inline-flex items-center justify-center group-hover:bg-brand group-hover:text-ink-inverse group-hover:border-brand transition-colors">
-                      <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                    </span>
-                  </div>
-
-                  <div className="relative z-10 mt-6">
-                    <h3
-                      className={`font-display font-bold text-ink group-hover:text-accent transition-colors ${
-                        index === 0 ? "text-2xl sm:text-3xl" : "text-lg"
-                      }`}
-                    >
-                      {cat.name}
-                    </h3>
-                    {cat.description && (
-                      <p className="text-xs sm:text-sm text-ink-secondary mt-1.5 line-clamp-2 max-w-md">
-                        {cat.description}
-                      </p>
+                return (
+                  <Link
+                    key={cat.id}
+                    to={`/products?category=${encodeURIComponent(cat.name)}`}
+                    className={`group relative rounded-md overflow-hidden border border-line bg-surface p-6 flex flex-col justify-between hover:border-brand hover:shadow-ss-sm transition-[border-color,box-shadow] duration-base ${spanClass} ${heightClass}`}
+                  >
+                    {cat.image && (
+                      <div
+                        className="pointer-events-none absolute right-0 bottom-0 w-28 h-28 sm:w-36 sm:h-36 opacity-[0.14] group-hover:opacity-[0.22] transition-opacity duration-slow overflow-hidden rounded-tl-xl"
+                        aria-hidden="true"
+                      >
+                        <ProductImage
+                          src={cat.image}
+                          alt=""
+                          width={160}
+                          height={160}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
                     )}
-                  </div>
-                </Link>
-              );
-            })}
+                    <div className="flex items-start justify-between gap-3 relative z-10">
+                      <span className="px-2.5 py-1 rounded-xs bg-surface-subtle border border-line-subtle text-[11px] font-mono font-semibold text-ink-secondary tabular-nums">
+                        {cat.count > 0 ? `${cat.count} sản phẩm` : "Khám phá"}
+                      </span>
+                      <span className="w-9 h-9 rounded-full bg-surface border border-line text-ink inline-flex items-center justify-center group-hover:bg-brand group-hover:text-ink-inverse group-hover:border-brand transition-colors">
+                        <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                    </div>
+
+                    <div className="relative z-10 mt-6 pr-12">
+                      <h3
+                        className={`font-display font-bold text-ink group-hover:text-accent transition-colors ${
+                          index === 0 ? "text-2xl sm:text-3xl" : "text-lg"
+                        }`}
+                      >
+                        {cat.name}
+                      </h3>
+                      {cat.description && (
+                        <p className="text-xs sm:text-sm text-ink-secondary mt-1.5 line-clamp-2 max-w-md">
+                          {cat.description}
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </section>
       )}
@@ -518,12 +536,13 @@ const HomeIndex = () => {
               Xem thêm →
             </Link>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+          <div className="flex overflow-x-auto snap-x snap-proximity ss-no-scrollbar gap-4 pb-2 md:grid md:grid-cols-4 md:overflow-visible sm:gap-6">
             {recentlyViewedProducts.slice(0, 4).map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
                 onQuickView={setQuickViewProduct}
+                className="w-[72vw] xs:w-[220px] shrink-0 snap-start md:w-auto"
               />
             ))}
           </div>

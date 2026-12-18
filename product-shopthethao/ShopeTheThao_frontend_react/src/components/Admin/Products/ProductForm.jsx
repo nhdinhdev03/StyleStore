@@ -185,6 +185,9 @@ const ProductForm = ({
                       <img
                         src={thumbSrc}
                         alt={`Ảnh ${idx + 1}`}
+                        width={40}
+                        height={40}
+                        loading="lazy"
                         style={{
                           width: 40,
                           height: 40,

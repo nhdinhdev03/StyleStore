@@ -594,7 +594,9 @@ const Products = () => {
             onCancel={() => setPreviewOpen(false)}
           >
             <img
-              alt="example"
+              alt="Xem trước hình ảnh sản phẩm"
+              width={600}
+              height={600}
               style={{
                 width: "100%",
                 objectFit: "contain",

@@ -69,7 +69,7 @@ export const Drawer = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 bg-brand/50 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-brand/50 backdrop-blur-[4px]"
             aria-hidden="true"
           />
           <motion.aside
@@ -105,7 +105,7 @@ export const Drawer = ({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+            <div className="flex-1 overflow-y-auto overscroll-contain ss-scrollbar px-5 py-4">{children}</div>
 
             {footer && (
               <div className="px-5 py-4 border-t border-line bg-surface shrink-0 ss-safe-bottom">

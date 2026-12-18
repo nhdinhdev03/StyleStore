@@ -146,45 +146,15 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
       width={980}
       style={{ top: 24 }}
       footer={
-        <div
-          className="no-print"
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            alignItems: "center",
-            gap: 10,
-            paddingTop: 4,
-          }}
-        >
-          <Button
-            key="close"
-            onClick={onClose}
-            style={{
-              height: 40,
-              paddingInline: 20,
-              backgroundColor: "#ffffff",
-              borderColor: "#d6d3cd",
-              color: "#141413",
-              fontWeight: 600,
-            }}
-          >
+        <div className="no-print flex justify-end items-center gap-2.5 pt-1">
+          <Button key="close" onClick={onClose} className="h-10 px-5 font-semibold">
             Đóng
           </Button>
           <Button
             key="print"
             type="primary"
             onClick={handlePrintAction}
-            style={{
-              height: 40,
-              paddingInline: 22,
-              backgroundColor: "#141413",
-              borderColor: "#141413",
-              color: "#ffffff",
-              fontWeight: 600,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 8,
-            }}
+            className="h-10 px-5 font-semibold inline-flex items-center gap-2"
           >
             <Printer size={16} strokeWidth={2} aria-hidden="true" />
             <span>In phiếu nhập</span>
@@ -337,12 +307,7 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
                   <Table.Summary.Cell index={3} align="right">
                     <Text
                       strong
-                      style={{
-                        color: "#b83b23",
-                        fontSize: 15,
-                        fontFamily: "var(--ss-font-mono, monospace)",
-                        whiteSpace: "nowrap",
-                      }}
+                      className="font-mono ss-price text-[15px] text-accent"
                     >
                       {formatVND(totalAmount)}
                     </Text>

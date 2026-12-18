@@ -49,7 +49,7 @@ const CartDrawer = () => {
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between text-sm">
               <span className="text-ink-secondary">Tạm tính</span>
-              <span className="text-base font-mono font-bold text-ink tabular-nums">
+              <span className="text-base font-mono font-bold text-ink ss-price">
                 {formatVND(cartTotals.subtotal)}
               </span>
             </div>
@@ -116,8 +116,8 @@ const CartDrawer = () => {
             </div>
             <div className="w-full h-1.5 bg-line rounded-full mt-2 overflow-hidden">
               <div
-                className="h-full bg-brand transition-[width] duration-base ease-editorial"
-                style={{ width: `${freeShipProgress}%` }}
+                className="h-full w-full bg-brand origin-left transition-transform duration-base ease-editorial"
+                style={{ transform: `scaleX(${freeShipProgress / 100})` }}
               />
             </div>
           </div>

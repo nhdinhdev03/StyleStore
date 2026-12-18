@@ -138,16 +138,16 @@ const Charts = () => {
               series={[{ name: "Doanh thu", data: revenueByDate.values }]}
               options={{
                 chart: { toolbar: { show: false }, fontFamily: "Be Vietnam Pro, sans-serif" },
-                colors: ["#b83b23"],
+                colors: ["#C23B22"],
                 stroke: { curve: "smooth", width: 2.5 },
-                fill: { type: "gradient", gradient: { opacityFrom: 0.25, opacityTo: 0.02 } },
+                fill: { type: "gradient", gradient: { opacityFrom: 0.22, opacityTo: 0.02 } },
                 dataLabels: { enabled: false },
                 xaxis: { categories: revenueByDate.labels },
                 yaxis: {
                   labels: { formatter: (val) => formatVND(val) },
                 },
-                tooltip: { y: { formatter: (val) => formatVND(val) } },
-                grid: { borderColor: "#f0efe9" },
+                tooltip: { theme: "dark", y: { formatter: (val) => formatVND(val) } },
+                grid: { borderColor: "#EEEFF2", strokeDashArray: 4 },
               }}
             />
           ) : (
@@ -193,11 +193,12 @@ const Charts = () => {
               series={[{ name: "Sản phẩm", data: categoryData.values }]}
               options={{
                 chart: { toolbar: { show: false }, fontFamily: "Be Vietnam Pro, sans-serif" },
-                colors: ["#141413"],
-                plotOptions: { bar: { borderRadius: 4, columnWidth: "48%" } },
+                colors: ["#0F1115"],
+                plotOptions: { bar: { borderRadius: 6, columnWidth: "46%" } },
                 dataLabels: { enabled: true },
                 xaxis: { categories: categoryData.labels },
-                grid: { borderColor: "#f0efe9" },
+                tooltip: { theme: "dark" },
+                grid: { borderColor: "#EEEFF2", strokeDashArray: 4 },
               }}
             />
           ) : (

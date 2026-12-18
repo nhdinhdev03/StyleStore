@@ -167,7 +167,7 @@ const Footer = () => {
 
       {/* Bottom Legal Bar */}
       <div className="border-t border-white/10">
-        <div className="ss-container py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--ss-text-inverse-muted)]">
+        <div className="ss-container py-5 flex flex-col sm:flex-row items-center justify-between gap-3 sm:pr-16 text-xs text-[var(--ss-text-inverse-muted)]">
           <p>© {new Date().getFullYear()} StyleStore Vietnam. Bảo lưu mọi quyền.</p>
           <p className="font-mono text-[11px] opacity-80">
             Thanh toán an toàn · Cam kết 100% chính hãng

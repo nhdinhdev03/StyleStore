@@ -1,39 +1,33 @@
 import React from "react";
-import { Tag, Space, Tooltip, Popconfirm } from "antd";
-import { UnlockOutlined, UserOutlined, TeamOutlined } from "@ant-design/icons";
+import { Space, Tooltip, Popconfirm } from "antd";
+import { UnlockOutlined } from "@ant-design/icons";
 import { Unlock, Eye } from "lucide-react";
+import { Badge } from "components/ui";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import { AccountStatusTag } from "components/Admin/Accounts/AccountStatusBadges";
-
-const headerStyle = {
-  backgroundColor: "#f5f5f5",
-  fontWeight: "bold",
-};
 
 export const createColumns = (showUnlockModal) => [
   {
     title: "Thông tin tài khoản",
-    onHeaderCell: () => ({ style: headerStyle }),
     children: [
       {
         title: "Tên tài khoản",
         dataIndex: "id",
         key: "id",
-        width: 150,
-        onHeaderCell: () => ({ style: headerStyle }),
+        width: 140,
+        render: (id) => <span className="font-mono font-semibold text-ink">{id}</span>,
       },
       {
         title: "Họ tên & Email",
         dataIndex: "fullname",
         key: "fullname",
         width: 260,
-        onHeaderCell: () => ({ style: headerStyle }),
         render: (text, record) => (
           <div className="user-info-cell">
             <UserAvatar
               src={record.image}
               name={text || record.id}
-              size={40}
+              size={38}
             />
             <div className="user-details">
               <div className="fullname">{text || "Chưa cập nhật"}</div>
@@ -45,18 +39,13 @@ export const createColumns = (showUnlockModal) => [
       {
         title: "Loại tài khoản",
         key: "accountType",
-        width: 130,
-        onHeaderCell: () => ({ style: headerStyle }),
+        width: 135,
         render: (_, record) => {
           const isStaff = record.roles?.some((role) => role.name === "STAFF");
           return (
-            <Tag
-              color={isStaff ? "purple" : "blue"}
-              icon={isStaff ? <TeamOutlined /> : <UserOutlined />}
-              style={{ marginInlineEnd: 0, display: "inline-flex", alignItems: "center", gap: 4 }}
-            >
+            <Badge tone={isStaff ? "accent-soft" : "info"} dot size="xs">
               {isStaff ? "Nhân viên" : "Khách hàng"}
-            </Tag>
+            </Badge>
           );
         },
       },
@@ -64,13 +53,11 @@ export const createColumns = (showUnlockModal) => [
   },
   {
     title: "Thông tin khóa",
-    onHeaderCell: () => ({ style: headerStyle }),
     children: [
       {
         title: "Trạng thái",
         key: "status",
         width: 120,
-        onHeaderCell: () => ({ style: headerStyle }),
         render: () => <AccountStatusTag status={0} />,
       },
       {
@@ -78,7 +65,6 @@ export const createColumns = (showUnlockModal) => [
         dataIndex: "lockReasons",
         key: "lockReasons",
         width: 300,
-        onHeaderCell: () => ({ style: headerStyle }),
         render: (lockReasons, record) => (
           <div className="lock-reason">
             {lockReasons?.length > 0 ? (
@@ -102,8 +88,7 @@ export const createColumns = (showUnlockModal) => [
     key: "actions",
     fixed: "right",
     align: "center",
-    width: 112,
-    onHeaderCell: () => ({ style: headerStyle }),
+    width: 118,
     render: (_, record) => (
       <Space size={8}>
         <Popconfirm
@@ -112,7 +97,7 @@ export const createColumns = (showUnlockModal) => [
           onConfirm={() => showUnlockModal(record)}
           okText="Mở khóa"
           cancelText="Hủy"
-          icon={<UnlockOutlined style={{ color: "#15803d" }} />}
+          icon={<UnlockOutlined className="text-[var(--ss-success)]" />}
         >
           <Tooltip title="Mở khóa tài khoản">
             <button

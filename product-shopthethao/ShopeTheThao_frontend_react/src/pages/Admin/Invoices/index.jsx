@@ -22,7 +22,8 @@ import {
   Card,
   Col,
 } from "antd";
-import { Truck } from "lucide-react";
+import { Truck, Eye, Check, XCircle, RotateCcw } from "lucide-react";
+import { StatusBadge } from "components/ui";
 
 import {
   UserOutlined,
@@ -466,22 +467,7 @@ const commonColumns = {
     dataIndex: "status",
     key: "status",
     width: 150,
-    render: (status) => {
-      const statusConfig = {
-        "Chờ xử lý": { color: "gold", icon: <ClockCircleOutlined /> },
-        "Đã xác nhận": { color: "cyan", icon: <CheckCircleOutlined /> },
-        "Đang giao hàng": { color: "processing", icon: <SyncOutlined spin /> },
-        "Đã giao hàng": { color: "success", icon: <CheckCircleOutlined /> },
-        "Đã hủy": { color: "error", icon: <CloseCircleOutlined /> },
-        "Đã hoàn trả": { color: "default", icon: <UndoOutlined /> },
-      };
-      const config = statusConfig[status] || { color: "default", icon: null };
-      return (
-        <Tag color={config.color} icon={config.icon}>
-          {status}
-        </Tag>
-      );
-    },
+    render: (status) => <StatusBadge status={status} size="xs" />,
   },
   customerName: {
     title: "Tên khách hàng",
@@ -489,9 +475,9 @@ const commonColumns = {
     key: "customerName",
     width: 200,
     render: (name) => (
-      <span>
-        <UserOutlined style={{ marginRight: 8 }} />
-        {name}
+      <span className="inline-flex items-center gap-2 text-ink">
+        <UserOutlined className="text-ink-muted" />
+        <span>{name || "—"}</span>
       </span>
     ),
   },
@@ -499,91 +485,95 @@ const commonColumns = {
     title: "Giá đơn hàng",
     dataIndex: "totalAmount",
     key: "totalAmount",
-    width: 180,
+    width: 170,
     align: 'right',
     render: (value) => (
-      <Text strong style={{ color: '#b83b23', fontFamily: 'var(--ss-font-mono, monospace)' }}>
+      <span className="font-mono font-bold ss-price text-accent">
         {`${new Intl.NumberFormat("vi-VN").format(Math.round(Number(value || 0)))}₫`}
-      </Text>
+      </span>
     ),
   },
 };
 
-// Enhanced action buttons with consistent styling
+// Unified square action buttons matching all other Admin tables (.ss-action-btn)
 const getActionButtons = (record, type) => {
   const viewDetailsButton = (
-    <Button
-      key="view"
-      type="primary"
-      icon={<EyeOutlined />}
-      onClick={() => DetailedInvoices(record.invoiceId)}
-      style={{ background: '#1890ff' }}
-    >
-      Chi tiết
-    </Button>
+    <Tooltip key="view" title="Xem chi tiết hóa đơn">
+      <button
+        type="button"
+        className="ss-action-btn"
+        onClick={() => DetailedInvoices(record.invoiceId)}
+        aria-label={`Xem chi tiết đơn hàng #${record.invoiceId}`}
+      >
+        <Eye size={15} strokeWidth={2} aria-hidden="true" />
+      </button>
+    </Tooltip>
   );
 
   const actionButtons = {
     pending: [
       viewDetailsButton,
-      <Button
-        key="confirm"
-        type="primary"
-        icon={<CheckOutlined />}
-        onClick={() => handleStatusUpdate(record.invoiceId, "SHIPPING")}
-        style={{ background: '#52c41a' }}
-      >
-        Xác nhận
-      </Button>,
-      <Button
-        key="cancel"
-        danger
-        icon={<StopOutlined />}
-        onClick={() => handleStatusUpdate(record.invoiceId, "CANCELLED")}
-        disabled={record.status === "CANCELLED"}
-      >
-        Hủy đơn
-      </Button>
+      <Tooltip key="confirm" title="Xác nhận & chuyển giao hàng">
+        <button
+          type="button"
+          className="ss-action-btn ss-action-btn--edit"
+          onClick={() => handleStatusUpdate(record.invoiceId, "SHIPPING")}
+          aria-label={`Xác nhận đơn hàng #${record.invoiceId}`}
+        >
+          <Check size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </Tooltip>,
+      <Tooltip key="cancel" title="Hủy đơn hàng">
+        <button
+          type="button"
+          className="ss-action-btn ss-action-btn--danger"
+          onClick={() => handleStatusUpdate(record.invoiceId, "CANCELLED")}
+          disabled={record.status === "CANCELLED"}
+          aria-label={`Hủy đơn hàng #${record.invoiceId}`}
+        >
+          <XCircle size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </Tooltip>,
     ],
     shipping: [
       viewDetailsButton,
-      <Button
-        key="deliver"
-        type="primary"
-        icon={<Truck size={15} />}
-        onClick={() => handleStatusUpdate(record.invoiceId, "DELIVERED")}
-        style={{ background: '#13c2c2' }}
-      >
-        Xác nhận giao
-      </Button>
+      <Tooltip key="deliver" title="Xác nhận đã giao hàng">
+        <button
+          type="button"
+          className="ss-action-btn ss-action-btn--info"
+          onClick={() => handleStatusUpdate(record.invoiceId, "DELIVERED")}
+          aria-label={`Xác nhận đã giao đơn hàng #${record.invoiceId}`}
+        >
+          <Truck size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </Tooltip>,
     ],
     delivered: [viewDetailsButton],
     cancelled: [
       viewDetailsButton,
-      <Button
-        key="restore"
-        type="primary"
-        icon={<UndoOutlined />}
-        onClick={() => updateInvoiceStatus(record.invoiceId, "PENDING")}
-        style={{ background: '#722ed1' }}
-      >
-        Khôi phục
-      </Button>
-    ]
+      <Tooltip key="restore" title="Khôi phục về Chờ xử lý">
+        <button
+          type="button"
+          className="ss-action-btn ss-action-btn--accent"
+          onClick={() => updateInvoiceStatus(record.invoiceId, "PENDING")}
+          aria-label={`Khôi phục đơn hàng #${record.invoiceId}`}
+        >
+          <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </Tooltip>,
+    ],
   };
 
-  return (
-    <Space size="middle">
-      {actionButtons[type]}
-    </Space>
-  );
+  return <Space size={8}>{actionButtons[type]}</Space>;
 };
 
 // Cột thao tác đồng nhất Design System
 const getActionColumn = (type) => ({
   title: "Thao tác",
   key: "actions",
-  width: type === 'pending' ? 300 : type === 'delivered' ? 120 : 250,
+  align: "center",
+  fixed: "right",
+  width: type === 'pending' ? 156 : type === 'delivered' ? 88 : 116,
   render: (_, record) => getActionButtons(record, type)
 });
 
@@ -713,7 +703,7 @@ const columnsCancelled = [
             />
             <Select
               value={pendingPagination.pageSize}
-              style={{ width: 120, marginTop: 20 }}
+              style={{ width: 120 }}
               onChange={(value) => handlePageSizeChange(value, 'pending')}
             >
               <Select.Option value={5}>5 hàng</Select.Option>
@@ -760,7 +750,7 @@ const columnsCancelled = [
             />
             <Select
               value={shippingPagination.pageSize}
-              style={{ width: 120, marginTop: 20 }}
+              style={{ width: 120 }}
               onChange={(value) => handlePageSizeChange(value, 'shipping')}
             >
               <Select.Option value={5}>5 hàng</Select.Option>
@@ -807,7 +797,7 @@ const columnsCancelled = [
             />
             <Select
               value={deliveredPagination.pageSize}
-              style={{ width: 120, marginTop: 20 }}
+              style={{ width: 120 }}
               onChange={(value) => handlePageSizeChange(value, 'delivered')}
             >
               <Select.Option value={5}>5 hàng</Select.Option>
@@ -854,7 +844,7 @@ const columnsCancelled = [
             />
             <Select
               value={cancelledPagination.pageSize}
-              style={{ width: 120, marginTop: 20 }}
+              style={{ width: 120 }}
               onChange={(value) => handlePageSizeChange(value, 'cancelled')}
             >
               <Select.Option value={5}>5 hàng</Select.Option>

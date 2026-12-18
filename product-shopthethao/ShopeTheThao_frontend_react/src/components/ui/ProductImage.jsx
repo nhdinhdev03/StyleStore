@@ -88,6 +88,8 @@ export const ProductImage = ({
     <img
       src={currentSrc}
       alt={alt}
+      width={rest.width || 600}
+      height={rest.height || 750}
       loading={loading}
       decoding={decoding}
       {...(fetchPriority ? { fetchpriority: fetchPriority } : {})}

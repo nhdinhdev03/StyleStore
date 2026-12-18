@@ -150,8 +150,10 @@ const OtpForm = () => {
             label="Mã xác thực OTP"
             required
             maxLength={6}
+            inputMode="numeric"
             autoComplete="one-time-code"
             placeholder="Nhập mã 6 ký tự"
+            inputClassName="font-mono tracking-[0.22em] font-semibold"
             value={otp}
             error={error}
             onChange={(e) => {

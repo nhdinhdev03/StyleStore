@@ -29,7 +29,7 @@ export const AboutPage = () => (
         <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-accent font-semibold">
           Về StyleStore
         </p>
-        <h1 className="text-3xl sm:text-4xl font-display font-extrabold text-ink mt-1.5 max-w-2xl leading-tight">
+        <h1 className="text-3xl sm:text-4xl font-editorial font-semibold text-ink mt-1.5 max-w-2xl leading-tight">
           Trang bị thể thao chuẩn mực cho thế hệ vận động hiện đại.
         </h1>
         <p className="text-base text-ink-secondary mt-4 max-w-2xl leading-relaxed">
@@ -136,7 +136,7 @@ export const ContactPage = () => {
             items={[{ label: "Trang chủ", to: ROUTES.HOME }, { label: "Liên hệ" }]}
             className="pt-0 pb-2"
           />
-          <h1 className="text-3xl font-display font-extrabold text-ink">
+          <h1 className="text-3xl font-editorial font-semibold text-ink">
             Liên hệ & Hỗ trợ khách hàng
           </h1>
           <p className="text-sm text-ink-secondary mt-1.5">
@@ -310,7 +310,7 @@ export const PolicyPage = () => {
             ]}
             className="pt-0 pb-2"
           />
-          <h1 className="text-3xl font-display font-extrabold text-ink">
+          <h1 className="text-3xl font-editorial font-semibold text-ink">
             {policy.title}
           </h1>
         </div>

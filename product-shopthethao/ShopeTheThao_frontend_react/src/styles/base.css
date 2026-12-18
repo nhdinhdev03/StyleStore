@@ -42,7 +42,7 @@ h6 {
   color: var(--ss-text);
   margin: 0;
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
@@ -84,11 +84,24 @@ ol {
   list-style: none;
 }
 
-/* Tabular figures for prices, quantities, SKU codes, order numbers */
+/* Precision Micro-Labels & Tabular Numerals */
+.ss-micro {
+  font-family: var(--ss-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
 .tabular-nums,
 .ss-price,
 .ss-mono {
   font-variant-numeric: tabular-nums;
+}
+
+.ss-price {
+  white-space: nowrap;
 }
 
 /* Container System */
@@ -111,7 +124,7 @@ ol {
   position: fixed;
   top: -100px;
   left: 1rem;
-  z-index: 200;
+  z-index: var(--ss-z-tooltip);
   background: var(--ss-primary);
   color: var(--ss-on-primary);
   padding: 0.75rem 1.25rem;
@@ -133,7 +146,14 @@ ol {
   outline-offset: 2px;
 }
 
-/* Prevent sticky header from obscuring keyboard-focused controls (WCAG 2.2 AA) */
+/* Post-interaction native validation highlight */
+input:user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+  border-color: var(--ss-danger);
+}
+
+/* Prevent sticky header from obscuring keyboard-focused controls */
 [id],
 button,
 a,
@@ -143,7 +163,7 @@ textarea {
   scroll-margin-top: calc(var(--ss-header-height) + 24px);
 }
 
-/* Safe area utilities for mobile notched devices */
+/* Safe area utilities */
 .ss-safe-bottom {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
@@ -152,7 +172,7 @@ textarea {
   padding-top: env(safe-area-inset-top);
 }
 
-/* Shimmer Skeleton Keyframe */
+/* Shimmer Skeleton */
 @keyframes ss-shimmer {
   0% {
     background-position: -200% 0;
@@ -187,7 +207,7 @@ textarea {
   border: 0;
 }
 
-/* Subtle custom scrollbars for horizontal scrollers & drawers */
+/* Scrollbar Utilities */
 .ss-no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -196,10 +216,29 @@ textarea {
   display: none;
 }
 
+.ss-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ss-border-strong) transparent;
+}
+.ss-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.ss-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ss-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--ss-border-strong);
+  border-radius: 9999px;
+}
+.ss-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ss-text-muted);
+}
+
 /* Dark sleek scrollbar for Obsidian Admin Sidebar */
 .ss-dark-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 .ss-dark-scrollbar::-webkit-scrollbar {
   width: 5px;
@@ -209,33 +248,22 @@ textarea {
   background: transparent;
 }
 .ss-dark-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.18);
+  background-color: rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
 }
 .ss-dark-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.32);
+  background-color: rgba(255, 255, 255, 0.3);
 }
 
-/* Preserve FontAwesome SVG intrinsic sizing (prevent collapse under flex + display:block) */
-.svg-inline--fa {
-  display: inline-block;
-  height: 1em;
-  width: auto;
-  vertical-align: -0.125em;
-  overflow: visible;
-}
-
-/* Ant Design Harmonization (Admin & Modals — shield against Tailwind Preflight specificity) */
+/* Ant Design Layout Alignment (tokens driven by ADMIN_ANTD_THEME) */
 .ant-btn {
-  font-family: var(--ss-font-sans);
-  box-shadow: none !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .ant-btn-icon-only {
-  padding-inline: 0 !important;
+  padding-inline: 0;
 }
 
 .ant-btn-icon-only .ant-btn-icon {
@@ -245,69 +273,28 @@ textarea {
   line-height: 1;
 }
 
-.ant-btn-primary:not(:disabled):not(.ant-btn-disabled) {
-  background-color: #141413 !important;
-  border-color: #141413 !important;
-  color: #ffffff !important;
+.ant-pagination .ant-pagination-item-active a {
+  color: var(--ss-on-primary);
 }
 
-.ant-btn-primary:not(:disabled):not(.ant-btn-disabled):hover,
-.ant-btn-primary:not(:disabled):not(.ant-btn-disabled):focus-visible {
-  background-color: #2b2b29 !important;
-  border-color: #2b2b29 !important;
-  color: #ffffff !important;
-}
-
-.ant-btn-primary.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled) {
-  background-color: #b91c1c !important;
-  border-color: #b91c1c !important;
-  color: #ffffff !important;
-}
-
-.ant-btn-primary.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled):hover {
-  background-color: #991b1b !important;
-  border-color: #991b1b !important;
-  color: #ffffff !important;
-}
-
-.ant-btn-default:not(:disabled):not(.ant-btn-disabled) {
-  background-color: #ffffff;
-  border-color: #d6d3cd;
-  color: #141413;
-}
-
-.ant-btn-default:not(:disabled):not(.ant-btn-disabled):hover {
-  background-color: #f5f5f3;
-  border-color: #141413;
-  color: #141413;
-}
-
-.ant-btn-default.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled) {
-  background-color: #ffffff;
-  border-color: #fca5a5;
-  color: #b91c1c;
-}
-
-.ant-btn-default.ant-btn-dangerous:not(:disabled):not(.ant-btn-disabled):hover {
-  background-color: #fef2f2;
-  border-color: #dc2626;
-  color: #b91c1c;
-}
-
-/* Unified Square Action Buttons across all Admin Tables */
+/* Unified Square Action Buttons across ALL Admin Tables */
 .ss-action-btn {
-  width: 32px;
-  height: 32px;
+  width: var(--ss-action-btn-size);
+  height: var(--ss-action-btn-size);
   padding: 0;
-  border-radius: 6px;
-  border: 1px solid #d6d3cd;
-  background-color: #ffffff;
-  color: #141413;
+  border-radius: var(--ss-radius-sm);
+  border: 1px solid var(--ss-border-strong);
+  background-color: var(--ss-surface);
+  color: var(--ss-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+  transition:
+    background-color var(--ss-duration-fast) var(--ss-ease-standard),
+    border-color var(--ss-duration-fast) var(--ss-ease-standard),
+    color var(--ss-duration-fast) var(--ss-ease-standard),
+    opacity var(--ss-duration-fast) var(--ss-ease-standard);
 }
 
 .ss-action-btn svg {
@@ -315,78 +302,94 @@ textarea {
   pointer-events: none;
 }
 
-.ss-action-btn:hover {
-  background-color: #f5f5f3;
-  border-color: #141413;
-  color: #141413;
-  transform: translateY(-1px);
+.ss-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ss-action-btn:not(:disabled):hover {
+    background-color: var(--ss-surface-subtle);
+    border-color: var(--ss-primary);
+    color: var(--ss-primary);
+  }
 }
 
 .ss-action-btn--primary {
-  background-color: #141413;
-  border-color: #141413;
-  color: #ffffff;
+  background-color: var(--ss-primary);
+  border-color: var(--ss-primary);
+  color: var(--ss-on-primary);
 }
 
-.ss-action-btn--primary:hover {
-  background-color: #2b2b29;
-  border-color: #2b2b29;
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .ss-action-btn--primary:not(:disabled):hover {
+    background-color: var(--ss-primary-hover);
+    border-color: var(--ss-primary-hover);
+    color: var(--ss-on-primary);
+  }
 }
 
 .ss-action-btn--edit {
-  background-color: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #15803d;
+  background-color: var(--ss-success-bg);
+  border-color: var(--ss-success-border);
+  color: var(--ss-success);
 }
 
-.ss-action-btn--edit:hover {
-  background-color: #dcfce7;
-  border-color: #15803d;
-  color: #166534;
+@media (hover: hover) and (pointer: fine) {
+  .ss-action-btn--edit:not(:disabled):hover {
+    background-color: #d1fae5;
+    border-color: var(--ss-success);
+    color: #065f46;
+  }
 }
 
 .ss-action-btn--info {
-  background-color: #eef2ff;
-  border-color: #c7d2fe;
-  color: #4338ca;
+  background-color: var(--ss-info-bg);
+  border-color: var(--ss-info-border);
+  color: var(--ss-info);
 }
 
-.ss-action-btn--info:hover {
-  background-color: #e0e7ff;
-  border-color: #4338ca;
-  color: #3730a3;
+@media (hover: hover) and (pointer: fine) {
+  .ss-action-btn--info:not(:disabled):hover {
+    background-color: #dbeafe;
+    border-color: var(--ss-info);
+    color: #1e40af;
+  }
 }
 
 .ss-action-btn--warning {
-  background-color: #fffbeb;
-  border-color: #fcd34d;
-  color: #b45309;
+  background-color: var(--ss-warning-bg);
+  border-color: var(--ss-warning-border);
+  color: var(--ss-warning);
 }
 
-.ss-action-btn--warning:hover {
-  background-color: #fef3c7;
-  border-color: #d97706;
-  color: #92400e;
+@media (hover: hover) and (pointer: fine) {
+  .ss-action-btn--warning:not(:disabled):hover {
+    background-color: #fef3c7;
+    border-color: #d97706;
+    color: #92400e;
+  }
 }
 
 .ss-action-btn--danger {
-  background-color: #ffffff;
-  border-color: #fca5a5;
-  color: #dc2626;
+  background-color: var(--ss-surface);
+  border-color: var(--ss-danger-border);
+  color: var(--ss-danger);
 }
 
-.ss-action-btn--danger:hover {
-  background-color: #fef2f2;
-  border-color: #dc2626;
-  color: #b91c1c;
+@media (hover: hover) and (pointer: fine) {
+  .ss-action-btn--danger:not(:disabled):hover {
+    background-color: var(--ss-danger-bg);
+    border-color: var(--ss-danger);
+    color: #991b1b;
+  }
 }
 
-/* Locked full-viewport Admin App Shell (prevents sidebar/header jump when modals open) */
+/* Locked full-viewport Admin App Shell */
 html.ss-admin-active,
 body.ss-admin-active {
   height: 100dvh;
-  overflow: hidden !important;
+  overflow: hidden;
   overscroll-behavior: none;
 }
 
@@ -395,26 +398,9 @@ body.ss-admin-active {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Remove redundant double padding/shadow on legacy Admin page wrappers inside the shell card */
-@media (max-width: 767px) {
-  .ss-admin-main .size-page,
-  .ss-admin-main .lock-accounts-page,
-  .ss-admin-main .stock-receipts-page {
-    padding: 0 !important;
-  }
-
-  .ss-admin-main .size-page .content-wrapper,
-  .ss-admin-main .lock-accounts-page .content-wrapper,
-  .ss-admin-main .stock-receipts-page .content-wrapper {
-    padding: 0 !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-  }
-}
-
-/* Global responsive Ant Design Modal sizing across all devices */
+/* Global responsive Ant Design Modal sizing */
 .ant-modal-wrap .ant-modal {
-  max-width: calc(100vw - 24px) !important;
+  max-width: calc(100vw - 24px);
 }
 
 .ant-modal-wrap .ant-modal-content {
@@ -430,11 +416,11 @@ body.ss-admin-active {
 
 @media (max-width: 640px) {
   .ant-modal-wrap .ant-modal {
-    margin: 12px auto !important;
+    margin: 12px auto;
   }
 
   .ant-modal-wrap .ant-modal-content {
-    padding: 16px !important;
+    padding: 16px;
   }
 }
 
@@ -508,42 +494,34 @@ body.ss-admin-active {
     page-break-inside: auto;
   }
 
+  .ss-print-receipt-area thead {
+    display: table-header-group;
+  }
+
   .ss-print-receipt-area tr {
     page-break-inside: avoid;
     page-break-after: auto;
   }
 }
 
-.ant-table-wrapper .ant-table {
-  font-family: var(--ss-font-sans);
-  font-size: 0.875rem;
+/* High Contrast & Forced Colors Accessibility */
+@media (prefers-contrast: more) {
+  :root {
+    --ss-border: #6b7280;
+    --ss-border-strong: #374151;
+    --ss-text-secondary: #1f2937;
+    --ss-text-muted: #374151;
+  }
 }
 
-.ant-table-wrapper .ant-table-thead > tr > th {
-  background: var(--ss-surface-subtle) !important;
-  color: var(--ss-text-secondary) !important;
-  font-weight: 600 !important;
-  font-size: 0.75rem !important;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-bottom: 1px solid var(--ss-border) !important;
-}
-
-.ant-table-wrapper .ant-table-tbody > tr > td {
-  border-bottom: 1px solid var(--ss-border-subtle) !important;
-}
-
-.ant-table-wrapper .ant-table-tbody > tr:hover > td {
-  background: var(--ss-bg) !important;
-}
-
-.ant-modal .ant-modal-content {
-  border-radius: var(--ss-radius-lg) !important;
-  box-shadow: var(--ss-shadow-lg) !important;
-}
-
-.ant-card {
-  border-color: var(--ss-border) !important;
+@media (forced-colors: active) {
+  .ss-action-btn,
+  button,
+  input,
+  select,
+  textarea {
+    border: 1px solid ButtonText;
+  }
 }
 
 /* Respect prefers-reduced-motion globally */

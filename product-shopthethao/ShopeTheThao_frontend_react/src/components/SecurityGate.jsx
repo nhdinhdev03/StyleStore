@@ -292,95 +292,30 @@ const SecurityGate = ({ children }) => {
 
   return (
     <div
-      style={{
-        minHeight: "100dvh",
-        backgroundColor: "#ffffff",
-        color: "#18181b",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        padding: "48px 24px 28px",
-        fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, sans-serif",
-      }}
+      data-theme="store"
+      className="min-h-dvh bg-canvas text-ink flex flex-col justify-between px-6 pt-12 pb-7 font-sans"
     >
-      <main
-        style={{
-          width: "100%",
-          maxWidth: 720,
-          margin: "8vh auto 0",
-        }}
-      >
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-            fontSize: 13,
-            fontWeight: 600,
-            color: "#52525b",
-            marginBottom: 14,
-            letterSpacing: "0.02em",
-          }}
-        >
-          <ShieldCheck size={17} strokeWidth={2} color="#16a34a" />
+      <main className="w-full max-w-[720px] mx-auto mt-[8vh]">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold text-ink-secondary mb-3.5 tracking-[0.02em]">
+          <ShieldCheck className="w-4 h-4 text-[var(--ss-success)]" strokeWidth={2} aria-hidden="true" />
           <span>StyleStore · {hostLabel}</span>
         </div>
 
-        <h1
-          style={{
-            fontSize: "clamp(1.65rem, 3.2vw, 2.25rem)",
-            fontWeight: 700,
-            lineHeight: 1.25,
-            margin: "0 0 12px",
-            color: "#09090b",
-            fontFamily: "'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif",
-          }}
-        >
+        <h1 className="font-display font-extrabold text-ink text-[clamp(1.65rem,3.2vw,2.25rem)] leading-tight mb-3">
           Thực hiện xác minh bảo mật
         </h1>
 
-        <p
-          style={{
-            fontSize: "0.98rem",
-            lineHeight: 1.6,
-            color: "#3f3f46",
-            margin: "0 0 28px",
-            maxWidth: 620,
-          }}
-        >
+        <p className="text-sm sm:text-base leading-relaxed text-ink-secondary mb-7 max-w-[620px]">
           Trang web này sử dụng dịch vụ bảo mật để chống bot độc hại. Trang này
           hiển thị trong khi trang web xác minh bạn không phải là bot.
         </p>
 
-        <div style={{ minHeight: 72, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 14 }}>
+        <div className="min-h-[72px] flex flex-col items-start gap-3.5">
           {phase === "checking" || (phase === "challenge" && !widgetReady && !errorMsg) ? (
-            <div
-              style={{
-                width: 300,
-                maxWidth: "100%",
-                height: 65,
-                border: "1px solid #e4e4e7",
-                borderRadius: 4,
-                backgroundColor: "#fafafa",
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                padding: "0 16px",
-                fontSize: 14,
-                color: "#27272a",
-              }}
-            >
+            <div className="w-[300px] max-w-full h-[65px] border border-line rounded-sm bg-surface flex items-center gap-3 px-4 text-sm text-ink shadow-ss-xs">
               <span
-                style={{
-                  width: 18,
-                  height: 18,
-                  border: "2.5px solid #e4e4e7",
-                  borderTopColor: "#16a34a",
-                  borderRadius: "50%",
-                  display: "inline-block",
-                  animation: "spin 0.8s linear infinite",
-                  flexShrink: 0,
-                }}
+                className="w-[18px] h-[18px] border-2 border-line border-t-[var(--ss-success)] rounded-full inline-block animate-spin shrink-0"
+                aria-hidden="true"
               />
               <span>Đang xác minh...</span>
             </div>
@@ -388,14 +323,11 @@ const SecurityGate = ({ children }) => {
 
           <div
             ref={containerRef}
-            style={{
-              minHeight: phase === "challenge" ? 65 : 0,
-              visibility: phase === "challenge" ? "visible" : "hidden",
-            }}
+            className={phase === "challenge" ? "min-h-[65px] visible" : "min-h-0 invisible"}
           />
 
           {verifying && (
-            <div style={{ fontSize: 13.5, color: "#15803d", fontWeight: 500 }}>
+            <div className="text-sm text-[var(--ss-success)] font-medium">
               Đang xác thực kết quả bảo mật với máy chủ...
             </div>
           )}
@@ -403,39 +335,15 @@ const SecurityGate = ({ children }) => {
           {errorMsg && (
             <div
               role="alert"
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: 12,
-                padding: "12px 14px",
-                borderRadius: 8,
-                border: "1px solid #fecaca",
-                backgroundColor: "#fef2f2",
-                color: "#991b1b",
-                fontSize: 13.5,
-                maxWidth: 460,
-              }}
+              className="flex flex-wrap items-center gap-3 px-3.5 py-3 rounded-md border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] text-sm max-w-[460px]"
             >
-              <span style={{ flex: 1, minWidth: 200 }}>{errorMsg}</span>
+              <span className="flex-1 min-w-[200px]">{errorMsg}</span>
               <button
                 type="button"
                 onClick={resetWidget}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "6px 12px",
-                  borderRadius: 6,
-                  border: "1px solid #fca5a5",
-                  backgroundColor: "#ffffff",
-                  color: "#991b1b",
-                  fontWeight: 600,
-                  fontSize: 13,
-                  cursor: "pointer",
-                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--ss-danger-border)] bg-surface text-[var(--ss-danger)] font-semibold text-xs hover:bg-[var(--ss-danger-bg)] transition-colors"
               >
-                <RefreshCw size={14} />
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 Thử lại
               </button>
             </div>
@@ -443,21 +351,7 @@ const SecurityGate = ({ children }) => {
         </div>
       </main>
 
-      <footer
-        style={{
-          width: "100%",
-          maxWidth: 720,
-          margin: "48px auto 0",
-          paddingTop: 16,
-          borderTop: "1px solid #f4f4f5",
-          fontSize: 12,
-          color: "#71717a",
-          display: "flex",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 8,
-        }}
-      >
+      <footer className="w-full max-w-[720px] mx-auto mt-12 pt-4 border-t border-line-subtle text-xs text-ink-muted flex justify-between flex-wrap gap-2">
         <span>Bảo vệ chống spam &amp; bot tự động · Phiên xác minh có hiệu lực 30 phút</span>
         <span>Hiệu suất &amp; bảo mật bởi Cloudflare Turnstile</span>
       </footer>

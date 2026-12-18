@@ -112,9 +112,9 @@
     .ant-pagination-next,
     .ant-pagination-item {
       &:hover {
-        border-color: #1890ff;
+        border-color: var(--ss-primary);
         a {
-          color: #1890ff;
+          color: var(--ss-primary);
         }
       }
     }
@@ -135,7 +135,7 @@
         
         &:hover,
         &:focus {
-          border-color: #1890ff;
+          border-color: var(--ss-primary);
         }
       }
     }
@@ -154,13 +154,13 @@
     }
     
     .search-icon {
-      color: #1677ff;
+      color: var(--ss-primary);
       margin-right: 8px;
     }
     
     &:hover, &:focus {
-      border-color: #1677ff;
-      box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.1);
+      border-color: var(--ss-primary);
+      box-shadow: 0 0 0 2px rgba(15, 17, 21, 0.08);
     }
   }
   
@@ -174,7 +174,7 @@
     }
     
     &:hover {
-      border-color: #1677ff;
+      border-color: var(--ss-primary);
     }
   }
 }

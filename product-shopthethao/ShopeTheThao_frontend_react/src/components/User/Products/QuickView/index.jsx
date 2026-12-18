@@ -217,8 +217,8 @@ const QuickView = ({ product, onClose }) => {
               aria-pressed={liked}
               className={`w-11 h-11 rounded-sm border inline-flex items-center justify-center transition-colors ${
                 liked
-                  ? "bg-accent-soft border-[#f5c8be] text-accent"
-                  : "bg-surface border-line text-ink hover:border-brand"
+                  ? "bg-accent-soft border-[var(--p-brick-100)] text-accent"
+                  : "bg-surface border-line-control text-ink hover:border-brand"
               }`}
             >
               <Heart className={`w-4 h-4 ${liked ? "fill-current" : ""}`} aria-hidden="true" />

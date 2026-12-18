@@ -207,12 +207,12 @@ const AdminTrash = () => {
       key: "record",
       render: (_, record) => (
         <div className="min-w-0">
-          <div className="font-semibold text-[#141413] flex items-center gap-2 flex-wrap">
+          <div className="font-semibold text-ink flex items-center gap-2 flex-wrap">
             <span>{record.title || "Không có tiêu đề"}</span>
-            <span className="text-xs font-mono text-[#6b6a65]">#{record.id}</span>
+            <span className="text-xs font-mono text-ink-muted">#{record.id}</span>
           </div>
           {record.subtitle && (
-            <div className="text-xs text-[#6b6a65] mt-0.5 truncate max-w-[420px]">
+            <div className="text-xs text-ink-muted mt-0.5 truncate max-w-[420px]">
               {record.subtitle}
             </div>
           )}
@@ -235,7 +235,7 @@ const AdminTrash = () => {
         val ? (
           <span className="font-mono text-xs">{val}</span>
         ) : (
-          <span className="text-xs text-[#a8a6a1] italic">Hệ thống</span>
+          <span className="text-xs text-ink-muted italic">Hệ thống</span>
         ),
     },
     {
@@ -254,35 +254,12 @@ const AdminTrash = () => {
       key: "actions",
       fixed: "right",
       align: "center",
-      width: isAdmin ? 112 : 76,
+      width: isAdmin ? 120 : 80,
       render: (_, record) => {
         const rowKey = `${record.module}-${record.id}`;
         const isBusy = busyKey === rowKey;
 
-        if (!isAdmin) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-        <div className="w-14 h-14 rounded-full bg-[#fef2f2] text-[#b91c1c] inline-flex items-center justify-center mb-4">
-          <ShieldAlert size={26} strokeWidth={2} aria-hidden="true" />
-        </div>
-        <h2 className="text-lg font-display font-bold text-ink m-0">
-          Không có quyền truy cập Thùng rác
-        </h2>
-        <p className="text-sm text-ink-muted mt-2 max-w-md">
-          Chỉ Quản trị viên (ADMIN) mới có quyền xem, khôi phục hoặc xóa vĩnh viễn dữ liệu trong Thùng rác hệ thống.
-        </p>
-        <Button
-          type="primary"
-          className="mt-5"
-          onClick={() => navigate(ADMIN_ROUTES.PORTAL)}
-        >
-          Về Bảng điều khiển
-        </Button>
-      </div>
-    );
-  }
-
-  return (
+        return (
           <Space size={8}>
             <Popconfirm
               title="Khôi phục bản ghi?"
@@ -306,8 +283,8 @@ const AdminTrash = () => {
             {isAdmin && (
               <Popconfirm
                 title={
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <ExclamationCircleOutlined style={{ color: "#dc2626" }} />
+                  <div className="flex items-center gap-2">
+                    <ExclamationCircleOutlined className="text-[var(--ss-danger)]" />
                     <span>Xóa vĩnh viễn?</span>
                   </div>
                 }
@@ -360,7 +337,7 @@ const AdminTrash = () => {
   if (!isAdmin) {
     return (
       <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-        <div className="w-14 h-14 rounded-full bg-[#fef2f2] text-[#b91c1c] inline-flex items-center justify-center mb-4">
+        <div className="w-14 h-14 rounded-full bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] inline-flex items-center justify-center mb-4">
           <ShieldAlert size={26} strokeWidth={2} aria-hidden="true" />
         </div>
         <h2 className="text-lg font-display font-bold text-ink m-0">
@@ -417,8 +394,8 @@ const AdminTrash = () => {
           allowClear
           style={{ maxWidth: 420 }}
         />
-        <span className="text-xs text-[#6b6a65] tabular-nums">
-          Đang hiển thị <strong>{filteredItems.length}</strong> bản ghi đã xóa
+        <span className="text-xs text-ink-muted tabular-nums">
+          Đang hiển thị <strong className="text-ink">{filteredItems.length}</strong> bản ghi đã xóa
         </span>
       </div>
 

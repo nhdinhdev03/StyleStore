@@ -24,12 +24,16 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
     if (!lightboxOpen) return;
     const onKey = (e) => {
       if (e.key === "Escape") setLightboxOpen(false);
-      if (e.key === "ArrowLeft") goPrev();
-      if (e.key === "ArrowRight") goNext();
+      if (e.key === "ArrowLeft") {
+        setActiveIndex((prev) => (prev === 0 ? safeImages.length - 1 : prev - 1));
+      }
+      if (e.key === "ArrowRight") {
+        setActiveIndex((prev) => (prev === safeImages.length - 1 ? 0 : prev + 1));
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [lightboxOpen, safeImages.length]);
 
   const handleTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;

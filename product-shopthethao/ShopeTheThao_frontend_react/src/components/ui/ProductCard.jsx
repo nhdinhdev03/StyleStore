@@ -133,7 +133,7 @@ export const ProductCard = ({
                 aria-pressed={liked}
                 className={`inline-flex items-center justify-center w-10 h-10 rounded-sm border transition-colors ${
                   liked
-                    ? "bg-accent-soft border-[#f5c8be] text-accent"
+                    ? "bg-accent-soft border-[var(--p-brick-100)] text-accent"
                     : "bg-surface border-line text-ink-secondary hover:border-brand hover:text-ink"
                 }`}
               >
@@ -178,7 +178,7 @@ export const ProductCard = ({
 
   return (
     <article
-      className={`group flex flex-col bg-surface rounded-md border border-line-subtle hover:border-line-strong transition-colors duration-base overflow-hidden ${className}`}
+      className={`group flex flex-col bg-surface rounded-md border border-line-subtle hover:border-line-strong hover:shadow-ss-sm transition-[border-color,box-shadow] duration-base overflow-hidden ${className}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
@@ -280,13 +280,18 @@ export const ProductCard = ({
         </Link>
 
         {/* Price + Always-reachable Add-to-Cart */}
-        <div className="flex items-end justify-between gap-2 pt-2 mt-auto border-t border-line-subtle">
-          <div className="min-w-0">
-            <div className="text-sm sm:text-base font-mono font-bold text-ink tabular-nums leading-tight">
-              {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
+        <div className="flex items-end justify-between gap-2 pt-2.5 mt-auto border-t border-line-subtle">
+          <div className="min-w-0 flex-1">
+            {product.hasPriceRange && (
+              <span className="block text-[10px] font-sans font-medium uppercase tracking-[0.06em] text-ink-muted leading-none mb-0.5">
+                Từ
+              </span>
+            )}
+            <div className="text-[13px] sm:text-base font-mono font-bold text-ink ss-price leading-tight truncate">
+              {formatVND(discountedPrice)}
             </div>
             {hasDiscount && (
-              <div className="text-[11px] font-mono text-ink-muted line-through tabular-nums mt-0.5">
+              <div className="text-[11px] font-mono text-ink-muted line-through ss-price mt-0.5 truncate">
                 {formatVND(compareAtPrice)}
               </div>
             )}
@@ -302,7 +307,7 @@ export const ProductCard = ({
                 : `Thêm ${product.name} vào giỏ hàng`
             }
             className={[
-              "inline-flex items-center justify-center w-10 h-10 rounded-sm border shrink-0 transition-all duration-fast active:scale-95",
+              "inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-sm border shrink-0 transition-all duration-fast active:scale-95",
               justAdded
                 ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
                 : isOutOfStock

@@ -1,15 +1,16 @@
 import React, { forwardRef, useId, useState } from "react";
 import { AlertCircle, ChevronDown, Eye, EyeOff, Check } from "lucide-react";
 
-const baseInputClasses = (hasError, disabled) =>
+const baseInputClasses = (hasError, disabled, density = "user") =>
   [
-    "w-full min-h-[44px] bg-surface text-ink text-sm rounded-sm border px-3.5 py-2.5",
+    density === "admin" ? "min-h-[38px] py-2" : "min-h-[44px] py-2.5",
+    "w-full bg-surface text-ink text-sm rounded-sm border px-3.5",
     "placeholder:text-ink-muted transition-[border-color,box-shadow,background-color] duration-fast",
-    "focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/10",
+    "focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15",
     hasError
       ? "border-[var(--ss-danger)] focus:border-[var(--ss-danger)] focus:ring-[var(--ss-danger)]/15"
-      : "border-line hover:border-line-strong",
-    disabled ? "bg-surface-subtle text-ink-muted cursor-not-allowed" : "",
+      : "border-line-control hover:border-brand/70",
+    disabled ? "bg-surface-subtle text-ink-muted cursor-not-allowed border-line" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -292,7 +293,7 @@ export const Checkbox = ({
             "peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2",
             checked
               ? "bg-brand border-brand text-ink-inverse"
-              : "bg-surface border-line-strong hover:border-brand",
+              : "bg-surface border-line-control hover:border-brand",
           ].join(" ")}
         >
           {checked && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
@@ -359,7 +360,7 @@ export const RadioGroup = ({
                 aria-hidden="true"
                 className={[
                   "mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors",
-                  isSelected ? "border-brand" : "border-line-strong",
+                  isSelected ? "border-brand" : "border-line-control",
                 ].join(" ")}
               >
                 {isSelected && (

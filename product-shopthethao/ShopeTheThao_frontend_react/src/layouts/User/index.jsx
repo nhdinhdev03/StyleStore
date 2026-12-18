@@ -12,7 +12,7 @@ const UserLayout = ({ children }) => {
   const isHomePage = location.pathname === "/";
 
   return (
-    <div className="min-h-dvh flex flex-col bg-canvas text-ink">
+    <div data-theme="store" className="min-h-dvh flex flex-col bg-canvas text-ink">
       <a href="#main-content" className="ss-skip-link">
         Chuyển đến nội dung chính
       </a>

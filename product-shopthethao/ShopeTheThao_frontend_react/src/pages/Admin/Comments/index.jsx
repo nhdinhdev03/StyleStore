@@ -186,27 +186,32 @@ const Comments = () => {
           {
             key: "actions",
             title: "Thao tác",
-            align: "right",
+            align: "center",
+            width: "120px",
             render: (_, row) => (
-              <div className="inline-flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
+              <div className="inline-flex items-center justify-center gap-2">
+                <button
+                  type="button"
                   onClick={() => handleToggleVisibility(row)}
-                  leftIcon={
-                    row.isHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />
-                  }
+                  title={row.isHidden ? "Hiển thị bình luận" : "Ẩn bình luận"}
+                  aria-label={row.isHidden ? `Hiển thị bình luận #${row.id}` : `Ẩn bình luận #${row.id}`}
+                  className={`ss-action-btn ${row.isHidden ? "ss-action-btn--edit" : "ss-action-btn--warning"}`}
                 >
-                  {row.isHidden ? "Hiện" : "Ẩn"}
-                </Button>
-                <Button
-                  variant="danger-outline"
-                  size="sm"
+                  {row.isHidden ? (
+                    <Eye size={15} strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <EyeOff size={15} strokeWidth={2} aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setDeleteTarget(row)}
-                  leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+                  title="Xóa bình luận"
+                  aria-label={`Xóa bình luận #${row.id}`}
+                  className="ss-action-btn ss-action-btn--danger"
                 >
-                  Xóa
-                </Button>
+                  <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                </button>
               </div>
             ),
           },

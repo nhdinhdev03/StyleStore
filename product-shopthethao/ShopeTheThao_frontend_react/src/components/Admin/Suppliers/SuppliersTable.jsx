@@ -63,7 +63,10 @@ const SuppliersTable = ({
         </Tooltip>
       )
     },
-    ActionColumn(handleEditData, handleDelete),
+    {
+      ...ActionColumn(handleEditData, handleDelete),
+      fixed: "right",
+    },
   ];
 
   return (
@@ -84,7 +87,7 @@ const SuppliersTable = ({
         />
         <Select
           value={pageSize}
-          style={{ width: 120, marginTop: 20 }}
+          style={{ width: 120 }}
           onChange={handlePageSizeChange}
         >
           <Select.Option value={5}>5 hàng</Select.Option>

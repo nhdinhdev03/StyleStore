@@ -33,17 +33,17 @@ export const toast = {
 const TONE_MAP = {
   success: {
     Icon: CheckCircle2,
-    classes: "border-[var(--ss-success-border)] border-l-4 border-l-[var(--ss-success)] bg-[#F3FAF6] text-ink",
+    classes: "border-[var(--ss-success-border)] border-l-4 border-l-[var(--ss-success)] bg-[var(--ss-success-bg)] text-ink",
     iconClass: "text-[var(--ss-success)]",
   },
   error: {
     Icon: AlertCircle,
-    classes: "border-[var(--ss-danger-border)] border-l-4 border-l-[var(--ss-danger)] bg-[#FEF5F5] text-ink",
+    classes: "border-[var(--ss-danger-border)] border-l-4 border-l-[var(--ss-danger)] bg-[var(--ss-danger-bg)] text-ink",
     iconClass: "text-[var(--ss-danger)]",
   },
   warning: {
     Icon: AlertTriangle,
-    classes: "border-[var(--ss-warning-border)] border-l-4 border-l-[var(--ss-warning)] bg-[#FFFBEB] text-ink",
+    classes: "border-[var(--ss-warning-border)] border-l-4 border-l-[var(--ss-warning)] bg-[var(--ss-warning-bg)] text-ink",
     iconClass: "text-[var(--ss-warning)]",
   },
   info: {
@@ -109,7 +109,7 @@ export const ToastProvider = ({ children }) => {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="fixed top-20 right-4 z-[9999] flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
+        className="fixed top-20 right-4 z-toast flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
       >
         <AnimatePresence initial={false}>
           {toasts.map((item) => {

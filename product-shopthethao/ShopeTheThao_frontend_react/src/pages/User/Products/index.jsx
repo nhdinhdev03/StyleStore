@@ -394,7 +394,7 @@ const Products = () => {
                   aria-label="Sắp xếp sản phẩm"
                   value={sortOption}
                   onChange={(e) => handleSortChange(e.target.value)}
-                  className="min-h-[40px] pl-3 pr-8 rounded-sm border border-line bg-surface text-xs sm:text-sm font-medium text-ink focus:border-brand focus:outline-none cursor-pointer"
+                  className="h-10 py-0 pl-3 pr-8 rounded-sm border border-line-control bg-surface text-xs sm:text-sm font-medium text-ink focus:border-brand focus:outline-none cursor-pointer"
                 >
                   <option value="default">Sắp xếp: Mặc định</option>
                   <option value="newest">Mới nhất</option>

@@ -13,7 +13,7 @@ const TONE_CLASSES = {
   neutral: "bg-surface-subtle text-ink-secondary border-line",
   dark: "bg-brand text-ink-inverse border-brand",
   accent: "bg-accent text-ink-inverse border-accent",
-  "accent-soft": "bg-accent-soft text-accent border-[#f5c8be]",
+  "accent-soft": "bg-accent-soft text-accent border-[var(--p-brick-100)]",
   success:
     "bg-[var(--ss-success-bg)] text-[var(--ss-success)] border-[var(--ss-success-border)]",
   warning:
@@ -23,9 +23,21 @@ const TONE_CLASSES = {
   info: "bg-[var(--ss-info-bg)] text-[var(--ss-info)] border-[var(--ss-info-border)]",
 };
 
+const DOT_CLASSES = {
+  neutral: "bg-ink-muted",
+  dark: "bg-ink-inverse",
+  accent: "bg-ink-inverse",
+  "accent-soft": "bg-accent",
+  success: "bg-[var(--ss-success)]",
+  warning: "bg-[var(--ss-warning)]",
+  danger: "bg-[var(--ss-danger)]",
+  info: "bg-[var(--ss-info)]",
+};
+
 export const Badge = ({
   tone = "neutral",
   icon = null,
+  dot = false,
   size = "sm",
   className = "",
   children,
@@ -44,6 +56,12 @@ export const Badge = ({
         className,
       ].join(" ")}
     >
+      {dot && !icon && (
+        <span
+          className={`w-1.5 h-1.5 rounded-full shrink-0 ${DOT_CLASSES[tone] || DOT_CLASSES.neutral}`}
+          aria-hidden="true"
+        />
+      )}
       {icon && (
         <span className="inline-flex shrink-0" aria-hidden="true">
           {icon}

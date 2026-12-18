@@ -17,7 +17,7 @@ import {
   ReloadOutlined,
   CheckOutlined,
 } from "@ant-design/icons";
-import { ShieldAlert, ShieldCheck, Activity, LogIn, BellRing } from "lucide-react";
+import { ShieldAlert, ShieldCheck, Activity, LogIn, BellRing, Eye } from "lucide-react";
 import "./user_historis.scss";
 import { userHistoryApi } from "api/Admin";
 import { useAuth } from "hooks/useAuth";
@@ -348,18 +348,22 @@ const UserHistory = () => {
       key: "actions",
       width: 68,
       align: "center",
+      fixed: "right",
       render: (_, record) => (
-        <EyeOutlined
-          style={{
-            color: record.readStatus === 0 ? "#B83B23" : "#71717A",
-            fontSize: "16px",
-            cursor: "pointer",
-          }}
+        <button
+          type="button"
+          title="Xem chi tiết nhật ký"
+          aria-label={`Xem chi tiết bản ghi #${record.idHistory}`}
+          className={`ss-action-btn ${
+            record.readStatus === 0 ? "ss-action-btn--accent" : ""
+          }`}
           onClick={(e) => {
             e.stopPropagation();
             handleRowClick(record);
           }}
-        />
+        >
+          <Eye size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
       ),
     },
   ];
@@ -543,7 +547,7 @@ const UserHistory = () => {
           />
           <Select
             value={pageSize}
-            style={{ width: 120, marginTop: 20 }}
+            style={{ width: 120 }}
             onChange={(value) => {
               setPageSize(value);
               setCurrentPage(1);

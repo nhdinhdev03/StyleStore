@@ -15,7 +15,7 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
     title: "Thao tác",
     key: "actions",
     align: "center",
-    width: 112 + extraCount * 40,
+    width: 120 + extraCount * 44,
     render: (_, record) => {
       const isActive = record?.status === 1;
       const isAdmin = isStrictAdmin(getStoredRoles());
@@ -79,8 +79,8 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
 
           <Popconfirm
             title={
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <ExclamationCircleOutlined style={{ color: "#dc2626" }} />
+              <div className="flex items-center gap-2">
+                <ExclamationCircleOutlined className="text-[var(--ss-danger)]" />
                 <span>Xác nhận xóa</span>
               </div>
             }

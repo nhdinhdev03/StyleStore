@@ -66,7 +66,7 @@ const FeedbackModal = ({ triggerButton = null }) => {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Gửi góp ý cho StyleStore"
-          className="fixed bottom-20 right-5 z-sticky inline-flex items-center gap-2 min-h-[42px] px-4 rounded-full bg-surface text-ink text-xs font-semibold border border-line-strong shadow-ss-md hover:border-brand hover:bg-brand hover:text-ink-inverse transition-all duration-fast"
+          className="fixed bottom-5 left-5 z-sticky inline-flex items-center gap-2 min-h-[42px] px-4 rounded-full bg-surface text-ink text-xs font-semibold border border-line-strong shadow-ss-md hover:border-brand hover:bg-brand hover:text-ink-inverse transition-all duration-fast"
         >
           <MessageSquare className="w-4 h-4" aria-hidden="true" />
           <span className="hidden sm:inline">Góp ý</span>

@@ -24,6 +24,7 @@ import {
   TextArea,
   RadioGroup,
   LoadingState,
+  Avatar,
 } from "components/ui";
 
 const UserProfile = () => {
@@ -232,16 +233,13 @@ const UserProfile = () => {
           {/* Sidebar */}
           <aside className="lg:col-span-4 xl:col-span-3 bg-surface border border-line rounded-md p-5 flex flex-col gap-5">
             <div className="flex items-center gap-3.5 pb-4 border-b border-line-subtle">
-              <div className="relative w-14 h-14 rounded-full bg-brand text-ink-inverse flex items-center justify-center font-display font-bold text-lg overflow-hidden shrink-0">
-                {avatarSrc ? (
-                  <img
-                    src={avatarSrc}
-                    alt={profile.fullname}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  (profile.fullname || profile.id || "U").slice(0, 1).toUpperCase()
-                )}
+              <div className="relative w-14 h-14 rounded-full overflow-hidden shrink-0">
+                <Avatar
+                  src={avatarSrc}
+                  name={profile.fullname || profile.id || "U"}
+                  pixelSize={56}
+                  className="bg-brand text-ink-inverse border-0"
+                />
                 <label
                   htmlFor="profile-avatar-upload"
                   className="absolute inset-0 bg-brand/60 text-white opacity-0 hover:opacity-100 focus-within:opacity-100 flex items-center justify-center cursor-pointer transition-opacity"

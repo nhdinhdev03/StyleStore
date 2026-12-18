@@ -1,6 +1,6 @@
 import React from "react";
-import { Tag, Tooltip, Space, Image } from "antd";
-import { CheckCircleOutlined, CloseCircleOutlined } from "@ant-design/icons";
+import { Tooltip, Space, Image } from "antd";
+import { Badge } from "components/ui";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { getUploadImageUrl } from "config/env";
 import { formatVND } from "context/ShopContext";
@@ -83,13 +83,9 @@ const ProductColumns = (handleEditData, handleDelete) => [
       const stock = resolveTotalStock(record);
       const active = stock > 0 && record.status !== false;
       return (
-        <Tag
-          icon={active ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
-          color={active ? "green" : "red"}
-          style={{ borderRadius: "6px", padding: "2px 10px" }}
-        >
+        <Badge tone={active ? "success" : "danger"} dot size="xs">
           {active ? "Còn hàng" : "Hết hàng"}
-        </Tag>
+        </Badge>
       );
     },
   },
@@ -121,7 +117,7 @@ const ProductColumns = (handleEditData, handleDelete) => [
     key: "price",
     align: "right",
     render: (_, record) => (
-      <span className="font-mono font-bold tabular-nums">
+      <span className="font-mono font-bold ss-price">
         {resolvePriceDisplay(record)}
       </span>
     ),
@@ -141,7 +137,7 @@ const ProductColumns = (handleEditData, handleDelete) => [
                 {formatVND(size.price ?? record.price ?? 0)}
               </span>
               {size.compareAtPrice > (size.price ?? 0) && (
-                <span style={{ textDecoration: "line-through", color: "#9ca3af", marginLeft: 6 }}>
+                <span className="line-through text-ink-muted ml-1.5">
                   {formatVND(size.compareAtPrice)}
                 </span>
               )}
@@ -154,7 +150,10 @@ const ProductColumns = (handleEditData, handleDelete) => [
         </span>
       ),
   },
-  ActionColumn(handleEditData, handleDelete),
+  {
+    ...ActionColumn(handleEditData, handleDelete),
+    fixed: "right",
+  },
 ];
 
 export default ProductColumns;

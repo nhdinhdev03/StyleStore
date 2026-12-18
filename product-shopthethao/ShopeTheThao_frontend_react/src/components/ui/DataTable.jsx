@@ -80,9 +80,9 @@ export const DataTable = ({
           />
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto ss-scrollbar">
           <table className="w-full border-collapse text-left">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr className="bg-surface-subtle border-b border-line">
                 {columns.map((col) => {
                   const isSorted = sortBy === col.key;
@@ -138,20 +138,30 @@ export const DataTable = ({
                   key={getKey(row, idx)}
                   className="border-b border-line-subtle last:border-b-0 hover:bg-canvas/70 transition-colors"
                 >
-                  {columns.map((col) => (
-                    <td
-                      key={col.key}
-                      className={`px-4 py-3 text-sm text-ink align-middle ${
-                        col.align === "right"
-                          ? "text-right"
-                          : col.align === "center"
-                          ? "text-center"
-                          : "text-left"
-                      }`}
-                    >
-                      {col.render ? col.render(row?.[col.dataIndex], row, idx) : row?.[col.dataIndex]}
-                    </td>
-                  ))}
+                  {columns.map((col) => {
+                    const rawVal = row?.[col.dataIndex];
+                    const cellContent = col.render
+                      ? col.render(rawVal, row, idx)
+                      : rawVal === null || rawVal === undefined || rawVal === ""
+                      ? "—"
+                      : rawVal;
+                    return (
+                      <td
+                        key={col.key}
+                        className={`px-4 py-3.5 text-sm text-ink align-middle ${
+                          col.numeric ? "tabular-nums" : ""
+                        } ${
+                          col.align === "right"
+                            ? "text-right"
+                            : col.align === "center"
+                            ? "text-center"
+                            : "text-left"
+                        }`}
+                      >
+                        {cellContent}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

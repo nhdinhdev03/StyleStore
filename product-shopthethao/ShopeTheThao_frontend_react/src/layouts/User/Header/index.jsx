@@ -18,7 +18,7 @@ import {
 import { useShop } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES, ADMIN_ROUTES } from "constants/routeConstants";
-import { Drawer, Dropdown, SearchBar, Button } from "components/ui";
+import { Drawer, Dropdown, SearchBar, Button, Avatar } from "components/ui";
 import { isAdminOrStaff } from "utils/roleManager";
 
 const Header = ({ onMobileMenuToggle }) => {
@@ -60,15 +60,18 @@ const Header = ({ onMobileMenuToggle }) => {
   const navLinkClass = ({ isActive }) =>
     [
       "relative inline-flex items-center gap-1 px-1 py-2 text-sm font-medium transition-colors duration-fast whitespace-nowrap",
-      isActive ? "text-ink font-semibold" : "text-ink-secondary hover:text-ink",
+      "after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-full after:bg-brand after:origin-left after:transition-transform after:duration-base",
+      isActive
+        ? "text-ink font-semibold after:scale-x-100"
+        : "text-ink-secondary hover:text-ink after:scale-x-0 hover:after:scale-x-100",
     ].join(" ");
 
   return (
     <header
       className={`sticky top-0 z-header w-full transition-[background-color,box-shadow,border-color] duration-base ${
         scrolled
-          ? "bg-surface/95 backdrop-blur-md border-b border-line shadow-ss-xs"
-          : "bg-surface border-b border-line-subtle"
+          ? "bg-canvas/95 backdrop-blur-md border-b border-line shadow-ss-xs"
+          : "bg-canvas border-b border-line-subtle"
       }`}
     >
       {/* Announcement Strip */}
@@ -291,9 +294,12 @@ const Header = ({ onMobileMenuToggle }) => {
                   aria-label="Menu tài khoản"
                   className="inline-flex items-center gap-2 min-h-[44px] pl-2 pr-2.5 rounded-sm border border-line hover:border-brand bg-surface text-ink transition-colors"
                 >
-                  <span className="w-7 h-7 rounded-full bg-brand text-ink-inverse text-xs font-bold inline-flex items-center justify-center uppercase">
-                    {(user?.fullname || user?.id || "U").slice(0, 1)}
-                  </span>
+                  <Avatar
+                    src={user?.image}
+                    name={user?.fullname || user?.id || "U"}
+                    size="xs"
+                    className="bg-brand text-ink-inverse border-0"
+                  />
                   <span className="hidden xl:block text-xs font-semibold max-w-[100px] truncate">
                     {user?.fullname || user?.id}
                   </span>

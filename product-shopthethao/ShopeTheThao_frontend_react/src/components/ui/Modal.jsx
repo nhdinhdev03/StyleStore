@@ -64,7 +64,7 @@ export const Modal = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-brand/55 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-brand/50 backdrop-blur-[4px]"
             aria-hidden="true"
           />
           <motion.div
@@ -78,7 +78,7 @@ export const Modal = ({
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className={[
-              "relative z-10 w-full bg-surface text-ink rounded-lg border border-line shadow-ss-lg",
+              "relative z-10 w-[95vw] sm:w-full bg-surface text-ink rounded-lg border border-line shadow-ss-lg",
               "max-h-[90dvh] flex flex-col overflow-hidden outline-none",
               SIZE_MAX[size] || SIZE_MAX.md,
               className,
@@ -109,7 +109,7 @@ export const Modal = ({
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5">
+            <div className="flex-1 overflow-y-auto overscroll-contain ss-scrollbar px-5 sm:px-6 py-5">
               {children}
             </div>
 

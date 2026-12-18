@@ -32,8 +32,8 @@ const TableActions = ({ record, onEdit, onDelete, onView }) => (
     {onDelete && (
       <Popconfirm
         title={
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <ExclamationCircleOutlined style={{ color: "#dc2626" }} />
+          <div className="flex items-center gap-2">
+            <ExclamationCircleOutlined className="text-[var(--ss-danger)]" />
             <span>Xóa phiếu nhập kho?</span>
           </div>
         }

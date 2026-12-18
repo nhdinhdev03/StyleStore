@@ -3,36 +3,11 @@ import { useLocation } from "react-router-dom";
 import { ConfigProvider } from "antd";
 import viVN from "antd/locale/vi_VN";
 import { Menu, X } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import ADMIN_ANTD_THEME from "styles/antdTheme";
 import Sidebar from "./Sidebar/Sidebar";
 import AdminHeader from "./Header";
 import BreadcrumbAdmin from "./BreadcrumbAdmin/BreadcrumbAdmin";
-
-const ADMIN_ANTD_THEME = {
-  token: {
-    colorPrimary: "#141413",
-    colorLink: "#b83b23",
-    colorLinkHover: "#9a2f1b",
-    colorInfo: "#1d4ed8",
-    colorSuccess: "#15803d",
-    colorWarning: "#b45309",
-    colorError: "#b91c1c",
-    colorTextBase: "#111110",
-    colorBgBase: "#ffffff",
-    colorBorder: "#e5e4e0",
-    borderRadius: 6,
-    fontFamily:
-      "'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-    fontSize: 14,
-  },
-  components: {
-    Button: { fontWeight: 600, controlHeight: 38 },
-    Input: { controlHeight: 38 },
-    Select: { controlHeight: 38 },
-    Card: { borderRadiusLG: 10 },
-    Modal: { borderRadiusLG: 12 },
-    Table: { headerBg: "#f5f5f3", headerColor: "#57534e", borderColor: "#f0efe9" },
-  },
-};
 
 const AdminLayout = ({ children }) => {
   const { pathname } = useLocation();
@@ -81,7 +56,10 @@ const AdminLayout = ({ children }) => {
 
   return (
     <ConfigProvider locale={viVN} theme={ADMIN_ANTD_THEME}>
-      <div className="ss-admin-shell h-dvh w-full overflow-hidden flex bg-[#f6f6f4] text-ink">
+      <div
+        data-theme="admin"
+        className="ss-admin-shell h-dvh w-full overflow-hidden flex bg-canvas text-ink"
+      >
         {/* Desktop Sidebar — fixed full height inside locked app shell */}
         {!isMobile && (
           <aside
@@ -95,29 +73,41 @@ const AdminLayout = ({ children }) => {
         )}
 
         {/* Mobile / Tablet Sidebar Drawer */}
-        {isMobile && mobileOpen && (
-          <div className="fixed inset-0 z-drawer flex">
-            <div
-              onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 bg-brand/55 backdrop-blur-[2px]"
-              aria-hidden="true"
-            />
-            <aside className="relative z-10 w-[264px] max-w-[85vw] h-dvh bg-surface-dark text-ink-inverse flex flex-col shadow-ss-lg">
-              <button
-                type="button"
+        <AnimatePresence>
+          {isMobile && mobileOpen && (
+            <div className="fixed inset-0 z-drawer flex">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
                 onClick={() => setMobileOpen(false)}
-                aria-label="Đóng thanh điều hướng"
-                className="absolute top-3.5 right-3 z-20 w-9 h-9 rounded-sm bg-white/10 text-white hover:bg-white/20 inline-flex items-center justify-center border-0"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <Sidebar
-                collapsed={false}
-                onNavigate={() => setMobileOpen(false)}
+                className="fixed inset-0 bg-brand/55 backdrop-blur-[4px]"
+                aria-hidden="true"
               />
-            </aside>
-          </div>
-        )}
+              <motion.aside
+                initial={{ x: "-100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "-100%" }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-10 w-[264px] max-w-[85vw] h-dvh bg-surface-dark text-ink-inverse flex flex-col shadow-ss-lg"
+              >
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(false)}
+                  aria-label="Đóng thanh điều hướng"
+                  className="absolute top-3.5 right-3 z-20 w-9 h-9 rounded-sm bg-white/10 text-white hover:bg-white/20 inline-flex items-center justify-center border-0"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <Sidebar
+                  collapsed={false}
+                  onNavigate={() => setMobileOpen(false)}
+                />
+              </motion.aside>
+            </div>
+          )}
+        </AnimatePresence>
 
         {/* Main Column — pinned header + independent scrollable workspace */}
         <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">

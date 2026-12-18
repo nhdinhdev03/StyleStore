@@ -23,7 +23,7 @@ const CategoryPagination = ({ totalPages, currentPage, setCurrentPage, pageSize,
       {/* Dropdown chọn số lượng hàng */}
       <Select
         value={pageSize}
-        style={{ width: 120, marginTop: 20 }}
+        style={{ width: 120 }}
         onChange={handlePageSizeChange} // Reset trang về 1 mỗi khi thay đổi số hàng
       >
         <Select.Option value={5}>5 hàng</Select.Option>

@@ -14,7 +14,7 @@
     justify-content: center;
     font-size: 13px;
     font-weight: 600;
-    background-color: #1890ff;
+    background-color: var(--ss-primary);
     border: none;
     padding: 6px 12px;
     transition: all 0.2s ease-in-out;
@@ -46,13 +46,13 @@
     }
     
     .ant-input-prefix {
-      color: #1677ff;
+      color: var(--ss-primary);
       margin-right: 8px;
     }
     
     &:hover, &:focus {
-      border-color: #1677ff;
-      box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.1);
+      border-color: var(--ss-primary);
+      box-shadow: 0 0 0 2px rgba(15, 17, 21, 0.08);
     }
   }
 }

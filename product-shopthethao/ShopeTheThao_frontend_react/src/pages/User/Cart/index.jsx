@@ -146,8 +146,8 @@ function Cart() {
                 </div>
                 <div className="w-full h-1.5 bg-surface-muted rounded-full mt-2.5 overflow-hidden">
                   <div
-                    className="h-full bg-brand transition-[width] duration-base ease-editorial"
-                    style={{ width: `${freeShipProgress}%` }}
+                    className="h-full w-full bg-brand origin-left transition-transform duration-base ease-editorial"
+                    style={{ transform: `scaleX(${freeShipProgress / 100})` }}
                   />
                 </div>
               </div>

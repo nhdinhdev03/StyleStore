@@ -115,7 +115,7 @@ $font-xxl: 24px;
 
       &:hover .search-icon,
       &:focus .search-icon {
-        color: #1890ff;
+        color: var(--ss-primary);
       }
     }
 
@@ -124,7 +124,7 @@ $font-xxl: 24px;
 
       &.ant-select-focused .ant-select-selector,
       .ant-select-selector:hover {
-        border-color: #1890ff;
+        border-color: var(--ss-primary);
       }
     }
 
@@ -133,8 +133,8 @@ $font-xxl: 24px;
       border: 1px solid #d9d9d9;
       
       &:hover {
-        color: #1890ff;
-        border-color: #1890ff;
+        color: var(--ss-primary);
+        border-color: var(--ss-primary);
         background: #e6f7ff;
       }
     }
@@ -156,7 +156,7 @@ $font-xxl: 24px;
       transition: all 0.3s;
 
       &:hover {
-        border-color: #1890ff;
+        border-color: var(--ss-primary);
       }
     }
   }
@@ -179,8 +179,8 @@ $font-xxl: 24px;
       }
 
       .ant-table-thead > tr > th {
-        background-color: #f0f5ff;
-        color: #1677ff;
+        background-color: var(--ss-surface-subtle);
+        color: var(--ss-primary);
         font-weight: 600;
         font-size: $font-base;
         
@@ -241,7 +241,7 @@ $font-xxl: 24px;
       .avatar-placeholder {
         width: 100%;
         height: 100%;
-        background: #1890ff;
+        background: var(--ss-primary);
         color: white;
         display: flex;
         align-items: center;
@@ -327,7 +327,7 @@ $font-xxl: 24px;
         .avatar-placeholder.large {
           width: 100%;
           height: 100%;
-          background: #1890ff;
+          background: var(--ss-primary);
           color: white;
           display: flex;
           align-items: center;

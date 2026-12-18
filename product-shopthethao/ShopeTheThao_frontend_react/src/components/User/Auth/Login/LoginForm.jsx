@@ -220,16 +220,16 @@ const LoginForm = () => {
   };
 
   return (
-    <div className="min-h-dvh grid grid-cols-1 lg:grid-cols-12 bg-canvas">
-      {/* Left Brand Editorial Panel (Obsidian, no purple gradient) */}
+    <div data-theme="store" className="min-h-dvh grid grid-cols-1 lg:grid-cols-12 bg-canvas">
+      {/* Left Brand Editorial Panel (Obsidian, Warm Classic) */}
       <div className="hidden lg:flex lg:col-span-5 xl:col-span-5 bg-surface-dark text-ink-inverse p-10 xl:p-14 flex-col justify-between relative overflow-hidden">
         <div className="relative z-10 flex items-center justify-between">
           <Link to={ROUTES.HOME} className="inline-flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xs bg-white text-brand inline-flex items-center justify-center font-display font-extrabold text-sm">
-              SS
+            <span className="w-8 h-8 rounded-xs bg-white text-brand inline-flex items-center justify-center font-editorial font-bold text-sm">
+              S
             </span>
-            <span className="font-display font-extrabold text-lg tracking-[-0.03em] text-white">
-              STYLE<span className="text-[var(--ss-accent-bright)]">STORE</span>
+            <span className="font-editorial font-bold text-xl tracking-[-0.02em] text-white">
+              Style<span className="text-[var(--ss-accent-bright)] italic font-semibold">Store</span>
             </span>
           </Link>
           <Link
@@ -242,10 +242,10 @@ const LoginForm = () => {
         </div>
 
         <div className="relative z-10 flex flex-col gap-6 my-auto py-12">
-          <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-[var(--ss-accent-bright)]">
+          <p className="ss-micro text-[var(--ss-accent-bright)]">
             Member Access
           </p>
-          <h1 className="text-3xl xl:text-4xl font-display font-extrabold text-white leading-[1.12]">
+          <h1 className="text-3xl xl:text-4xl font-editorial font-semibold text-white leading-[1.15]">
             Chào mừng trở lại với StyleStore.
           </h1>
           <p className="text-sm text-[var(--ss-text-inverse-muted)] leading-relaxed max-w-sm">
@@ -279,11 +279,11 @@ const LoginForm = () => {
           {/* Mobile Back + Brand */}
           <div className="lg:hidden flex items-center justify-between mb-8">
             <Link to={ROUTES.HOME} className="inline-flex items-center gap-2">
-              <span className="w-7 h-7 rounded-xs bg-brand text-ink-inverse inline-flex items-center justify-center font-display font-extrabold text-xs">
-                SS
+              <span className="w-7 h-7 rounded-xs bg-brand text-ink-inverse inline-flex items-center justify-center font-editorial font-bold text-xs">
+                S
               </span>
-              <span className="font-display font-extrabold text-base text-ink">
-                STYLE<span className="text-accent">STORE</span>
+              <span className="font-editorial font-bold text-lg text-ink">
+                Style<span className="text-accent italic font-semibold">Store</span>
               </span>
             </Link>
             <Link

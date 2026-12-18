@@ -1,56 +1,42 @@
 import React from "react";
-import { Tag } from "antd";
-import {
-  CheckCircleOutlined,
-  LockOutlined,
-  SafetyCertificateOutlined,
-  ClockCircleOutlined,
-} from "@ant-design/icons";
-
-const TAG_STYLE = {
-  marginInlineEnd: 0,
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 4,
-  fontWeight: 500,
-};
+import { Badge } from "components/ui";
 
 export const AccountStatusTag = ({ status }) => {
   if (status === 1) {
     return (
-      <Tag color="success" icon={<CheckCircleOutlined />} style={TAG_STYLE}>
+      <Badge tone="success" dot size="xs">
         Hoạt động
-      </Tag>
+      </Badge>
     );
   }
 
   if (status === 2) {
     return (
-      <Tag color="default" style={TAG_STYLE}>
+      <Badge tone="neutral" dot size="xs">
         Đã xóa
-      </Tag>
+      </Badge>
     );
   }
 
   return (
-    <Tag color="error" icon={<LockOutlined />} style={TAG_STYLE}>
+    <Badge tone="danger" dot size="xs">
       Đã khóa
-    </Tag>
+    </Badge>
   );
 };
 
 export const AccountVerifiedTag = ({ verified }) => {
   if (verified) {
     return (
-      <Tag color="blue" icon={<SafetyCertificateOutlined />} style={TAG_STYLE}>
+      <Badge tone="info" dot size="xs">
         Đã xác thực
-      </Tag>
+      </Badge>
     );
   }
 
   return (
-    <Tag color="warning" icon={<ClockCircleOutlined />} style={TAG_STYLE}>
+    <Badge tone="warning" dot size="xs">
       Chưa xác thực
-    </Tag>
+    </Badge>
   );
 };

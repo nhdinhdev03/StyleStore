@@ -291,7 +291,7 @@ const AdminIndex = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {loading
           ? [0, 1, 2, 3].map((i) => (
-              <div key={i} className="p-5 rounded-md border border-line bg-canvas">
+              <div key={i} className="p-5 rounded-md border border-line bg-surface">
                 <Skeleton className="h-3 w-24 mb-3" />
                 <Skeleton className="h-7 w-32 mb-2" />
                 <Skeleton className="h-3 w-40" />
@@ -300,15 +300,17 @@ const AdminIndex = () => {
           : kpiCards.map(({ label, value, sub, Icon, accent }) => (
               <div
                 key={label}
-                className="p-5 rounded-md border border-line bg-canvas/50 flex flex-col gap-2"
+                className="p-5 rounded-md border border-line bg-surface hover:border-line-strong hover:shadow-ss-xs transition-[border-color,box-shadow] duration-fast flex flex-col gap-2"
               >
                 <div className="flex items-center justify-between text-ink-muted">
-                  <span className="text-xs font-semibold uppercase tracking-[0.05em]">
+                  <span className="ss-micro text-ink-muted">
                     {label}
                   </span>
-                  <Icon className={`w-4 h-4 ${accent}`} aria-hidden="true" />
+                  <span className="w-8 h-8 rounded-sm bg-surface-subtle inline-flex items-center justify-center">
+                    <Icon className={`w-4 h-4 ${accent}`} aria-hidden="true" />
+                  </span>
                 </div>
-                <div className="text-2xl font-mono font-extrabold text-ink tabular-nums">
+                <div className="text-2xl font-mono font-bold text-ink ss-price">
                   {value}
                 </div>
                 <p className="text-xs text-ink-secondary">{sub}</p>
@@ -342,8 +344,8 @@ const AdminIndex = () => {
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface-muted overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-[width] duration-base ${item.color}`}
-                    style={{ width: `${item.pct}%` }}
+                    className={`h-full w-full rounded-full origin-left transition-transform duration-base ease-editorial ${item.color}`}
+                    style={{ transform: `scaleX(${item.pct / 100})` }}
                   />
                 </div>
               </div>

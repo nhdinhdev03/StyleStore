@@ -21,6 +21,7 @@ const ADMIN_PATH_TITLES = {
   [ADMIN_ROUTES.USERS.ROLES]: "Phân quyền hệ thống",
   [ADMIN_ROUTES.USERS.COMMENTS]: "Bình luận sản phẩm",
   [ADMIN_ROUTES.USERS.HISTORY]: "Nhật ký hoạt động",
+  [ADMIN_ROUTES.USERS.TRASH]: "Thùng rác",
   [ADMIN_ROUTES.ANALYTICS.CHARTS]: "Biểu đồ & Phân tích",
   [ADMIN_ROUTES.ANALYTICS.VERIFICATION]: "Xác thực OTP",
 };

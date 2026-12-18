@@ -119,7 +119,7 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
         {NAV_GROUPS.map((group) => (
           <div key={group.title} className="flex flex-col gap-1">
             {!collapsed && (
-              <p className="px-2.5 mb-1 text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-white/40">
+              <p className="px-2.5 mb-1 text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--ss-sidebar-group)]">
                 {group.title}
               </p>
             )}
@@ -139,14 +139,19 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
                   title={collapsed ? displayLabel : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={[
-                    "flex items-center gap-3 min-h-[38px] px-2.5 rounded-sm text-xs sm:text-[13px] font-medium transition-colors",
+                    "relative flex items-center gap-3 min-h-[38px] px-2.5 rounded-sm text-xs sm:text-[13px] font-medium transition-colors",
                     collapsed ? "justify-center" : "",
                     isActive
-                      ? "bg-[var(--ss-accent)] text-white font-semibold"
-                      : "text-white/75 hover:text-white hover:bg-white/10",
+                      ? "bg-white/[0.11] text-white font-semibold before:content-[''] before:absolute before:left-0 before:inset-y-1.5 before:w-[3px] before:rounded-r-full before:bg-[var(--ss-accent-bright)]"
+                      : "text-white/75 hover:text-white hover:bg-white/[0.06]",
                   ].join(" ")}
                 >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? "text-[var(--ss-accent-bright)]" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
                   {!collapsed && <span className="truncate">{displayLabel}</span>}
                 </Link>
               );

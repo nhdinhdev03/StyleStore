@@ -98,6 +98,9 @@ const Detailed_Invoices = () => {
               <img
                 src={getUploadImageUrl(product.images[0].imageUrl)}
                 alt={record.productName || product?.name}
+                width={48}
+                height={48}
+                loading="lazy"
               />
             ) : (
               <div className="image-placeholder">N/A</div>
@@ -213,7 +216,7 @@ const Detailed_Invoices = () => {
           />
           <Select
             value={pageSize}
-            style={{ width: 120, marginTop: 20 }}
+            style={{ width: 120 }}
             onChange={handlePageSizeChange}
           >
             <Select.Option value={5}>5 hàng</Select.Option>
