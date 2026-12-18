@@ -14,10 +14,9 @@ import UserLayout from "./layouts/User";
 import NotFound from "./pages/NotFound/notFound";
 import PrivateRoute from "./components/User/Auth/PrivateRoute/PrivateRoute";
 import Unauthorized from "./pages/NotFound/Unauthorized";
-import Loading from "./pages/Loading/loading";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SecurityGate from "./components/SecurityGate";
-import { ToastProvider, toast } from "./components/ui";
+import { ToastProvider, toast, LoadingState } from "./components/ui";
 import { ShopProvider } from "./context/ShopContext";
 import authApi, { getTokenExpiryMs, isTokenExpired } from "./api/Admin/Auth/auth";
 import { ADMIN_PREFIX, ROUTES } from "./constants/routeConstants";
@@ -164,7 +163,7 @@ function PublicRouteGuard({
 
   return (
     <LayoutWrapper>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<LoadingState fullPage label="Đang tải không gian StyleStore..." />}>
         <Component />
       </Suspense>
     </LayoutWrapper>
@@ -217,9 +216,9 @@ const App = () => {
                         path={path}
                         element={
                           <PrivateRoute>
-                            <Suspense fallback={<Loading />}>
+                            <Suspense fallback={<LoadingState fullPage label="Đang tải bảng điều khiển quản trị..." />}>
                               <LayoutWrapper>
-                                <Suspense fallback={<Loading />}>
+                                <Suspense fallback={<LoadingState fullPage label="Đang đồng bộ dữ liệu quản trị..." />}>
                                   <Component />
                                 </Suspense>
                               </LayoutWrapper>
