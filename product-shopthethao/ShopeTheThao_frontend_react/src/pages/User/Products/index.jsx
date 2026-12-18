@@ -406,9 +406,76 @@ const Products = () => {
             </div>
           </div>
 
+          {/* Horizontal Category Quick-Filter Chips (ICONDENIM Pattern) */}
+          {categoryFacets.length > 0 && (
+            <div
+              role="navigation"
+              aria-label="Lọc nhanh theo danh mục"
+              className="flex items-center gap-2 overflow-x-auto ss-no-scrollbar pt-5 mt-5 border-t border-line-subtle"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  updateParams((next) => {
+                    next.delete("category");
+                  })
+                }
+                className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-full text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer ${
+                  selectedCategories.length === 0
+                    ? "bg-brand text-white border-brand"
+                    : "bg-surface text-ink-secondary border-line hover:border-brand hover:text-ink"
+                }`}
+              >
+                <span>Tất cả</span>
+                <span
+                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
+                    selectedCategories.length === 0
+                      ? "bg-white/20 text-white"
+                      : "bg-surface-subtle text-ink-muted"
+                  }`}
+                >
+                  {activeProducts.length}
+                </span>
+              </button>
+              {categoryFacets.map((cat) => {
+                const isSelected = selectedCategories.some((c) =>
+                  matchesVietnamese(c, cat.name)
+                );
+                return (
+                  <button
+                    key={cat.name}
+                    type="button"
+                    onClick={() =>
+                      updateParams((next) => {
+                        next.delete("category");
+                        if (!isSelected) next.append("category", cat.name);
+                      })
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-brand text-white border-brand"
+                        : "bg-surface text-ink-secondary border-line hover:border-brand hover:text-ink"
+                    }`}
+                  >
+                    <span>{cat.name}</span>
+                    <span
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
+                        isSelected
+                          ? "bg-white/20 text-white"
+                          : "bg-surface-subtle text-ink-muted"
+                      }`}
+                    >
+                      {cat.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Active Filter Chips */}
           {activeFilterChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-4 mt-4 border-t border-line-subtle">
+            <div className="flex flex-wrap items-center gap-2 pt-3.5 mt-3.5 border-t border-line-subtle">
               <span className="text-xs font-medium text-ink-muted mr-1">
                 Đang áp dụng:
               </span>

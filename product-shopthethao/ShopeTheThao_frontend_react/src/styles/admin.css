@@ -84,7 +84,7 @@
 [data-theme="admin"] .ss-admin-main .search-input:hover,
 [data-theme="admin"] .ss-admin-main .search-input:focus-within {
   border-color: var(--ss-primary);
-  box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.1);
+  box-shadow: 0 0 0 2px rgba(11, 19, 36, 0.12);
 }
 
 /* Unified Primary & Secondary Buttons (no layout-shifting translateY jitter) */

@@ -14,6 +14,10 @@ import {
   Send,
   MessageSquare,
   Star,
+  Ruler,
+  Ticket,
+  Check,
+  Headphones,
 } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import axiosClient from "api/global/axiosClient";
@@ -36,14 +40,34 @@ import {
   Badge,
   TextArea,
   Avatar,
+  Modal,
 } from "components/ui";
 import QuickView from "components/User/Products/QuickView";
+
+const APPAREL_SIZE_GUIDE = [
+  { size: "S", height: "1m58 – 1m66", weight: "50 – 58 kg", chest: "88 – 94 cm" },
+  { size: "M", height: "1m65 – 1m72", weight: "58 – 66 kg", chest: "94 – 100 cm" },
+  { size: "L", height: "1m70 – 1m78", weight: "66 – 75 kg", chest: "100 – 106 cm" },
+  { size: "XL", height: "1m76 – 1m84", weight: "75 – 85 kg", chest: "106 – 112 cm" },
+  { size: "XXL", height: "1m82 – 1m90", weight: "85 – 95 kg", chest: "112 – 120 cm" },
+];
+
+const SHOE_SIZE_GUIDE = [
+  { eu: "38", footCm: "23.5 – 24.0 cm", us: "6" },
+  { eu: "39", footCm: "24.1 – 24.5 cm", us: "6.5" },
+  { eu: "40", footCm: "24.6 – 25.0 cm", us: "7" },
+  { eu: "41", footCm: "25.1 – 25.8 cm", us: "8" },
+  { eu: "42", footCm: "25.9 – 26.5 cm", us: "8.5" },
+  { eu: "43", footCm: "26.6 – 27.2 cm", us: "9.5" },
+  { eu: "44", footCm: "27.3 – 28.0 cm", us: "10" },
+];
 
 const Seefulldetails = () => {
   const { productId } = useParams();
   const navigate = useNavigate();
   const {
     products,
+    availableCoupons,
     addToCart,
     isInWishlist,
     toggleWishlist,
@@ -59,6 +83,8 @@ const Seefulldetails = () => {
   const [activeTab, setActiveTab] = useState("description");
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [copiedVoucher, setCopiedVoucher] = useState(null);
 
   // Real DB comments
   const [comments, setComments] = useState([]);
@@ -178,6 +204,40 @@ const Seefulldetails = () => {
     () => getImagesForColor(product, selectedVariant?.colorId),
     [product, selectedVariant?.colorId]
   );
+
+  const couponList = useMemo(
+    () => Object.values(availableCoupons || {}).slice(0, 3),
+    [availableCoupons]
+  );
+
+  const distinctColors = useMemo(() => {
+    const vars = product?.sizeVariants || [];
+    const map = new Map();
+    vars.forEach((v) => {
+      if (v.colorId !== null && v.colorId !== undefined) {
+        const k = String(v.colorId);
+        if (!map.has(k)) {
+          map.set(k, {
+            colorId: v.colorId,
+            colorName: v.colorName || "Tiêu chuẩn",
+            colorHex: v.colorHex || "#1f2937",
+          });
+        }
+      }
+    });
+    return Array.from(map.values());
+  }, [product?.sizeVariants]);
+
+  const handleCopyVoucher = async (code) => {
+    try {
+      if (navigator.clipboard) await navigator.clipboard.writeText(code);
+    } catch {
+      // ignore clipboard errors
+    }
+    setCopiedVoucher(code);
+    message.success(`Đã sao chép mã ${code} — dán tại Giỏ hàng hoặc Thanh toán.`);
+    setTimeout(() => setCopiedVoucher((prev) => (prev === code ? null : prev)), 2500);
+  };
 
   if (loading) {
     return <DetailSkeleton />;
@@ -376,19 +436,124 @@ const Seefulldetails = () => {
               </div>
             </div>
 
-            {/* Size Variant Selector */}
-            {variants.length > 0 && (
+            {/* Voucher Ticket Pills (ICONDENIM Pattern) */}
+            {couponList.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-[0.08em] text-ink-secondary">
+                  <Ticket className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                  Mã giảm giá có sẵn
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {couponList.map((c) => {
+                    const isCopied = copiedVoucher === c.code;
+                    return (
+                      <button
+                        key={c.code}
+                        type="button"
+                        onClick={() => handleCopyVoucher(c.code)}
+                        title={`Sao chép mã ${c.code} (${c.label})`}
+                        className={`ss-voucher-ticket inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xs text-xs font-mono font-bold cursor-pointer ${
+                          isCopied
+                            ? "border-[var(--ss-success)] bg-[var(--ss-success-bg)] text-[var(--ss-success)]"
+                            : "text-ink"
+                        }`}
+                      >
+                        {isCopied ? (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <span className="text-accent">-{c.percent}%</span>
+                        )}
+                        <span>{c.code}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Color Swatches Row (when multiple colors exist) */}
+            {distinctColors.length > 1 && (
               <div>
-                <div className="flex items-center justify-between mb-2.5">
+                <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold uppercase tracking-[0.06em] text-ink-secondary">
-                    Chọn kích cỡ
+                    Màu sắc
                   </span>
-                  {selectedVariant && (
-                    <span className="text-xs font-mono text-ink-muted">
-                      Size <strong className="text-ink">{selectedVariant.name}</strong> · Tồn kho{" "}
-                      <strong className="text-ink">{selectedVariant.quantity}</strong>
+                  {selectedVariant?.colorName && (
+                    <span className="text-xs font-semibold text-ink">
+                      {selectedVariant.colorName}
                     </span>
                   )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {distinctColors.map((col) => {
+                    const isActive =
+                      String(selectedVariant?.colorId) === String(col.colorId);
+                    return (
+                      <button
+                        key={col.colorId}
+                        type="button"
+                        onClick={() => {
+                          const match =
+                            variants.find(
+                              (v) =>
+                                String(v.colorId) === String(col.colorId) &&
+                                v.name === selectedVariant?.name &&
+                                v.quantity > 0
+                            ) ||
+                            variants.find(
+                              (v) =>
+                                String(v.colorId) === String(col.colorId) &&
+                                v.quantity > 0
+                            ) ||
+                            variants.find(
+                              (v) => String(v.colorId) === String(col.colorId)
+                            );
+                          if (match) {
+                            setSelectedVariant(match);
+                            setQuantity(1);
+                          }
+                        }}
+                        aria-label={`Chọn màu ${col.colorName}`}
+                        aria-pressed={isActive}
+                        className={`inline-flex items-center gap-2 px-3 min-h-[38px] rounded-full border text-xs font-semibold transition-all cursor-pointer ${
+                          isActive
+                            ? "border-brand bg-brand-soft text-ink ring-1 ring-brand/25"
+                            : "border-line bg-surface text-ink-secondary hover:border-brand"
+                        }`}
+                      >
+                        <span
+                          className="w-4 h-4 rounded-full border border-black/20 shrink-0"
+                          style={{ backgroundColor: col.colorHex }}
+                          aria-hidden="true"
+                        />
+                        <span>{col.colorName}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Size Variant Selector + Size Guide Trigger */}
+            {variants.length > 0 && (
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <span className="text-xs font-bold uppercase tracking-[0.06em] text-ink-secondary">
+                    Chọn kích cỡ
+                    {selectedVariant && (
+                      <span className="ml-2 font-mono font-normal text-ink-muted normal-case">
+                        · {selectedVariant.name} (còn {selectedVariant.quantity})
+                      </span>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSizeGuideOpen(true)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-ink underline underline-offset-4 hover:text-accent bg-transparent border-0 cursor-pointer"
+                  >
+                    <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Hướng dẫn chọn size</span>
+                  </button>
                 </div>
 
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Chọn kích cỡ sản phẩm">
@@ -410,7 +575,7 @@ const Seefulldetails = () => {
                           setQuantity(1);
                         }}
                         className={[
-                          "inline-flex items-center justify-center gap-2 min-w-[52px] min-h-[44px] px-3.5 rounded-sm text-sm font-mono font-semibold border transition-all duration-fast",
+                          "inline-flex items-center justify-center gap-2 min-w-[54px] min-h-[44px] px-3.5 rounded-sm text-sm font-mono font-semibold border transition-all duration-fast cursor-pointer",
                           isSelected
                             ? "bg-brand text-ink-inverse border-brand shadow-ss-xs"
                             : soldOut
@@ -433,20 +598,20 @@ const Seefulldetails = () => {
               </div>
             )}
 
-            {/* Quantity + Primary CTAs */}
+            {/* Pill Quantity Stepper + ICONDENIM Outline Add / Solid Navy Buy Now */}
             <div ref={actionsRef} className="flex flex-col gap-3 pt-1">
               <div className="flex items-center gap-3">
-                <div className="inline-flex items-center border border-line rounded-sm bg-canvas">
+                <div className="inline-flex items-center border border-line-control rounded-full bg-surface">
                   <button
                     type="button"
                     disabled={quantity <= 1}
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     aria-label="Giảm số lượng"
-                    className="w-11 h-12 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0"
+                    className="w-11 h-12 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0 rounded-l-full cursor-pointer"
                   >
                     <Minus className="w-4 h-4" aria-hidden="true" />
                   </button>
-                  <span className="w-11 text-center text-sm font-mono font-bold tabular-nums">
+                  <span className="w-10 text-center text-sm font-mono font-bold tabular-nums">
                     {quantity}
                   </span>
                   <button
@@ -456,19 +621,19 @@ const Seefulldetails = () => {
                       setQuantity((q) => Math.min(Math.max(1, activeStock), q + 1))
                     }
                     aria-label="Tăng số lượng"
-                    className="w-11 h-12 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0"
+                    className="w-11 h-12 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0 rounded-r-full cursor-pointer"
                   >
                     <Plus className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
 
                 <Button
-                  variant="primary"
+                  variant="secondary"
                   size="lg"
                   disabled={isOutOfStock}
                   onClick={handleAddToCart}
                   leftIcon={<ShoppingBag className="w-4 h-4" />}
-                  className="flex-1"
+                  className="flex-1 uppercase tracking-[0.04em] font-bold border-brand text-brand hover:bg-brand-soft"
                 >
                   {isOutOfStock ? "Tạm hết hàng" : "Thêm vào giỏ"}
                 </Button>
@@ -478,9 +643,9 @@ const Seefulldetails = () => {
                   onClick={() => toggleWishlist(product)}
                   aria-label={liked ? "Bỏ yêu thích sản phẩm" : "Lưu vào yêu thích"}
                   aria-pressed={liked}
-                  className={`w-12 h-[50px] rounded-sm border inline-flex items-center justify-center shrink-0 transition-colors ${
+                  className={`w-12 h-[50px] rounded-sm border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                     liked
-                      ? "bg-accent-soft border-[var(--p-brick-100)] text-accent"
+                      ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent"
                       : "bg-surface border-line-control text-ink hover:border-brand"
                   }`}
                 >
@@ -489,29 +654,34 @@ const Seefulldetails = () => {
               </div>
 
               <Button
-                variant="accent"
+                variant="primary"
                 size="lg"
                 fullWidth
                 disabled={isOutOfStock}
                 onClick={handleBuyNow}
+                className="uppercase tracking-[0.06em] font-bold"
               >
                 Mua ngay
               </Button>
             </div>
 
-            {/* Shipping & Guarantee Summary */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-line-subtle text-xs text-ink-secondary">
-              <div className="flex items-start gap-2">
-                <Truck className="w-4 h-4 text-brand shrink-0 mt-0.5" aria-hidden="true" />
-                <span>Miễn phí giao hàng đơn từ 500K</span>
+            {/* 4-Pillar Trust Strip */}
+            <div className="grid grid-cols-2 gap-3 pt-4 border-t border-line-subtle text-xs text-ink-secondary">
+              <div className="flex items-center gap-2">
+                <Truck className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>Freeship đơn từ 500K</span>
               </div>
-              <div className="flex items-start gap-2">
-                <RotateCcw className="w-4 h-4 text-brand shrink-0 mt-0.5" aria-hidden="true" />
-                <span>Đổi trả trong 30 ngày</span>
+              <div className="flex items-center gap-2">
+                <RotateCcw className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>Đổi size tận nhà 30 ngày</span>
               </div>
-              <div className="flex items-start gap-2">
-                <ShieldCheck className="w-4 h-4 text-brand shrink-0 mt-0.5" aria-hidden="true" />
-                <span>Bảo hành chính hãng</span>
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>Chính hãng 100%</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Headphones className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>Tư vấn 1900 6868</span>
               </div>
             </div>
           </div>
@@ -831,6 +1001,75 @@ const Seefulldetails = () => {
         product={quickViewProduct}
         onClose={() => setQuickViewProduct(null)}
       />
+
+      {/* Interactive Size Guide Modal (ICONDENIM-inspired) */}
+      <Modal
+        open={sizeGuideOpen}
+        onClose={() => setSizeGuideOpen(false)}
+        title="Hướng dẫn chọn kích cỡ chuẩn StyleStore"
+        description="Tham khảo bảng quy đổi theo chiều cao, cân nặng (Quần áo) hoặc chiều dài bàn chân (Giày thể thao)."
+        size="lg"
+      >
+        <div className="flex flex-col gap-6">
+          <div>
+            <h3 className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-ink mb-2.5">
+              1. Bảng size Áo & Quần thể thao
+            </h3>
+            <div className="overflow-x-auto border border-line rounded-sm">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead className="bg-surface-subtle text-ink-secondary font-semibold">
+                  <tr>
+                    <th className="py-2.5 px-3">Size</th>
+                    <th className="py-2.5 px-3">Chiều cao</th>
+                    <th className="py-2.5 px-3">Cân nặng</th>
+                    <th className="py-2.5 px-3">Vòng ngực</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line-subtle">
+                  {APPAREL_SIZE_GUIDE.map((row) => (
+                    <tr key={row.size}>
+                      <td className="py-2.5 px-3 font-mono font-bold text-ink">{row.size}</td>
+                      <td className="py-2.5 px-3 text-ink-secondary">{row.height}</td>
+                      <td className="py-2.5 px-3 text-ink-secondary">{row.weight}</td>
+                      <td className="py-2.5 px-3 font-mono text-ink-secondary">{row.chest}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-ink mb-2.5">
+              2. Bảng size Giày thể thao (EU / US)
+            </h3>
+            <div className="overflow-x-auto border border-line rounded-sm">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead className="bg-surface-subtle text-ink-secondary font-semibold">
+                  <tr>
+                    <th className="py-2.5 px-3">Size EU</th>
+                    <th className="py-2.5 px-3">Chiều dài bàn chân</th>
+                    <th className="py-2.5 px-3">Quy đổi US</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line-subtle">
+                  {SHOE_SIZE_GUIDE.map((row) => (
+                    <tr key={row.eu}>
+                      <td className="py-2.5 px-3 font-mono font-bold text-ink">{row.eu}</td>
+                      <td className="py-2.5 px-3 font-mono text-ink-secondary">{row.footCm}</td>
+                      <td className="py-2.5 px-3 font-mono text-ink-secondary">{row.us}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <p className="text-xs text-ink-muted m-0">
+            Mẹo: Nếu số đo của bạn nằm giữa hai size, hãy chọn size lớn hơn cho form thoải mái khi tập luyện — StyleStore hỗ trợ đổi size tận nhà miễn phí trong 30 ngày.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 };

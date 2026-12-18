@@ -11,6 +11,10 @@ import {
   RefreshCw,
   BarChart3,
   ClipboardList,
+  CheckCircle2,
+  Truck,
+  XCircle,
+  Plus,
 } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import userHistoryApi from "api/Admin/UserHistory/userHistoryApi";
@@ -18,7 +22,15 @@ import { ADMIN_ROUTES } from "constants/routeConstants";
 import { formatVND } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
-import { Button, StatusBadge, Skeleton, ErrorState } from "components/ui";
+import {
+  Button,
+  StatusBadge,
+  Skeleton,
+  ErrorState,
+  ProductImage,
+  Avatar,
+  resolveProductImage,
+} from "components/ui";
 
 const AdminIndex = () => {
   const { user } = useAuth();
@@ -29,6 +41,7 @@ const AdminIndex = () => {
         : getStoredRoles();
     return isStrictAdmin(roles);
   }, [user?.roles]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [partialWarning, setPartialWarning] = useState(null);
@@ -43,6 +56,7 @@ const AdminIndex = () => {
     lowStockProducts: 0,
     totalCustomers: 0,
   });
+  const [lowStockItems, setLowStockItems] = useState([]);
   const [recentOrders, setRecentOrders] = useState([]);
   const [activities, setActivities] = useState([]);
 
@@ -81,7 +95,9 @@ const AdminIndex = () => {
       ];
       const coreSucceededCount = coreResults.filter((r) => r.status === "fulfilled").length;
       if (coreSucceededCount === 0) {
-        setError("Không thể tải số liệu tổng quan từ máy chủ. Vui lòng kiểm tra kết nối hoặc đăng nhập lại.");
+        setError(
+          "Không thể tải số liệu tổng quan từ máy chủ. Vui lòng kiểm tra kết nối hoặc đăng nhập lại."
+        );
         return;
       }
 
@@ -100,7 +116,9 @@ const AdminIndex = () => {
         failedParts.push(isAdmin ? "nhật ký quản trị" : "lịch sử đăng nhập");
       }
       if (failedParts.length > 0) {
-        setPartialWarning(`Một số nguồn dữ liệu chưa đồng bộ được (${failedParts.join(", ")}).`);
+        setPartialWarning(
+          `Một số nguồn dữ liệu chưa đồng bộ được (${failedParts.join(", ")}).`
+        );
       }
 
       const extractList = (r) =>
@@ -130,13 +148,29 @@ const AdminIndex = () => {
           ? productsRes.value.data
           : [];
 
-      const lowStockProducts = productList.filter((p) => {
-        const sizeSum =
+      const enrichedProducts = productList.map((p) => {
+        const totalStock =
           Array.isArray(p.sizes) && p.sizes.length > 0
             ? p.sizes.reduce((s, x) => s + Number(x.quantity || 0), 0)
             : Number(p.quantity || 0);
-        return sizeSum <= 10;
-      }).length;
+        const firstImg =
+          Array.isArray(p.images) && p.images.length > 0
+            ? p.images[0]?.imageUrl || p.images[0]
+            : null;
+        return {
+          id: p.id,
+          name: p.name,
+          category: p.categorie?.name || "Sản phẩm",
+          stock: totalStock,
+          thumbnail: firstImg ? resolveProductImage(firstImg) : null,
+        };
+      });
+
+      const lowStockList = enrichedProducts
+        .filter((p) => p.stock <= 15)
+        .sort((a, b) => a.stock - b.stock);
+
+      setLowStockItems(lowStockList.slice(0, 5));
 
       const totalCustomers =
         accountsRes.status === "fulfilled"
@@ -151,15 +185,11 @@ const AdminIndex = () => {
         deliveredOrders: deliveredCount,
         cancelledOrders: cancelledCount,
         totalProducts: productList.length,
-        lowStockProducts,
+        lowStockProducts: lowStockList.length,
         totalCustomers,
       });
 
-      const mergedOrders = [
-        ...pendingList,
-        ...shippingList,
-        ...deliveredList,
-      ]
+      const mergedOrders = [...pendingList, ...shippingList, ...deliveredList]
         .sort(
           (a, b) =>
             new Date(b.orderDate || 0).getTime() -
@@ -189,33 +219,47 @@ const AdminIndex = () => {
       {
         label: "Doanh thu ghi nhận",
         value: formatVND(stats.totalRevenue),
-        sub: `${stats.deliveredOrders} đơn đã giao · ${stats.shippingOrders} đang giao`,
+        sub: `${stats.deliveredOrders} đã giao · ${stats.shippingOrders} đang giao`,
         Icon: Banknote,
-        accent: "text-accent",
+        barColor: "bg-accent",
+        iconTone: "bg-accent-soft text-accent",
+        to: ADMIN_ROUTES.ANALYTICS.CHARTS,
       },
       {
         label: "Tổng đơn hàng",
         value: stats.totalOrders.toLocaleString("vi-VN"),
-        sub: `${stats.pendingOrders} đơn chờ xác nhận`,
+        sub:
+          stats.pendingOrders > 0
+            ? `${stats.pendingOrders} đơn đang chờ duyệt`
+            : "Không có đơn tồn đọng",
         Icon: Receipt,
-        accent: "text-brand",
+        barColor: "bg-brand",
+        iconTone: "bg-surface-subtle text-brand",
+        to: ADMIN_ROUTES.INVOICES.LIST,
       },
       {
         label: "Danh mục sản phẩm",
         value: stats.totalProducts.toLocaleString("vi-VN"),
         sub:
           stats.lowStockProducts > 0
-            ? `${stats.lowStockProducts} sản phẩm tồn kho thấp (≤10)`
-            : "Tồn kho ổn định",
+            ? `${stats.lowStockProducts} SP tồn kho thấp (≤15)`
+            : "Tồn kho tất cả SKU ổn định",
         Icon: Package,
-        accent: stats.lowStockProducts > 0 ? "text-[var(--ss-warning)]" : "text-brand",
+        barColor: stats.lowStockProducts > 0 ? "bg-amber-600" : "bg-emerald-700",
+        iconTone:
+          stats.lowStockProducts > 0
+            ? "bg-[var(--ss-warning-bg)] text-[var(--ss-warning)]"
+            : "bg-[var(--ss-success-bg)] text-[var(--ss-success)]",
+        to: ADMIN_ROUTES.CATALOG.PRODUCTS,
       },
       {
-        label: "Tài khoản khách hàng",
+        label: "Khách hàng đăng ký",
         value: stats.totalCustomers.toLocaleString("vi-VN"),
-        sub: "Đã đăng ký trên hệ thống",
+        sub: "Tài khoản đang hoạt động",
         Icon: Users,
-        accent: "text-brand",
+        barColor: "bg-blue-700",
+        iconTone: "bg-[var(--ss-info-bg)] text-[var(--ss-info)]",
+        to: ADMIN_ROUTES.USERS.ACCOUNTS,
       },
     ],
     [stats]
@@ -224,12 +268,47 @@ const AdminIndex = () => {
   const statusBars = useMemo(() => {
     const total = Math.max(1, stats.totalOrders);
     return [
-      { label: "Chờ xác nhận", count: stats.pendingOrders, pct: Math.round((stats.pendingOrders / total) * 100), color: "bg-amber-600" },
-      { label: "Đang giao", count: stats.shippingOrders, pct: Math.round((stats.shippingOrders / total) * 100), color: "bg-blue-600" },
-      { label: "Đã giao", count: stats.deliveredOrders, pct: Math.round((stats.deliveredOrders / total) * 100), color: "bg-emerald-700" },
-      { label: "Đã hủy", count: stats.cancelledOrders, pct: Math.round((stats.cancelledOrders / total) * 100), color: "bg-red-700" },
+      {
+        label: "Chờ xác nhận",
+        count: stats.pendingOrders,
+        pct: Math.round((stats.pendingOrders / total) * 100),
+        color: "bg-amber-600",
+        Icon: Clock,
+      },
+      {
+        label: "Đang vận chuyển",
+        count: stats.shippingOrders,
+        pct: Math.round((stats.shippingOrders / total) * 100),
+        color: "bg-blue-700",
+        Icon: Truck,
+      },
+      {
+        label: "Giao thành công",
+        count: stats.deliveredOrders,
+        pct: Math.round((stats.deliveredOrders / total) * 100),
+        color: "bg-emerald-700",
+        Icon: CheckCircle2,
+      },
+      {
+        label: "Đã hủy",
+        count: stats.cancelledOrders,
+        pct: Math.round((stats.cancelledOrders / total) * 100),
+        color: "bg-red-700",
+        Icon: XCircle,
+      },
     ];
   }, [stats]);
+
+  const todayFormatted = useMemo(
+    () =>
+      new Intl.DateTimeFormat("vi-VN", {
+        weekday: "long",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }).format(new Date()),
+    []
+  );
 
   if (error) {
     return <ErrorState description={error} onRetry={loadDashboard} />;
@@ -237,17 +316,21 @@ const AdminIndex = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Executive Welcome & Action Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-line-subtle">
         <div>
-          <h1 className="text-xl sm:text-2xl font-display font-extrabold text-ink">
-            Tổng quan vận hành
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-ink-muted m-0">
+            {todayFormatted}
+          </p>
+          <h1 className="text-xl sm:text-2xl font-display font-extrabold text-ink mt-1 m-0 tracking-tight">
+            Xin chào, {user?.fullname || user?.id || "Quản trị viên"}
           </h1>
-          <p className="text-xs text-ink-muted mt-0.5">
-            Số liệu thực tế đồng bộ trực tiếp từ cơ sở dữ liệu StyleStore
+          <p className="text-xs text-ink-secondary mt-0.5 m-0">
+            Tổng quan vận hành đồng bộ thời gian thực từ cơ sở dữ liệu StyleStore.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -258,11 +341,18 @@ const AdminIndex = () => {
             Làm mới
           </Button>
           <Link
+            to={ADMIN_ROUTES.CATALOG.PRODUCTS}
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-sm border border-line-strong bg-surface text-ink text-xs font-semibold hover:border-brand transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Sản phẩm</span>
+          </Link>
+          <Link
             to={ADMIN_ROUTES.ANALYTICS.CHARTS}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-sm bg-brand text-ink-inverse text-xs font-semibold hover:bg-brand-hover transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-sm bg-brand text-white text-xs font-semibold hover:bg-brand-hover transition-colors"
           >
             <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Phân tích chi tiết</span>
+            <span>Biểu đồ doanh thu</span>
           </Link>
         </div>
       </div>
@@ -280,14 +370,14 @@ const AdminIndex = () => {
           <button
             type="button"
             onClick={loadDashboard}
-            className="font-semibold underline hover:opacity-80 bg-transparent border-0"
+            className="font-semibold underline hover:opacity-80 bg-transparent border-0 cursor-pointer"
           >
             Tải lại
           </button>
         </div>
       )}
 
-      {/* KPI Cards */}
+      {/* 4 Executive KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {loading
           ? [0, 1, 2, 3].map((i) => (
@@ -297,136 +387,225 @@ const AdminIndex = () => {
                 <Skeleton className="h-3 w-40" />
               </div>
             ))
-          : kpiCards.map(({ label, value, sub, Icon, accent }) => (
-              <div
+          : kpiCards.map(({ label, value, sub, Icon, barColor, iconTone, to }) => (
+              <Link
                 key={label}
-                className="p-5 rounded-md border border-line bg-surface hover:border-line-strong hover:shadow-ss-xs transition-[border-color,box-shadow] duration-fast flex flex-col gap-2"
+                to={to}
+                className="group relative overflow-hidden p-5 rounded-md border border-line bg-surface hover:border-brand/50 hover:shadow-ss-sm transition-all duration-fast flex flex-col gap-2.5"
               >
-                <div className="flex items-center justify-between text-ink-muted">
-                  <span className="ss-micro text-ink-muted">
+                <span
+                  className={`absolute top-0 inset-x-0 h-[3px] ${barColor}`}
+                  aria-hidden="true"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono font-bold uppercase tracking-[0.08em] text-ink-muted">
                     {label}
                   </span>
-                  <span className="w-8 h-8 rounded-sm bg-surface-subtle inline-flex items-center justify-center">
-                    <Icon className={`w-4 h-4 ${accent}`} aria-hidden="true" />
+                  <span
+                    className={`w-8 h-8 rounded-sm inline-flex items-center justify-center shrink-0 ${iconTone}`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
                   </span>
                 </div>
-                <div className="text-2xl font-mono font-bold text-ink ss-price">
+                <div className="text-2xl font-mono font-extrabold text-ink ss-price tracking-tight">
                   {value}
                 </div>
-                <p className="text-xs text-ink-secondary">{sub}</p>
-              </div>
+                <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
+                  <span className="truncate">{sub}</span>
+                  <ArrowUpRight
+                    className="w-3.5 h-3.5 text-ink-muted group-hover:text-brand shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                </div>
+              </Link>
             ))}
       </div>
 
-      {/* Order Pipeline & Quick Actions */}
+      {/* Order Pipeline Funnel + Low-Stock Inventory Watchlist */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Order Status Distribution */}
         <div className="lg:col-span-7 p-5 rounded-md border border-line bg-surface flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-display font-bold text-ink">
-              Phân bổ trạng thái đơn hàng
-            </h2>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-display font-bold text-ink m-0">
+                Tiến độ xử lý đơn hàng
+              </h2>
+              <p className="text-xs text-ink-muted mt-0.5 m-0">
+                Phân bổ trực tiếp trên tổng {stats.totalOrders} đơn hàng
+              </p>
+            </div>
             <Link
               to={ADMIN_ROUTES.INVOICES.LIST}
               className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1"
             >
-              Quản lý đơn hàng
+              Quản lý đơn
               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           </div>
-          <div className="flex flex-col gap-3">
-            {statusBars.map((item) => (
-              <div key={item.label} className="flex flex-col gap-1">
+
+          <div className="flex flex-col gap-3.5">
+            {statusBars.map(({ label, count, pct, color, Icon }) => (
+              <div key={label} className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-ink">{item.label}</span>
+                  <span className="inline-flex items-center gap-2 font-semibold text-ink">
+                    <Icon className="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" />
+                    {label}
+                  </span>
                   <span className="font-mono text-ink-secondary tabular-nums">
-                    {item.count} đơn ({item.pct}%)
+                    <strong className="text-ink">{count}</strong> đơn ({pct}%)
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-surface-muted overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
                   <div
-                    className={`h-full w-full rounded-full origin-left transition-transform duration-base ease-editorial ${item.color}`}
-                    style={{ transform: `scaleX(${item.pct / 100})` }}
+                    className={`h-full w-full rounded-full origin-left transition-transform duration-base ease-editorial ${color}`}
+                    style={{ transform: `scaleX(${pct / 100})` }}
                   />
                 </div>
               </div>
             ))}
           </div>
-        </div>
 
-        <div className="lg:col-span-5 p-5 rounded-md border border-line bg-surface flex flex-col gap-3">
-          <h2 className="text-sm font-display font-bold text-ink">
-            Thao tác nhanh
-          </h2>
-          <div className="grid grid-cols-2 gap-2.5">
+          {/* Quick Operational Shortcuts */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 mt-auto border-t border-line-subtle">
             {[
-              { label: "Quản lý sản phẩm", to: ADMIN_ROUTES.CATALOG.PRODUCTS, Icon: Package },
-              { label: "Duyệt đơn hàng", to: ADMIN_ROUTES.INVOICES.LIST, Icon: Receipt },
-              { label: "Nhập kho mới", to: ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS, Icon: ClipboardList },
-              { label: "Biểu đồ doanh thu", to: ADMIN_ROUTES.ANALYTICS.CHARTS, Icon: BarChart3 },
+              { label: "Sản phẩm", to: ADMIN_ROUTES.CATALOG.PRODUCTS, Icon: Package },
+              { label: "Duyệt đơn", to: ADMIN_ROUTES.INVOICES.LIST, Icon: Receipt },
+              { label: "Nhập kho", to: ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS, Icon: ClipboardList },
+              { label: "Biểu đồ", to: ADMIN_ROUTES.ANALYTICS.CHARTS, Icon: BarChart3 },
             ].map(({ label, to, Icon }) => (
               <Link
                 key={to}
                 to={to}
-                className="flex flex-col gap-2 p-3.5 rounded-sm border border-line bg-canvas hover:border-brand hover:bg-surface transition-colors"
+                className="flex items-center gap-2 px-3 py-2.5 rounded-sm border border-line bg-canvas hover:border-brand hover:bg-surface text-xs font-semibold text-ink transition-colors"
               >
-                <Icon className="w-4 h-4 text-accent" aria-hidden="true" />
-                <span className="text-xs font-semibold text-ink">{label}</span>
+                <Icon className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                <span className="truncate">{label}</span>
               </Link>
             ))}
           </div>
-          {stats.lowStockProducts > 0 && (
-            <div className="mt-auto p-3 rounded-sm bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] flex items-center gap-2 text-xs text-[var(--ss-warning)]">
-              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>
-                Có <strong>{stats.lowStockProducts}</strong> sản phẩm sắp hết hàng — nên kiểm tra nhập kho.
-              </span>
+        </div>
+
+        {/* Real Low-Stock Inventory Watchlist */}
+        <div className="lg:col-span-5 p-5 rounded-md border border-line bg-surface flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-display font-bold text-ink m-0">
+                Cảnh báo tồn kho thấp
+              </h2>
+              <p className="text-xs text-ink-muted mt-0.5 m-0">
+                Sản phẩm có tổng tồn kho ≤ 15 đơn vị
+              </p>
             </div>
+            <Link
+              to={ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS}
+              className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1"
+            >
+              Nhập kho
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {loading ? (
+            <div className="flex flex-col gap-3">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : lowStockItems.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-center py-8 text-xs text-ink-secondary">
+              <CheckCircle2 className="w-7 h-7 text-[var(--ss-success)] mb-2" aria-hidden="true" />
+              <p className="font-semibold text-ink m-0">Tất cả sản phẩm đều đủ hàng</p>
+              <p className="text-ink-muted mt-1 m-0">Không có SKU nào dưới ngưỡng tồn kho cảnh báo.</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-line-subtle m-0 p-0 list-none">
+              {lowStockItems.map((item) => (
+                <li key={item.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center gap-3">
+                  <div className="w-10 h-12 rounded-xs overflow-hidden bg-surface-subtle border border-line-subtle shrink-0">
+                    <ProductImage
+                      src={item.thumbnail}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-ink truncate m-0">
+                      {item.name}
+                    </p>
+                    <p className="text-[11px] text-ink-muted truncate m-0 mt-0.5">
+                      {item.category}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-xs text-[11px] font-mono font-bold shrink-0 ${
+                      item.stock === 0
+                        ? "bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] border border-[var(--ss-danger-border)]"
+                        : "bg-[var(--ss-warning-bg)] text-[var(--ss-warning)] border border-[var(--ss-warning-border)]"
+                    }`}
+                  >
+                    {item.stock === 0 ? "Hết hàng" : `Còn ${item.stock}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </div>
 
-      {/* Recent Orders + Admin Activities */}
+      {/* Recent Orders Table + Activity Stream */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-7 p-5 rounded-md border border-line bg-surface">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-display font-bold text-ink">
+            <h2 className="text-sm font-display font-bold text-ink m-0">
               Đơn hàng gần đây
             </h2>
             <Link
               to={ADMIN_ROUTES.INVOICES.LIST}
-              className="text-xs font-semibold text-ink-secondary hover:text-ink"
+              className="text-xs font-semibold text-ink-secondary hover:text-brand"
             >
               Xem tất cả →
             </Link>
           </div>
           {recentOrders.length === 0 ? (
-            <p className="text-xs text-ink-muted py-6 text-center">
+            <p className="text-xs text-ink-muted py-6 text-center m-0">
               Chưa có đơn hàng nào được ghi nhận.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className="border-b border-line text-[11px] uppercase text-ink-muted">
-                    <th className="py-2 pr-3 font-semibold">Mã đơn</th>
-                    <th className="py-2 pr-3 font-semibold">Khách hàng</th>
-                    <th className="py-2 pr-3 font-semibold">Trạng thái</th>
-                    <th className="py-2 text-right font-semibold">Tổng tiền</th>
+                  <tr className="border-b border-line text-[11px] font-mono uppercase tracking-[0.06em] text-ink-muted">
+                    <th className="py-2.5 pr-3 font-semibold">Mã đơn</th>
+                    <th className="py-2.5 pr-3 font-semibold">Khách hàng</th>
+                    <th className="py-2.5 pr-3 font-semibold">Trạng thái</th>
+                    <th className="py-2.5 text-right font-semibold">Tổng tiền</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-subtle">
                   {recentOrders.map((o) => (
-                    <tr key={o.invoiceId || o.id}>
-                      <td className="py-2.5 pr-3 font-mono font-bold text-ink">
+                    <tr
+                      key={o.invoiceId || o.id}
+                      className="hover:bg-canvas/70 transition-colors"
+                    >
+                      <td className="py-3 pr-3 font-mono font-bold text-ink whitespace-nowrap">
                         {o.invoiceId || `#${o.id}`}
                       </td>
-                      <td className="py-2.5 pr-3 text-ink-secondary truncate max-w-[160px]">
-                        {o.customerName || "—"}
+                      <td className="py-3 pr-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Avatar
+                            name={o.customerName || "K"}
+                            size="xs"
+                            className="bg-surface-subtle text-ink border border-line shrink-0"
+                          />
+                          <span className="text-ink-secondary truncate max-w-[150px]">
+                            {o.customerName || "Khách hàng"}
+                          </span>
+                        </div>
                       </td>
-                      <td className="py-2.5 pr-3">
+                      <td className="py-3 pr-3">
                         <StatusBadge status={o.status} size="xs" />
                       </td>
-                      <td className="py-2.5 text-right font-mono font-semibold tabular-nums">
+                      <td className="py-3 text-right font-mono font-bold text-ink tabular-nums whitespace-nowrap">
                         {formatVND(o.totalAmount)}
                       </td>
                     </tr>
@@ -439,30 +618,32 @@ const AdminIndex = () => {
 
         <div className="xl:col-span-5 p-5 rounded-md border border-line bg-surface">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-display font-bold text-ink">
+            <h2 className="text-sm font-display font-bold text-ink m-0">
               {isAdmin ? "Hoạt động quản trị gần nhất" : "Lịch sử đăng nhập gần nhất"}
             </h2>
             <Link
               to={ADMIN_ROUTES.USERS.HISTORY}
-              className="text-xs font-semibold text-ink-secondary hover:text-ink"
+              className="text-xs font-semibold text-ink-secondary hover:text-brand"
             >
-              {isAdmin ? "Nhật ký →" : "Lịch sử →"}
+              {isAdmin ? "Xem nhật ký →" : "Xem lịch sử →"}
             </Link>
           </div>
           {activities.length === 0 ? (
-            <p className="text-xs text-ink-muted py-6 text-center">
+            <p className="text-xs text-ink-muted py-6 text-center m-0">
               Chưa có nhật ký hoạt động mới.
             </p>
           ) : (
-            <ul className="divide-y divide-line-subtle">
+            <ul className="divide-y divide-line-subtle m-0 p-0 list-none">
               {activities.map((act, idx) => (
-                <li key={act.idHistory || idx} className="py-2.5 flex items-start gap-2.5">
-                  <Clock className="w-3.5 h-3.5 text-ink-muted mt-0.5 shrink-0" aria-hidden="true" />
+                <li key={act.idHistory || idx} className="py-2.5 first:pt-0 last:pb-0 flex items-start gap-2.5">
+                  <span className="w-7 h-7 rounded-full bg-surface-subtle border border-line-subtle inline-flex items-center justify-center shrink-0 mt-0.5">
+                    <Clock className="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-ink line-clamp-2">
+                    <p className="text-xs font-medium text-ink line-clamp-2 m-0 leading-relaxed">
                       {act.note || act.actionType || "Hoạt động hệ thống"}
                     </p>
-                    <p className="text-[11px] font-mono text-ink-muted mt-0.5">
+                    <p className="text-[11px] font-mono text-ink-muted mt-0.5 m-0">
                       {act.username || act.userId || "Hệ thống"} ·{" "}
                       {act.historyDateTime
                         ? new Date(act.historyDateTime).toLocaleString("vi-VN")

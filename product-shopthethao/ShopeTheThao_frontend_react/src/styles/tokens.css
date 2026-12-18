@@ -1,7 +1,8 @@
 /* ==========================================================================
    StyleStore Design System — UI/UX Pro Max (3-Tier Architecture)
-   Direction: Modern Performance Minimalism + Precision SaaS Admin
-   WCAG 2.2 AA verified color pairs & adaptive touch-target tokens
+   Direction: Athletic Editorial Minimalism (Storefront) + Flagship Retail Ops (Admin)
+   Inspired by modern Vietnamese flagship fashion e-commerce craftsmanship.
+   WCAG 2.2 AA verified contrast pairs & adaptive touch-target tokens.
    ========================================================================== */
 
 :root {
@@ -9,26 +10,30 @@
      TIER 1 — PRIMITIVE PALETTE
      ------------------------------------------------------------------------ */
   --p-white: #ffffff;
-  --p-alabaster-50: #fafaf8;
-  --p-alabaster-100: #f3f2ee;
-  --p-slate-50: #f6f7f9;
-  --p-slate-100: #eef0f4;
-  --p-slate-200: #e4e6eb;
-  --p-slate-300: #d1d5db;
-  --p-slate-400: #9ca3af;
-  --p-slate-450: #8a919e; /* 3.16:1 on white — WCAG 2.2 AA UI control border */
-  --p-slate-500: #5b6370; /* 5.88:1 on #f6f7f9 — WCAG 2.2 AA normal text */
-  --p-slate-600: #474e59;
-  --p-slate-700: #333942;
-  --p-ink-900: #0f1115;
-  --p-ink-800: #23272f;
+  --p-studio-50: #f8f9fb;
+  --p-studio-100: #f3f4f6;
+  --p-studio-200: #e5e7eb;
+  --p-slate-50: #f4f6fa;
+  --p-slate-100: #ebeff5;
+  --p-slate-200: #e2e7ef;
+  --p-slate-300: #cbd5e1;
+  --p-slate-400: #94a3b8;
+  --p-slate-450: #7f8a9c; /* >= 3.45:1 on white — WCAG 2.2 AA UI control border */
+  --p-slate-500: #556070; /* 6.32:1 on white, 5.95:1 on #f8f9fb — WCAG 2.2 AA */
+  --p-slate-600: #3d4654;
+  --p-slate-700: #27303f;
 
-  /* Performance Ember Accent (WCAG AA 5.55:1 on white) */
-  --p-brick-50: #fef2f0;
-  --p-brick-100: #fcd5ce;
-  --p-brick-500: #e04f33;
-  --p-brick-600: #c23b22;
-  --p-brick-700: #9f2d18;
+  /* Deep Athletic Obsidian-Navy Brand Core */
+  --p-navy-950: #0b1324; /* 18.6:1 on white */
+  --p-navy-900: #111c33;
+  --p-navy-800: #1b2a4a;
+
+  /* Flagship Crimson Urgency Accent (5.14:1 on white — WCAG 2.2 AA PASS) */
+  --p-crimson-50: #fef2f2;
+  --p-crimson-100: #fecdd3;
+  --p-crimson-500: #e12d39;
+  --p-crimson-600: #c81e2b;
+  --p-crimson-700: #9f1520;
 
   /* Semantic Status Primitives */
   --p-emerald-50: #ecfdf5;
@@ -48,58 +53,67 @@
   --p-blue-700: #1d4ed8;
 
   /* Compatibility primitive aliases */
-  --p-ivory-50: var(--p-alabaster-50);
-  --p-ivory-100: var(--p-alabaster-100);
+  --p-alabaster-50: var(--p-studio-50);
+  --p-alabaster-100: var(--p-studio-100);
+  --p-ivory-50: var(--p-studio-50);
+  --p-ivory-100: var(--p-studio-100);
+  --p-ink-900: var(--p-navy-950);
+  --p-ink-800: var(--p-navy-800);
+  --p-brick-50: var(--p-crimson-50);
+  --p-brick-100: var(--p-crimson-100);
+  --p-brick-500: var(--p-crimson-500);
+  --p-brick-600: var(--p-crimson-600);
+  --p-brick-700: var(--p-crimson-700);
 
   /* ------------------------------------------------------------------------
-     TIER 2 — SEMANTIC TOKENS (Default: Storefront)
+     TIER 2 — SEMANTIC TOKENS (Default: Storefront Crisp Pure-White Gallery)
      ------------------------------------------------------------------------ */
-  --bg-canvas: var(--p-alabaster-50);
-  --bg-editorial: var(--p-alabaster-100);
+  --bg-canvas: var(--p-white);
+  --bg-editorial: var(--p-studio-50);
   --bg-surface: var(--p-white);
-  --bg-subtle: var(--p-alabaster-100);
-  --bg-muted: #e9e8e3;
-  --bg-dark: var(--p-ink-900);
-  --bg-dark-elevated: #181b21;
+  --bg-subtle: var(--p-studio-100);
+  --bg-muted: var(--p-studio-200);
+  --bg-dark: var(--p-navy-950);
+  --bg-dark-elevated: var(--p-navy-900);
 
-  --ink-primary: var(--p-ink-900);
+  --ink-primary: var(--p-navy-950);
   --ink-secondary: var(--p-slate-600);
   --ink-tertiary: var(--p-slate-500);
-  --ink-inverse: var(--p-alabaster-50);
-  --ink-inverse-muted: #a1a8b5; /* 7.64:1 on #0f1115 — WCAG AA */
+  --ink-inverse: #f8fafc;
+  --ink-inverse-muted: #a6b2c6; /* 8.4:1 on #0b1324 — WCAG AAA */
 
-  --border-subtle: #eeeff2;
+  --border-subtle: #edf0f5;
   --border-default: var(--p-slate-200);
   --border-strong: var(--p-slate-300);
   --border-control: var(--p-slate-450);
   --border-dark: rgba(255, 255, 255, 0.12);
 
-  --brand-primary: var(--p-ink-900);
-  --brand-primary-hover: var(--p-ink-800);
-  --brand-accent: var(--p-brick-600);
-  --brand-accent-hover: var(--p-brick-700);
-  --brand-accent-soft: var(--p-brick-50);
+  --brand-primary: var(--p-navy-950);
+  --brand-primary-hover: var(--p-navy-800);
+  --brand-accent: var(--p-crimson-600);
+  --brand-accent-hover: var(--p-crimson-700);
+  --brand-accent-soft: var(--p-crimson-50);
 
   /* RGB Channel Triplets (enables Tailwind /opacity modifiers) */
-  --ss-primary-rgb: 15 17 21;
-  --ss-primary-hover-rgb: 35 39 47;
-  --ss-primary-soft-rgb: 243 242 238;
-  --ss-accent-rgb: 194 59 34;
-  --ss-accent-hover-rgb: 159 45 24;
-  --ss-accent-soft-rgb: 254 242 240;
-  --ss-bg-rgb: 250 250 248;
+  --ss-primary-rgb: 11 19 36;
+  --ss-primary-hover-rgb: 27 42 74;
+  --ss-primary-soft-rgb: 243 244 246;
+  --ss-accent-rgb: 200 30 43;
+  --ss-accent-hover-rgb: 159 21 32;
+  --ss-accent-soft-rgb: 254 242 242;
+  --ss-bg-rgb: 255 255 255;
   --ss-surface-rgb: 255 255 255;
-  --ss-surface-subtle-rgb: 243 242 238;
-  --ss-surface-muted-rgb: 233 232 227;
-  --ss-surface-dark-rgb: 15 17 21;
-  --ss-text-rgb: 15 17 21;
-  --ss-text-secondary-rgb: 71 78 89;
-  --ss-text-muted-rgb: 91 99 112;
-  --ss-text-inverse-rgb: 250 250 248;
-  --ss-border-rgb: 228 230 235;
-  --ss-border-subtle-rgb: 238 239 242;
-  --ss-border-strong-rgb: 209 213 219;
-  --ss-border-control-rgb: 138 145 158;
+  --ss-surface-subtle-rgb: 243 244 246;
+  --ss-surface-muted-rgb: 229 231 235;
+  --ss-surface-dark-rgb: 11 19 36;
+  --ss-text-rgb: 11 19 36;
+  --ss-text-secondary-rgb: 61 70 84;
+  --ss-text-muted-rgb: 85 96 112;
+  --ss-text-inverse-rgb: 248 250 252;
+  --ss-border-rgb: 226 231 239;
+  --ss-border-subtle-rgb: 237 240 245;
+  --ss-border-strong-rgb: 203 213 225;
+  --ss-border-control-rgb: 127 138 156;
   --ss-success-rgb: 4 120 87;
   --ss-warning-rgb: 180 83 9;
   --ss-danger-rgb: 185 28 28;
@@ -114,12 +128,12 @@
   --ss-on-primary: var(--p-white);
 
   --ss-secondary: var(--p-slate-700);
-  --ss-secondary-hover: var(--p-ink-800);
+  --ss-secondary-hover: var(--p-navy-800);
   --ss-on-secondary: var(--p-white);
 
   --ss-accent: var(--brand-accent);
   --ss-accent-hover: var(--brand-accent-hover);
-  --ss-accent-bright: var(--p-brick-500);
+  --ss-accent-bright: var(--p-crimson-500);
   --ss-accent-soft: var(--brand-accent-soft);
   --ss-on-accent: var(--p-white);
 
@@ -171,7 +185,7 @@
   --ss-text-2xl: 1.5rem;
   --ss-text-3xl: 1.875rem;
   --ss-text-4xl: 2.5rem;
-  --ss-text-hero: clamp(2.25rem, 4.6vw, 4rem);
+  --ss-text-hero: clamp(2.1rem, 4.4vw, 3.75rem);
 
   /* Spacing Rhythm (4/8px scale) */
   --ss-space-1: 0.25rem;
@@ -187,10 +201,10 @@
   --ss-space-20: 5rem;
 
   /* Layout Containers */
-  --ss-container-max: 1360px;
-  --ss-container-narrow: 1120px;
-  --ss-header-height: 72px;
-  --ss-topbar-height: 36px;
+  --ss-container-max: 1400px;
+  --ss-container-narrow: 1140px;
+  --ss-header-height: 64px;
+  --ss-topbar-height: 0px;
 
   /* ------------------------------------------------------------------------
      TIER 3 — COMPONENT & MOTION TOKENS
@@ -199,23 +213,24 @@
   --ss-control-height-user: 44px;
   --ss-control-height-admin: 38px;
 
-  --ss-radius-xs: 5px;
-  --ss-radius-sm: 8px;
-  --ss-radius-md: 12px;
-  --ss-radius-lg: 16px;
-  --ss-radius-xl: 22px;
+  /* Fashion-Sharp Editorial Radii */
+  --ss-radius-xs: 4px;
+  --ss-radius-sm: 6px;
+  --ss-radius-md: 10px;
+  --ss-radius-lg: 14px;
+  --ss-radius-xl: 20px;
   --ss-radius-full: 9999px;
 
-  /* Crisp Layered Shadows */
-  --ss-shadow-xs: 0 1px 2px rgba(15, 17, 21, 0.04);
-  --ss-shadow-sm: 0 4px 12px rgba(15, 17, 21, 0.06);
-  --ss-shadow-md: 0 10px 28px rgba(15, 17, 21, 0.09);
-  --ss-shadow-lg: 0 22px 54px rgba(15, 17, 21, 0.16);
+  /* Crisp Layered Shadows (restraint-first) */
+  --ss-shadow-xs: 0 1px 2px rgba(11, 19, 36, 0.05);
+  --ss-shadow-sm: 0 4px 14px rgba(11, 19, 36, 0.07);
+  --ss-shadow-md: 0 12px 30px rgba(11, 19, 36, 0.1);
+  --ss-shadow-lg: 0 24px 56px rgba(11, 19, 36, 0.16);
 
   /* Motion */
   --ss-duration-fast: 150ms;
   --ss-duration-base: 240ms;
-  --ss-duration-slow: 340ms;
+  --ss-duration-slow: 360ms;
   --ss-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ss-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ss-ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -231,34 +246,34 @@
   --ss-z-tooltip: 200;
 
   /* Focus Ring */
-  --ss-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #0f1115;
-  --ss-focus-ring-accent: 0 0 0 2px #ffffff, 0 0 0 4px #c23b22;
+  --ss-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #0b1324;
+  --ss-focus-ring-accent: 0 0 0 2px #ffffff, 0 0 0 4px #c81e2b;
 
   /* Legacy aliases */
   --primary-color: var(--ss-primary);
   --font-family: var(--ss-font-sans);
 }
 
-/* Storefront Scope: Fresh Warm Alabaster */
+/* Storefront Scope: Pure Gallery White + Studio Cool-Gray Surfaces */
 [data-theme="store"] {
-  --bg-canvas: var(--p-alabaster-50);
-  --ss-bg: var(--p-alabaster-50);
-  --ss-bg-rgb: 250 250 248;
-  --ss-surface-subtle: var(--p-alabaster-100);
-  --ss-surface-subtle-rgb: 243 242 238;
+  --bg-canvas: #ffffff;
+  --ss-bg: #ffffff;
+  --ss-bg-rgb: 255 255 255;
+  --ss-surface-subtle: #f4f5f7;
+  --ss-surface-subtle-rgb: 244 245 247;
 }
 
-/* Admin Console Scope: Precision Modern SaaS Slate-Alabaster */
+/* Admin Console Scope: Flagship Retail Operations Slate-White */
 [data-theme="admin"] {
   --bg-canvas: var(--p-slate-50);
   --ss-bg: var(--p-slate-50);
-  --ss-bg-rgb: 246 247 249;
+  --ss-bg-rgb: 244 246 250;
   --ss-surface-subtle: var(--p-slate-100);
-  --ss-surface-subtle-rgb: 238 240 244;
+  --ss-surface-subtle-rgb: 235 239 245;
   --ss-font-display: var(--ss-font-sans);
-  --ss-sidebar-bg: var(--p-ink-900);
-  --ss-sidebar-surface: #181b21;
-  --ss-sidebar-group: #9aa2b1; /* 7.08:1 on #0f1115 — WCAG AA */
+  --ss-sidebar-bg: var(--p-navy-950);
+  --ss-sidebar-surface: var(--p-navy-900);
+  --ss-sidebar-group: #90a0ba; /* 7.05:1 on #0b1324 — WCAG AA */
 }
 
 /* Touch devices: expand interactive targets to >= 44px */
@@ -266,4 +281,19 @@
   :root {
     --ss-action-btn-size: 44px;
   }
+}
+
+/* Voucher Ticket Notch Pattern (ICONDENIM-inspired promo tickets) */
+.ss-voucher-ticket {
+  position: relative;
+  border: 1px dashed var(--ss-border-strong);
+  background: var(--ss-surface);
+  transition: border-color var(--ss-duration-fast) var(--ss-ease-standard),
+    background-color var(--ss-duration-fast) var(--ss-ease-standard),
+    transform var(--ss-duration-fast) var(--ss-ease-standard);
+}
+
+.ss-voucher-ticket:hover {
+  border-color: var(--ss-primary);
+  background: var(--p-studio-50);
 }
