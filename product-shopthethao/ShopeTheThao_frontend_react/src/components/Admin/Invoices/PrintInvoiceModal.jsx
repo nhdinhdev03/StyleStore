@@ -3,6 +3,7 @@ import { Modal, Button, Typography, Row, Col, Table, Divider, Tag, Spin } from "
 import { Printer, Receipt, MapPin, Phone, User, CreditCard, Calendar } from "lucide-react";
 import dayjs from "dayjs";
 import { formatVND } from "context/ShopContext";
+import { triggerA4Print } from "utils/printHelper";
 
 const { Title, Text } = Typography;
 
@@ -56,17 +57,7 @@ const PrintInvoiceModal = ({
       ? Number(invoice.totalAmount)
       : Math.max(0, subtotal - discountAmount + shippingFee);
 
-  const handlePrintAction = () => {
-    if (typeof window === "undefined") return;
-    document.body.classList.add("ss-printing");
-    const cleanup = () => {
-      document.body.classList.remove("ss-printing");
-      window.removeEventListener("afterprint", cleanup);
-    };
-    window.addEventListener("afterprint", cleanup);
-    window.print();
-    setTimeout(cleanup, 1500);
-  };
+  const handlePrintAction = () => triggerA4Print();
 
   useEffect(() => {
     if (!visible) {

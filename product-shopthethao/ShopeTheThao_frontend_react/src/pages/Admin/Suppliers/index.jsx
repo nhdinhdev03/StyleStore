@@ -4,7 +4,6 @@ import { Button, message, Modal, Form, Row, Col, Input } from "antd";
 import { PlusOutlined, SearchOutlined, ReloadOutlined } from "@ant-design/icons";
 import { suppliersApi } from "api/Admin";
 import "./suppliers.scss";
-import styles from "../modalStyles.module.scss";
 import { SupplierForm, SuppliersTable } from "components/Admin";
 
 const Suppliers = () => {
@@ -187,7 +186,7 @@ const Suppliers = () => {
 
         <Modal
           title={
-            <div className={styles.modalTitle}>
+            <div className="text-center text-lg font-display font-bold text-ink">
               {editSupplier ? "Cập nhật nhà cung cấp" : "Thêm nhà cung cấp mới"}
             </div>
           }
@@ -197,7 +196,7 @@ const Suppliers = () => {
           okText={editSupplier ? "Lưu thay đổi" : "Thêm nhà cung cấp"}
           cancelText="Hủy"
           centered
-          className={styles.modalWidth}
+          width={680}
         >
           <SupplierForm form={form} />
         </Modal>

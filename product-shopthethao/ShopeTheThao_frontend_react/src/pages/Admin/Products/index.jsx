@@ -21,7 +21,6 @@ import { useCategories, useSizes } from "hooks";
 import { useShop } from "context/ShopContext";
 import { productsApi } from "api/Admin";
 import "../index.scss";
-import styles from "../modalStyles.module.scss";
 import { ProductColumns, ProductForm } from "components/Admin";
 import "./Products.scss"; // Updated import for the CSS
 
@@ -533,7 +532,7 @@ const Products = () => {
 
         <Modal
           title={
-            <div className={styles.modalTitle}>
+            <div className="text-center text-lg font-display font-bold text-ink">
               {editingProduct ? (
                 <span>
                   <EditOutlined /> Cập nhật sản phẩm: {editingProduct.name}
@@ -549,7 +548,7 @@ const Products = () => {
           onOk={handleModalOk}
           onCancel={handleModalCancel}
           centered
-          className={styles.modalWidth}
+          width={720}
           okText={
             <span>
               {editingProduct ? (

@@ -20,7 +20,9 @@ const UserLayout = ({ children }) => {
       <Header onMobileMenuToggle={setMobileMenuOpen} />
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-        {children || <Outlet />}
+        <div key={location.pathname} className="ss-page-enter">
+          {children || <Outlet />}
+        </div>
       </main>
 
       <Footer />

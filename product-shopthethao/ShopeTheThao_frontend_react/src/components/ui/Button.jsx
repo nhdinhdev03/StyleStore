@@ -3,9 +3,9 @@ import { Loader2 } from "lucide-react";
 
 const VARIANT_CLASSES = {
   primary:
-    "bg-brand text-ink-inverse border border-brand hover:bg-brand-hover hover:border-brand-hover active:scale-[0.98]",
+    "ss-btn-sheen bg-brand text-ink-inverse border border-brand hover:bg-brand-hover hover:border-brand-hover active:scale-[0.98]",
   accent:
-    "bg-accent text-ink-inverse border border-accent hover:bg-accent-hover hover:border-accent-hover active:scale-[0.98]",
+    "ss-btn-sheen bg-accent text-ink-inverse border border-accent hover:bg-accent-hover hover:border-accent-hover active:scale-[0.98]",
   secondary:
     "bg-surface text-ink border border-line-strong hover:bg-surface-subtle hover:border-brand active:scale-[0.98]",
   ghost:

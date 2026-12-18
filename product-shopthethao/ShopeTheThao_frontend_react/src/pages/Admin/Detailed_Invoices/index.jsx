@@ -8,7 +8,7 @@ import { getUploadImageUrl } from "config/env";
 import detailedInvoicesAPI from "api/Admin/DetailedInvoices/detailedInvoicesAPI";
 import invoicesApi from "api/Admin/Invoices/InvoicesApi";
 import "./detailedInvoices.scss";
-import PaginationComponent from "components/User/PaginationComponent";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
@@ -381,32 +381,13 @@ const Detailed_Invoices = () => {
           className="detailed-invoices-table"
         />
 
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            marginTop: 20,
-            gap: 10,
-            flexWrap: "wrap",
-          }}
-        >
-          <PaginationComponent
-            totalPages={totalPages}
-            currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-          />
-          <Select
-            value={pageSize}
-            style={{ width: 120 }}
-            onChange={handlePageSizeChange}
-          >
-            <Select.Option value={5}>5 hàng</Select.Option>
-            <Select.Option value={10}>10 hàng</Select.Option>
-            <Select.Option value={20}>20 hàng</Select.Option>
-            <Select.Option value={50}>50 hàng</Select.Option>
-          </Select>
-        </div>
+        <AdminPaginationBar
+          totalPages={totalPages}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          pageSize={pageSize}
+          handlePageSizeChange={handlePageSizeChange}
+        />
       </div>
 
       <PrintInvoiceModal

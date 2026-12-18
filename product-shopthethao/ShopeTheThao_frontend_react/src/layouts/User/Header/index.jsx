@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -43,6 +43,30 @@ const Header = ({ onMobileMenuToggle }) => {
   const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
+  const [cartPop, setCartPop] = useState(false);
+  const [wishlistPop, setWishlistPop] = useState(false);
+  const prevCartCountRef = useRef(cartCount);
+  const prevWishlistCountRef = useRef(wishlistCount);
+
+  useEffect(() => {
+    if (cartCount > prevCartCountRef.current) {
+      setCartPop(true);
+      const t = setTimeout(() => setCartPop(false), 420);
+      prevCartCountRef.current = cartCount;
+      return () => clearTimeout(t);
+    }
+    prevCartCountRef.current = cartCount;
+  }, [cartCount]);
+
+  useEffect(() => {
+    if (wishlistCount > prevWishlistCountRef.current) {
+      setWishlistPop(true);
+      const t = setTimeout(() => setWishlistPop(false), 420);
+      prevWishlistCountRef.current = wishlistCount;
+      return () => clearTimeout(t);
+    }
+    prevWishlistCountRef.current = wishlistCount;
+  }, [wishlistCount]);
 
   const canAccessAdmin = useMemo(() => isAdminOrStaff(roles), [roles]);
 
@@ -182,7 +206,7 @@ const Header = ({ onMobileMenuToggle }) => {
 
             {/* Full-Width Editorial Mega Menu Panel */}
             {megaMenuOpen && (
-              <div className="absolute left-0 right-0 top-full z-dropdown bg-surface border-t border-b border-line shadow-ss-lg">
+              <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-surface border-t border-b border-line shadow-ss-lg">
                 <div className="ss-container py-7">
                   <div className="grid grid-cols-12 gap-8">
                     {/* Left 8 cols: 3 structured link columns */}
@@ -346,7 +370,7 @@ const Header = ({ onMobileMenuToggle }) => {
               />
             </button>
             {brandMenuOpen && (
-              <div className="absolute left-0 top-full pt-1 z-dropdown">
+              <div className="ss-dropdown-enter absolute left-0 top-full pt-1 z-dropdown">
                 <div className="w-60 bg-surface border border-line rounded-md shadow-ss-lg p-3">
                   <ul className="flex flex-col gap-0.5 m-0 p-0 list-none">
                     {featuredBrands.map((brandName) => (
@@ -407,7 +431,9 @@ const Header = ({ onMobileMenuToggle }) => {
             {wishlistCount > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-brand text-ink-inverse text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums"
+                className={`absolute top-1.5 right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-brand text-ink-inverse text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums ${
+                  wishlistPop ? "ss-pop-badge" : ""
+                }`}
               >
                 {wishlistCount > 99 ? "99+" : wishlistCount}
               </span>
@@ -532,13 +558,15 @@ const Header = ({ onMobileMenuToggle }) => {
             type="button"
             onClick={() => setCartDrawerOpen(true)}
             aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}
-            className="relative inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle bg-transparent border-0 transition-colors cursor-pointer"
+            className="relative inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle active:scale-95 bg-transparent border-0 transition-all cursor-pointer"
           >
-            <ShoppingBag className="w-5 h-5" aria-hidden="true" />
+            <ShoppingBag className={`w-5 h-5 ${cartPop ? "ss-pop-badge" : ""}`} aria-hidden="true" />
             {cartCount > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums"
+                className={`absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums ${
+                  cartPop ? "ss-pop-badge" : ""
+                }`}
               >
                 {cartCount > 99 ? "99+" : cartCount}
               </span>
@@ -559,7 +587,7 @@ const Header = ({ onMobileMenuToggle }) => {
             onClick={() => setSearchOverlayOpen(false)}
             aria-hidden="true"
           />
-          <div className="absolute left-0 right-0 top-full z-dropdown bg-surface border-t border-b border-line shadow-ss-lg">
+          <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-surface border-t border-b border-line shadow-ss-lg">
             <div className="ss-container py-6 sm:py-8 max-w-3xl mx-auto">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-ink-muted">

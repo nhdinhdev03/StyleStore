@@ -3,6 +3,7 @@ import { Modal, Button, Typography, Row, Col, Table, Divider, Tag } from "antd";
 import { Printer } from "lucide-react";
 import dayjs from "dayjs";
 import { formatVND } from "context/ShopContext";
+import { triggerA4Print } from "utils/printHelper";
 
 const { Title, Text } = Typography;
 
@@ -22,22 +23,7 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
     return sum + lineTotal;
   }, 0);
 
-  const handlePrintAction = () => {
-    if (typeof window === "undefined") return;
-    document.body.classList.add("ss-printing");
-    const cleanup = () => {
-      document.body.classList.remove("ss-printing");
-      window.removeEventListener("afterprint", cleanup);
-    };
-    window.addEventListener("afterprint", cleanup);
-
-    if (typeof onPrint === "function") {
-      onPrint();
-    } else {
-      window.print();
-    }
-    setTimeout(cleanup, 1500);
-  };
+  const handlePrintAction = () => triggerA4Print(onPrint);
 
   const columns = [
     {

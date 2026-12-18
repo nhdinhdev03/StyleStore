@@ -22,18 +22,15 @@ import {
   Card,
   Col,
 } from "antd";
-import { Truck, Eye, Check, XCircle, RotateCcw } from "lucide-react";
+import { Truck, Eye, Check, XCircle, RotateCcw, Printer } from "lucide-react";
 import { StatusBadge } from "components/ui";
+import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
 
 import {
   UserOutlined,
   CalendarOutlined,
   TagOutlined,
   ShoppingOutlined,
-  EyeOutlined,
-  CheckOutlined,
-  StopOutlined,
-  UndoOutlined,
   ClockCircleOutlined,
   SyncOutlined,
   CheckCircleOutlined,
@@ -58,6 +55,7 @@ const Invoices = () => {
   const [deliveredInvoices, setDeliveredInvoices] = useState([]);
   const [cancelledInvoices, setCancelledInvoices] = useState([]);
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [printModalVisible, setPrintModalVisible] = useState(false);
   const [invoiceDetails, setInvoiceDetails] = useState(null);
   const [loading, setLoading] = useState(false);
   const [updateModal, setUpdateModal] = useState(false);
@@ -910,6 +908,17 @@ const columnsCancelled = [
           >
             Đóng
           </Button>,
+          <Button
+            key="print"
+            type="primary"
+            size="large"
+            onClick={() => setPrintModalVisible(true)}
+            className="inline-flex items-center gap-2"
+            style={{ background: "#0b1324", borderColor: "#0b1324" }}
+          >
+            <Printer size={16} strokeWidth={2} aria-hidden="true" />
+            <span>Xem & In hóa đơn (A4)</span>
+          </Button>,
         ]}
       >
         <Row gutter={[24, 24]}>
@@ -1143,6 +1152,11 @@ const columnsCancelled = [
         <Tabs defaultActiveKey="1" items={items} onChange={handleTabChange} className="invoice-tabs" />
         {renderInvoiceDetails()}
         {renderCancelModal()}
+        <PrintInvoiceModal
+          visible={printModalVisible}
+          invoice={invoiceDetails}
+          onClose={() => setPrintModalVisible(false)}
+        />
       </div>
     </div>
   );

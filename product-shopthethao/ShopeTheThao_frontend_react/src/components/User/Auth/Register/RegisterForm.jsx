@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mail, ShieldCheck, ArrowLeft, RefreshCw, Sparkles } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
+import useCountdown from "hooks/useCountdown";
 import { ROUTES } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 import GoogleSignInButton from "../Google/GoogleSignInButton";
@@ -18,18 +19,12 @@ const RegisterForm = ({
   const [step, setStep] = useState(1); // 1: Nhập Email -> 2: Nhập OTP & tự động đăng nhập
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [countdown, setCountdown] = useState(0);
+  const [countdown, startCountdown] = useCountdown(0);
 
   const [email, setEmail] = useState("");
   const [accountId, setAccountId] = useState("");
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const timer = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
-    return () => clearInterval(timer);
-  }, [countdown]);
 
   const validateEmail = (value) => {
     const v = String(value || "").trim();
@@ -52,7 +47,7 @@ const RegisterForm = ({
       const res = await authApi.signupByEmail(email.trim().toLowerCase());
       setAccountId(res?.id || "");
       setStep(2);
-      setCountdown(60);
+      startCountdown(60);
       message.success("Đã gửi mã OTP 6 số đến email của bạn.");
     } catch (err) {
       const serverMsg =
@@ -108,7 +103,7 @@ const RegisterForm = ({
     setResending(true);
     try {
       await authApi.regenerateOtp(email.trim().toLowerCase());
-      setCountdown(60);
+      startCountdown(60);
       message.success("Đã gửi lại mã OTP mới tới email của bạn.");
     } catch (err) {
       message.error(err.response?.data?.message || "Không thể gửi lại mã OTP.");

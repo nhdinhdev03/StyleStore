@@ -6,7 +6,6 @@ import {
   MailOutlined,
   HomeOutlined,
 } from "@ant-design/icons";
-import styles from "pages/Admin/modalStyles.module.scss";
 
 const BrandsModal = ({
   open,
@@ -18,7 +17,7 @@ const BrandsModal = ({
   return (
     <Modal
       title={
-        <div className={styles.modalTitle}>
+        <div className="text-center text-lg font-display font-bold text-ink">
           {editBrand ? "Cập nhật thương hiệu" : "Thêm thương hiệu mới"}
         </div>
       }
@@ -28,7 +27,7 @@ const BrandsModal = ({
       okText={editBrand ? "Lưu thay đổi" : "Thêm thương hiệu"}
       cancelText="Hủy"
       centered
-      className={styles.modalWidth}
+      width={680}
     >
       <Form form={form} layout="vertical">
         <Form.Item

@@ -20,12 +20,15 @@ export const ProductCard = ({
   const { addToCart, isInWishlist, toggleWishlist } = useShop();
   const [hovered, setHovered] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+  const [justLiked, setJustLiked] = useState(false);
   const [selectedColorId, setSelectedColorId] = useState(null);
   const timerRef = useRef(null);
+  const likeTimerRef = useRef(null);
 
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      if (likeTimerRef.current) clearTimeout(likeTimerRef.current);
     };
   }, []);
 
@@ -108,7 +111,13 @@ export const ProductCard = ({
   const handleToggleWishlist = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    const willLike = !liked;
     toggleWishlist(product);
+    if (willLike) {
+      setJustLiked(true);
+      if (likeTimerRef.current) clearTimeout(likeTimerRef.current);
+      likeTimerRef.current = setTimeout(() => setJustLiked(false), 380);
+    }
   };
 
   const handleOpenQuickView = (e) => {
@@ -264,7 +273,7 @@ export const ProductCard = ({
 
   return (
     <article
-      className={`group flex flex-col bg-surface ${className}`}
+      className={`group ss-card-lift flex flex-col bg-surface ${className}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
@@ -272,12 +281,15 @@ export const ProductCard = ({
       <div className="relative aspect-[3/4] w-full bg-surface-subtle rounded-sm overflow-hidden">
         <Link to={detailUrl} className="block w-full h-full" aria-label={product.name}>
           <ProductImage
+            key={primaryImg}
             src={primaryImg}
             fallbackSrcs={product.images?.slice(1)}
             alt={product.name}
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : undefined}
             className={`w-full h-full object-cover transition-transform duration-slow ease-editorial ${
+              selectedColorId !== null ? "ss-img-fade" : ""
+            } ${
               isOutOfStock ? "opacity-60 grayscale-[35%]" : "group-hover:scale-[1.04]"
             }`}
           />
@@ -318,7 +330,9 @@ export const ProductCard = ({
           onClick={handleToggleWishlist}
           aria-label={liked ? `Bỏ yêu thích ${product.name}` : `Lưu ${product.name} vào yêu thích`}
           aria-pressed={liked}
-          className={`absolute top-2.5 right-2.5 inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full border transition-all duration-fast cursor-pointer ${
+          className={`absolute top-2.5 right-2.5 inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full border transition-all duration-fast active:scale-90 cursor-pointer ${
+            justLiked ? "ss-heart-pop" : ""
+          } ${
             liked
               ? "bg-accent text-white border-accent shadow-ss-xs"
               : "bg-surface/90 backdrop-blur-[2px] text-ink border-line/80 hover:border-brand hover:bg-surface"
@@ -346,9 +360,9 @@ export const ProductCard = ({
                 : `Thêm ${product.name} vào giỏ hàng`
             }
             className={[
-              "inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold border-0 transition-colors whitespace-nowrap cursor-pointer",
+              "inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold border-0 transition-all active:scale-95 whitespace-nowrap cursor-pointer",
               justAdded
-                ? "bg-[var(--ss-success)] text-white"
+                ? "bg-[var(--ss-success)] text-white ss-added-pulse"
                 : isOutOfStock
                 ? "bg-surface-subtle text-ink-muted cursor-not-allowed"
                 : "bg-brand text-white hover:bg-accent",
@@ -392,7 +406,7 @@ export const ProductCard = ({
           className={[
             "md:hidden absolute bottom-2.5 right-2.5 inline-flex items-center justify-center w-9 h-9 rounded-sm border shadow-ss-xs transition-all active:scale-95",
             justAdded
-              ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
+              ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white ss-added-pulse"
               : isOutOfStock
               ? "bg-surface/85 border-line text-ink-muted cursor-not-allowed"
               : "bg-surface/95 border-line text-ink",

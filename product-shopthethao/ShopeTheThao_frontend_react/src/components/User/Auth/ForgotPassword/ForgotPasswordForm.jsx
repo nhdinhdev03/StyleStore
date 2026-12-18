@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ArrowLeft, KeyRound, Mail, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
+import useCountdown from "hooks/useCountdown";
 import { Input, Button } from "components/ui";
 import { AuthStepIndicator } from "../AuthShared";
 
@@ -13,17 +14,11 @@ const ForgotPasswordForm = ({
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [countdown, setCountdown] = useState(0);
+  const [countdown, startCountdown] = useCountdown(0);
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const timer = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
-    return () => clearInterval(timer);
-  }, [countdown]);
 
   const handleSendOtp = async (e) => {
     e?.preventDefault?.();
@@ -39,7 +34,7 @@ const ForgotPasswordForm = ({
       await authApi.sendOtpEmail({ email });
       message.success("Mã OTP đặt lại mật khẩu đã được gửi đến email của bạn.");
       setOtpSent(true);
-      setCountdown(60);
+      startCountdown(60);
     } catch (err) {
       const serverMsg =
         err.response?.data?.message || "Không thể gửi OTP. Vui lòng thử lại.";
@@ -58,7 +53,7 @@ const ForgotPasswordForm = ({
     setResending(true);
     try {
       await authApi.sendOtpEmail({ email });
-      setCountdown(60);
+      startCountdown(60);
       message.success("Đã gửi lại mã OTP đặt lại mật khẩu tới email của bạn.");
     } catch (err) {
       message.error(

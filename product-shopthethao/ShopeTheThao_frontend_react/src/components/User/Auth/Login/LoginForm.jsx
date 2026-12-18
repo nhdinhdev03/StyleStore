@@ -14,6 +14,7 @@ import {
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import { useAuth } from "hooks/useAuth";
+import useCountdown from "hooks/useCountdown";
 import { getRedirectPath, getLoginMessage } from "utils/roleManager";
 import { ROUTES } from "constants/routeConstants";
 import { Input, Checkbox, Button } from "components/ui";
@@ -66,7 +67,7 @@ const LoginForm = () => {
   const [otpSent, setOtpSent] = useState(false);
   const [otpError, setOtpError] = useState("");
   const [otpLoading, setOtpLoading] = useState(false);
-  const [otpCountdown, setOtpCountdown] = useState(0);
+  const [otpCountdown, startOtpCountdown] = useCountdown(0);
   const manualRedirectRef = useRef(false);
 
   const savedRedirect =
@@ -89,15 +90,6 @@ const LoginForm = () => {
     }
     return defaultRedirect;
   };
-
-  useEffect(() => {
-    if (otpCountdown <= 0) return;
-    const timer = setInterval(
-      () => setOtpCountdown((c) => Math.max(0, c - 1)),
-      1000
-    );
-    return () => clearInterval(timer);
-  }, [otpCountdown]);
 
   useEffect(() => {
     if (isAuthenticated && !manualRedirectRef.current) {
@@ -193,7 +185,7 @@ const LoginForm = () => {
     try {
       await authApi.requestLoginOtp(trimmed);
       setOtpSent(true);
-      setOtpCountdown(60);
+      startOtpCountdown(60);
       message.success("Mã OTP đăng nhập đã được gửi tới email của bạn.");
     } catch (err) {
       const serverMsg =

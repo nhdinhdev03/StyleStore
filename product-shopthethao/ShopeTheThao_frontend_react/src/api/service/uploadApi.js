@@ -1,5 +1,5 @@
 import axiosClient from "api/global/axiosClient";
-import { message } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { getUploadImageUrl } from "config/env";
 
 const url = "upload";

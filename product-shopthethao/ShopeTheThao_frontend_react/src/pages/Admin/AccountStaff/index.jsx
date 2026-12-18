@@ -24,7 +24,7 @@ import PaginationComponent from "components/User/PaginationComponent";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { accountsUserApi, accountsstaffApi, lockreasonsApi, rolesApi } from "api/Admin";
-import "./accountsStaff.scss";
+import "../Accounts/accounts.scss";
 import uploadApi from "api/service/uploadApi";
 import dayjs from "dayjs";
 import AccountStaffModal from "components/Admin/AccountStaff/AccountStaffModal";

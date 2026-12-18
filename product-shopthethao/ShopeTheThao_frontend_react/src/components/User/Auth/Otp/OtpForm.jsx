@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ShieldCheck, ArrowLeft, RefreshCw } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
+import useCountdown from "hooks/useCountdown";
 import { ROUTES } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 import { AuthBrandLockup, SovereigntyMark } from "../AuthShared";
@@ -17,7 +18,7 @@ const OtpForm = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [countdown, setCountdown] = useState(0);
+  const [countdown, startCountdown] = useCountdown(0);
 
   useEffect(() => {
     if (authApi.isAuthenticated()) {
@@ -35,12 +36,6 @@ const OtpForm = () => {
     setUserId(location.state?.id || saved?.id || "");
     setEmail(location.state?.email || saved?.email || "");
   }, [navigate, location.state]);
-
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const timer = setInterval(() => setCountdown((c) => Math.max(0, c - 1)), 1000);
-    return () => clearInterval(timer);
-  }, [countdown]);
 
   const handleVerify = async (e) => {
     e.preventDefault();
@@ -101,7 +96,7 @@ const OtpForm = () => {
     try {
       await authApi.regenerateOtp(email.trim());
       message.success("Đã gửi mã OTP mới đến email của bạn.");
-      setCountdown(60);
+      startCountdown(60);
       localStorage.setItem(
         "pendingVerification",
         JSON.stringify({ id: userId, email: email.trim(), timestamp: Date.now() })

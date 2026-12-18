@@ -355,10 +355,144 @@
   animation: ss-halo-pulse 1.8s ease-in-out infinite;
 }
 
+/* ==========================================================================
+   Storefront Delight Micro-Interactions (GPU transform/opacity only)
+   ========================================================================== */
+@keyframes ss-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ss-dropdown-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ss-spring-pop {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.32);
+  }
+  70% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ss-img-fade {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ss-added-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(4, 120, 87, 0.42);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(4, 120, 87, 0);
+  }
+}
+
+.ss-page-enter {
+  animation: ss-page-enter 240ms var(--ss-ease-out) both;
+}
+
+.ss-dropdown-enter {
+  animation: ss-dropdown-enter 180ms var(--ss-ease-out) both;
+}
+
+.ss-pop-badge {
+  animation: ss-spring-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ss-heart-pop {
+  animation: ss-spring-pop 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.ss-img-fade {
+  animation: ss-img-fade 220ms var(--ss-ease-out) both;
+}
+
+.ss-added-pulse {
+  animation: ss-added-ring 480ms var(--ss-ease-out) both;
+}
+
+.ss-card-lift {
+  transition: transform 240ms var(--ss-ease-out);
+}
+
+@media (hover: hover) {
+  .ss-card-lift:hover {
+    transform: translateY(-3px);
+  }
+}
+
+/* Subtle diagonal sheen sweep on flagship CTA buttons */
+.ss-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.ss-btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 75%
+  );
+  transform: translateX(-115%);
+  transition: transform 460ms var(--ss-ease-out);
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .ss-btn-sheen:hover:not(:disabled)::after {
+    transform: translateX(115%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ss-loader-bar-fill,
   .ss-loader-orbit,
-  .ss-loader-halo {
+  .ss-loader-halo,
+  .ss-page-enter,
+  .ss-dropdown-enter,
+  .ss-pop-badge,
+  .ss-heart-pop,
+  .ss-img-fade,
+  .ss-added-pulse {
     animation: none;
+  }
+
+  .ss-card-lift,
+  .ss-btn-sheen::after {
+    transition: none;
+  }
+
+  .ss-card-lift:hover {
+    transform: none;
   }
 }
