@@ -22,8 +22,10 @@ import {
   KeyRound,
   ExternalLink,
   Trash2,
+  Ticket,
 } from "lucide-react";
 import { ADMIN_ROUTES, ROUTES } from "constants/routeConstants";
+import { BrandLogo } from "components/ui";
 import { useAuth } from "hooks/useAuth";
 import { getRoleMeta } from "hooks/roles";
 import {
@@ -56,9 +58,11 @@ export const ADMIN_NAV_GROUPS = [
   },
   {
     title: "Đơn hàng",
+    adminTitle: "Đơn hàng & Khuyến mãi",
     items: [
       { label: "Quản lý đơn hàng", to: ADMIN_ROUTES.INVOICES.LIST, Icon: Receipt, keywords: "hoa don order invoice" },
       { label: "Chi tiết hóa đơn", to: ADMIN_ROUTES.INVOICES.DETAILS, Icon: FileSpreadsheet, keywords: "chi tiet don hang" },
+      { label: "Mã giảm giá (Voucher)", to: ADMIN_ROUTES.INVOICES.VOUCHERS, Icon: Ticket, keywords: "voucher khuyen mai giam gia ma uu dai le tet", adminOnly: true },
     ],
   },
   {
@@ -100,6 +104,7 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
     () =>
       ADMIN_NAV_GROUPS.map((group) => ({
         ...group,
+        title: isAdmin && group.adminTitle ? group.adminTitle : group.title,
         items: group.items.filter(
           (item) =>
             (!item.adminOnly || isAdmin) && canAccessAdminRoute(roles, item.to)
@@ -119,21 +124,14 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
         <Link
           to={ADMIN_ROUTES.PORTAL}
           onClick={onNavigate}
-          className="inline-flex items-center gap-2.5 min-w-0"
+          className="inline-flex items-center group min-w-0"
         >
-          <span className="w-8 h-8 rounded-xs bg-white text-brand inline-flex items-center justify-center font-display font-extrabold text-xs tracking-tighter shrink-0">
-            SS
-          </span>
-          {!collapsed && (
-            <div className="min-w-0 leading-none">
-              <span className="block font-display font-extrabold text-sm tracking-[-0.02em] text-white truncate">
-                STYLE<span className="text-[var(--ss-accent-bright)]">STORE</span>
-              </span>
-              <span className="block text-[10px] font-mono uppercase tracking-[0.14em] text-white/55 mt-0.5">
-                Operations OS
-              </span>
-            </div>
-          )}
+          <BrandLogo
+            size="sm"
+            variant="dark"
+            subtitle="Operations OS"
+            withText={!collapsed}
+          />
         </Link>
 
         {!collapsed && (

@@ -225,6 +225,15 @@ const Products = () => {
       case "newest":
         list.sort((a, b) => Number(b.id) - Number(a.id));
         break;
+      case "bestseller":
+        list.sort(
+          (a, b) =>
+            (Number(b.reviews) || 0) - (Number(a.reviews) || 0) ||
+            (Number(b.rating) || 0) - (Number(a.rating) || 0) ||
+            (b.inStock ? 1 : 0) - (a.inStock ? 1 : 0) ||
+            Number(a.id) - Number(b.id)
+        );
+        break;
       default:
         break;
     }
@@ -294,6 +303,12 @@ const Products = () => {
     ? selectedCategories[0]
     : selectedBrands.length === 1
     ? `Thương hiệu ${selectedBrands[0]}`
+    : sortOption === "newest"
+    ? "Hàng mới về"
+    : sortOption === "bestseller"
+    ? "Sản phẩm bán chạy"
+    : sortOption === "price-asc"
+    ? "OUTLET · Ưu đãi giá tốt"
     : "Tất cả sản phẩm";
 
   const filterPanelProps = {
@@ -398,6 +413,7 @@ const Products = () => {
                 >
                   <option value="default">Sắp xếp: Mặc định</option>
                   <option value="newest">Mới nhất</option>
+                  <option value="bestseller">Bán chạy nhất</option>
                   <option value="price-asc">Giá: Thấp đến cao</option>
                   <option value="price-desc">Giá: Cao đến thấp</option>
                   <option value="name-asc">Tên: A → Z</option>

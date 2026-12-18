@@ -250,24 +250,18 @@ const PrintInvoiceModal = ({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div
+              <img
+                src="/logo.png"
+                alt="StyleStore"
                 style={{
-                  width: 44,
-                  height: 44,
+                  width: 46,
+                  height: 46,
                   borderRadius: 6,
-                  background: "#0b1324",
-                  color: "#ffffff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontWeight: 800,
-                  fontSize: 16,
-                  letterSpacing: "-0.04em",
+                  objectFit: "cover",
                   flexShrink: 0,
+                  border: "1px solid #e2e7ef",
                 }}
-              >
-                SS
-              </div>
+              />
               <div>
                 <div
                   style={{

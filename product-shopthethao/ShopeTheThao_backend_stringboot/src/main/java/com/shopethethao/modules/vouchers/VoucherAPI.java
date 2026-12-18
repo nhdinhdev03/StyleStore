@@ -3,15 +3,21 @@ package com.shopethethao.modules.vouchers;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,18 +29,33 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
+import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
+import com.shopethethao.modules.invoices.InvoiceDAO;
+import com.shopethethao.modules.invoices.InvoiceStatus;
 
 @RestController
 @RequestMapping("/api/vouchers")
 public class VoucherAPI {
 
+    public static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    public static final List<InvoiceStatus> REVERSED_INVOICE_STATUSES =
+            List.of(InvoiceStatus.CANCELLED, InvoiceStatus.RETURNED);
+    private static final DateTimeFormatter VN_DATETIME_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final Pattern CODE_PATTERN = Pattern.compile("^[A-Z0-9_-]{3,30}$");
+
     @Autowired
     private VoucherDAO voucherDAO;
 
+    @Autowired(required = false)
+    private InvoiceDAO invoiceDAO;
+
+    public static LocalDateTime nowVn() {
+        return LocalDateTime.now(VN_ZONE);
+    }
+
     @GetMapping("/active")
     public ResponseEntity<List<Voucher>> getActiveVouchers() {
-        LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
-        return ResponseEntity.ok(voucherDAO.findActiveVouchers(nowUtc));
+        return ResponseEntity.ok(voucherDAO.findActiveVouchers(nowVn()));
     }
 
     @GetMapping("/validate")
@@ -44,19 +65,41 @@ public class VoucherAPI {
         if (code == null || code.trim().isEmpty()) {
             return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập mã giảm giá."));
         }
-        Voucher voucher = voucherDAO.findByCodeIgnoreCase(code.trim()).orElse(null);
-        LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
-        if (voucher == null || !voucher.isCurrentlyActive(nowUtc)) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(new MessageResponse("Mã giảm giá không hợp lệ hoặc đã hết hạn."));
+        if (code.contains(",") || code.contains(";")) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Mỗi đơn hàng chỉ được áp dụng 1 mã giảm giá."));
         }
-        if (subtotal.compareTo(voucher.getMinOrderAmount()) < 0) {
+        String normalizedCode = code.trim().toUpperCase(Locale.ROOT);
+        Voucher voucher = voucherDAO.findByCodeIgnoreCase(normalizedCode).orElse(null);
+        if (voucher == null) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(new MessageResponse(String.format("Mã %s áp dụng cho đơn từ %,.0f₫.",
-                            voucher.getCode(), voucher.getMinOrderAmount().doubleValue())));
+                    .body(new MessageResponse("Mã giảm giá '" + normalizedCode + "' không tồn tại."));
         }
 
-        BigDecimal discount = computeDiscount(voucher, subtotal);
+        BigDecimal safeSubtotal = subtotal != null && subtotal.compareTo(BigDecimal.ZERO) > 0
+                ? subtotal
+                : BigDecimal.ZERO;
+        String eligibilityError = validateVoucherEligibility(voucher, safeSubtotal, nowVn());
+        if (eligibilityError != null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new MessageResponse(eligibilityError));
+        }
+
+        String currentUserId = resolveAuthenticatedUserId();
+        if (currentUserId != null
+                && invoiceDAO != null
+                && voucher.getId() != null
+                && invoiceDAO.existsByUser_IdAndVoucher_IdAndStatusNotIn(
+                        currentUserId, voucher.getId(), REVERSED_INVOICE_STATUSES)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new MessageResponse(
+                            "Bạn đã sử dụng mã giảm giá '" + voucher.getCode()
+                                    + "' trước đó. Mỗi tài khoản chỉ được dùng mỗi mã 1 lần."));
+        }
+
+        BigDecimal discount = computeDiscount(voucher, safeSubtotal);
+        BigDecimal finalSubtotal = safeSubtotal.subtract(discount).max(BigDecimal.ZERO);
+
         Map<String, Object> result = new HashMap<>();
         result.put("id", voucher.getId());
         result.put("code", voucher.getCode());
@@ -64,7 +107,12 @@ public class VoucherAPI {
         result.put("discountValue", voucher.getDiscountValue());
         result.put("maxDiscount", voucher.getMaxDiscount());
         result.put("minOrderAmount", voucher.getMinOrderAmount());
+        result.put("usageLimit", voucher.getUsageLimit());
+        result.put("usedCount", voucher.getUsedCount());
+        result.put("startsAt", voucher.getStartsAt());
+        result.put("endsAt", voucher.getEndsAt());
         result.put("discountAmount", discount);
+        result.put("finalSubtotal", finalSubtotal);
         return ResponseEntity.ok(result);
     }
 
@@ -75,15 +123,16 @@ public class VoucherAPI {
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody Voucher voucher) {
-        if (voucher.getCode() == null || voucher.getCode().trim().isEmpty()) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Mã giảm giá không được để trống!"));
+        String validationError = normalizeAndValidatePayload(voucher, null);
+        if (validationError != null) {
+            return ResponseEntity.badRequest().body(new MessageResponse(validationError));
         }
-        voucher.setCode(voucher.getCode().trim().toUpperCase());
         if (voucherDAO.findByCodeIgnoreCase(voucher.getCode()).isPresent()) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(new MessageResponse("Mã giảm giá đã tồn tại!"));
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new MessageResponse("Mã giảm giá '" + voucher.getCode() + "' đã tồn tại!"));
         }
-        if (voucher.getUsedCount() == null) voucher.setUsedCount(0);
-        if (voucher.getMinOrderAmount() == null) voucher.setMinOrderAmount(BigDecimal.ZERO);
+        voucher.setId(null);
+        voucher.setUsedCount(0);
         return ResponseEntity.status(HttpStatus.CREATED).body(voucherDAO.save(voucher));
     }
 
@@ -93,16 +142,24 @@ public class VoucherAPI {
         if (existing == null) {
             return ResponseEntity.notFound().build();
         }
-        if (incoming.getCode() != null && !incoming.getCode().trim().isEmpty()) {
-            existing.setCode(incoming.getCode().trim().toUpperCase());
+        String validationError = normalizeAndValidatePayload(incoming, existing);
+        if (validationError != null) {
+            return ResponseEntity.badRequest().body(new MessageResponse(validationError));
         }
-        if (incoming.getDiscountType() != null) existing.setDiscountType(incoming.getDiscountType());
-        if (incoming.getDiscountValue() != null) existing.setDiscountValue(incoming.getDiscountValue());
+        Voucher duplicate = voucherDAO.findByCodeIgnoreCase(incoming.getCode()).orElse(null);
+        if (duplicate != null && !duplicate.getId().equals(id)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new MessageResponse("Mã giảm giá '" + incoming.getCode() + "' đã tồn tại!"));
+        }
+
+        existing.setCode(incoming.getCode());
+        existing.setDiscountType(incoming.getDiscountType());
+        existing.setDiscountValue(incoming.getDiscountValue());
         existing.setMaxDiscount(incoming.getMaxDiscount());
-        if (incoming.getMinOrderAmount() != null) existing.setMinOrderAmount(incoming.getMinOrderAmount());
+        existing.setMinOrderAmount(incoming.getMinOrderAmount());
         existing.setUsageLimit(incoming.getUsageLimit());
-        if (incoming.getStartsAt() != null) existing.setStartsAt(incoming.getStartsAt());
-        if (incoming.getEndsAt() != null) existing.setEndsAt(incoming.getEndsAt());
+        existing.setStartsAt(incoming.getStartsAt());
+        existing.setEndsAt(incoming.getEndsAt());
         return ResponseEntity.ok(voucherDAO.save(existing));
     }
 
@@ -111,22 +168,127 @@ public class VoucherAPI {
         if (!voucherDAO.existsById(id)) {
             return ResponseEntity.notFound().build();
         }
-        voucherDAO.deleteById(id);
-        return ResponseEntity.ok(new MessageResponse("Đã xóa mã giảm giá."));
+        try {
+            voucherDAO.deleteById(id);
+            voucherDAO.flush();
+            return ResponseEntity.ok(new MessageResponse("Đã xóa mã giảm giá."));
+        } catch (DataIntegrityViolationException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new MessageResponse(
+                            "Voucher đã được sử dụng trong đơn hàng nên không thể xóa vĩnh viễn. Bạn có thể chỉnh ngày kết thúc về quá khứ để ngừng áp dụng."));
+        }
+    }
+
+    private String normalizeAndValidatePayload(Voucher payload, Voucher existing) {
+        if (payload == null) {
+            return "Dữ liệu mã giảm giá không hợp lệ.";
+        }
+        String rawCode = payload.getCode() != null ? payload.getCode().trim().toUpperCase(Locale.ROOT) : "";
+        if (rawCode.isEmpty()) {
+            return "Mã giảm giá không được để trống!";
+        }
+        if (!CODE_PATTERN.matcher(rawCode).matches()) {
+            return "Mã giảm giá chỉ gồm chữ không dấu, số, dấu '-' hoặc '_' (3–30 ký tự).";
+        }
+        payload.setCode(rawCode);
+
+        String type = payload.getDiscountType() != null
+                ? payload.getDiscountType().trim().toUpperCase(Locale.ROOT)
+                : "";
+        if (!"PERCENT".equals(type) && !"AMOUNT".equals(type)) {
+            return "Loại giảm giá phải là PERCENT (%) hoặc AMOUNT (VNĐ).";
+        }
+        payload.setDiscountType(type);
+
+        if (payload.getDiscountValue() == null || payload.getDiscountValue().compareTo(BigDecimal.ZERO) <= 0) {
+            return "Giá trị giảm phải lớn hơn 0.";
+        }
+        if ("PERCENT".equals(type) && payload.getDiscountValue().compareTo(BigDecimal.valueOf(100)) > 0) {
+            return "Mức giảm theo phần trăm không được vượt quá 100%.";
+        }
+
+        if ("AMOUNT".equals(type)) {
+            payload.setMaxDiscount(null);
+        } else if (payload.getMaxDiscount() != null && payload.getMaxDiscount().compareTo(BigDecimal.ZERO) < 0) {
+            return "Mức giảm tối đa không được âm.";
+        }
+
+        if (payload.getMinOrderAmount() == null) {
+            payload.setMinOrderAmount(BigDecimal.ZERO);
+        } else if (payload.getMinOrderAmount().compareTo(BigDecimal.ZERO) < 0) {
+            return "Giá trị đơn hàng tối thiểu không được âm.";
+        }
+
+        if (payload.getUsageLimit() != null) {
+            if (payload.getUsageLimit() < 1) {
+                return "Giới hạn lượt sử dụng phải lớn hơn hoặc bằng 1 (hoặc để trống nếu không giới hạn).";
+            }
+            int currentUsed = existing != null && existing.getUsedCount() != null ? existing.getUsedCount() : 0;
+            if (payload.getUsageLimit() < currentUsed) {
+                return "Giới hạn lượt sử dụng không được nhỏ hơn số lượt đã dùng (" + currentUsed + ").";
+            }
+        }
+
+        if (payload.getStartsAt() == null || payload.getEndsAt() == null) {
+            return "Vui lòng chọn đầy đủ thời gian bắt đầu và kết thúc.";
+        }
+        if (!payload.getEndsAt().isAfter(payload.getStartsAt())) {
+            return "Thời gian kết thúc phải sau thời gian bắt đầu.";
+        }
+        return null;
+    }
+
+    public static String validateVoucherEligibility(Voucher voucher, BigDecimal subtotal, LocalDateTime now) {
+        if (voucher.isNotStarted(now)) {
+            return String.format("Mã %s chưa đến thời gian áp dụng (bắt đầu từ %s).",
+                    voucher.getCode(), voucher.getStartsAt().format(VN_DATETIME_FMT));
+        }
+        if (voucher.isExpired(now)) {
+            return String.format("Mã %s đã hết hạn sử dụng.", voucher.getCode());
+        }
+        if (voucher.isExhausted()) {
+            return String.format("Mã %s đã hết lượt sử dụng.", voucher.getCode());
+        }
+        BigDecimal minOrder = voucher.getMinOrderAmount() != null ? voucher.getMinOrderAmount() : BigDecimal.ZERO;
+        BigDecimal safeSub = subtotal != null ? subtotal : BigDecimal.ZERO;
+        if (safeSub.compareTo(minOrder) < 0) {
+            BigDecimal diff = minOrder.subtract(safeSub);
+            return String.format("Mã %s áp dụng cho đơn từ %,.0f₫ (cần mua thêm %,.0f₫).",
+                    voucher.getCode(), minOrder.doubleValue(), diff.doubleValue());
+        }
+        return null;
     }
 
     public static BigDecimal computeDiscount(Voucher voucher, BigDecimal subtotal) {
+        if (voucher == null || subtotal == null || subtotal.compareTo(BigDecimal.ZERO) <= 0
+                || voucher.getDiscountValue() == null) {
+            return BigDecimal.ZERO;
+        }
         BigDecimal raw = "PERCENT".equalsIgnoreCase(voucher.getDiscountType())
                 ? subtotal.multiply(voucher.getDiscountValue())
                         .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
                 : voucher.getDiscountValue().setScale(0, RoundingMode.HALF_UP);
-        if (voucher.getMaxDiscount() != null && voucher.getMaxDiscount().compareTo(BigDecimal.ZERO) > 0
+        if ("PERCENT".equalsIgnoreCase(voucher.getDiscountType())
+                && voucher.getMaxDiscount() != null
+                && voucher.getMaxDiscount().compareTo(BigDecimal.ZERO) > 0
                 && raw.compareTo(voucher.getMaxDiscount()) > 0) {
             raw = voucher.getMaxDiscount().setScale(0, RoundingMode.HALF_UP);
         }
         if (raw.compareTo(subtotal) > 0) {
-            raw = subtotal;
+            raw = subtotal.setScale(0, RoundingMode.HALF_UP);
         }
         return raw.max(BigDecimal.ZERO);
+    }
+
+    private String resolveAuthenticatedUserId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) {
+            return null;
+        }
+        Object principal = auth.getPrincipal();
+        if (principal instanceof UserDetailsImpl userDetails) {
+            return userDetails.getId();
+        }
+        return null;
     }
 }

@@ -17,5 +17,6 @@ export { default as invoicesApi } from './invoices/InvoicesApi';
 export { default as userHistoryApi } from './UserHistory/userHistoryApi';
 
 export { default as trashApi } from './Trash/trashApi';
+export { default as vouchersApi } from './Vouchers/vouchersApi';
 
 export { default as loginApi } from './Auth/auth';

@@ -7,12 +7,12 @@ import {
   ShoppingBag,
   ArrowRight,
   Truck,
-  Sparkles,
   Tag,
 } from "lucide-react";
 import {
   useShop,
   formatVND,
+  formatVoucherShort,
   FREE_SHIPPING_THRESHOLD,
 } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
@@ -24,9 +24,7 @@ const CartDrawer = () => {
     cartItems,
     cartCount,
     cartTotals,
-    availableCoupons,
     appliedCoupon,
-    applyCoupon,
     cartDrawerOpen,
     setCartDrawerOpen,
     updateCartQuantity,
@@ -37,19 +35,6 @@ const CartDrawer = () => {
     100,
     Math.round((cartTotals.subtotal / FREE_SHIPPING_THRESHOLD) * 100)
   );
-
-  // Find next best voucher milestone (gamified ICONDENIM pattern)
-  const nextVoucherMilestone = React.useMemo(() => {
-    const list = Object.values(availableCoupons || {})
-      .filter((c) => Number(c.minOrder) > 0)
-      .sort((a, b) => Number(a.minOrder) - Number(b.minOrder));
-    if (list.length === 0) return null;
-    const unlocked = list
-      .filter((c) => cartTotals.subtotal >= Number(c.minOrder))
-      .pop();
-    const upcoming = list.find((c) => cartTotals.subtotal < Number(c.minOrder));
-    return { unlocked, upcoming };
-  }, [availableCoupons, cartTotals.subtotal]);
 
   const handleGoTo = (path) => {
     setCartDrawerOpen(false);
@@ -79,15 +64,27 @@ const CartDrawer = () => {
               </span>
             </div>
             {appliedCoupon && (
-              <div className="flex items-center justify-between text-xs text-[var(--ss-success)] font-medium">
-                <span className="inline-flex items-center gap-1">
-                  <Tag className="w-3.5 h-3.5" aria-hidden="true" />
-                  Mã {appliedCoupon.code} (-{appliedCoupon.percent}%)
-                </span>
-                <span className="font-mono font-bold">
-                  -{formatVND(cartTotals.discountAmount)}
-                </span>
-              </div>
+              <>
+                <div className="flex items-center justify-between text-xs text-[var(--ss-success)] font-medium">
+                  <span className="inline-flex items-center gap-1">
+                    <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                    Mã {appliedCoupon.code} ({formatVoucherShort(appliedCoupon)})
+                  </span>
+                  <span className="font-mono font-bold">
+                    {cartTotals.discountAmount > 0
+                      ? `-${formatVND(cartTotals.discountAmount)}`
+                      : "Chưa đủ ĐK"}
+                  </span>
+                </div>
+                {cartTotals.discountAmount > 0 && (
+                  <div className="flex items-center justify-between text-sm pt-1.5 border-t border-line-subtle">
+                    <span className="font-semibold text-ink">Còn lại</span>
+                    <span className="text-base font-mono font-extrabold text-accent ss-price">
+                      {formatVND(cartTotals.afterDiscount)}
+                    </span>
+                  </div>
+                )}
+              </>
             )}
             <div className="grid grid-cols-2 gap-2.5">
               <Button
@@ -160,22 +157,6 @@ const CartDrawer = () => {
                 style={{ transform: `scaleX(${freeShipProgress / 100})` }}
               />
             </div>
-
-            {nextVoucherMilestone?.unlocked && !appliedCoupon && (
-              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-line-subtle text-xs">
-                <span className="inline-flex items-center gap-1 text-ink-secondary truncate">
-                  <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
-                  Đủ điều kiện mã <strong className="font-mono text-ink">{nextVoucherMilestone.unlocked.code}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => applyCoupon(nextVoucherMilestone.unlocked.code)}
-                  className="shrink-0 px-2.5 py-1 rounded-full bg-brand text-white text-[11px] font-bold border-0 hover:bg-accent transition-colors cursor-pointer"
-                >
-                  Áp dụng -{nextVoucherMilestone.unlocked.percent}%
-                </button>
-              </div>
-            )}
           </div>
 
           <ul className="flex flex-col divide-y divide-line-subtle m-0 p-0 list-none">

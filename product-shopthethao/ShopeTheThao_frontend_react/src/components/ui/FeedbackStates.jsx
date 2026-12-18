@@ -184,13 +184,15 @@ export const LoadingState = ({
       </div>
 
       <div className="flex flex-col items-center text-center gap-5 max-w-xs w-full">
-        {/* Brand Monogram + Orbital Precision Ring */}
+        {/* Brand Logo + Orbital Precision Ring */}
         <div className="relative w-16 h-16 flex items-center justify-center" aria-hidden="true">
           <span className="ss-loader-halo absolute inset-0 rounded-xl bg-brand" />
           <span className="ss-loader-orbit absolute -inset-1.5 rounded-full border-2 border-transparent border-t-brand border-r-accent/80" />
-          <span className="relative w-12 h-12 rounded-md bg-brand text-white inline-flex items-center justify-center font-display font-extrabold text-base tracking-tighter shadow-ss-sm">
-            SS
-          </span>
+          <img
+            src="/logo.png"
+            alt="StyleStore"
+            className="relative w-12 h-12 rounded-md object-cover shadow-ss-sm border border-line/60"
+          />
         </div>
 
         {/* Brand Wordmark */}

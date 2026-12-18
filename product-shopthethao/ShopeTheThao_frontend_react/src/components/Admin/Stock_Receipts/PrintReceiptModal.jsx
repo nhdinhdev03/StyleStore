@@ -156,17 +156,30 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
         >
           {/* Header */}
           <div style={{ textAlign: "center", marginBottom: 20 }}>
-            <Text
-              style={{
-                fontSize: 11,
-                fontWeight: 600,
-                letterSpacing: "0.14em",
-                textTransform: "uppercase",
-                color: "#71717a",
-              }}
-            >
-              STYLESTORE WAREHOUSE · CHỨNG TỪ KHO HÀNG
-            </Text>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+              <img
+                src="/logo.png"
+                alt="StyleStore"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 6,
+                  objectFit: "cover",
+                  border: "1px solid #e6e4df",
+                }}
+              />
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  letterSpacing: "0.14em",
+                  textTransform: "uppercase",
+                  color: "#71717a",
+                }}
+              >
+                STYLESTORE WAREHOUSE · CHỨNG TỪ KHO HÀNG
+              </Text>
+            </div>
             <Title
               level={3}
               style={{

@@ -115,7 +115,7 @@ public class WebSecurityConfig {
                         "/api/productattributemappings", "/api/productattributemappings/**",
                         "/api/productimages", "/api/productimages/**",
                         "/api/locations", "/api/locations/**",
-                        "/api/vouchers/active", "/api/vouchers/validate",
+                        "/api/vouchers/validate",
                         "/api/comment/product/**", "/api/comment/get/all",
                         "/api/cancel-reason/**",
                         "/api/upload/**").permitAll();
@@ -130,13 +130,15 @@ public class WebSecurityConfig {
                 auth.requestMatchers(HttpMethod.PUT, "/api/invoice/*/status", "/api/upload/**").authenticated();
                 auth.requestMatchers(HttpMethod.DELETE, "/api/comment/**", "/api/upload/**").authenticated();
 
-                // Strict ADMIN-only endpoints: detailed operation logs, Trash, Roles management, OTP Verifications, Staff role assignment & Staff deletion
+                // Strict ADMIN-only endpoints: detailed operation logs, Trash, Roles management, OTP Verifications, Vouchers, Staff role assignment & Staff deletion
                 auth.requestMatchers(
                         "/api/userhistory-sse/admin-activities",
                         "/api/userhistory-sse/stream/admin-activities",
                         "/api/userhistory-sse/mark-all-admin-as-read",
                         "/api/userhistory-sse/status",
                         "/api/trash/**",
+                        "/api/vouchers",
+                        "/api/vouchers/**",
                         "/api/accountStaff/*/roles",
                         "/api/accountRole/**",
                         "/api/verifications/**").hasRole("ADMIN");
@@ -160,7 +162,6 @@ public class WebSecurityConfig {
                         "/api/colors", "/api/colors/**",
                         "/api/productsizes", "/api/productsizes/**",
                         "/api/product-variants", "/api/product-variants/**",
-                        "/api/vouchers", "/api/vouchers/**",
                         "/api/productattributes", "/api/productattributes/**",
                         "/api/productattributemappings", "/api/productattributemappings/**",
                         "/api/productimages", "/api/productimages/**",
@@ -173,7 +174,6 @@ public class WebSecurityConfig {
                         "/api/colors/**",
                         "/api/productsizes/**",
                         "/api/product-variants/**",
-                        "/api/vouchers/**",
                         "/api/productattributes/**",
                         "/api/productattributemappings/**",
                         "/api/productimages/**",
@@ -188,7 +188,6 @@ public class WebSecurityConfig {
                         "/api/colors/**",
                         "/api/productsizes/**",
                         "/api/product-variants/**",
-                        "/api/vouchers/**",
                         "/api/productattributes/**",
                         "/api/productattributemappings/**",
                         "/api/productimages/**",
@@ -205,8 +204,7 @@ public class WebSecurityConfig {
                         "/api/feedback/**",
                         "/api/userhistory-sse/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
                 auth.requestMatchers(HttpMethod.GET,
-                        "/api/suppliers", "/api/suppliers/**",
-                        "/api/vouchers", "/api/vouchers/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
+                        "/api/suppliers", "/api/suppliers/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
 
                 auth.anyRequest().authenticated();
             })

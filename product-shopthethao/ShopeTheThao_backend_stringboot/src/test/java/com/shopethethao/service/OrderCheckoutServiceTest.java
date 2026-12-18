@@ -16,8 +16,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.LocalDateTime;
+import com.shopethethao.modules.vouchers.Voucher;
+import com.shopethethao.modules.vouchers.VoucherAPI;
+import com.shopethethao.modules.vouchers.VoucherDAO;
 
 import com.shopethethao.auth.otp.util.EmailUtil;
 import com.shopethethao.dto.CreateInvoiceRequest;
@@ -202,6 +208,83 @@ class OrderCheckoutServiceTest {
         assertEquals(InvoiceStatus.CANCELLED, invoice.getStatus());
         assertEquals(7, shoeSize42.getQuantity()); // 5 + 2 restored
         verify(invoiceDAO).save(invoice);
+    }
+
+    @Test
+    void createOrderInternal_deductsExactFixedAmountVoucherAndIncrementsUsedCount() {
+        VoucherDAO voucherDAOMock = mock(VoucherDAO.class);
+        ReflectionTestUtils.setField(checkoutService, "voucherDAO", voucherDAOMock);
+        try {
+            LocalDateTime now = VoucherAPI.nowVn();
+            Voucher holidayVoucher = new Voucher();
+            holidayVoucher.setId(55);
+            holidayVoucher.setCode("LE3004");
+            holidayVoucher.setDiscountType("AMOUNT");
+            holidayVoucher.setDiscountValue(new BigDecimal("150000"));
+            holidayVoucher.setMinOrderAmount(new BigDecimal("500000"));
+            holidayVoucher.setUsageLimit(100);
+            holidayVoucher.setUsedCount(4);
+            holidayVoucher.setStartsAt(now.minusDays(1));
+            holidayVoucher.setEndsAt(now.plusDays(5));
+
+            CreateInvoiceRequest req = buildRequest(1, 1, 1, "le3004"); // 1 * 1,000,000 = 1,000,000
+            when(accountDAO.findById("user1")).thenReturn(Optional.of(activeCustomer));
+            when(productSizeDAO.findByProductIdAndSizeIdForUpdate(1, 1)).thenReturn(Optional.of(shoeSize42));
+            when(voucherDAOMock.findByCodeForUpdate("LE3004")).thenReturn(Optional.of(holidayVoucher));
+            when(invoiceDAO.save(any(Invoice.class))).thenAnswer(inv -> {
+                Invoice i = inv.getArgument(0);
+                i.setId(120);
+                return i;
+            });
+            when(detailedInvoicesDAO.save(any(DetailedInvoices.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            InvoiceAllDTO order = checkoutService.createOrderInternal("user1", req);
+
+            // 1,000,000 - 150,000 (fixed AMOUNT) + 0 shipping = 850,000.00
+            assertEquals(new BigDecimal("1000000.00"), order.getSubtotal());
+            assertEquals(new BigDecimal("150000.00"), order.getDiscountAmount());
+            assertEquals(new BigDecimal("850000.00"), order.getTotalAmount());
+            assertEquals(5, holidayVoucher.getUsedCount());
+            verify(voucherDAOMock).save(holidayVoucher);
+        } finally {
+            ReflectionTestUtils.setField(checkoutService, "voucherDAO", null);
+        }
+    }
+
+    @Test
+    void createOrderInternal_rejectsReusedVoucherBySameUser() {
+        VoucherDAO voucherDAOMock = mock(VoucherDAO.class);
+        ReflectionTestUtils.setField(checkoutService, "voucherDAO", voucherDAOMock);
+        try {
+            LocalDateTime now = VoucherAPI.nowVn();
+            Voucher holidayVoucher = new Voucher();
+            holidayVoucher.setId(55);
+            holidayVoucher.setCode("LE3004");
+            holidayVoucher.setDiscountType("AMOUNT");
+            holidayVoucher.setDiscountValue(new BigDecimal("150000"));
+            holidayVoucher.setMinOrderAmount(new BigDecimal("500000"));
+            holidayVoucher.setUsageLimit(100);
+            holidayVoucher.setUsedCount(4);
+            holidayVoucher.setStartsAt(now.minusDays(1));
+            holidayVoucher.setEndsAt(now.plusDays(5));
+
+            CreateInvoiceRequest req = buildRequest(1, 1, 1, "LE3004");
+            when(accountDAO.findById("user1")).thenReturn(Optional.of(activeCustomer));
+            when(productSizeDAO.findByProductIdAndSizeIdForUpdate(1, 1)).thenReturn(Optional.of(shoeSize42));
+            when(voucherDAOMock.findByCodeForUpdate("LE3004")).thenReturn(Optional.of(holidayVoucher));
+            when(invoiceDAO.existsByUser_IdAndVoucher_IdAndStatusNotIn(
+                    "user1", 55, VoucherAPI.REVERSED_INVOICE_STATUSES)).thenReturn(true);
+
+            IllegalArgumentException ex = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> checkoutService.createOrderInternal("user1", req));
+
+            assertTrue(ex.getMessage().contains("đã sử dụng mã giảm giá"));
+            verify(voucherDAOMock, never()).save(any(Voucher.class));
+            verify(invoiceDAO, never()).save(any(Invoice.class));
+        } finally {
+            ReflectionTestUtils.setField(checkoutService, "voucherDAO", null);
+        }
     }
 
     private CreateInvoiceRequest buildRequest(int productId, int sizeId, int qty, String coupon) {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useRef } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Search,
   ShoppingBag,
@@ -21,7 +21,7 @@ import {
 import { useShop, formatVND, getDiscountedPrice } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES, ADMIN_ROUTES } from "constants/routeConstants";
-import { Drawer, Dropdown, SearchBar, Button, Avatar, ProductImage } from "components/ui";
+import { Drawer, Dropdown, SearchBar, Button, Avatar, ProductImage, BrandLogo } from "components/ui";
 import { isAdminOrStaff } from "utils/roleManager";
 
 const PRICE_QUICK_LINKS = [
@@ -115,14 +115,51 @@ const Header = ({ onMobileMenuToggle }) => {
     [products]
   );
 
-  const navLinkClass = ({ isActive }) =>
-    [
-      "relative inline-flex items-center gap-1 px-1 h-[64px] text-[13px] font-semibold uppercase tracking-[0.04em] transition-colors duration-fast whitespace-nowrap",
-      "after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-brand after:origin-left after:transition-transform after:duration-base",
+  // Mutually exclusive active navigation key — guarantees at most ONE header underline at any time
+  const activeNavKey = useMemo(() => {
+    const path = location.pathname;
+    const params = new URLSearchParams(location.search);
+    const sort = params.get("sort") || "";
+    const hasBrand =
+      params.getAll("brand").filter(Boolean).length > 0 || path.startsWith("/brand/");
+
+    if (path === "/about") return "about";
+    if (
+      path.startsWith("/products") ||
+      path.startsWith("/product/") ||
+      path.startsWith("/category/") ||
+      path.startsWith("/brand/")
+    ) {
+      if (sort === "newest") return "newest";
+      if (sort === "bestseller") return "bestseller";
+      if (sort === "price-asc") return "outlet";
+      if (hasBrand) return "brands";
+      return "products";
+    }
+    return null;
+  }, [location.pathname, location.search]);
+
+  const getNavItemClass = (key, { accent = false, isButton = false } = {}) => {
+    const isActive = activeNavKey === key;
+    return [
+      "relative inline-flex items-center gap-1 px-1 h-[64px] text-[13px] uppercase transition-colors duration-fast whitespace-nowrap",
+      accent
+        ? "font-bold tracking-[0.05em]"
+        : "font-semibold tracking-[0.04em]",
+      isButton ? "bg-transparent border-0 cursor-pointer" : "",
+      "after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:origin-center after:transition-transform after:duration-base",
+      accent ? "after:bg-accent" : "after:bg-brand",
       isActive
-        ? "text-ink after:scale-x-100"
-        : "text-ink-secondary hover:text-ink after:scale-x-0 hover:after:scale-x-100",
-    ].join(" ");
+        ? `${accent ? "text-accent" : "text-ink"} after:scale-x-100`
+        : `${
+            accent
+              ? "text-accent/90 hover:text-accent-hover"
+              : "text-ink-secondary hover:text-ink"
+          } after:scale-x-0`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  };
 
   return (
     <header
@@ -149,22 +186,9 @@ const Header = ({ onMobileMenuToggle }) => {
           <Link
             to={ROUTES.HOME}
             aria-label="StyleStore - Trang chủ"
-            className="inline-flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-xs shrink-0"
+            className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-xs shrink-0"
           >
-            <span
-              className="w-8 h-8 rounded-xs bg-brand text-ink-inverse inline-flex items-center justify-center font-display font-extrabold text-xs tracking-tighter group-hover:bg-accent transition-colors shrink-0"
-              aria-hidden="true"
-            >
-              SS
-            </span>
-            <span className="flex flex-col leading-none">
-              <span className="font-display font-extrabold text-base sm:text-[18px] tracking-[-0.03em] text-ink whitespace-nowrap">
-                STYLE<span className="text-accent">STORE</span>
-              </span>
-              <span className="hidden sm:block text-[9px] font-mono uppercase tracking-[0.2em] text-ink-muted mt-0.5">
-                Athletic Studio
-              </span>
-            </span>
+            <BrandLogo size="md" variant="light" subtitle="Athletic Studio" />
           </Link>
         </div>
 
@@ -187,13 +211,7 @@ const Header = ({ onMobileMenuToggle }) => {
               aria-expanded={megaMenuOpen}
               aria-haspopup="true"
               onClick={() => setMegaMenuOpen((v) => !v)}
-              className={[
-                "relative inline-flex items-center gap-1 px-1 h-[64px] text-[13px] font-semibold uppercase tracking-[0.04em] bg-transparent border-0 transition-colors cursor-pointer",
-                "after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-brand after:origin-left after:transition-transform after:duration-base",
-                megaMenuOpen || location.pathname.startsWith("/products")
-                  ? "text-ink after:scale-x-100"
-                  : "text-ink-secondary hover:text-ink after:scale-x-0 hover:after:scale-x-100",
-              ].join(" ")}
+              className={getNavItemClass("products", { isButton: true })}
             >
               <span>Sản phẩm</span>
               <ChevronDown
@@ -333,7 +351,7 @@ const Header = ({ onMobileMenuToggle }) => {
 
           <Link
             to="/products?sort=newest"
-            className="relative inline-flex items-center gap-1 px-1 h-[64px] text-[13px] font-semibold uppercase tracking-[0.04em] text-ink-secondary hover:text-ink transition-colors whitespace-nowrap"
+            className={getNavItemClass("newest")}
           >
             <span>Hàng Mới</span>
             <span className="px-1.5 py-0.5 -mt-3 rounded-xs bg-accent text-white text-[9px] font-mono font-bold leading-none">
@@ -341,9 +359,12 @@ const Header = ({ onMobileMenuToggle }) => {
             </span>
           </Link>
 
-          <NavLink to="/products" end className={navLinkClass}>
+          <Link
+            to="/products?sort=bestseller"
+            className={getNavItemClass("bestseller")}
+          >
             Bán Chạy
-          </NavLink>
+          </Link>
 
           {/* Brands Dropdown */}
           <div
@@ -359,7 +380,7 @@ const Header = ({ onMobileMenuToggle }) => {
               aria-expanded={brandMenuOpen}
               aria-haspopup="true"
               onClick={() => setBrandMenuOpen((v) => !v)}
-              className="relative inline-flex items-center gap-1 px-1 h-[64px] text-[13px] font-semibold uppercase tracking-[0.04em] text-ink-secondary hover:text-ink bg-transparent border-0 transition-colors cursor-pointer"
+              className={getNavItemClass("brands", { isButton: true })}
             >
               <span>Thương Hiệu</span>
               <ChevronDown
@@ -393,15 +414,15 @@ const Header = ({ onMobileMenuToggle }) => {
 
           <Link
             to="/products?sort=price-asc"
-            className="relative inline-flex items-center gap-1 px-1 h-[64px] text-[13px] font-bold uppercase tracking-[0.05em] text-accent hover:text-accent-hover transition-colors whitespace-nowrap"
+            className={getNavItemClass("outlet", { accent: true })}
           >
             <Flame className="w-3.5 h-3.5" aria-hidden="true" />
             <span>OUTLET</span>
           </Link>
 
-          <NavLink to="/about" className={navLinkClass}>
+          <Link to="/about" className={getNavItemClass("about")}>
             Về StyleStore
-          </NavLink>
+          </Link>
         </nav>
 
         {/* Right: Clean Monochrome Utility Cluster */}
@@ -679,6 +700,7 @@ const Header = ({ onMobileMenuToggle }) => {
               { label: "Trang chủ", to: ROUTES.HOME },
               { label: "Tất cả sản phẩm", to: "/products" },
               { label: "Hàng mới về", to: "/products?sort=newest", tag: "NEW" },
+              { label: "Bán chạy", to: "/products?sort=bestseller" },
               { label: "OUTLET · Giá tốt", to: "/products?sort=price-asc", accent: true },
               { label: "Giỏ hàng", to: ROUTES.USER.CART, badge: cartCount },
               { label: "Danh sách yêu thích", to: ROUTES.USER.WISHLIST, badge: wishlistCount },

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { ShieldCheck, RefreshCw } from "lucide-react";
 import { API_BASE_URL, TURNSTILE_SITE_KEY } from "config/env";
+import { BrandLogo } from "components/ui";
 
 const STORAGE_KEY = "ss_human_clearance";
 const TURNSTILE_SCRIPT_SRC =
@@ -326,13 +327,8 @@ const SecurityGate = ({ children }) => {
       <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-10 sm:px-6">
         <main className="w-full max-w-[460px]">
           {/* Brand */}
-          <div className="mb-6 flex items-center justify-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink font-display text-base font-extrabold text-surface">
-              S
-            </span>
-            <span className="font-display text-lg font-extrabold tracking-tight">
-              StyleStore
-            </span>
+          <div className="mb-6 flex items-center justify-center">
+            <BrandLogo size="md" variant="light" />
           </div>
 
           <section className="rounded-2xl border border-line bg-surface p-6 shadow-ss-xs sm:p-8">

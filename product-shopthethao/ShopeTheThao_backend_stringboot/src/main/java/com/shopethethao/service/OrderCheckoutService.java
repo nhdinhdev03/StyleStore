@@ -259,7 +259,7 @@ public class OrderCheckoutService {
         }
 
         // Server-authoritative voucher & shipping calculation
-        AppliedVoucherResult voucherRes = applyAndLockVoucher(request.getCouponCode(), subtotal);
+        AppliedVoucherResult voucherRes = applyAndLockVoucher(userId, request.getCouponCode(), subtotal);
         BigDecimal discount = voucherRes.discount;
         BigDecimal shippingFee = subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0
                 ? BigDecimal.ZERO
@@ -501,12 +501,9 @@ public class OrderCheckoutService {
             Optional<Voucher> dbVoucherOpt = voucherDAO.findByCodeIgnoreCase(normalized);
             if (dbVoucherOpt.isPresent()) {
                 Voucher v = dbVoucherOpt.get();
-                if (!v.isCurrentlyActive(LocalDateTime.now(ZoneOffset.UTC))) {
-                    throw new IllegalArgumentException("Mã giảm giá '" + normalized + "' đã hết hạn hoặc hết lượt sử dụng.");
-                }
-                if (subtotal.compareTo(v.getMinOrderAmount()) < 0) {
-                    throw new IllegalArgumentException(String.format("Mã %s chỉ áp dụng cho đơn từ %,.0fđ.",
-                            v.getCode(), v.getMinOrderAmount().doubleValue()));
+                String eligibilityError = VoucherAPI.validateVoucherEligibility(v, subtotal, VoucherAPI.nowVn());
+                if (eligibilityError != null) {
+                    throw new IllegalArgumentException(eligibilityError);
                 }
                 return VoucherAPI.computeDiscount(v, subtotal);
             }
@@ -533,27 +530,37 @@ public class OrderCheckoutService {
         }
     }
 
-    private AppliedVoucherResult applyAndLockVoucher(String couponCode, BigDecimal subtotal) {
+    private AppliedVoucherResult applyAndLockVoucher(String userId, String couponCode, BigDecimal subtotal) {
         if (couponCode == null || couponCode.trim().isEmpty()) {
             return new AppliedVoucherResult(null, BigDecimal.ZERO);
+        }
+        if (couponCode.contains(",") || couponCode.contains(";")) {
+            throw new IllegalArgumentException("Mỗi đơn hàng chỉ được áp dụng 1 mã giảm giá.");
         }
         String normalized = couponCode.trim().toUpperCase(Locale.ROOT);
         if (voucherDAO != null) {
             Optional<Voucher> lockedOpt = voucherDAO.findByCodeForUpdate(normalized);
-            if (lockedOpt.isPresent()) {
-                Voucher v = lockedOpt.get();
-                if (!v.isCurrentlyActive(LocalDateTime.now(ZoneOffset.UTC))) {
-                    throw new IllegalArgumentException("Mã giảm giá '" + normalized + "' đã hết hạn hoặc hết lượt sử dụng.");
-                }
-                if (subtotal.compareTo(v.getMinOrderAmount()) < 0) {
-                    throw new IllegalArgumentException(String.format("Mã %s chỉ áp dụng cho đơn từ %,.0fđ.",
-                            v.getCode(), v.getMinOrderAmount().doubleValue()));
-                }
-                BigDecimal disc = VoucherAPI.computeDiscount(v, subtotal);
-                v.setUsedCount((v.getUsedCount() != null ? v.getUsedCount() : 0) + 1);
-                voucherDAO.save(v);
-                return new AppliedVoucherResult(v, disc);
+            if (lockedOpt.isEmpty()) {
+                throw new IllegalArgumentException("Mã giảm giá '" + normalized + "' không tồn tại hoặc đã bị gỡ bỏ.");
             }
+            Voucher v = lockedOpt.get();
+            String eligibilityError = VoucherAPI.validateVoucherEligibility(v, subtotal, VoucherAPI.nowVn());
+            if (eligibilityError != null) {
+                throw new IllegalArgumentException(eligibilityError);
+            }
+            if (invoiceDAO != null
+                    && userId != null
+                    && v.getId() != null
+                    && invoiceDAO.existsByUser_IdAndVoucher_IdAndStatusNotIn(
+                            userId, v.getId(), VoucherAPI.REVERSED_INVOICE_STATUSES)) {
+                throw new IllegalArgumentException(
+                        "Bạn đã sử dụng mã giảm giá '" + v.getCode()
+                                + "' trước đó. Mỗi tài khoản chỉ được dùng mỗi mã 1 lần.");
+            }
+            BigDecimal disc = VoucherAPI.computeDiscount(v, subtotal);
+            v.setUsedCount((v.getUsedCount() != null ? v.getUsedCount() : 0) + 1);
+            voucherDAO.save(v);
+            return new AppliedVoucherResult(v, disc);
         }
         return new AppliedVoucherResult(null, calculateServerVoucherDiscount(normalized, subtotal));
     }

@@ -72,6 +72,55 @@ export const formatVND = (amount) => {
   return `${new Intl.NumberFormat("vi-VN").format(Math.round(numeric))}₫`;
 };
 
+export const formatVoucherShort = (coupon) => {
+  if (!coupon) return "";
+  const type = String(coupon.discountType || "PERCENT").toUpperCase();
+  const val = Number(coupon.value ?? coupon.discountValue ?? coupon.percent ?? 0);
+  if (type === "AMOUNT") {
+    return `-${formatVND(val)}`;
+  }
+  return `-${val}%`;
+};
+
+export const normalizeVoucher = (v) => {
+  if (!v || !v.code) return null;
+  const code = String(v.code).trim().toUpperCase();
+  const discountType = String(v.discountType || "PERCENT").toUpperCase();
+  const val = Number(v.discountValue ?? v.value ?? v.percent ?? 0);
+  const minOrder = Number(v.minOrderAmount ?? v.minOrder ?? 0);
+  const maxDiscount = Number(v.maxDiscount ?? 0);
+  const usageLimit =
+    v.usageLimit !== null && v.usageLimit !== undefined ? Number(v.usageLimit) : null;
+  const usedCount = Number(v.usedCount ?? 0);
+  const shortDiscount =
+    discountType === "AMOUNT" ? `-${formatVND(val)}` : `-${val}%`;
+  const minOrderText =
+    minOrder > 0 ? ` cho đơn từ ${formatVND(minOrder)}` : " cho mọi đơn hàng";
+  const label =
+    v.description ||
+    (discountType === "PERCENT"
+      ? `Giảm ${val}%${maxDiscount > 0 ? ` (tối đa ${formatVND(maxDiscount)})` : ""}${minOrderText}`
+      : `Giảm ${formatVND(val)}${minOrderText}`);
+
+  return {
+    id: v.id ?? null,
+    code,
+    discountType,
+    percent: discountType === "PERCENT" ? val : 0,
+    value: val,
+    discountValue: val,
+    minOrder,
+    minOrderAmount: minOrder,
+    maxDiscount,
+    usageLimit,
+    usedCount,
+    startsAt: v.startsAt || null,
+    endsAt: v.endsAt || null,
+    shortDiscount,
+    label,
+  };
+};
+
 const inferBrandFromName = (name = "") => {
   const known = [
     "Nike",
@@ -287,7 +336,7 @@ export const ShopProvider = ({ children }) => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
-  const [availableCoupons, setAvailableCoupons] = useState(VALID_COUPONS);
+  const [availableCoupons, setAvailableCoupons] = useState({});
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(null);
 
@@ -303,9 +352,10 @@ export const ShopProvider = ({ children }) => {
     return Array.isArray(initialCart) ? initialCart.map((i) => i.cartKey) : [];
   });
 
-  const [appliedCoupon, setAppliedCoupon] = useState(() =>
-    safeParse(STORAGE_KEYS.COUPON, null)
-  );
+  const [appliedCoupon, setAppliedCoupon] = useState(() => {
+    const saved = safeParse(STORAGE_KEYS.COUPON, null);
+    return saved ? normalizeVoucher(saved) : null;
+  });
 
   const [wishlistItems, setWishlistItems] = useState(() => {
     const saved = safeParse(STORAGE_KEYS.WISHLIST, []);
@@ -331,11 +381,10 @@ export const ShopProvider = ({ children }) => {
     setCatalogError(null);
 
     try {
-      const [prodRes, catRes, brandRes, voucherRes] = await Promise.allSettled([
+      const [prodRes, catRes, brandRes] = await Promise.allSettled([
         axiosClient.get("/products/get/all", { signal: controller.signal }),
         axiosClient.get("/categories/get/all", { signal: controller.signal }),
         axiosClient.get("/brands/get/all", { signal: controller.signal }),
-        axiosClient.get("/vouchers/active", { signal: controller.signal }),
       ]);
 
       if (controller.signal.aborted) return;
@@ -346,32 +395,6 @@ export const ShopProvider = ({ children }) => {
 
       if (brandRes.status === "fulfilled" && Array.isArray(brandRes.value.data)) {
         setBrands(brandRes.value.data);
-      }
-
-      if (voucherRes.status === "fulfilled" && Array.isArray(voucherRes.value.data)) {
-        const mappedCoupons = { ...VALID_COUPONS };
-        voucherRes.value.data.forEach((v) => {
-          if (!v?.code) return;
-          const code = String(v.code).trim().toUpperCase();
-          const type = String(v.discountType || "PERCENT").toUpperCase();
-          const val = Number(v.value || 0);
-          const minOrder = Number(v.minOrderAmount || 0);
-          const maxDiscount = Number(v.maxDiscount || 0);
-          mappedCoupons[code] = {
-            code,
-            discountType: type,
-            percent: type === "PERCENT" ? val : 0,
-            value: val,
-            minOrder,
-            maxDiscount,
-            label:
-              v.description ||
-              (type === "PERCENT"
-                ? `Giảm ${val}%${maxDiscount > 0 ? ` (tối đa ${formatVND(maxDiscount)})` : ""} cho đơn từ ${formatVND(minOrder)}`
-                : `Giảm ${formatVND(val)} cho đơn từ ${formatVND(minOrder)}`),
-          };
-        });
-        setAvailableCoupons(mappedCoupons);
       }
 
       if (prodRes.status === "fulfilled" && Array.isArray(prodRes.value.data)) {
@@ -701,22 +724,36 @@ export const ShopProvider = ({ children }) => {
     );
     let discountPercent = 0;
     let discountAmount = 0;
+    let couponEligible = true;
+    let couponWarning = "";
+
     const activeRule = appliedCoupon
-      ? availableCoupons[appliedCoupon.code] || VALID_COUPONS[appliedCoupon.code] || appliedCoupon
+      ? availableCoupons[appliedCoupon.code] || appliedCoupon
       : null;
-    if (activeRule && subtotal >= Number(activeRule.minOrder || 0)) {
-      const type = String(activeRule.discountType || "PERCENT").toUpperCase();
-      if (type === "AMOUNT") {
-        discountAmount = Math.min(subtotal, Math.round(Number(activeRule.value || 0)));
-      } else {
-        discountPercent = Number(activeRule.percent ?? activeRule.value ?? 0);
-        discountAmount = Math.round((subtotal * discountPercent) / 100);
-        const cap = Number(activeRule.maxDiscount || 0);
-        if (cap > 0 && discountAmount > cap) {
-          discountAmount = cap;
+
+    if (activeRule && subtotal > 0) {
+      const minOrder = Number(activeRule.minOrder ?? activeRule.minOrderAmount ?? 0);
+      if (subtotal >= minOrder) {
+        const type = String(activeRule.discountType || "PERCENT").toUpperCase();
+        const val = Number(activeRule.value ?? activeRule.discountValue ?? activeRule.percent ?? 0);
+        if (type === "AMOUNT") {
+          discountAmount = Math.min(subtotal, Math.max(0, Math.round(val)));
+        } else {
+          discountPercent = val;
+          let raw = Math.round((subtotal * discountPercent) / 100);
+          const cap = Number(activeRule.maxDiscount || 0);
+          if (cap > 0 && raw > cap) {
+            raw = Math.round(cap);
+          }
+          discountAmount = Math.min(subtotal, Math.max(0, raw));
         }
+      } else {
+        couponEligible = false;
+        const diff = Math.max(0, minOrder - subtotal);
+        couponWarning = `Mã ${activeRule.code} áp dụng cho đơn từ ${formatVND(minOrder)} (cần mua thêm ${formatVND(diff)}).`;
       }
     }
+
     const afterDiscount = Math.max(0, subtotal - discountAmount);
     // Match Backend OrderCheckoutService: free shipping threshold applies to subtotal >= 500,000₫
     const shippingFee =
@@ -730,41 +767,112 @@ export const ShopProvider = ({ children }) => {
       subtotal,
       discountPercent,
       discountAmount,
+      afterDiscount,
       shippingFee,
       total,
       amountToFreeShipping,
+      couponEligible,
+      couponWarning,
     };
   }, [selectedCartItems, appliedCoupon, availableCoupons]);
 
   const applyCoupon = useCallback(
-    (rawCode) => {
+    async (rawCode) => {
       const normalized = (rawCode || "").trim().toUpperCase();
       if (!normalized) {
-        message.warning("Vui lòng nhập mã giảm giá.");
-        return { ok: false, message: "Vui lòng nhập mã giảm giá." };
-      }
-      const rule = availableCoupons[normalized] || VALID_COUPONS[normalized];
-      if (!rule) {
-        const msg = "Mã giảm giá không hợp lệ hoặc đã hết hạn.";
-        message.error(msg);
-        return { ok: false, message: msg };
-      }
-      if (cartTotals.subtotal < Number(rule.minOrder || 0)) {
-        const msg = `Mã ${rule.code} áp dụng cho đơn từ ${formatVND(rule.minOrder)}.`;
+        const msg = "Vui lòng nhập mã giảm giá.";
         message.warning(msg);
         return { ok: false, message: msg };
       }
-      setAppliedCoupon(rule);
-      message.success(`Đã áp dụng mã ${rule.code} (${rule.label})`);
-      return { ok: true, coupon: rule };
+
+      const subtotalForCheck =
+        cartTotals.subtotal > 0
+          ? cartTotals.subtotal
+          : cartItems.reduce(
+              (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1),
+              0
+            );
+
+      try {
+        const res = await axiosClient.get("/vouchers/validate", {
+          params: {
+            code: normalized,
+            subtotal: subtotalForCheck,
+          },
+        });
+        const data = res?.data;
+        const rule = normalizeVoucher(data);
+        if (!rule) {
+          const msg = "Không thể đọc thông tin mã giảm giá.";
+          message.error(msg);
+          return { ok: false, message: msg };
+        }
+        setAppliedCoupon(rule);
+        const serverDiscount = Number(data?.discountAmount ?? 0);
+        const finalSubtotal = Number(
+          data?.finalSubtotal ?? Math.max(0, subtotalForCheck - serverDiscount)
+        );
+        const savedText =
+          serverDiscount > 0
+            ? `Giảm ${formatVND(serverDiscount)} · Còn lại ${formatVND(finalSubtotal)}`
+            : rule.shortDiscount;
+        message.success(`Đã áp dụng mã ${rule.code} — ${savedText}`);
+        return {
+          ok: true,
+          coupon: rule,
+          discountAmount: serverDiscount,
+          finalSubtotal,
+        };
+      } catch (err) {
+        const serverMsg =
+          err?.response?.data?.message ||
+          "Mã giảm giá không hợp lệ, chưa đến hạn hoặc đã hết lượt sử dụng.";
+        message.error(serverMsg);
+        return { ok: false, message: serverMsg };
+      }
     },
-    [cartTotals.subtotal, availableCoupons]
+    [cartTotals.subtotal, cartItems]
   );
 
-  const removeCoupon = useCallback(() => {
+  const removeCoupon = useCallback((options = {}) => {
     setAppliedCoupon(null);
-    message.info("Đã gỡ mã giảm giá.");
+    if (!options?.silent) {
+      message.info("Đã gỡ mã giảm giá.");
+    }
   }, []);
+
+  // Re-validate persisted voucher against server (catches already-used vouchers after login or expiry)
+  const revalidateAppliedCoupon = useCallback(async () => {
+    if (!appliedCoupon?.code) {
+      return { ok: true };
+    }
+    const subtotalForCheck = Math.max(
+      cartTotals.subtotal,
+      Number(appliedCoupon.minOrder ?? appliedCoupon.minOrderAmount ?? 0)
+    );
+    try {
+      const res = await axiosClient.get("/vouchers/validate", {
+        params: {
+          code: appliedCoupon.code,
+          subtotal: subtotalForCheck,
+        },
+      });
+      const refreshed = normalizeVoucher(res?.data);
+      if (refreshed) {
+        setAppliedCoupon(refreshed);
+      }
+      return { ok: true, coupon: refreshed || appliedCoupon };
+    } catch (err) {
+      if (err?.response?.status === 400) {
+        const serverMsg =
+          err?.response?.data?.message ||
+          `Mã giảm giá ${appliedCoupon.code} không còn hợp lệ cho tài khoản của bạn.`;
+        setAppliedCoupon(null);
+        return { ok: false, message: serverMsg };
+      }
+      return { ok: true };
+    }
+  }, [appliedCoupon, cartTotals.subtotal]);
 
   // Wishlist
   const isInWishlist = useCallback(
@@ -882,6 +990,7 @@ export const ShopProvider = ({ children }) => {
       toggleSelectAllCart,
       applyCoupon,
       removeCoupon,
+      revalidateAppliedCoupon,
       wishlistItems,
       wishlistCount,
       isInWishlist,
@@ -915,6 +1024,7 @@ export const ShopProvider = ({ children }) => {
       toggleSelectAllCart,
       applyCoupon,
       removeCoupon,
+      revalidateAppliedCoupon,
       wishlistItems,
       wishlistCount,
       isInWishlist,

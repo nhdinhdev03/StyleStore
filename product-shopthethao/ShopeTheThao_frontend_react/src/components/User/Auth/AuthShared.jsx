@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ROUTES } from "constants/routeConstants";
+import { BrandLogo } from "components/ui";
 
 /**
  * Crisp geometric Vietnam flag emblem (red circle + 5-point gold star).
@@ -25,40 +26,12 @@ export const VietnamStarIcon = ({ className = "w-4 h-4" }) => (
  * Unified StyleStore Flagship Brand Lockup (matches Header & LoadingState).
  */
 export const AuthBrandLockup = ({ variant = "light", to = ROUTES.HOME }) => {
-  const isDark = variant === "dark";
   return (
     <Link
       to={to}
-      className="inline-flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded-sm"
+      className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded-sm"
     >
-      <span
-        className={`w-9 h-9 rounded-sm inline-flex items-center justify-center font-display font-extrabold text-sm tracking-tighter transition-transform duration-200 group-hover:scale-[1.03] ${
-          isDark
-            ? "bg-white text-brand shadow-ss-sm"
-            : "bg-brand text-white shadow-ss-xs"
-        }`}
-      >
-        SS
-      </span>
-      <span className="flex flex-col leading-none">
-        <span
-          className={`font-display font-extrabold text-base sm:text-lg tracking-[-0.03em] ${
-            isDark ? "text-white" : "text-ink"
-          }`}
-        >
-          STYLE
-          <span className={isDark ? "text-[#ff4d5a]" : "text-accent"}>
-            STORE
-          </span>
-        </span>
-        <span
-          className={`text-[9px] font-mono uppercase tracking-[0.22em] mt-0.5 ${
-            isDark ? "text-white/60" : "text-ink-muted"
-          }`}
-        >
-          Athletic Studio
-        </span>
-      </span>
+      <BrandLogo size="md" variant={variant} subtitle="Athletic Studio" />
     </Link>
   );
 };

@@ -1,5 +1,6 @@
 package com.shopethethao.modules.invoices;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,4 +24,9 @@ public interface InvoiceDAO extends JpaRepository<Invoice, Integer> {
     List<Invoice> findByUser_IdOrderByOrderDateDesc(String userId);
 
     Optional<Invoice> findByUser_IdAndIdempotencyKey(String userId, UUID idempotencyKey);
+
+    boolean existsByUser_IdAndVoucher_IdAndStatusNotIn(
+            String userId,
+            Integer voucherId,
+            Collection<InvoiceStatus> excludedStatuses);
 }

@@ -15,8 +15,6 @@ import {
   MessageSquare,
   Star,
   Ruler,
-  Ticket,
-  Check,
   Headphones,
 } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
@@ -67,7 +65,6 @@ const Seefulldetails = () => {
   const navigate = useNavigate();
   const {
     products,
-    availableCoupons,
     addToCart,
     isInWishlist,
     toggleWishlist,
@@ -84,7 +81,6 @@ const Seefulldetails = () => {
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
-  const [copiedVoucher, setCopiedVoucher] = useState(null);
 
   // Real DB comments
   const [comments, setComments] = useState([]);
@@ -205,11 +201,6 @@ const Seefulldetails = () => {
     [product, selectedVariant?.colorId]
   );
 
-  const couponList = useMemo(
-    () => Object.values(availableCoupons || {}).slice(0, 3),
-    [availableCoupons]
-  );
-
   const distinctColors = useMemo(() => {
     const vars = product?.sizeVariants || [];
     const map = new Map();
@@ -227,17 +218,6 @@ const Seefulldetails = () => {
     });
     return Array.from(map.values());
   }, [product?.sizeVariants]);
-
-  const handleCopyVoucher = async (code) => {
-    try {
-      if (navigator.clipboard) await navigator.clipboard.writeText(code);
-    } catch {
-      // ignore clipboard errors
-    }
-    setCopiedVoucher(code);
-    message.success(`Đã sao chép mã ${code} — dán tại Giỏ hàng hoặc Thanh toán.`);
-    setTimeout(() => setCopiedVoucher((prev) => (prev === code ? null : prev)), 2500);
-  };
 
   if (loading) {
     return <DetailSkeleton />;
@@ -435,41 +415,6 @@ const Seefulldetails = () => {
                 )}
               </div>
             </div>
-
-            {/* Voucher Ticket Pills (ICONDENIM Pattern) */}
-            {couponList.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-[0.08em] text-ink-secondary">
-                  <Ticket className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                  Mã giảm giá có sẵn
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {couponList.map((c) => {
-                    const isCopied = copiedVoucher === c.code;
-                    return (
-                      <button
-                        key={c.code}
-                        type="button"
-                        onClick={() => handleCopyVoucher(c.code)}
-                        title={`Sao chép mã ${c.code} (${c.label})`}
-                        className={`ss-voucher-ticket inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xs text-xs font-mono font-bold cursor-pointer ${
-                          isCopied
-                            ? "border-[var(--ss-success)] bg-[var(--ss-success-bg)] text-[var(--ss-success)]"
-                            : "text-ink"
-                        }`}
-                      >
-                        {isCopied ? (
-                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                        ) : (
-                          <span className="text-accent">-{c.percent}%</span>
-                        )}
-                        <span>{c.code}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
 
             {/* Color Swatches Row (when multiple colors exist) */}
             {distinctColors.length > 1 && (

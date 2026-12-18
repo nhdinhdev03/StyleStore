@@ -9,15 +9,11 @@ import {
   RotateCcw,
   ShieldCheck,
   Headphones,
-  Ticket,
-  Check,
-  Copy,
   Pause,
   Play,
 } from "lucide-react";
 import { useShop, formatVND, getDiscountedPrice } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
-import { toast } from "components/ui/Toast";
 import {
   ProductCard,
   ProductGridSkeleton,
@@ -103,7 +99,6 @@ const HomeIndex = () => {
     products,
     categories,
     brands,
-    availableCoupons,
     catalogLoading,
     catalogError,
     refreshCatalog,
@@ -114,7 +109,6 @@ const HomeIndex = () => {
   const [sliderPaused, setSliderPaused] = useState(false);
   const [selectedCategoryTab, setSelectedCategoryTab] = useState("ALL");
   const [selectedBrandTab, setSelectedBrandTab] = useState("ALL");
-  const [copiedCode, setCopiedCode] = useState(null);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
   // Auto-advance hero slider (respecting pause & prefers-reduced-motion)
@@ -142,11 +136,6 @@ const HomeIndex = () => {
     if (inStock.length === 0) return activeProducts[0] || null;
     return inStock[activeSlide % inStock.length];
   }, [activeProducts, activeSlide]);
-
-  const couponList = useMemo(() => {
-    if (!availableCoupons || typeof availableCoupons !== "object") return [];
-    return Object.values(availableCoupons).slice(0, 4);
-  }, [availableCoupons]);
 
   const categoryCards = useMemo(() => {
     const counts = activeProducts.reduce((acc, p) => {
@@ -215,19 +204,6 @@ const HomeIndex = () => {
       )
       .slice(0, 4);
   }, [activeProducts, selectedBrandTab]);
-
-  const handleCopyCoupon = async (code) => {
-    try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(code);
-      }
-    } catch {
-      // Ignore clipboard permission restrictions
-    }
-    setCopiedCode(code);
-    toast.success(`Đã sao chép mã ${code}`, "Dán mã tại Giỏ hàng hoặc Thanh toán để nhận ưu đãi.");
-    setTimeout(() => setCopiedCode((prev) => (prev === code ? null : prev)), 2500);
-  };
 
   const slide = HERO_SLIDES[activeSlide];
 
@@ -418,82 +394,7 @@ const HomeIndex = () => {
       </section>
 
       {/* ================================================================
-          3. NOTCHED PROMO VOUCHER TICKETS (Real Coupons from Backend/Context)
-         ================================================================ */}
-      {couponList.length > 0 && (
-        <section className="bg-[var(--bg-editorial)] border-b border-line-subtle" aria-label="Mã ưu đãi hiện có">
-          <div className="ss-container py-8">
-            <div className="flex items-center justify-between gap-4 mb-4">
-              <div className="flex items-center gap-2">
-                <Ticket className="w-4 h-4 text-accent" aria-hidden="true" />
-                <h2 className="text-sm sm:text-base font-display font-extrabold uppercase tracking-[0.06em] text-ink m-0">
-                  Ưu đãi dành riêng cho bạn
-                </h2>
-              </div>
-              <Link
-                to={ROUTES.USER.CART}
-                className="text-xs font-semibold text-ink-secondary hover:text-accent transition-colors"
-              >
-                Dùng tại giỏ hàng →
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-              {couponList.map((coupon) => {
-                const isCopied = copiedCode === coupon.code;
-                return (
-                  <div
-                    key={coupon.code}
-                    className="ss-voucher-ticket rounded-sm p-3.5 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-xs bg-brand text-white text-[11px] font-mono font-bold tracking-wider">
-                          {coupon.code}
-                        </span>
-                        <span className="text-xs font-mono font-extrabold text-accent">
-                          -{coupon.percent}%
-                        </span>
-                      </div>
-                      <p className="text-xs font-semibold text-ink mt-1.5 truncate m-0">
-                        {coupon.label}
-                      </p>
-                      <p className="text-[11px] text-ink-muted mt-0.5 m-0">
-                        Đơn tối thiểu {formatVND(coupon.minOrder || 0)}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleCopyCoupon(coupon.code)}
-                      className={`shrink-0 inline-flex items-center gap-1 min-h-[34px] px-3 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
-                        isCopied
-                          ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
-                          : "bg-brand border-brand text-white hover:bg-accent hover:border-accent"
-                      }`}
-                    >
-                      {isCopied ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Đã chép</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Sao chép</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* ================================================================
-          4. ASYMMETRIC POSTER + TABBED PRODUCT SHOWCASE (ICONDENIM Core Block)
+          3. ASYMMETRIC POSTER + TABBED PRODUCT SHOWCASE (ICONDENIM Core Block)
          ================================================================ */}
       <section className="ss-container py-12 lg:py-16">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 mb-8 border-b border-line">

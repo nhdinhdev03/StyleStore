@@ -16,7 +16,7 @@ import {
   MapPin,
   Plus,
 } from "lucide-react";
-import { useShop, formatVND } from "context/ShopContext";
+import { useShop, formatVND, formatVoucherShort } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import authApi from "api/Admin/Auth/auth";
 import axiosClient from "api/global/axiosClient";
@@ -104,6 +104,7 @@ const Checkout = () => {
     cartTotals,
     applyCoupon,
     removeCoupon,
+    revalidateAppliedCoupon,
     submitOrder,
   } = useShop();
 
@@ -131,7 +132,24 @@ const Checkout = () => {
 
   const [errors, setErrors] = useState({});
   const [couponInput, setCouponInput] = useState("");
+  const [couponError, setCouponError] = useState("");
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const handleApplyVoucher = async (rawCode) => {
+    setCouponError("");
+    setApplyingCoupon(true);
+    try {
+      const res = await applyCoupon(rawCode);
+      if (res?.ok) {
+        setCouponInput("");
+      } else if (res?.message) {
+        setCouponError(res.message);
+      }
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
   const [submitError, setSubmitError] = useState(null);
   const [createdOrder, setCreatedOrder] = useState(null);
   const [profileSynced, setProfileSynced] = useState(false);
@@ -140,6 +158,22 @@ const Checkout = () => {
   const errorSummaryRef = useRef(null);
   const dirtyFieldsRef = useRef(new Set());
   const redirectedRef = useRef(false);
+
+  // Automatically re-validate applied voucher for the signed-in account (blocks already-used codes)
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id || !appliedCoupon?.code) return;
+    let active = true;
+    revalidateAppliedCoupon().then((res) => {
+      if (active && res && !res.ok && res.message) {
+        setCouponError(res.message);
+        toast.error("Không thể sử dụng mã giảm giá", res.message);
+      }
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, user?.id, appliedCoupon?.code]);
 
   // Automatically redirect to Login if user is not authenticated
   useEffect(() => {
@@ -601,6 +635,16 @@ const Checkout = () => {
                   {confirmedAddress}
                 </dd>
               </div>
+              {Number(createdOrder.discountAmount || 0) > 0 && (
+                <div className="flex items-center justify-between gap-3 text-[var(--ss-success)]">
+                  <dt className="shrink-0">
+                    Ưu đãi{createdOrder.voucherCode ? ` (${createdOrder.voucherCode})` : ""}
+                  </dt>
+                  <dd className="font-mono font-bold m-0 tabular-nums">
+                    -{formatVND(createdOrder.discountAmount)}
+                  </dd>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-ink-secondary shrink-0">Tổng thanh toán</dt>
                 <dd className="font-mono font-bold text-accent m-0 tabular-nums">
@@ -990,41 +1034,101 @@ const Checkout = () => {
             {/* Inline Voucher */}
             <div className="pt-4 border-t border-line-subtle">
               {appliedCoupon ? (
-                <div className="flex items-center justify-between px-3 py-2 rounded-xs bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-mono font-bold text-[var(--ss-success)]">
-                    <Tag className="w-3.5 h-3.5" aria-hidden="true" />
-                    {appliedCoupon.code} (-{appliedCoupon.percent}%)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={removeCoupon}
-                    aria-label="Gỡ mã ưu đãi"
-                    className="text-ink-secondary hover:text-ink bg-transparent border-0"
+                <div className="flex flex-col gap-1.5">
+                  <div
+                    className={`p-3 rounded-xs border text-xs ${
+                      cartTotals.couponEligible
+                        ? "bg-[var(--ss-success-bg)] border-[var(--ss-success-border)]"
+                        : "bg-amber-50 border-amber-300"
+                    }`}
                   >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-mono font-bold ${
+                            cartTotals.couponEligible
+                              ? "text-[var(--ss-success)]"
+                              : "text-amber-700"
+                          }`}
+                        >
+                          <Tag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          {appliedCoupon.code} ({formatVoucherShort(appliedCoupon)})
+                        </span>
+                        <p className="text-[11px] text-ink-secondary truncate m-0 mt-0.5">
+                          {appliedCoupon.label}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={removeCoupon}
+                        aria-label="Gỡ mã ưu đãi"
+                        className="text-ink-secondary hover:text-ink bg-transparent border-0 cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    {cartTotals.couponEligible && cartTotals.discountAmount > 0 && (
+                      <div className="mt-2 pt-2 border-t border-[var(--ss-success-border)]/70 flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-[var(--ss-success)] font-semibold">
+                          <span>Giảm trực tiếp</span>
+                          <span className="font-mono tabular-nums">
+                            -{formatVND(cartTotals.discountAmount)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-ink font-bold">
+                          <span>Giá sau giảm</span>
+                          <span className="font-mono text-accent tabular-nums">
+                            {formatVND(cartTotals.afterDiscount)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {!cartTotals.couponEligible && cartTotals.couponWarning && (
+                    <p role="status" className="text-[11px] text-amber-700 m-0">
+                      {cartTotals.couponWarning}
+                    </p>
+                  )}
                 </div>
               ) : (
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={couponInput}
-                    onChange={(e) => setCouponInput(e.target.value)}
-                    placeholder="Mã giảm giá (VD: SPORT10)"
-                    aria-label="Mã giảm giá"
-                    className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-canvas border border-line rounded-sm uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-brand focus:bg-surface"
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      const res = applyCoupon(couponInput);
-                      if (res?.ok) setCouponInput("");
-                    }}
-                  >
-                    Áp dụng
-                  </Button>
+                <div className="flex flex-col gap-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value);
+                        if (couponError) setCouponError("");
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleApplyVoucher(couponInput);
+                        }
+                      }}
+                      placeholder="Nhập mã voucher của bạn..."
+                      aria-label="Mã giảm giá"
+                      className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-canvas border border-line rounded-sm uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-brand focus:bg-surface"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      loading={applyingCoupon}
+                      onClick={() => handleApplyVoucher(couponInput)}
+                    >
+                      Áp dụng
+                    </Button>
+                  </div>
+                  {couponError && (
+                    <p role="alert" className="text-[11px] text-[var(--ss-danger)] m-0">
+                      {couponError}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-ink-muted m-0">
+                    Mỗi đơn hàng áp dụng 1 mã · Mỗi tài khoản chỉ dùng mỗi mã 1 lần.
+                  </p>
                 </div>
               )}
             </div>
@@ -1039,7 +1143,13 @@ const Checkout = () => {
               </div>
               {cartTotals.discountAmount > 0 && (
                 <div className="flex items-center justify-between text-[var(--ss-success)]">
-                  <dt>Giảm giá ({cartTotals.discountPercent}%)</dt>
+                  <dt>
+                    Giảm giá (
+                    {appliedCoupon
+                      ? `${appliedCoupon.code} · ${formatVoucherShort(appliedCoupon)}`
+                      : `${cartTotals.discountPercent}%`}
+                    )
+                  </dt>
                   <dd className="font-mono font-semibold tabular-nums m-0">
                     -{formatVND(cartTotals.discountAmount)}
                   </dd>

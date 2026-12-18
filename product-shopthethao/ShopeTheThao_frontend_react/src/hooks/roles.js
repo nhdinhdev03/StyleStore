@@ -36,7 +36,7 @@ export const ROLE_META = {
     scopes: [
       "Toàn bộ Bảng điều khiển & Biểu đồ doanh thu",
       "Toàn quyền Sản phẩm, Danh mục, Kho & Nhà cung cấp",
-      "Quản lý Đơn hàng & In hóa đơn A4",
+      "Quản lý Đơn hàng, In hóa đơn A4 & Mã giảm giá (Voucher)",
       "Quản lý Khách hàng, Nhân viên & Đổi vai trò",
       "Phân quyền, Xác thực OTP, Nhật ký đầy đủ & Thùng rác",
     ],
@@ -135,6 +135,8 @@ export const ADMIN_ACTIONS = {
   STOCK_RECEIPTS_EDIT: "stock_receipts:edit",
   STOCK_RECEIPTS_DELETE: "stock_receipts:delete",
   ORDERS_UPDATE_STATUS: "orders:update_status",
+  VOUCHERS_WRITE: "vouchers:write",
+  VOUCHERS_DELETE: "vouchers:delete",
   ACCOUNTS_CREATE: "accounts:create",
   ACCOUNTS_EDIT: "accounts:edit",
   ACCOUNTS_LOCK: "accounts:lock",

@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { Mail, Phone, MapPin, ArrowUpRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
 import { ROUTES } from "constants/routeConstants";
+import { BrandLogo } from "components/ui";
 import { useShop } from "context/ShopContext";
 
 const PAYMENT_BADGES = ["COD", "VNPay QR", "Visa", "Mastercard", "MoMo"];
@@ -47,16 +48,8 @@ const Footer = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
           {/* Column 1: Brand & Contact */}
           <div className="lg:col-span-4 flex flex-col gap-4">
-            <Link to={ROUTES.HOME} className="inline-flex items-center gap-2.5 w-fit">
-              <span
-                className="w-8 h-8 rounded-xs bg-white text-brand inline-flex items-center justify-center font-display font-extrabold text-xs tracking-tighter"
-                aria-hidden="true"
-              >
-                SS
-              </span>
-              <span className="font-display font-extrabold text-lg tracking-[-0.03em] text-white">
-                STYLE<span className="text-[var(--ss-accent-bright)]">STORE</span>
-              </span>
+            <Link to={ROUTES.HOME} className="inline-flex items-center group w-fit">
+              <BrandLogo size="md" variant="dark" />
             </Link>
             <p className="text-sm text-[var(--ss-text-inverse-muted)] leading-relaxed max-w-sm">
               Hệ thống thời trang và trang bị thể thao chính hãng dành cho chạy bộ, gym và phong cách sống năng động hiện đại tại Việt Nam.

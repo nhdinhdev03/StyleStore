@@ -59,6 +59,7 @@ export const ADMIN_ROUTES = {
   INVOICES: {
     LIST: `/${ADMIN_PREFIX}/invoices`,
     DETAILS: `/${ADMIN_PREFIX}/invoices/detailed`,
+    VOUCHERS: `/${ADMIN_PREFIX}/vouchers`,
   },
   ANALYTICS: {
     CHARTS: `/${ADMIN_PREFIX}/charts`,

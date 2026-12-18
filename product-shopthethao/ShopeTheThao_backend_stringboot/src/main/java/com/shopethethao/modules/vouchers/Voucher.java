@@ -51,10 +51,22 @@ public class Voucher {
     @Column(name = "ends_at", nullable = false)
     private LocalDateTime endsAt;
 
+    public boolean isNotStarted(LocalDateTime now) {
+        return startsAt != null && now != null && now.isBefore(startsAt);
+    }
+
+    public boolean isExpired(LocalDateTime now) {
+        return endsAt != null && now != null && !now.isBefore(endsAt);
+    }
+
+    public boolean isExhausted() {
+        return usageLimit != null && usedCount != null && usedCount >= usageLimit;
+    }
+
     public boolean isCurrentlyActive(LocalDateTime now) {
-        if (startsAt != null && now.isBefore(startsAt)) return false;
-        if (endsAt != null && !now.isBefore(endsAt)) return false;
-        if (usageLimit != null && usedCount != null && usedCount >= usageLimit) return false;
+        if (isNotStarted(now)) return false;
+        if (isExpired(now)) return false;
+        if (isExhausted()) return false;
         return true;
     }
 }
