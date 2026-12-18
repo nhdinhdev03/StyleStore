@@ -118,13 +118,15 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
       {/* Brand Header */}
       <div
         className={`h-16 px-4 flex items-center border-b border-white/10 shrink-0 ${
-          collapsed ? "justify-center" : "justify-between gap-2"
+          collapsed
+            ? "justify-center"
+            : `justify-between gap-2 ${onNavigate ? "pr-12" : ""}`
         }`}
       >
         <Link
           to={ADMIN_ROUTES.PORTAL}
           onClick={onNavigate}
-          className="inline-flex items-center group min-w-0"
+          className="inline-flex items-center group shrink-0"
         >
           <BrandLogo
             size="sm"
@@ -135,7 +137,7 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
         </Link>
 
         {!collapsed && (
-          <span className="px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/15 text-[10px] font-mono font-semibold text-white/85 shrink-0">
+          <span className="px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/15 text-[10px] font-medium text-white/85 whitespace-nowrap shrink-0">
             {primaryRoleLabel}
           </span>
         )}

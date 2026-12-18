@@ -369,11 +369,11 @@ const HomeIndex = () => {
       </section>
 
       {/* ================================================================
-          2. 4-COLUMN TRUST & SERVICE BAR (Immediate Post-Hero — ICONDENIM Pattern)
+          2. 4-COLUMN TRUST & SERVICE BAR (Spaced Inset Strip Below Hero)
          ================================================================ */}
-      <section className="bg-surface border-b border-line" aria-label="Cam kết dịch vụ">
-        <div className="ss-container py-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      <section className="ss-container pt-8 sm:pt-10 lg:pt-12 pb-2" aria-label="Cam kết dịch vụ">
+        <div className="bg-surface border border-line rounded-md px-5 py-6 sm:px-7 sm:py-7 shadow-ss-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
             {TRUST_PILLARS.map(({ Icon, title, desc }) => (
               <div key={title} className="flex items-center gap-3.5">
                 <div className="w-11 h-11 rounded-full bg-surface-subtle border border-line flex items-center justify-center text-brand shrink-0">

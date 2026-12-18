@@ -65,7 +65,7 @@ const AdminLayout = ({ children }) => {
           <aside
             aria-label="Thanh điều hướng quản trị"
             className={`h-full shrink-0 bg-surface-dark text-ink-inverse border-r border-white/10 transition-[width] duration-base ease-editorial z-sticky ${
-              collapsed ? "w-[72px]" : "w-[256px]"
+              collapsed ? "w-[72px]" : "w-[308px]"
             }`}
           >
             <Sidebar collapsed={collapsed} />
@@ -90,7 +90,7 @@ const AdminLayout = ({ children }) => {
                 animate={{ x: 0 }}
                 exit={{ x: "-100%" }}
                 transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="relative z-10 w-[264px] max-w-[85vw] h-dvh bg-surface-dark text-ink-inverse flex flex-col shadow-ss-lg"
+                className="relative z-10 w-[308px] max-w-[88vw] h-dvh bg-surface-dark text-ink-inverse flex flex-col shadow-ss-lg"
               >
                 <button
                   type="button"
