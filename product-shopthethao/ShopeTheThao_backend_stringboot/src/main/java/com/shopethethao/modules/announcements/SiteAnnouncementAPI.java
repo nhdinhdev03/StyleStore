@@ -1,0 +1,438 @@
+package com.shopethethao.modules.announcements;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.shopethethao.auth.payload.response.MessageResponse;
+
+@RestController
+@RequestMapping("/api/announcements")
+public class SiteAnnouncementAPI {
+
+    public static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
+    private static final Set<String> VALID_MODES = Set.of("TEMPLATE", "CUSTOM_CODE");
+    private static final Set<String> VALID_POPUP_SIZES = Set.of("MEDIUM", "LARGE", "XLARGE", "FULLSCREEN");
+    private static final Set<String> VALID_SCOPES = Set.of("HOME_ONLY", "ALL_STOREFRONT");
+    private static final Set<String> VALID_FREQUENCIES = Set.of("ONCE_PER_SESSION", "ONCE_PER_DAY", "EVERY_VISIT");
+    private static final Set<String> VALID_EFFECTS = Set.of("NONE", "BLOSSOM", "SNOW", "CONFETTI", "STARS");
+    private static final Set<String> VALID_THEMES = Set.of(
+            "TET", "NATIONAL_DAY", "CHRISTMAS", "MID_AUTUMN", "BLACK_FRIDAY", "MINIMAL");
+
+    // Strip dangerous embedded frame/plugin tags; interactive HTML+CSS+JS runs inside an opaque-origin sandbox iframe (no allow-same-origin)
+    private static final Pattern DANGEROUS_EMBED_TAG = Pattern.compile(
+            "<\\s*(iframe|object|embed|applet|meta|base)\\b[^>]*>.*?<\\s*/\\s*\\1\\s*>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern SELF_CLOSING_DANGEROUS_TAG = Pattern.compile(
+            "<\\s*(iframe|object|embed|applet|meta|base)\\b[^>]*/?>",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern INLINE_SCRIPT_TAG = Pattern.compile(
+            "<\\s*script\\b[^>]*>.*?<\\s*/\\s*script\\s*>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern INLINE_SCRIPT_CAPTURE = Pattern.compile(
+            "<\\s*script\\b([^>]*)>(.*?)<\\s*/\\s*script\\s*>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern STYLE_TAG_CAPTURE = Pattern.compile(
+            "<\\s*style\\b[^>]*>(.*?)<\\s*/\\s*style\\s*>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern BODY_TAG_CAPTURE = Pattern.compile(
+            "<\\s*body\\b[^>]*>(.*?)<\\s*/\\s*body\\s*>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern FULL_DOC_DETECTOR = Pattern.compile(
+            "<!DOCTYPE|<\\s*(html|head|body|style|script)\\b",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern TITLE_TAG_FULL = Pattern.compile(
+            "<\\s*title\\b[^>]*>.*?<\\s*/\\s*title\\s*>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern HTML_DOC_WRAPPER = Pattern.compile(
+            "<!DOCTYPE[^>]*>|<\\s*/?\\s*(html|head|title|meta|link|base)\\b[^>]*>",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern CSS_EXPRESSION = Pattern.compile(
+            "expression\\s*\\(|url\\s*\\(\\s*[\"']?\\s*javascript:",
+            Pattern.CASE_INSENSITIVE);
+
+    @Autowired
+    private SiteAnnouncementDAO announcementDAO;
+
+    public static LocalDateTime nowVn() {
+        return LocalDateTime.now(VN_ZONE);
+    }
+
+    @GetMapping("/active")
+    public ResponseEntity<?> getActiveAnnouncement() {
+        List<SiteAnnouncement> activeList = announcementDAO.findActiveAnnouncements(nowVn());
+        if (activeList == null || activeList.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(activeList.get(0));
+    }
+
+    @GetMapping("/get/all")
+    public ResponseEntity<List<SiteAnnouncement>> getAll() {
+        return ResponseEntity.ok(announcementDAO.findAllByOrderByIsActiveDescPriorityDescIdDesc());
+    }
+
+    @PostMapping
+    public ResponseEntity<?> create(@RequestBody SiteAnnouncement payload) {
+        String error = normalizeAndValidate(payload);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(new MessageResponse(error));
+        }
+        payload.setId(null);
+        SiteAnnouncement saved = announcementDAO.save(payload);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> update(@PathVariable Integer id, @RequestBody SiteAnnouncement incoming) {
+        SiteAnnouncement existing = announcementDAO.findById(id).orElse(null);
+        if (existing == null) {
+            return ResponseEntity.notFound().build();
+        }
+        String error = normalizeAndValidate(incoming);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(new MessageResponse(error));
+        }
+
+        existing.setName(incoming.getName());
+        existing.setRenderMode(incoming.getRenderMode());
+        existing.setThemePreset(incoming.getThemePreset());
+        existing.setBadgeText(incoming.getBadgeText());
+        existing.setTitle(incoming.getTitle());
+        existing.setSubtitle(incoming.getSubtitle());
+        existing.setMessage(incoming.getMessage());
+        existing.setImageUrl(incoming.getImageUrl());
+        existing.setCtaLabel(incoming.getCtaLabel());
+        existing.setCtaUrl(incoming.getCtaUrl());
+        existing.setEffectType(incoming.getEffectType());
+        existing.setCustomHtml(incoming.getCustomHtml());
+        existing.setCustomCss(incoming.getCustomCss());
+        existing.setCustomJs(incoming.getCustomJs());
+        existing.setPopupSize(incoming.getPopupSize());
+        existing.setDisplayScope(incoming.getDisplayScope());
+        existing.setDisplayFrequency(incoming.getDisplayFrequency());
+        existing.setIsActive(incoming.getIsActive());
+        existing.setPriority(incoming.getPriority());
+        existing.setStartsAt(incoming.getStartsAt());
+        existing.setEndsAt(incoming.getEndsAt());
+        return ResponseEntity.ok(announcementDAO.save(existing));
+    }
+
+    @PatchMapping("/{id}/toggle")
+    public ResponseEntity<?> toggleActive(
+            @PathVariable Integer id,
+            @RequestParam(value = "active", required = false) Boolean active) {
+        SiteAnnouncement existing = announcementDAO.findById(id).orElse(null);
+        if (existing == null) {
+            return ResponseEntity.notFound().build();
+        }
+        boolean nextState = active != null ? active : !Boolean.TRUE.equals(existing.getIsActive());
+        existing.setIsActive(nextState);
+        return ResponseEntity.ok(announcementDAO.save(existing));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> delete(@PathVariable Integer id) {
+        if (!announcementDAO.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        announcementDAO.deleteById(id);
+        return ResponseEntity.ok(new MessageResponse("Đã xóa thông báo sự kiện."));
+    }
+
+    private String normalizeAndValidate(SiteAnnouncement payload) {
+        if (payload == null) {
+            return "Dữ liệu thông báo không hợp lệ.";
+        }
+
+        String name = payload.getName() != null ? payload.getName().trim() : "";
+        if (name.isEmpty()) {
+            return "Vui lòng nhập tên chiến dịch / thông báo.";
+        }
+        if (name.length() > 120) {
+            return "Tên chiến dịch không được vượt quá 120 ký tự.";
+        }
+        payload.setName(name);
+
+        String mode = payload.getRenderMode() != null
+                ? payload.getRenderMode().trim().toUpperCase(Locale.ROOT)
+                : "TEMPLATE";
+        if (!VALID_MODES.contains(mode)) {
+            return "Chế độ thiết kế phải là TEMPLATE hoặc CUSTOM_CODE.";
+        }
+        payload.setRenderMode(mode);
+
+        String theme = payload.getThemePreset() != null
+                ? payload.getThemePreset().trim().toUpperCase(Locale.ROOT)
+                : "TET";
+        if (!VALID_THEMES.contains(theme)) {
+            theme = "MINIMAL";
+        }
+        payload.setThemePreset(theme);
+
+        String effect = payload.getEffectType() != null
+                ? payload.getEffectType().trim().toUpperCase(Locale.ROOT)
+                : "NONE";
+        if (!VALID_EFFECTS.contains(effect)) {
+            effect = "NONE";
+        }
+        payload.setEffectType(effect);
+
+        String popupSize = payload.getPopupSize() != null
+                ? payload.getPopupSize().trim().toUpperCase(Locale.ROOT)
+                : "LARGE";
+        if (!VALID_POPUP_SIZES.contains(popupSize)) {
+            popupSize = "LARGE";
+        }
+        payload.setPopupSize(popupSize);
+
+        String scope = payload.getDisplayScope() != null
+                ? payload.getDisplayScope().trim().toUpperCase(Locale.ROOT)
+                : "HOME_ONLY";
+        if (!VALID_SCOPES.contains(scope)) {
+            return "Phạm vi hiển thị không hợp lệ.";
+        }
+        payload.setDisplayScope(scope);
+
+        String freq = payload.getDisplayFrequency() != null
+                ? payload.getDisplayFrequency().trim().toUpperCase(Locale.ROOT)
+                : "ONCE_PER_SESSION";
+        if (!VALID_FREQUENCIES.contains(freq)) {
+            return "Tần suất hiển thị không hợp lệ.";
+        }
+        payload.setDisplayFrequency(freq);
+
+        if (payload.getStartsAt() != null && payload.getEndsAt() != null
+                && !payload.getEndsAt().isAfter(payload.getStartsAt())) {
+            return "Thời gian kết thúc phải sau thời gian bắt đầu.";
+        }
+
+        String title = payload.getTitle() != null ? payload.getTitle().trim() : "";
+        if ("TEMPLATE".equals(mode)) {
+            if (title.isEmpty()) {
+                return "Vui lòng nhập tiêu đề hiển thị cho mẫu thông báo.";
+            }
+            payload.setTitle(title);
+        } else {
+            payload.setTitle(title.isEmpty() ? name : title);
+            extractEmbeddedAssets(payload);
+            String sanitizedHtml = sanitizeCustomHtml(payload.getCustomHtml());
+            if (sanitizedHtml.trim().isEmpty()) {
+                return "Vui lòng nhập hoặc import mã HTML cho chế độ Code tùy chỉnh.";
+            }
+            payload.setCustomHtml(sanitizedHtml);
+            payload.setCustomCss(sanitizeCustomCss(payload.getCustomCss()));
+            payload.setCustomJs(sanitizeCustomJs(payload.getCustomJs()));
+        }
+
+        if (payload.getCtaUrl() != null) {
+            String trimmedUrl = payload.getCtaUrl().trim();
+            String lowerUrl = trimmedUrl.toLowerCase(Locale.ROOT);
+            if (lowerUrl.startsWith("javascript:") || lowerUrl.startsWith("vbscript:") || lowerUrl.startsWith("data:")) {
+                return "Đường dẫn nút CTA không hợp lệ.";
+            }
+            payload.setCtaUrl(trimmedUrl.isEmpty() ? null : trimmedUrl);
+        }
+
+        if (payload.getBadgeText() != null) {
+            String b = payload.getBadgeText().trim();
+            payload.setBadgeText(b.isEmpty() ? null : b);
+        }
+        if (payload.getSubtitle() != null) {
+            String s = payload.getSubtitle().trim();
+            payload.setSubtitle(s.isEmpty() ? null : s);
+        }
+        if (payload.getCtaLabel() != null) {
+            String c = payload.getCtaLabel().trim();
+            payload.setCtaLabel(c.isEmpty() ? null : c);
+        }
+        if (payload.getImageUrl() != null) {
+            String img = payload.getImageUrl().trim();
+            payload.setImageUrl(img.isEmpty() ? null : img);
+        }
+        if (payload.getPriority() == null) {
+            payload.setPriority(10);
+        }
+        if (payload.getIsActive() == null) {
+            payload.setIsActive(false);
+        }
+
+        return null;
+    }
+
+    private static String extractInlineScripts(String source) {
+        if (source == null || source.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        Matcher matcher = INLINE_SCRIPT_CAPTURE.matcher(source);
+        while (matcher.find()) {
+            String attrs = matcher.group(1) != null ? matcher.group(1) : "";
+            if (attrs.toLowerCase(Locale.ROOT).contains("src=")) {
+                continue;
+            }
+            String body = matcher.group(2) != null ? matcher.group(2).trim() : "";
+            if (!body.isEmpty()) {
+                if (sb.length() > 0) {
+                    sb.append("\n\n");
+                }
+                sb.append(body);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String extractStyleBlocks(String source) {
+        if (source == null || source.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        Matcher matcher = STYLE_TAG_CAPTURE.matcher(source);
+        while (matcher.find()) {
+            String body = matcher.group(1) != null ? matcher.group(1).trim() : "";
+            if (!body.isEmpty()) {
+                if (sb.length() > 0) {
+                    sb.append("\n\n");
+                }
+                sb.append(body);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String unwrapHtmlDocument(String source) {
+        if (source == null || source.isEmpty()) {
+            return "";
+        }
+        String inner = source;
+        Matcher bodyMatcher = BODY_TAG_CAPTURE.matcher(inner);
+        if (bodyMatcher.find()) {
+            inner = bodyMatcher.group(1) != null ? bodyMatcher.group(1) : "";
+        }
+        inner = TITLE_TAG_FULL.matcher(inner).replaceAll("");
+        inner = HTML_DOC_WRAPPER.matcher(inner).replaceAll("");
+        return inner.trim();
+    }
+
+    public static void extractEmbeddedAssets(SiteAnnouncement payload) {
+        if (payload == null) {
+            return;
+        }
+        String rawHtml = payload.getCustomHtml() != null ? payload.getCustomHtml() : "";
+        String rawCss = payload.getCustomCss() != null ? payload.getCustomCss() : "";
+        String rawJs = payload.getCustomJs() != null ? payload.getCustomJs() : "";
+
+        // 0. Rescue corrupted customJs if a full HTML document was pasted into the JS field
+        if (FULL_DOC_DETECTOR.matcher(rawJs).find()) {
+            String unescapedJsDoc = rawJs.replaceAll("(?i)<\\\\/script", "</script")
+                    .replaceAll("(?i)<\\\\/style", "</style");
+            String rescuedJs = extractInlineScripts(unescapedJsDoc);
+            if (rawCss.trim().isEmpty()) {
+                String rescuedCss = extractStyleBlocks(unescapedJsDoc);
+                if (!rescuedCss.isEmpty()) {
+                    rawCss = rescuedCss;
+                }
+            }
+            if (rawHtml.trim().isEmpty()) {
+                String withoutAssets = STYLE_TAG_CAPTURE
+                        .matcher(INLINE_SCRIPT_CAPTURE.matcher(unescapedJsDoc).replaceAll(""))
+                        .replaceAll("");
+                rawHtml = unwrapHtmlDocument(withoutAssets);
+            }
+            rawJs = rescuedJs;
+        }
+
+        // 1. Rescue corrupted customCss if a full HTML document was pasted into the CSS field
+        if (FULL_DOC_DETECTOR.matcher(rawCss).find()) {
+            String unescapedCssDoc = rawCss.replaceAll("(?i)<\\\\/style", "</style")
+                    .replaceAll("(?i)<\\\\/script", "</script");
+            String extractedCss = extractStyleBlocks(unescapedCssDoc);
+            if (rawJs.trim().isEmpty()) {
+                String rescuedJs = extractInlineScripts(unescapedCssDoc);
+                if (!rescuedJs.isEmpty()) {
+                    rawJs = rescuedJs;
+                }
+            }
+            if (rawHtml.trim().isEmpty()) {
+                String cssWithoutAssets = STYLE_TAG_CAPTURE
+                        .matcher(INLINE_SCRIPT_CAPTURE.matcher(unescapedCssDoc).replaceAll(""))
+                        .replaceAll("");
+                rawHtml = unwrapHtmlDocument(cssWithoutAssets);
+            }
+            rawCss = extractedCss;
+        }
+
+        // 2. Auto-split inline <script>, <style>, and full <html>/<body> wrappers from customHtml
+        if (FULL_DOC_DETECTOR.matcher(rawHtml).find()) {
+            if (rawJs.trim().isEmpty()) {
+                String inlineJs = extractInlineScripts(rawHtml);
+                if (!inlineJs.isEmpty()) {
+                    rawJs = inlineJs;
+                }
+            }
+            String withoutScripts = INLINE_SCRIPT_CAPTURE.matcher(rawHtml).replaceAll("");
+
+            String extractedStyles = extractStyleBlocks(withoutScripts);
+            if (!extractedStyles.isEmpty()) {
+                if (rawCss.trim().isEmpty()) {
+                    rawCss = extractedStyles;
+                } else if (!rawCss.contains(extractedStyles)) {
+                    rawCss = extractedStyles + "\n\n" + rawCss;
+                }
+            }
+
+            String withoutStyles = STYLE_TAG_CAPTURE.matcher(withoutScripts).replaceAll("");
+            rawHtml = unwrapHtmlDocument(withoutStyles);
+        }
+
+        payload.setCustomHtml(rawHtml);
+        payload.setCustomCss(rawCss);
+        payload.setCustomJs(rawJs);
+    }
+
+    public static String sanitizeCustomHtml(String rawHtml) {
+        if (rawHtml == null) {
+            return "";
+        }
+        String cleaned = DANGEROUS_EMBED_TAG.matcher(rawHtml).replaceAll("");
+        cleaned = SELF_CLOSING_DANGEROUS_TAG.matcher(cleaned).replaceAll("");
+        // Keep JS exclusively in customJs so inline <script> inside HTML body is stripped cleanly
+        cleaned = INLINE_SCRIPT_TAG.matcher(cleaned).replaceAll("");
+        return cleaned.trim();
+    }
+
+    public static String sanitizeCustomCss(String rawCss) {
+        if (rawCss == null) {
+            return "";
+        }
+        String cleaned = CSS_EXPRESSION.matcher(rawCss).replaceAll("/* blocked */");
+        return cleaned.replace("</style", "<\\/style").trim();
+    }
+
+    public static String sanitizeCustomJs(String rawJs) {
+        if (rawJs == null) {
+            return "";
+        }
+        // Prevent breaking out of the sandboxed <script> tag while keeping full JS effects intact
+        return rawJs.replaceAll("(?i)</script", "<\\\\/script").trim();
+    }
+}

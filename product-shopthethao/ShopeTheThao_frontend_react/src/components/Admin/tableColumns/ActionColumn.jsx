@@ -1,17 +1,21 @@
 import React from "react";
 import { Space, Tooltip, Popconfirm } from "antd";
-import { Pencil, Trash2, Lock, Unlock, UserCog } from "lucide-react";
+import { Eye, Pencil, Trash2, Lock, Unlock, UserCog } from "lucide-react";
 import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 
 const ActionColumn = (handleEditData, handleDelete, options = {}) => {
   const {
+    onView,
+    viewTooltip = "Xem chi tiết",
     onToggleLock,
     onChangeRole,
     canEdit = true,
     canDelete = true,
+    deleteDescription,
   } = options;
 
+  const showView = typeof onView === "function";
   const showEdit = canEdit && typeof handleEditData === "function";
   const showDelete = canDelete && typeof handleDelete === "function";
   const showLockToggle = typeof onToggleLock === "function";
@@ -19,6 +23,7 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
     typeof onChangeRole === "function" && isStrictAdmin(getStoredRoles());
 
   const visibleCount =
+    (showView ? 1 : 0) +
     (showEdit ? 1 : 0) +
     (showDelete ? 1 : 0) +
     (showLockToggle ? 1 : 0) +
@@ -39,6 +44,19 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
       const isAdmin = isStrictAdmin(getStoredRoles());
       return (
         <Space size={8}>
+          {showView && (
+            <Tooltip title={viewTooltip}>
+              <button
+                type="button"
+                className="ss-action-btn ss-action-btn--edit"
+                onClick={() => onView(record)}
+                aria-label={`${viewTooltip} #${record?.id ?? ""}`}
+              >
+                <Eye size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          )}
+
           {showEdit && (
             <Tooltip title="Chỉnh sửa">
               <button
@@ -106,11 +124,12 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
                 </div>
               }
               description={
-                isAdmin
+                deleteDescription ||
+                (isAdmin
                   ? "Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
-                  : "Bạn có chắc chắn muốn xóa mục này?"
+                  : "Bạn có chắc chắn muốn xóa mục này?")
               }
-              okText={isAdmin ? "Chuyển vào thùng rác" : "Xóa"}
+              okText={deleteDescription ? "Xóa" : isAdmin ? "Chuyển vào thùng rác" : "Xóa"}
               cancelText="Hủy"
               okButtonProps={{ danger: true }}
               onConfirm={() => handleDelete(record.id)}

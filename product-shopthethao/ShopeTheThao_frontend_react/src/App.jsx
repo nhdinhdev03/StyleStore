@@ -16,6 +16,7 @@ import PrivateRoute from "./components/User/Auth/PrivateRoute/PrivateRoute";
 import Unauthorized from "./pages/NotFound/Unauthorized";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SecurityGate from "./components/SecurityGate";
+import HolidayAnnouncementModal from "./components/User/HolidayAnnouncementModal";
 import { ToastProvider, toast, LoadingState } from "./components/ui";
 import { ShopProvider } from "./context/ShopContext";
 import authApi, { getTokenExpiryMs, isTokenExpired } from "./api/Admin/Auth/auth";
@@ -180,6 +181,7 @@ const App = () => {
             <Router>
               <RouteLifecycleManager />
               <SessionExpiryWatcher />
+              <HolidayAnnouncementModal />
               <Routes>
                 {publicRoutes
                   .filter((r) => Boolean(r.path))

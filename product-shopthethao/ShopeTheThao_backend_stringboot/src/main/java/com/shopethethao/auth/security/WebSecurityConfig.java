@@ -116,6 +116,7 @@ public class WebSecurityConfig {
                         "/api/productimages", "/api/productimages/**",
                         "/api/locations", "/api/locations/**",
                         "/api/vouchers/validate",
+                        "/api/announcements/active",
                         "/api/comment/product/**", "/api/comment/get/all",
                         "/api/cancel-reason/**",
                         "/api/upload/**").permitAll();
@@ -195,12 +196,14 @@ public class WebSecurityConfig {
                         "/api/stockReceipts/**",
                         "/api/receiptproduct/**").hasAnyRole("ADMIN", "MANAGER");
 
-                // ADMIN / MANAGER / STAFF operational endpoints: orders, invoices, create/view stock receipts, read suppliers, auth login history
+                // ADMIN / MANAGER / STAFF operational endpoints: orders, invoices, announcements, create/view stock receipts, read suppliers, auth login history
                 auth.requestMatchers(
                         "/api/invoice/**",
                         "/api/detailedInvoices/**",
                         "/api/stockReceipts/**",
                         "/api/receiptproduct/**",
+                        "/api/announcements",
+                        "/api/announcements/**",
                         "/api/feedback/**",
                         "/api/userhistory-sse/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
                 auth.requestMatchers(HttpMethod.GET,
