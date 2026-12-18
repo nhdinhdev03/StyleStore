@@ -10,20 +10,29 @@ const BYPASS_PATHS = ["/oauth2/redirect"];
 let turnstileScriptPromise = null;
 
 function loadTurnstileScript() {
-  if (typeof window === "undefined") return Promise.reject(new Error("No window"));
+  if (typeof window === "undefined")
+    return Promise.reject(new Error("No window"));
   if (window.turnstile && typeof window.turnstile.render === "function") {
     return Promise.resolve(window.turnstile);
   }
   if (turnstileScriptPromise) return turnstileScriptPromise;
 
   turnstileScriptPromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]`);
+    const existing = document.querySelector(
+      `script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]`,
+    );
     if (existing) {
-      existing.addEventListener("load", () => resolve(window.turnstile), { once: true });
-      existing.addEventListener("error", () => {
-        turnstileScriptPromise = null;
-        reject(new Error("Không thể tải Cloudflare Turnstile."));
-      }, { once: true });
+      existing.addEventListener("load", () => resolve(window.turnstile), {
+        once: true,
+      });
+      existing.addEventListener(
+        "error",
+        () => {
+          turnstileScriptPromise = null;
+          reject(new Error("Không thể tải Cloudflare Turnstile."));
+        },
+        { once: true },
+      );
       return;
     }
 
@@ -92,8 +101,12 @@ function shouldBypassPath() {
 }
 
 const SecurityGate = ({ children }) => {
-  const initialCached = useRef(shouldBypassPath() ? { bypass: true } : readCachedClearance());
-  const [phase, setPhase] = useState(initialCached.current ? "passed" : "checking");
+  const initialCached = useRef(
+    shouldBypassPath() ? { bypass: true } : readCachedClearance(),
+  );
+  const [phase, setPhase] = useState(
+    initialCached.current ? "passed" : "checking",
+  );
   const [siteKey, setSiteKey] = useState(TURNSTILE_SITE_KEY);
   const [action, setAction] = useState("site_entry");
   const [widgetReady, setWidgetReady] = useState(false);
@@ -135,7 +148,9 @@ const SecurityGate = ({ children }) => {
       if (TURNSTILE_SITE_KEY) {
         setSiteKey(TURNSTILE_SITE_KEY);
         setPhase("challenge");
-        setErrorMsg("Không thể kết nối tới máy chủ StyleStore. Vui lòng kiểm tra kết nối và thử lại.");
+        setErrorMsg(
+          "Không thể kết nối tới máy chủ StyleStore. Vui lòng kiểm tra kết nối và thử lại.",
+        );
       } else {
         setPhase("passed");
       }
@@ -213,7 +228,7 @@ const SecurityGate = ({ children }) => {
 
       setVerifying(false);
       setErrorMsg(
-        data?.message || "Xác minh bảo mật chưa thành công. Vui lòng thử lại."
+        data?.message || "Xác minh bảo mật chưa thành công. Vui lòng thử lại.",
       );
       if (window.turnstile && widgetIdRef.current !== null) {
         window.turnstile.reset(widgetIdRef.current);
@@ -257,7 +272,9 @@ const SecurityGate = ({ children }) => {
             }
           },
           "error-callback": () => {
-            setErrorMsg("Không thể hoàn tất xác minh bảo mật. Vui lòng thử lại.");
+            setErrorMsg(
+              "Không thể hoàn tất xác minh bảo mật. Vui lòng thử lại.",
+            );
           },
         });
         setWidgetReady(true);
@@ -265,7 +282,7 @@ const SecurityGate = ({ children }) => {
       .catch((err) => {
         if (!cancelled) {
           setErrorMsg(
-            err?.message || "Không thể tải tiện ích xác minh Cloudflare."
+            err?.message || "Không thể tải tiện ích xác minh Cloudflare.",
           );
         }
       });
@@ -287,71 +304,149 @@ const SecurityGate = ({ children }) => {
     return children;
   }
 
+  const isLoading =
+    phase === "checking" ||
+    (phase === "challenge" && !widgetReady && !errorMsg);
+
   return (
     <div
       data-theme="store"
-      className="min-h-dvh bg-canvas text-ink flex flex-col justify-between px-6 pt-12 pb-7 font-sans"
+      className="relative min-h-dvh overflow-hidden bg-canvas text-ink font-sans"
     >
-      <main className="w-full max-w-[720px] mx-auto mt-[8vh]">
-        <div className="inline-flex items-center gap-2 text-xs font-semibold text-ink-secondary mb-3.5 tracking-[0.02em]">
-          <ShieldCheck className="w-4 h-4 text-[var(--ss-success)]" strokeWidth={2} aria-hidden="true" />
-          <span>StyleStore</span>
-        </div>
+      {/* Decorative background glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 -top-48 h-[560px] w-[560px] -translate-x-1/2 rounded-full blur-3xl"
+        style={{
+          background:
+            "radial-gradient(closest-side, color-mix(in srgb, var(--ss-success) 14%, transparent), transparent)",
+        }}
+      />
 
-        <h1 className="font-display font-extrabold text-ink text-[clamp(1.65rem,3.2vw,2.25rem)] leading-tight mb-3">
-          Thực hiện xác minh bảo mật
-        </h1>
+      <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-10 sm:px-6">
+        <main className="w-full max-w-[460px]">
+          {/* Brand */}
+          <div className="mb-6 flex items-center justify-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink font-display text-base font-extrabold text-surface">
+              S
+            </span>
+            <span className="font-display text-lg font-extrabold tracking-tight">
+              StyleStore
+            </span>
+          </div>
 
-        <p className="text-sm sm:text-base leading-relaxed text-ink-secondary mb-7 max-w-[620px]">
-          Trang web này sử dụng dịch vụ bảo mật để chống bot độc hại. Trang này
-          hiển thị trong khi trang web xác minh bạn không phải là bot.
-        </p>
-
-        <div className="min-h-[72px] flex flex-col items-start gap-3.5">
-          {phase === "checking" || (phase === "challenge" && !widgetReady && !errorMsg) ? (
-            <div className="w-[300px] max-w-full h-[65px] border border-line rounded-sm bg-surface flex items-center gap-3 px-4 text-sm text-ink shadow-ss-xs">
+          <section className="rounded-2xl border border-line bg-surface p-6 shadow-ss-xs sm:p-8">
+            {/* Icon + heading */}
+            <div className="flex flex-col items-center text-center">
               <span
-                className="w-[18px] h-[18px] border-2 border-line border-t-[var(--ss-success)] rounded-full inline-block animate-spin shrink-0"
-                aria-hidden="true"
-              />
-              <span>Đang xác minh...</span>
-            </div>
-          ) : null}
-
-          <div
-            ref={containerRef}
-            className={phase === "challenge" ? "min-h-[65px] visible" : "min-h-0 invisible"}
-          />
-
-          {verifying && (
-            <div className="text-sm text-[var(--ss-success)] font-medium">
-              Đang xác thực kết quả bảo mật với máy chủ...
-            </div>
-          )}
-
-          {errorMsg && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center gap-3 px-3.5 py-3 rounded-md border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] text-sm max-w-[460px]"
-            >
-              <span className="flex-1 min-w-[200px]">{errorMsg}</span>
-              <button
-                type="button"
-                onClick={resetWidget}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[var(--ss-danger-border)] bg-surface text-[var(--ss-danger)] font-semibold text-xs hover:bg-[var(--ss-danger-bg)] transition-colors"
+                className="mb-4 grid h-14 w-14 place-items-center rounded-full"
+                style={{
+                  backgroundColor:
+                    "color-mix(in srgb, var(--ss-success) 12%, transparent)",
+                }}
               >
-                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                Thử lại
-              </button>
-            </div>
-          )}
-        </div>
-      </main>
+                <ShieldCheck
+                  className="h-7 w-7 text-[var(--ss-success)]"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+              </span>
 
-      <footer className="w-full max-w-[720px] mx-auto mt-12 pt-4 border-t border-line-subtle text-xs text-ink-muted flex justify-between flex-wrap gap-2">
-        <span>Bảo vệ chống spam &amp; bot tự động · Phiên xác minh có hiệu lực 30 phút</span>
-        <span>Hiệu suất &amp; bảo mật bởi Cloudflare Turnstile</span>
-      </footer>
+              <h1 className="font-display text-[clamp(1.45rem,3vw,1.75rem)] font-extrabold leading-tight">
+                Xác minh bảo mật
+              </h1>
+
+              <p className="mt-2 max-w-[360px] text-sm leading-relaxed text-ink-secondary">
+                Trang web này sử dụng dịch vụ bảo mật để chống bot độc hại. Chỉ
+                mất vài giây để xác minh bạn không phải là bot.
+              </p>
+            </div>
+
+            {/* Step indicator */}
+            <ol className="mt-6 flex items-center justify-center gap-3 text-xs font-semibold">
+              <li className="flex items-center gap-1.5">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-ink text-[10px] text-surface">
+                  1
+                </span>
+                <span>Xác minh</span>
+              </li>
+              <li aria-hidden="true" className="h-px w-8 bg-line" />
+              <li className="flex items-center gap-1.5 text-ink-muted">
+                <span className="grid h-5 w-5 place-items-center rounded-full border border-line text-[10px]">
+                  2
+                </span>
+                <span>Vào cửa hàng</span>
+              </li>
+            </ol>
+
+            {/* Verification panel */}
+            <div className="mt-6 rounded-xl border border-line-subtle bg-canvas p-4 sm:p-5">
+              <div className="flex min-h-[72px] flex-col items-center justify-center gap-3">
+                {isLoading ? (
+                  <div
+                    role="status"
+                    className="flex items-center gap-3 text-sm text-ink-secondary"
+                  >
+                    <span
+                      className="inline-block h-[18px] w-[18px] shrink-0 animate-spin rounded-full border-2 border-line border-t-[var(--ss-success)]"
+                      aria-hidden="true"
+                    />
+                    <span>Đang xác minh...</span>
+                  </div>
+                ) : null}
+
+                <div
+                  ref={containerRef}
+                  className={
+                    phase === "challenge"
+                      ? "flex min-h-[65px] w-full justify-center"
+                      : "h-0 min-h-0 overflow-hidden"
+                  }
+                />
+
+                {verifying && (
+                  <div className="text-sm font-medium text-[var(--ss-success)]">
+                    Đang xác thực kết quả bảo mật với máy chủ...
+                  </div>
+                )}
+
+                {errorMsg && (
+                  <div
+                    role="alert"
+                    className="flex w-full flex-wrap items-center gap-3 rounded-lg border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)] px-3.5 py-3 text-sm text-[var(--ss-danger)]"
+                  >
+                    <span className="min-w-[180px] flex-1">{errorMsg}</span>
+                    <button
+                      type="button"
+                      onClick={resetWidget}
+                      className="inline-flex items-center gap-1.5 rounded-sm border border-[var(--ss-danger-border)] bg-surface px-3 py-1.5 text-xs font-semibold text-[var(--ss-danger)] transition-colors hover:bg-[var(--ss-danger-bg)]"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Thử lại
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Trust footer */}
+          <footer className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--ss-success)]" />
+              Chống spam &amp; bot tự động
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--ss-success)]" />
+              Phiên có hiệu lực 30 phút
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--ss-success)]" />
+              Bảo mật bởi Cloudflare Turnstile
+            </span>
+          </footer>
+        </main>
+      </div>
     </div>
   );
 };
