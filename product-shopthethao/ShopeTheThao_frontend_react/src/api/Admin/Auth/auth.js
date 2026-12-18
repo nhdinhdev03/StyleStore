@@ -8,6 +8,38 @@ const clearAuthStorageOnly = () => {
   window.dispatchEvent(new Event("auth-change"));
 };
 
+export const parseJwtPayload = (rawToken) => {
+  if (!rawToken || typeof rawToken !== "string") return null;
+  const clean = rawToken.replace(/^Bearer\s+/i, "").trim();
+  const parts = clean.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const json = decodeURIComponent(
+      atob(padded)
+        .split("")
+        .map((c) => `%${`00${c.charCodeAt(0).toString(16)}`.slice(-2)}`)
+        .join("")
+    );
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+};
+
+export const getTokenExpiryMs = (rawToken) => {
+  const payload = parseJwtPayload(rawToken);
+  if (!payload || typeof payload.exp !== "number") return null;
+  return payload.exp * 1000;
+};
+
+export const isTokenExpired = (rawToken, bufferMs = 0) => {
+  const expMs = getTokenExpiryMs(rawToken);
+  if (expMs === null) return false;
+  return Date.now() >= expMs - bufferMs;
+};
+
 const safeParseJSON = (raw, fallback) => {
   try {
     if (!raw || raw === "undefined" || raw === "null") return fallback;
@@ -245,10 +277,18 @@ const authApi = {
         localStorage.removeItem("token");
         return null;
       }
+      if (isTokenExpired(token)) {
+        clearAuthStorageOnly();
+        return null;
+      }
       return token;
     } catch {
       return null;
     }
+  },
+
+  clearExpiredSession() {
+    clearAuthStorageOnly();
   },
 
   getUserData() {

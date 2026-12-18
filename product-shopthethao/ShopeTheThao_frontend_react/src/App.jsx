@@ -1,9 +1,10 @@
-import React, { useEffect, Suspense } from "react";
+import React, { useEffect, useRef, Suspense } from "react";
 import {
   BrowserRouter as Router,
   Routes,
   Route,
   useLocation,
+  useNavigate,
   Navigate,
 } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
@@ -16,8 +17,10 @@ import Unauthorized from "./pages/NotFound/Unauthorized";
 import Loading from "./pages/Loading/loading";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SecurityGate from "./components/SecurityGate";
-import { ToastProvider } from "./components/ui";
+import { ToastProvider, toast } from "./components/ui";
 import { ShopProvider } from "./context/ShopContext";
+import authApi, { getTokenExpiryMs, isTokenExpired } from "./api/Admin/Auth/auth";
+import { ADMIN_PREFIX, ROUTES } from "./constants/routeConstants";
 
 const PAGE_TITLES = [
   { match: (p) => p === "/", title: "StyleStore | Thời Trang & Hiệu Suất Thể Thao Chính Hãng" },
@@ -48,6 +51,96 @@ function RouteLifecycleManager() {
   return null;
 }
 
+const PROTECTED_PATH_PREFIXES = [
+  `/${ADMIN_PREFIX}`,
+  ROUTES.USER.PROFILE,
+  ROUTES.USER.CHECKOUT,
+  ROUTES.USER.ORDERS,
+  ROUTES.USER.ORDERHISTORY,
+];
+
+function isProtectedPath(pathname) {
+  return PROTECTED_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+function SessionExpiryWatcher() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const notifiedRef = useRef(false);
+
+  useEffect(() => {
+    let timerId = null;
+
+    const handleExpired = (customMsg) => {
+      if (notifiedRef.current) return;
+      notifiedRef.current = true;
+      authApi.clearExpiredSession();
+      toast.warning(
+        "Phiên đăng nhập đã hết hạn",
+        customMsg ||
+          "Phiên đăng nhập đã tự động kết thúc sau thời gian quy định. Vui lòng đăng nhập lại."
+      );
+      if (isProtectedPath(pathname)) {
+        navigate(ROUTES.AUTH.LOGIN, {
+          replace: true,
+          state: { from: pathname },
+        });
+      }
+      // Reset guard shortly so future sessions can notify again
+      setTimeout(() => {
+        notifiedRef.current = false;
+      }, 2000);
+    };
+
+    const scheduleCheck = () => {
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      const rawToken = localStorage.getItem("token");
+      if (!rawToken || rawToken === "undefined" || rawToken === "null") {
+        return;
+      }
+      if (isTokenExpired(rawToken)) {
+        handleExpired();
+        return;
+      }
+      const expMs = getTokenExpiryMs(rawToken);
+      if (expMs !== null) {
+        const remainingMs = Math.max(0, expMs - Date.now());
+        // Cap timeout to 24h max safe setTimeout interval
+        timerId = setTimeout(() => {
+          handleExpired();
+        }, Math.min(remainingMs + 500, 2147483647));
+      }
+    };
+
+    const onAuthExpiredEvent = (e) => handleExpired(e?.detail?.message);
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === "hidden") return;
+      scheduleCheck();
+    };
+
+    scheduleCheck();
+    window.addEventListener("auth-change", scheduleCheck);
+    window.addEventListener("storage", scheduleCheck);
+    window.addEventListener("auth-expired", onAuthExpiredEvent);
+    window.addEventListener("focus", onVisibilityOrFocus);
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
+
+    return () => {
+      if (timerId) clearTimeout(timerId);
+      window.removeEventListener("auth-change", scheduleCheck);
+      window.removeEventListener("storage", scheduleCheck);
+      window.removeEventListener("auth-expired", onAuthExpiredEvent);
+      window.removeEventListener("focus", onVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
+    };
+  }, [pathname, navigate]);
+
+  return null;
+}
+
 function PublicRouteGuard({
   component: Component,
   layout: Layout,
@@ -55,11 +148,7 @@ function PublicRouteGuard({
   requiresAuth,
 }) {
   const LayoutWrapper = Layout || LayoutPageDefault;
-  const token = localStorage.getItem("token");
-  const user = localStorage.getItem("user");
-  const hasValidAuth =
-    Boolean(token && token !== "undefined") &&
-    Boolean(user && user !== "undefined");
+  const hasValidAuth = authApi.isAuthenticated() && Boolean(authApi.getUser());
 
   if (requiresUnverified && hasValidAuth) {
     return <Navigate to="/" replace />;
@@ -91,6 +180,7 @@ const App = () => {
           <ShopProvider>
             <Router>
               <RouteLifecycleManager />
+              <SessionExpiryWatcher />
               <Routes>
                 {publicRoutes
                   .filter((r) => Boolean(r.path))

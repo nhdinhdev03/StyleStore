@@ -30,11 +30,23 @@ axiosClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      const hadToken = Boolean(localStorage.getItem("token"));
       localStorage.removeItem("token");
       localStorage.removeItem("refreshToken");
       localStorage.removeItem("user");
       localStorage.removeItem("roles");
       window.dispatchEvent(new Event("auth-change"));
+      if (hadToken) {
+        window.dispatchEvent(
+          new CustomEvent("auth-expired", {
+            detail: {
+              message:
+                error.response?.data?.message ||
+                "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+            },
+          })
+        );
+      }
     }
     return Promise.reject(error);
   }

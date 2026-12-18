@@ -2,6 +2,7 @@ import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import UserLayout from "layouts/User";
 import UserNotFound from "pages/NotFound/UserNotFound";
+import authApi from "api/Admin/Auth/auth";
 import { hasPermission, isAdminRole } from "utils/roleManager";
 import { ADMIN_PREFIX, ROUTES } from "constants/routeConstants";
 
@@ -18,8 +19,7 @@ const safeGetRoles = () => {
 
 const PrivateRoute = ({ children, requiredPermission }) => {
   const location = useLocation();
-  const token = localStorage.getItem("token");
-  const isAuthenticated = Boolean(token && token !== "undefined");
+  const isAuthenticated = authApi.isAuthenticated();
   const userRoles = safeGetRoles();
   const isAdminPath = location.pathname.startsWith(`/${ADMIN_PREFIX}`);
 
