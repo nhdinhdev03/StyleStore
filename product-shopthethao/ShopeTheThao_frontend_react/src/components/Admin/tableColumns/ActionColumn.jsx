@@ -31,6 +31,7 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
   return {
     title: "Thao tác",
     key: "actions",
+    fixed: options.fixed ?? "right",
     align: "center",
     width: Math.max(88, 44 + visibleCount * 42),
     render: (_, record) => {

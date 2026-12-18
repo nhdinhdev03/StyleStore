@@ -282,14 +282,19 @@ const Stock_Receipts = () => {
     }, 300);
   };
 
+  const userRoles = getStoredRoles();
+  const canEditReceipt = canPerformAction(userRoles, ADMIN_ACTIONS.STOCK_RECEIPTS_EDIT);
+  const canDeleteReceipt = canPerformAction(userRoles, ADMIN_ACTIONS.STOCK_RECEIPTS_DELETE);
+  const actionBtnCount = 1 + (canEditReceipt ? 1 : 0) + (canDeleteReceipt ? 1 : 0);
+
   const columns = [
     {
       title: "Mã phiếu",
       dataIndex: "id",
       key: "id",
-      width: 110,
+      width: 108,
       render: (id) => (
-        <span className="font-mono font-bold">
+        <span className="font-mono font-bold whitespace-nowrap">
           PNK-{String(id).padStart(4, "0")}
         </span>
       ),
@@ -298,9 +303,9 @@ const Stock_Receipts = () => {
       title: "Ngày nhập",
       dataIndex: "orderDate",
       key: "orderDate",
-      width: 115,
+      width: 106,
       render: (orderDate) => (
-        <span className="font-mono text-xs">
+        <span className="font-mono text-xs whitespace-nowrap">
           {orderDate ? dayjs(orderDate).format("DD/MM/YYYY") : "—"}
         </span>
       ),
@@ -309,6 +314,7 @@ const Stock_Receipts = () => {
       title: "Nhà cung cấp · Người lập",
       dataIndex: "supplierName",
       key: "supplierName",
+      width: 220,
       render: (name, record) => (
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <span className="font-semibold">{name || "—"}</span>
@@ -341,6 +347,7 @@ const Stock_Receipts = () => {
     {
       title: "Chi tiết biến thể SKU & Đơn giá nhập",
       key: "receiptProducts",
+      width: 340,
       render: (_, record) => (
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {(record.receiptProducts || []).map((p, idx) => (
@@ -348,13 +355,13 @@ const Stock_Receipts = () => {
               key={`${p.variantId || p.productId || idx}`}
               style={{
                 display: "flex",
-                alignItems: "center",
+                alignItems: "baseline",
                 justifyContent: "space-between",
-                gap: 12,
+                gap: 10,
                 fontSize: 13,
               }}
             >
-              <div>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <span style={{ fontWeight: 500 }}>{p.productName}</span>
                 {(p.sizeName || p.colorName || p.sku) && (
                   <span
@@ -375,6 +382,7 @@ const Stock_Receipts = () => {
                   fontSize: 12,
                   color: "#52525b",
                   whiteSpace: "nowrap",
+                  flexShrink: 0,
                 }}
               >
                 {p.quantity} × {formatVND(p.price)}
@@ -387,7 +395,7 @@ const Stock_Receipts = () => {
     {
       title: "Tổng SL",
       key: "totalQty",
-      width: 95,
+      width: 84,
       align: "right",
       render: (_, record) => (
         <span className="font-mono font-semibold tabular-nums">
@@ -398,11 +406,11 @@ const Stock_Receipts = () => {
     {
       title: "Tổng giá trị",
       key: "totalValue",
-      width: 155,
+      width: 138,
       align: "right",
       render: (_, record) => (
         <span
-          className="font-mono font-bold tabular-nums"
+          className="font-mono font-bold tabular-nums whitespace-nowrap"
           style={{ color: "#b83b23" }}
         >
           {formatVND(record.computedTotalValue)}
@@ -412,21 +420,17 @@ const Stock_Receipts = () => {
     {
       title: "Thao tác",
       key: "actions",
-      width: 135,
+      fixed: "right",
+      width: Math.max(84, 34 + actionBtnCount * 40),
       align: "center",
-      render: (_, record) => {
-        const userRoles = getStoredRoles();
-        const canEditReceipt = canPerformAction(userRoles, ADMIN_ACTIONS.STOCK_RECEIPTS_EDIT);
-        const canDeleteReceipt = canPerformAction(userRoles, ADMIN_ACTIONS.STOCK_RECEIPTS_DELETE);
-        return (
-          <TableActions
-            record={record}
-            onEdit={canEditReceipt ? handleEdit : undefined}
-            onDelete={canDeleteReceipt ? handleDelete : undefined}
-            onView={handleViewReceipt}
-          />
-        );
-      },
+      render: (_, record) => (
+        <TableActions
+          record={record}
+          onEdit={canEditReceipt ? handleEdit : undefined}
+          onDelete={canDeleteReceipt ? handleDelete : undefined}
+          onView={handleViewReceipt}
+        />
+      ),
     },
   ];
 
@@ -597,7 +601,7 @@ const Stock_Receipts = () => {
             columns={columns}
             pagination={false}
             loading={loading}
-            scroll={{ x: "max-content" }}
+            scroll={{ x: 1220 }}
             dataSource={stockReceipts.map((receipt) => {
               const { totalQty, totalValue } = computeReceiptTotals(receipt);
               return {

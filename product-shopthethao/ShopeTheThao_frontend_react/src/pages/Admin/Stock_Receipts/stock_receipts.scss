@@ -145,16 +145,21 @@ $font-xxl: 24px;
   }
   
   .table-container {
-    overflow-x: auto;
     margin-bottom: 20px;
     border-radius: 8px;
-    border-inline-start: 1px solid #f0f0f0;
-    border-top: 1px solid #f0f0f0;
-    overflow: auto hidden;
-    
+    border: 1px solid #f0f0f0;
+    overflow: hidden;
+
     .ant-table-wrapper {
       border-radius: 8px;
-      overflow: hidden;
+    }
+
+    .ant-table-cell-fix-right {
+      background: #ffffff;
+    }
+
+    .ant-table-thead > tr > th.ant-table-cell-fix-right {
+      background-color: #f5f5f3;
     }
     
     .ant-table-thead > tr > th {
