@@ -82,7 +82,7 @@ public class AccountAPI {
     @Autowired
     private UserHistoryService userHistoryService;
 
-    //  Lấy thông tin hồ sơ của chính người dùng đang đăng nhập
+    // Lấy thông tin hồ sơ của chính người dùng đang đăng nhập
     @GetMapping("/me")
     public ResponseEntity<?> getMyProfile() {
         String userId = getCurrentUserId();
@@ -96,7 +96,8 @@ public class AccountAPI {
                         .body(new MessageResponse("Không tìm thấy tài khoản.")));
     }
 
-    //  Người dùng tự cập nhật thông tin cá nhân (không cho phép thay đổi role/status/password/points)
+    // Người dùng tự cập nhật thông tin cá nhân (không cho phép thay đổi
+    // role/status/password/points)
     @PutMapping("/me")
     public ResponseEntity<?> updateMyProfile(
             @RequestBody java.util.Map<String, Object> payload,
@@ -143,7 +144,8 @@ public class AccountAPI {
         if (payload.containsKey("image")) {
             Object img = payload.get("image");
             account.setImage(img != null && !String.valueOf(img).trim().isEmpty()
-                    ? String.valueOf(img).trim() : account.getImage());
+                    ? String.valueOf(img).trim()
+                    : account.getImage());
         }
         if (payload.containsKey("gender") && payload.get("gender") != null) {
             try {
@@ -161,7 +163,8 @@ public class AccountAPI {
                     LocalDate ld = LocalDate.parse(String.valueOf(bdayObj).trim().substring(0, 10));
                     account.setBirthday(Date.from(ld.atStartOfDay(ZoneId.systemDefault()).toInstant()));
                 } catch (Exception e) {
-                    return ResponseEntity.badRequest().body(new MessageResponse("Ngày sinh không đúng định dạng yyyy-MM-dd."));
+                    return ResponseEntity.badRequest()
+                            .body(new MessageResponse("Ngày sinh không đúng định dạng yyyy-MM-dd."));
                 }
             }
         }
@@ -177,7 +180,7 @@ public class AccountAPI {
         return ResponseEntity.ok(saved);
     }
 
-    //  Thống kê tổng hợp toàn bộ DB cho nhóm Người dùng & Hệ thống
+    // Thống kê tổng hợp toàn bộ DB cho nhóm Người dùng & Hệ thống
     @GetMapping("/summary")
     public ResponseEntity<?> getAccountSummary() {
         try {
@@ -191,7 +194,8 @@ public class AccountAPI {
 
             summary.put("activeCustomers", accountDao.countDistinctByRoleNameAndStatus(ERole.USER, 1));
             summary.put("lockedCustomers", accountDao.countDistinctByRoleNameAndStatus(ERole.USER, 0));
-            summary.put("verifiedCustomers", accountDao.countDistinctByRoleNameAndStatusAndVerified(ERole.USER, 1, true));
+            summary.put("verifiedCustomers",
+                    accountDao.countDistinctByRoleNameAndStatusAndVerified(ERole.USER, 1, true));
 
             summary.put("activeStaff", accountDao.countDistinctByRoleNameAndStatus(ERole.STAFF, 1));
             summary.put("lockedStaff", accountDao.countDistinctByRoleNameAndStatus(ERole.STAFF, 0));
@@ -211,7 +215,7 @@ public class AccountAPI {
         }
     }
 
-    //  Lấy tất cả tài khoản
+    // Lấy tất cả tài khoản
     @GetMapping("/get/all")
     public ResponseEntity<List<Account>> findAll() {
         List<Account> accounts = accountDao.findByDeletedAtIsNull();
@@ -219,7 +223,7 @@ public class AccountAPI {
         return ResponseEntity.ok(accounts);
     }
 
-    //  Lấy danh sách tài khoản có phân trang
+    // Lấy danh sách tài khoản có phân trang
     @GetMapping
     public ResponseEntity<?> getAllUsers(
             @RequestParam("page") Optional<Integer> pageNo,
@@ -228,30 +232,29 @@ public class AccountAPI {
         try {
             int page = pageNo.orElse(1);
             int pageSize = limit.orElse(10);
-            ERole roleEnum = ERole.fromString(roleName);           
+            ERole roleEnum = ERole.fromString(roleName);
             Role role = roleDAO.findByName(roleEnum)
                     .orElseThrow(() -> new RuntimeException("Error: Role " + roleName + " không tìm thấy"));
-                    
+
             // Count total items first
             long totalItems = accountDao.countByRolesAndStatus(role, 1);
-            
+
             // Calculate total pages
             int totalPages = (int) Math.ceil((double) totalItems / pageSize);
-            
+
             // Adjust page number if current page would be empty
             if (page > totalPages && totalPages > 0) {
                 page = totalPages;
             }
-            
+
             Sort sort = Sort.by(
-                Sort.Order.desc("createdDate"),
-                Sort.Order.desc("id")
-            );   
-            
+                    Sort.Order.desc("createdDate"),
+                    Sort.Order.desc("id"));
+
             Pageable pageable = PageRequest.of(page - 1, pageSize, sort);
             Page<Account> accountPage = accountDao.findByRolesAndStatus(role, 1, pageable);
             List<Account> accounts = accountPage.getContent();
-                        
+
             PAGEAUTHDTO<Account> responseDTO = new PAGEAUTHDTO<>();
             responseDTO.setData(accounts);
             responseDTO.setTotalItems(totalItems);
@@ -266,7 +269,8 @@ public class AccountAPI {
 
     @Transactional
     @PostMapping
-    public ResponseEntity<?> registerUser(@Valid @RequestBody AccountsUserDto accountsUser, HttpServletRequest request) {
+    public ResponseEntity<?> registerUser(@Valid @RequestBody AccountsUserDto accountsUser,
+            HttpServletRequest request) {
         try {
             boolean exists = accountDao.existsById(accountsUser.getId())
                     || accountDao.existsByEmail(accountsUser.getEmail())
@@ -280,7 +284,7 @@ public class AccountAPI {
                     accountsUser.getPhone(),
                     accountsUser.getFullname(),
                     accountsUser.getEmail(),
-                    encoder.encode(accountsUser.getPassword())); 
+                    encoder.encode(accountsUser.getPassword()));
             account.setGender(accountsUser.getGender());
             account.setStatus(1);
             account.setCreatedDate(new Date());
@@ -291,14 +295,14 @@ public class AccountAPI {
             } else {
                 account.setBirthday(null);
             }
-            account.setVerified(true); 
+            account.setVerified(true);
             account.setAddress(accountsUser.getAddress());
             Set<String> strRoles = accountsUser.getRole();
             Set<Role> roles = new HashSet<>();
             if (strRoles == null || strRoles.isEmpty()) {
                 Role userRole = roleDAO.findByName(ERole.USER)
                         .orElseThrow(() -> new IllegalArgumentException("Lỗi: Không tìm thấy vai trò USER"));
-                roles.add(userRole); 
+                roles.add(userRole);
             } else {
                 for (String role : strRoles) {
                     try {
@@ -327,8 +331,7 @@ public class AccountAPI {
             verificationDAO.save(verifications);
             // Create detailed log message
             StringBuilder rolesStr = new StringBuilder();
-            account.getRoles().forEach(role -> 
-                rolesStr.append("\n  - ").append(role.getName()));
+            account.getRoles().forEach(role -> rolesStr.append("\n  - ").append(role.getName()));
 
             String logMessage = String.format("""
                     ADMIN: %s đã tạo tài khoản mới
@@ -347,17 +350,15 @@ public class AccountAPI {
                     account.getPhone(),
                     rolesStr.toString(),
                     account.getStatus() == 1 ? "Hoạt động" : "Khóa",
-                    account.getAddress() != null ? account.getAddress() : "Chưa cập nhật"
-            );
+                    account.getAddress() != null ? account.getAddress() : "Chưa cập nhật");
 
             // Log the action
             userHistoryService.logUserAction(
-                getCurrentUserId(),
-                UserActionType.CREATE_ACCOUNT,
-                logMessage,
-                getClientIp(request),
-                getClientInfo(request)
-            );
+                    getCurrentUserId(),
+                    UserActionType.CREATE_ACCOUNT,
+                    logMessage,
+                    getClientIp(request),
+                    getClientInfo(request));
 
             return ResponseEntity.ok(new MessageResponse("Người dùng đã đăng ký thành công!"));
         } catch (IllegalArgumentException e) {
@@ -370,7 +371,8 @@ public class AccountAPI {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateAccount(@PathVariable("id") String id, @RequestBody Account updatedAccount, HttpServletRequest request) {
+    public ResponseEntity<?> updateAccount(@PathVariable("id") String id, @RequestBody Account updatedAccount,
+            HttpServletRequest request) {
         try {
             Optional<Account> existingAccountOpt = accountDao.findById(id);
             if (existingAccountOpt.isEmpty()) {
@@ -384,24 +386,24 @@ public class AccountAPI {
 
             // Check and record changes
             if (!Objects.equals(account.getFullname(), updatedAccount.getFullname())) {
-                changes.add(String.format("- Họ tên: '%s' -> '%s'", 
-                    account.getFullname(), updatedAccount.getFullname()));
+                changes.add(String.format("- Họ tên: '%s' -> '%s'",
+                        account.getFullname(), updatedAccount.getFullname()));
                 account.setFullname(updatedAccount.getFullname());
             }
             if (!Objects.equals(account.getPhone(), updatedAccount.getPhone())) {
-                changes.add(String.format("- Số điện thoại: '%s' -> '%s'", 
-                    account.getPhone(), updatedAccount.getPhone()));
+                changes.add(String.format("- Số điện thoại: '%s' -> '%s'",
+                        account.getPhone(), updatedAccount.getPhone()));
                 account.setPhone(updatedAccount.getPhone());
             }
             if (!Objects.equals(account.getEmail(), updatedAccount.getEmail())) {
-                changes.add(String.format("- Email: '%s' -> '%s'", 
-                    account.getEmail(), updatedAccount.getEmail()));
+                changes.add(String.format("- Email: '%s' -> '%s'",
+                        account.getEmail(), updatedAccount.getEmail()));
                 account.setEmail(updatedAccount.getEmail());
             }
             if (!Objects.equals(account.getStatus(), updatedAccount.getStatus())) {
-                changes.add(String.format("- Trạng thái: '%s' -> '%s'", 
-                    account.getStatus() == 1 ? "Hoạt động" : "Khóa",
-                    updatedAccount.getStatus() == 1 ? "Hoạt động" : "Khóa"));
+                changes.add(String.format("- Trạng thái: '%s' -> '%s'",
+                        account.getStatus() == 1 ? "Hoạt động" : "Khóa",
+                        updatedAccount.getStatus() == 1 ? "Hoạt động" : "Khóa"));
                 account.setStatus(updatedAccount.getStatus());
             }
 
@@ -446,12 +448,11 @@ public class AccountAPI {
 
             // Log the action once
             userHistoryService.logUserAction(
-                getCurrentUserId(),
-                UserActionType.UPDATE_ACCOUNT,
-                logMessage,
-                getClientIp(request),
-                getClientInfo(request)
-            );
+                    getCurrentUserId(),
+                    UserActionType.UPDATE_ACCOUNT,
+                    logMessage,
+                    getClientIp(request),
+                    getClientInfo(request));
 
             return ResponseEntity.ok(new MessageResponse("Cập nhật tài khoản thành công!"));
         } catch (Exception e) {
@@ -460,7 +461,6 @@ public class AccountAPI {
                     .body(new MessageResponse("Lỗi hệ thống: " + e.getMessage()));
         }
     }
-
 
     @DeleteMapping("/{id}")
     public ResponseEntity<String> deleteAccountById(@PathVariable String id, HttpServletRequest request) {
@@ -490,17 +490,15 @@ public class AccountAPI {
                     existingAccount.getId(),
                     existingAccount.getFullname(),
                     existingAccount.getEmail(),
-                    existingAccount.getPhone()
-            );
+                    existingAccount.getPhone());
 
             // Log the action
             userHistoryService.logUserAction(
-                currentUserId,
-                UserActionType.DELETE_ACCOUNT,
-                logMessage,
-                getClientIp(request),
-                getClientInfo(request)
-            );
+                    currentUserId,
+                    UserActionType.DELETE_ACCOUNT,
+                    logMessage,
+                    getClientIp(request),
+                    getClientInfo(request));
 
             return ResponseEntity.ok("Tài khoản và vai trò đã được xóa thành công.");
         } catch (Exception e) {
