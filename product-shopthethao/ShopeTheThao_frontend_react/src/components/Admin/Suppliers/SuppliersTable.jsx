@@ -1,7 +1,7 @@
 import React from 'react';
-import { Table, Select, Tooltip } from 'antd';
+import { Table, Tooltip } from 'antd';
 import ActionColumn from 'components/Admin/tableColumns/ActionColumn';
-import PaginationComponent from "components/User/PaginationComponent";
+import AdminPaginationBar from 'components/Admin/common/AdminPaginationBar';
 
 const SuppliersTable = ({
   loading,
@@ -9,6 +9,7 @@ const SuppliersTable = ({
   handleEditData,
   handleDelete,
   totalPages,
+  totalItems,
   currentPage,
   setCurrentPage,
   pageSize,
@@ -79,23 +80,15 @@ const SuppliersTable = ({
         pagination={false}
         scroll={{ x: "max-content" }}
       />
-      <div className="pagination-container">
-        <PaginationComponent
-          totalPages={totalPages}
-          currentPage={currentPage}
-          setCurrentPage={setCurrentPage}
-        />
-        <Select
-          value={pageSize}
-          style={{ width: 120 }}
-          onChange={handlePageSizeChange}
-        >
-          <Select.Option value={5}>5 hàng</Select.Option>
-          <Select.Option value={10}>10 hàng</Select.Option>
-          <Select.Option value={20}>20 hàng</Select.Option>
-          <Select.Option value={50}>50 hàng</Select.Option>
-        </Select>
-      </div>
+      <AdminPaginationBar
+        totalPages={totalPages}
+        totalItems={totalItems}
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+        pageSize={pageSize}
+        handlePageSizeChange={handlePageSizeChange}
+        itemLabel="nhà cung cấp"
+      />
     </>
   );
 };

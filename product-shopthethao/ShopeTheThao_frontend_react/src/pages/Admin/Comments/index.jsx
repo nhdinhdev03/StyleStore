@@ -4,6 +4,8 @@ import { RefreshCw, Trash2, Star, Eye, EyeOff } from "lucide-react";
 import { message } from "antd";
 import axiosClient from "api/global/axiosClient";
 import { DataTable, Button, ConfirmDialog, ErrorState } from "components/ui";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import useClientPagination from "hooks/useClientPagination";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
@@ -13,7 +15,6 @@ const Comments = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -21,8 +22,6 @@ const Comments = () => {
     getStoredRoles(),
     ADMIN_ACTIONS.COMMENTS_DELETE
   );
-
-  const PAGE_SIZE = 10;
 
   const fetchComments = useCallback(async () => {
     setLoading(true);
@@ -54,10 +53,16 @@ const Comments = () => {
     );
   }, [comments, search]);
 
-  const paged = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, page]);
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems,
+    totalPages,
+    paginatedData: paged,
+    resetPage,
+  } = useClientPagination(filtered, 10);
 
   const handleToggleVisibility = async (row) => {
     try {
@@ -117,7 +122,7 @@ const Comments = () => {
         searchValue={search}
         onSearchChange={(v) => {
           setSearch(v);
-          setPage(1);
+          resetPage();
         }}
         searchPlaceholder="Tìm theo nội dung, sản phẩm hoặc khách hàng..."
         emptyTitle="Chưa có bình luận nào"
@@ -233,13 +238,16 @@ const Comments = () => {
               ]
             : []),
         ]}
-        pagination={{
-          currentPage: page,
-          totalPages: Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)),
-          totalItems: filtered.length,
-          pageSize: PAGE_SIZE,
-          onPageChange: setPage,
-        }}
+      />
+
+      <AdminPaginationBar
+        totalPages={totalPages}
+        totalItems={totalItems}
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+        pageSize={pageSize}
+        handlePageSizeChange={handlePageSizeChange}
+        itemLabel="bình luận"
       />
 
       <ConfirmDialog

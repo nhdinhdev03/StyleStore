@@ -208,6 +208,7 @@ const Suppliers = () => {
             handleEditData={handleEditData}
             handleDelete={handleDelete}
             totalPages={totalPages}
+            totalItems={totalItems}
             currentPage={currentPage}
             setCurrentPage={setCurrentPage}
             pageSize={pageSize}

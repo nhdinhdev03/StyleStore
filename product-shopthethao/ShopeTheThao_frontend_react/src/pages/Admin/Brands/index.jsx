@@ -5,7 +5,7 @@ import { PlusOutlined, SearchOutlined, ReloadOutlined } from "@ant-design/icons"
 
 import brandsApi from "api/Admin/Brands/Brands";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
-import { BrandsModal, BrandsPagination, BrandsTable } from "components/Admin";
+import { AdminPaginationBar, BrandsModal, BrandsTable } from "components/Admin";
 import "./brands.scss";
 
 const Brands = () => {
@@ -234,12 +234,14 @@ const Brands = () => {
           form={form}
         />
 
-        <BrandsPagination
+        <AdminPaginationBar
           totalPages={totalPages}
+          totalItems={totalItems}
           currentPage={currentPage}
           setCurrentPage={setCurrentPage}
           pageSize={pageSize}
           handlePageSizeChange={handlePageSizeChange}
+          itemLabel="thương hiệu"
         />
       </div>
     </div>

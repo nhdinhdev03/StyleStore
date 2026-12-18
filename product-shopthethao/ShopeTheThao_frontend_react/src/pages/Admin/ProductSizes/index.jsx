@@ -4,6 +4,8 @@ import { RefreshCw } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
 import { DataTable, Button, StatusBadge, ErrorState } from "components/ui";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import useClientPagination from "hooks/useClientPagination";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const ProductSizes = () => {
@@ -12,8 +14,6 @@ const ProductSizes = () => {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
-  const [page, setPage] = useState(1);
-  const PAGE_SIZE = 12;
 
   const fetchInventory = useCallback(async () => {
     setLoading(true);
@@ -94,10 +94,16 @@ const ProductSizes = () => {
     return list;
   }, [rows, search, stockFilter]);
 
-  const paged = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, page]);
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems,
+    totalPages,
+    paginatedData: paged,
+    resetPage,
+  } = useClientPagination(filtered, 10);
 
   if (error) return <ErrorState description={error} onRetry={fetchInventory} />;
 
@@ -132,7 +138,7 @@ const ProductSizes = () => {
         searchValue={search}
         onSearchChange={(v) => {
           setSearch(v);
-          setPage(1);
+          resetPage();
         }}
         searchPlaceholder="Tìm sản phẩm, danh mục hoặc size..."
         filtersSlot={
@@ -141,7 +147,7 @@ const ProductSizes = () => {
             value={stockFilter}
             onChange={(e) => {
               setStockFilter(e.target.value);
-              setPage(1);
+              resetPage();
             }}
             className="min-h-[40px] px-3 rounded-sm border border-line bg-surface text-xs font-medium text-ink"
           >
@@ -239,13 +245,16 @@ const ProductSizes = () => {
             ),
           },
         ]}
-        pagination={{
-          currentPage: page,
-          totalPages: Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)),
-          totalItems: filtered.length,
-          pageSize: PAGE_SIZE,
-          onPageChange: setPage,
-        }}
+      />
+
+      <AdminPaginationBar
+        totalPages={totalPages}
+        totalItems={totalItems}
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+        pageSize={pageSize}
+        handlePageSizeChange={handlePageSizeChange}
+        itemLabel="biến thể"
       />
     </div>
   );

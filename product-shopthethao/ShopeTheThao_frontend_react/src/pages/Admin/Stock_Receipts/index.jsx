@@ -5,7 +5,6 @@ import {
   message,
   Button,
   Row,
-  Select,
   Modal,
   Form,
   Col,
@@ -16,11 +15,11 @@ import { Plus } from "lucide-react";
 import { SearchOutlined, ReloadOutlined } from "@ant-design/icons";
 import { productsApi, suppliersApi, stock_ReceiptsAPi } from "api/Admin";
 import "./stock_receipts.scss";
-import PaginationComponent from "components/User/PaginationComponent";
 import brandsApi from "api/Admin/Brands/Brands";
 import dayjs from "dayjs";
 import { useShop, formatVND } from "context/ShopContext";
 import {
+  AdminPaginationBar,
   PrintReceiptModal,
   StockReceiptForm,
   TableActions,
@@ -614,23 +613,15 @@ const Stock_Receipts = () => {
           />
         </div>
 
-        <div className="pagination-container">
-          <PaginationComponent
-            totalPages={totalPages}
-            currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-          />
-          <Select
-            value={pageSize}
-            style={{ width: 120 }}
-            onChange={handlePageSizeChange}
-          >
-            <Select.Option value={5}>5 hàng</Select.Option>
-            <Select.Option value={10}>10 hàng</Select.Option>
-            <Select.Option value={20}>20 hàng</Select.Option>
-            <Select.Option value={50}>50 hàng</Select.Option>
-          </Select>
-        </div>
+        <AdminPaginationBar
+          totalPages={totalPages}
+          totalItems={totalItems}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          pageSize={pageSize}
+          handlePageSizeChange={handlePageSizeChange}
+          itemLabel="phiếu nhập"
+        />
       </div>
     </div>
   );

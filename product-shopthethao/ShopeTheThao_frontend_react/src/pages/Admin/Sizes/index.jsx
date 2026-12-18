@@ -4,7 +4,7 @@ import { Button, Form, Row, Col, Input } from "antd";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { useSizeManagement } from "hooks/useSizeManagement";
 import "./size.scss";
-import { SizeModal, SizePagination, SizeTable } from "components/Admin";
+import { AdminPaginationBar, SizeModal, SizeTable } from "components/Admin";
 
 const Sizes = () => {
   const [open, setOpen] = useState(false);
@@ -14,6 +14,7 @@ const Sizes = () => {
   const {
     size,
     loading,
+    totalItems,
     totalPages,
     currentPage,
     pageSize,
@@ -102,15 +103,15 @@ const Sizes = () => {
           />
         </div>
 
-        <div className="pagination-container">
-          <SizePagination
-            totalPages={totalPages}
-            currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-            pageSize={pageSize}
-            handlePageSizeChange={handlePageSizeChange}
-          />
-        </div>
+        <AdminPaginationBar
+          totalPages={totalPages}
+          totalItems={totalItems}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          pageSize={pageSize}
+          handlePageSizeChange={handlePageSizeChange}
+          itemLabel="kích cỡ"
+        />
       </div>
     </div>
   );

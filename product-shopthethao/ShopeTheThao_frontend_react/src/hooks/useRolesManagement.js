@@ -80,6 +80,7 @@ export const useRolesManagement = () => {
   return {
     roles,
     loading,
+    totalItems,
     totalPages,
     currentPage,
     pageSize,

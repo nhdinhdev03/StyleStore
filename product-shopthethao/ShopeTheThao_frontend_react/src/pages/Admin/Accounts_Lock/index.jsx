@@ -1,34 +1,34 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  message,
-  Button,
-  Select,
-  Tag,
-  Space,
-  Table,
-  Alert,
-  Row,
-  Col,
-  Input,
-  Badge,
-  Modal,
-} from "antd";
 import {
   LockOutlined,
+  ReloadOutlined,
   SearchOutlined,
   UnlockOutlined,
-  ReloadOutlined,
 } from "@ant-design/icons";
-import { Lock, Users, UserCog, UserCheck } from "lucide-react";
-import "./accountsLock.scss";
+import {
+  Alert,
+  Badge,
+  Button,
+  Col,
+  Input,
+  message,
+  Modal,
+  Row,
+  Select,
+  Space,
+  Table,
+  Tag,
+} from "antd";
 import { accountsUserApi, lockreasonsApi } from "api/Admin";
-import PaginationComponent from "components/User/PaginationComponent";
-import { createColumns } from 'components/Admin/AccountsLock/columns';
-import UserStatCard from "components/Admin/Accounts/UserStatCard";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
+import UserStatCard from "components/Admin/Accounts/UserStatCard";
+import { createColumns } from "components/Admin/AccountsLock/columns";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import { Lock, UserCheck, UserCog, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { matchesVietnamese } from "utils/vietnameseSearch";
+import "./accountsLock.scss";
 
 const AccountsLock = () => {
   const navigate = useNavigate();
@@ -123,7 +123,7 @@ const AccountsLock = () => {
           item.email,
           item.phone,
           item.id,
-          item.singleLockReason
+          item.singleLockReason,
         );
 
         const matchesType =
@@ -147,7 +147,7 @@ const AccountsLock = () => {
         const res = await lockreasonsApi.getByPage(
           currentPage,
           pageSize,
-          searchText
+          searchText,
         );
         if (isMounted) {
           // Transform the data to combine account and lockReason
@@ -170,7 +170,7 @@ const AccountsLock = () => {
         }
       } catch (error) {
         message.error(
-          "Không thể lấy danh sách tài khoản bị khóa. Vui lòng thử lại!"
+          "Không thể lấy danh sách tài khoản bị khóa. Vui lòng thử lại!",
         );
         setLoading(false);
       }
@@ -302,7 +302,11 @@ const AccountsLock = () => {
           </Col>
         </Row>
         {/* Filters section */}
-        <Row gutter={[16, 16]} className="filters-container"  style={{padding: 10}}>
+        <Row
+          gutter={[16, 16]}
+          className="filters-container"
+          style={{ padding: 10 }}
+        >
           <Col xs={24} sm={12} md={8} lg={5}>
             <Select
               style={{ width: "100%" }}
@@ -342,8 +346,9 @@ const AccountsLock = () => {
             </Button>
           </Col>
         </Row>
-        <Col style={{padding: 10 }}>
-          <Input style={{ height: 40}}
+        <Col style={{ padding: 10 }}>
+          <Input
+            style={{ height: 40 }}
             placeholder="Tìm kiếm theo tên, email, lý do..."
             prefix={<SearchOutlined />}
             value={filters.searchText}
@@ -424,7 +429,10 @@ const AccountsLock = () => {
                 <div className="account-avatar">
                   <UserAvatar
                     src={unlockModal.accountData.image}
-                    name={unlockModal.accountData.fullname || unlockModal.accountData.id}
+                    name={
+                      unlockModal.accountData.fullname ||
+                      unlockModal.accountData.id
+                    }
                     size={72}
                   />
                 </div>
@@ -438,14 +446,14 @@ const AccountsLock = () => {
                   <Tag
                     color={
                       unlockModal.accountData.roles?.some(
-                        (role) => role.name === "STAFF"
+                        (role) => role.name === "STAFF",
                       )
                         ? "purple"
                         : "blue"
                     }
                   >
                     {unlockModal.accountData.roles?.some(
-                      (role) => role.name === "STAFF"
+                      (role) => role.name === "STAFF",
                     )
                       ? "Nhân viên"
                       : "Khách hàng"}
@@ -482,7 +490,10 @@ const AccountsLock = () => {
               </div>
 
               {/* Lock Reason Section */}
-              <div className="lock-reason-section" style={{ marginTop: "24px" }}>
+              <div
+                className="lock-reason-section"
+                style={{ marginTop: "24px" }}
+              >
                 <h4 style={{ fontWeight: "600", marginBottom: "8px" }}>
                   Lý do khóa:
                 </h4>
@@ -491,23 +502,15 @@ const AccountsLock = () => {
             </div>
           )}
         </Modal>
-        {/* Pagination section */}
-        <div className="pagination-containers">
-          <PaginationComponent
-            totalPages={totalPages}
-            currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-          />
-          <Select
-            value={pageSize}
-            style={{ width: 120 }}
-            onChange={handlePageSizeChange}
-          >
-            <Select.Option value={5}>5 hàng</Select.Option>
-            <Select.Option value={10}>10 hàng</Select.Option>
-            <Select.Option value={20}>20 hàng</Select.Option>
-          </Select>
-        </div>
+        <AdminPaginationBar
+          totalPages={totalPages}
+          totalItems={totalItems}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          pageSize={pageSize}
+          handlePageSizeChange={handlePageSizeChange}
+          itemLabel="tài khoản bị khóa"
+        />
         {/* Unlock account modal */}
       </div>
     </div>

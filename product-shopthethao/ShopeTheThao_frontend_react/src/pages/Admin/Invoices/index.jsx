@@ -42,7 +42,7 @@ import {
 import dayjs from "dayjs";
 import { invoicesApi } from "api/Admin";
 import cancelReasonApi from "api/Admin/cancelReason/CancelReasonApi";
-import PaginationComponent from "components/User/PaginationComponent";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
 import "./invoices.scss";
 const { Text } = Typography;
 
@@ -693,23 +693,14 @@ const columnsCancelled = [
             }))}
             pagination={false}
           />
-          <div style={{ display: "flex", justifyContent: "center", marginTop: 20, gap: 10 }}>
-            <PaginationComponent
-              totalPages={Math.ceil(pendingPagination.totalItems / pendingPagination.pageSize)}
-              currentPage={pendingPagination.currentPage}
-              setCurrentPage={(page) => setPendingPagination(prev => ({ ...prev, currentPage: page }))}
-            />
-            <Select
-              value={pendingPagination.pageSize}
-              style={{ width: 120 }}
-              onChange={(value) => handlePageSizeChange(value, 'pending')}
-            >
-              <Select.Option value={5}>5 hàng</Select.Option>
-              <Select.Option value={10}>10 hàng</Select.Option>
-              <Select.Option value={20}>20 hàng</Select.Option>
-              <Select.Option value={50}>50 hàng</Select.Option>
-            </Select>
-          </div>
+          <AdminPaginationBar
+            totalItems={pendingPagination.totalItems}
+            currentPage={pendingPagination.currentPage}
+            setCurrentPage={(page) => setPendingPagination(prev => ({ ...prev, currentPage: page }))}
+            pageSize={pendingPagination.pageSize}
+            handlePageSizeChange={(value) => handlePageSizeChange(value, 'pending')}
+            itemLabel="đơn hàng"
+          />
         </div>
       ),
     },
@@ -740,23 +731,14 @@ const columnsCancelled = [
             }))}
             pagination={false}
           />
-          <div style={{ display: "flex", justifyContent: "center", marginTop: 20, gap: 10 }}>
-            <PaginationComponent
-              totalPages={Math.ceil(shippingPagination.totalItems / shippingPagination.pageSize)}
-              currentPage={shippingPagination.currentPage}
-              setCurrentPage={(page) => setShippingPagination(prev => ({ ...prev, currentPage: page }))}
-            />
-            <Select
-              value={shippingPagination.pageSize}
-              style={{ width: 120 }}
-              onChange={(value) => handlePageSizeChange(value, 'shipping')}
-            >
-              <Select.Option value={5}>5 hàng</Select.Option>
-              <Select.Option value={10}>10 hàng</Select.Option>
-              <Select.Option value={20}>20 hàng</Select.Option>
-              <Select.Option value={50}>50 hàng</Select.Option>
-            </Select>
-          </div>
+          <AdminPaginationBar
+            totalItems={shippingPagination.totalItems}
+            currentPage={shippingPagination.currentPage}
+            setCurrentPage={(page) => setShippingPagination(prev => ({ ...prev, currentPage: page }))}
+            pageSize={shippingPagination.pageSize}
+            handlePageSizeChange={(value) => handlePageSizeChange(value, 'shipping')}
+            itemLabel="đơn hàng"
+          />
         </div>
       ),
     },
@@ -787,23 +769,14 @@ const columnsCancelled = [
             }))}
             pagination={false}
           />
-          <div style={{ display: "flex", justifyContent: "center", marginTop: 20, gap: 10 }}>
-            <PaginationComponent
-              totalPages={Math.ceil(deliveredPagination.totalItems / deliveredPagination.pageSize)}
-              currentPage={deliveredPagination.currentPage}
-              setCurrentPage={(page) => setDeliveredPagination(prev => ({ ...prev, currentPage: page }))}
-            />
-            <Select
-              value={deliveredPagination.pageSize}
-              style={{ width: 120 }}
-              onChange={(value) => handlePageSizeChange(value, 'delivered')}
-            >
-              <Select.Option value={5}>5 hàng</Select.Option>
-              <Select.Option value={10}>10 hàng</Select.Option>
-              <Select.Option value={20}>20 hàng</Select.Option>
-              <Select.Option value={50}>50 hàng</Select.Option>
-            </Select>
-          </div>
+          <AdminPaginationBar
+            totalItems={deliveredPagination.totalItems}
+            currentPage={deliveredPagination.currentPage}
+            setCurrentPage={(page) => setDeliveredPagination(prev => ({ ...prev, currentPage: page }))}
+            pageSize={deliveredPagination.pageSize}
+            handlePageSizeChange={(value) => handlePageSizeChange(value, 'delivered')}
+            itemLabel="đơn hàng"
+          />
         </div>
       ),
     },
@@ -834,23 +807,14 @@ const columnsCancelled = [
             }))}
             pagination={false}
           />
-          <div style={{ display: "flex", justifyContent: "center", marginTop: 20, gap: 10 }}>
-            <PaginationComponent
-              totalPages={Math.ceil(cancelledPagination.totalItems / cancelledPagination.pageSize)}
-              currentPage={cancelledPagination.currentPage}
-              setCurrentPage={(page) => setCancelledPagination(prev => ({ ...prev, currentPage: page }))}
-            />
-            <Select
-              value={cancelledPagination.pageSize}
-              style={{ width: 120 }}
-              onChange={(value) => handlePageSizeChange(value, 'cancelled')}
-            >
-              <Select.Option value={5}>5 hàng</Select.Option>
-              <Select.Option value={10}>10 hàng</Select.Option>
-              <Select.Option value={20}>20 hàng</Select.Option>
-              <Select.Option value={50}>50 hàng</Select.Option>
-            </Select>
-          </div>
+          <AdminPaginationBar
+            totalItems={cancelledPagination.totalItems}
+            currentPage={cancelledPagination.currentPage}
+            setCurrentPage={(page) => setCancelledPagination(prev => ({ ...prev, currentPage: page }))}
+            pageSize={cancelledPagination.pageSize}
+            handlePageSizeChange={(value) => handlePageSizeChange(value, 'cancelled')}
+            itemLabel="đơn hàng"
+          />
         </div>
       ),
     },

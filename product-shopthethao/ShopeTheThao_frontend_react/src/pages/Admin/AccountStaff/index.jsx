@@ -20,7 +20,7 @@ import {
   SearchOutlined,
 } from "@ant-design/icons";
 import { Users, UserCheck, ShieldCheck, Lock } from "lucide-react";
-import PaginationComponent from "components/User/PaginationComponent";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { accountsUserApi, accountsstaffApi, lockreasonsApi, rolesApi } from "api/Admin";
@@ -712,24 +712,17 @@ const AccountStaff = () => {
             scroll={{ x: 1300 }}
           />
 
-          <div className="pagination-container">
-            <PaginationComponent
-              totalPages={totalPages}
-              currentPage={pagination.currentPage}
-              setCurrentPage={(page) =>
-                setPagination((prev) => ({ ...prev, currentPage: page }))
-              }
-            />
-            <Select
-              value={pagination.pageSize}
-              style={{ width: 120 }}
-              onChange={handlePageSizeChange}
-            >
-              <Select.Option value={5}>5 hàng</Select.Option>
-              <Select.Option value={10}>10 hàng</Select.Option>
-              <Select.Option value={20}>20 hàng</Select.Option>
-            </Select>
-          </div>
+          <AdminPaginationBar
+            totalPages={totalPages}
+            totalItems={pagination.totalItems}
+            currentPage={pagination.currentPage}
+            setCurrentPage={(page) =>
+              setPagination((prev) => ({ ...prev, currentPage: page }))
+            }
+            pageSize={pagination.pageSize}
+            handlePageSizeChange={handlePageSizeChange}
+            itemLabel="nhân sự"
+          />
         </div>
       </div>
     </ErrorBoundary>

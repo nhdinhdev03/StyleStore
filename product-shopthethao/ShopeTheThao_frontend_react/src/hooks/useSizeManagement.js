@@ -85,6 +85,7 @@ export const useSizeManagement = () => {
   return {
     size,
     loading,
+    totalItems,
     totalPages,
     currentPage,
     pageSize,

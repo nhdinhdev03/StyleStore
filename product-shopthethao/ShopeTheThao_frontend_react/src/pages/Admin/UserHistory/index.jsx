@@ -36,7 +36,8 @@ import { toast as message } from "components/ui/Toast";
 import { Avatar, resolveProductImage } from "components/ui";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import UserHistoryDetailModal from "./UserHistoryDetailModal";
-import PaginationComponent from "components/User/PaginationComponent";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import useClientPagination from "hooks/useClientPagination";
 import {
   ACTION_META,
   AUTH_ACTION_KEYS,
@@ -77,8 +78,6 @@ const UserHistory = () => {
   const [dateRange, setDateRange] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [pageSize, setPageSize] = useState(10);
-  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     if (!isAdmin && activeTab !== "auth") {
@@ -279,15 +278,15 @@ const UserHistory = () => {
     dateRange,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredHistories.length / pageSize));
-  const paginatedHistories = useMemo(
-    () =>
-      filteredHistories.slice(
-        (currentPage - 1) * pageSize,
-        currentPage * pageSize
-      ),
-    [filteredHistories, currentPage, pageSize]
-  );
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems: filteredTotalItems,
+    totalPages,
+    paginatedData: paginatedHistories,
+  } = useClientPagination(filteredHistories, 10);
 
   const columns = [
     {
@@ -671,26 +670,15 @@ const UserHistory = () => {
           pagination={false}
         />
 
-        <div className="pagination-container">
-          <PaginationComponent
-            totalPages={totalPages}
-            currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-          />
-          <Select
-            value={pageSize}
-            style={{ width: 120 }}
-            onChange={(value) => {
-              setPageSize(value);
-              setCurrentPage(1);
-            }}
-          >
-            <Select.Option value={5}>5 hàng</Select.Option>
-            <Select.Option value={10}>10 hàng</Select.Option>
-            <Select.Option value={20}>20 hàng</Select.Option>
-            <Select.Option value={50}>50 hàng</Select.Option>
-          </Select>
-        </div>
+        <AdminPaginationBar
+          totalPages={totalPages}
+          totalItems={filteredTotalItems}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          pageSize={pageSize}
+          handlePageSizeChange={handlePageSizeChange}
+          itemLabel="bản ghi nhật ký"
+        />
       </div>
 
       <UserHistoryDetailModal

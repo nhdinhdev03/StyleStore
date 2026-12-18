@@ -5,7 +5,6 @@ import {
   Button,
   Form,
   Row,
-  Select,
   Tag,
   Space,
   Tooltip,
@@ -23,7 +22,7 @@ import { Users, UserCheck, ShieldCheck, Lock } from "lucide-react";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 
-import PaginationComponent from "components/User/PaginationComponent";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
 import { accountsUserApi, lockreasonsApi } from "api/Admin";
 import "./accounts.scss";
 import uploadApi from "api/service/uploadApi";
@@ -560,22 +559,15 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           scroll={{ x: "max-content" }}
         />
 
-        <div className="pagination-container">
-          <PaginationComponent
-            totalPages={totalPages}
-            currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-          />
-          <Select
-            value={pageSize}
-            style={{ width: 120 }}
-            onChange={handlePageSizeChange}
-          >
-            <Select.Option value={5}>5 hàng</Select.Option>
-            <Select.Option value={10}>10 hàng</Select.Option>
-            <Select.Option value={20}>20 hàng</Select.Option>
-          </Select>
-        </div>
+        <AdminPaginationBar
+          totalPages={totalPages}
+          totalItems={totalItems}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          pageSize={pageSize}
+          handlePageSizeChange={handlePageSizeChange}
+          itemLabel="khách hàng"
+        />
       </div>
     </div>
   );

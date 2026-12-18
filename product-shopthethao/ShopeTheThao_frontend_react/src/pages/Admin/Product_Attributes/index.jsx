@@ -10,8 +10,8 @@ import {
 } from "antd";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import {
+  AdminPaginationBar,
   ProductAttributesModal,
-  ProductAttributesPagination,
   ProductAttributesTable,
 } from "components/Admin";
 
@@ -162,12 +162,14 @@ const ProductAttributes = () => {
           handleDelete={handleDelete}
         />
         
-        <ProductAttributesPagination
+        <AdminPaginationBar
           totalPages={totalPages}
+          totalItems={totalItems}
           currentPage={currentPage}
           setCurrentPage={setCurrentPage}
           pageSize={pageSize}
           handlePageSizeChange={handlePageSizeChange}
+          itemLabel="thuộc tính"
         />
       </div>
     </div>

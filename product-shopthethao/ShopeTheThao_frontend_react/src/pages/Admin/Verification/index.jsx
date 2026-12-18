@@ -5,7 +5,7 @@ import { SearchOutlined } from "@ant-design/icons";
 import { Users, CheckCircle2, Clock, Lock } from "lucide-react";
 import dayjs from "dayjs";
 import { useVerificationsManagement } from "hooks/useVerificationsManagement";
-import PaginationComponent from "components/User/PaginationComponent";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
 import "../index.scss";
 import { TableColumns } from "components/Admin/Verification/TableColumns";
 import UserStatCard from "components/Admin/Accounts/UserStatCard";
@@ -153,19 +153,15 @@ const Verifications = () => {
         scroll={{ x: "max-content" }}
       />
 
-      <div className="pagination-container">
-        <PaginationComponent
-          totalPages={totalPages}
-          currentPage={currentPage}
-          setCurrentPage={setCurrentPage}
-        />
-        <Select value={pageSize} style={{ width: 120 }} onChange={handlePageSizeChange}>
-          <Select.Option value={5}>5 hàng</Select.Option>
-          <Select.Option value={10}>10 hàng</Select.Option>
-          <Select.Option value={20}>20 hàng</Select.Option>
-          <Select.Option value={50}>50 hàng</Select.Option>
-        </Select>
-      </div>
+      <AdminPaginationBar
+        totalPages={totalPages}
+        totalItems={totalItems}
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+        pageSize={pageSize}
+        handlePageSizeChange={handlePageSizeChange}
+        itemLabel="lượt xác thực"
+      />
     </div>
   );
 };

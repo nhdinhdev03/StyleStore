@@ -5,7 +5,6 @@ import {
   Form,
   Modal,
   message,
-  Select,
   Table,
   Row,
   Col,
@@ -16,12 +15,11 @@ import { PlusOutlined, EditOutlined, SearchOutlined } from "@ant-design/icons";
 import uploadApi from "api/service/uploadApi";
 import axiosClient from "api/global/axiosClient";
 import brandsApi from "api/Admin/Brands/Brands";
-import PaginationComponent from "components/User/PaginationComponent";
 import { useCategories, useSizes } from "hooks";
 import { useShop } from "context/ShopContext";
 import { productsApi } from "api/Admin";
 import "../index.scss";
-import { ProductColumns, ProductForm } from "components/Admin";
+import { AdminPaginationBar, ProductColumns, ProductForm } from "components/Admin";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
 import "./Products.scss"; // Updated import for the CSS
@@ -631,26 +629,15 @@ const Products = () => {
           />
         </div>
 
-        <div className="pagination-container">
-          {/* Gọi component phân trang */}
-          <PaginationComponent
-            totalPages={totalPages}
-            currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-          />
-
-          {/* Dropdown chọn số lượng hàng */}
-          <Select
-            value={pageSize}
-            style={{ width: 120 }}
-            onChange={handlePageProductsChange}
-          >
-            <Select.Option value={5}>5 hàng</Select.Option>
-            <Select.Option value={10}>10 hàng</Select.Option>
-            <Select.Option value={20}>20 hàng</Select.Option>
-            <Select.Option value={50}>50 hàng</Select.Option>
-          </Select>
-        </div>
+        <AdminPaginationBar
+          totalPages={totalPages}
+          totalItems={totalItems}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          pageSize={pageSize}
+          handlePageSizeChange={handlePageProductsChange}
+          itemLabel="sản phẩm"
+        />
       </div>
     </div>
   );

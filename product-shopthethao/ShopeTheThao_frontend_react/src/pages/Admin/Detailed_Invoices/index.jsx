@@ -383,10 +383,12 @@ const Detailed_Invoices = () => {
 
         <AdminPaginationBar
           totalPages={totalPages}
+          totalItems={totalItems}
           currentPage={currentPage}
           setCurrentPage={setCurrentPage}
           pageSize={pageSize}
           handlePageSizeChange={handlePageSizeChange}
+          itemLabel="dòng hóa đơn"
         />
       </div>
 

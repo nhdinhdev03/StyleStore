@@ -4,8 +4,8 @@ import { Button, Form, Row, message, Input, Col } from "antd";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import "..//index.scss";
 import {
+  AdminPaginationBar,
   CategoryTable,
-  CategoryPagination,
   CategoryModal,
 } from "components/Admin";
 import useCategories from "hooks/useCategories";
@@ -20,6 +20,7 @@ const Categories = () => {
   const {
     categories,
     loading,
+    totalItems,
     currentPage,
     pageSize,
     totalPages,
@@ -120,12 +121,14 @@ const Categories = () => {
           handleDelete={deleteCategory}
         />
 
-        <CategoryPagination
+        <AdminPaginationBar
           totalPages={totalPages}
+          totalItems={totalItems}
           currentPage={currentPage}
           setCurrentPage={setCurrentPage}
           pageSize={pageSize}
           handlePageSizeChange={handlePageSizeChange}
+          itemLabel="danh mục"
         />
       </div>
     </div>

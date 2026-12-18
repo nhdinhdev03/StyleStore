@@ -22,6 +22,8 @@ import { useShop } from "context/ShopContext";
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { matchesVietnamese } from "utils/vietnameseSearch";
+import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import useClientPagination from "hooks/useClientPagination";
 
 const MODULE_TABS = [
   { key: "ALL", label: "Tất cả", color: "default" },
@@ -186,6 +188,16 @@ const AdminTrash = () => {
       )
     );
   }, [items, searchText]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems,
+    totalPages,
+    paginatedData,
+  } = useClientPagination(filteredItems, 10);
 
   const columns = [
     {
@@ -402,15 +414,10 @@ const AdminTrash = () => {
       <Table
         rowKey={(record) => `${record.module}-${record.id}`}
         columns={columns}
-        dataSource={filteredItems}
+        dataSource={paginatedData}
         loading={loading}
         scroll={{ x: "max-content" }}
-        pagination={{
-          pageSize: 10,
-          showSizeChanger: true,
-          pageSizeOptions: ["10", "20", "50"],
-          showTotal: (total) => `Tổng ${total} bản ghi`,
-        }}
+        pagination={false}
         locale={{
           emptyText: (
             <Empty
@@ -419,6 +426,16 @@ const AdminTrash = () => {
             />
           ),
         }}
+      />
+
+      <AdminPaginationBar
+        totalPages={totalPages}
+        totalItems={totalItems}
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+        pageSize={pageSize}
+        handlePageSizeChange={handlePageSizeChange}
+        itemLabel="bản ghi đã xóa"
       />
     </div>
   );
