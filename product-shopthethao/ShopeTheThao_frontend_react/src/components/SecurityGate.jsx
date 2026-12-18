@@ -287,9 +287,6 @@ const SecurityGate = ({ children }) => {
     return children;
   }
 
-  const hostLabel =
-    typeof window !== "undefined" ? window.location.host : "StyleStore";
-
   return (
     <div
       data-theme="store"
@@ -298,7 +295,7 @@ const SecurityGate = ({ children }) => {
       <main className="w-full max-w-[720px] mx-auto mt-[8vh]">
         <div className="inline-flex items-center gap-2 text-xs font-semibold text-ink-secondary mb-3.5 tracking-[0.02em]">
           <ShieldCheck className="w-4 h-4 text-[var(--ss-success)]" strokeWidth={2} aria-hidden="true" />
-          <span>StyleStore · {hostLabel}</span>
+          <span>StyleStore</span>
         </div>
 
         <h1 className="font-display font-extrabold text-ink text-[clamp(1.65rem,3.2vw,2.25rem)] leading-tight mb-3">
