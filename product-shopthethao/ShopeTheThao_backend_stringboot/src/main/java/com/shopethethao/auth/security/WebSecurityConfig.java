@@ -130,19 +130,42 @@ public class WebSecurityConfig {
                 auth.requestMatchers(HttpMethod.PUT, "/api/invoice/*/status", "/api/upload/**").authenticated();
                 auth.requestMatchers(HttpMethod.DELETE, "/api/comment/**", "/api/upload/**").authenticated();
 
-                // Strict ADMIN-only detailed system/operation activity logs, SSE stream, Trash & Staff Role Assignment
+                // Strict ADMIN-only endpoints: detailed operation logs, Trash, Roles management, OTP Verifications, Staff role assignment & Staff deletion
                 auth.requestMatchers(
                         "/api/userhistory-sse/admin-activities",
                         "/api/userhistory-sse/stream/admin-activities",
                         "/api/userhistory-sse/mark-all-admin-as-read",
                         "/api/userhistory-sse/status",
                         "/api/trash/**",
-                        "/api/accountStaff/*/roles").hasRole("ADMIN");
+                        "/api/accountStaff/*/roles",
+                        "/api/accountRole/**",
+                        "/api/verifications/**").hasRole("ADMIN");
+                auth.requestMatchers(HttpMethod.DELETE, "/api/accountStaff/**").hasRole("ADMIN");
+                auth.requestMatchers(HttpMethod.POST, "/api/role", "/api/role/**").hasRole("ADMIN");
+                auth.requestMatchers(HttpMethod.PUT, "/api/role/**").hasRole("ADMIN");
+                auth.requestMatchers(HttpMethod.DELETE, "/api/role/**").hasRole("ADMIN");
 
-                // Admin / Manager / Staff / Supplier back-office endpoints
+                // ADMIN & MANAGER only: read roles, manage customers/staff/locks, mutate catalog/suppliers/vouchers, edit/delete stock receipts, moderate comments
+                auth.requestMatchers(HttpMethod.GET, "/api/role", "/api/role/**").hasAnyRole("ADMIN", "MANAGER");
                 auth.requestMatchers(
-                        "/api/invoice/**",
-                        "/api/detailedInvoices/**",
+                        "/api/accounts/**",
+                        "/api/accountStaff/**",
+                        "/api/lockreasons/**").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers(HttpMethod.PUT, "/api/comment/**").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers(HttpMethod.POST,
+                        "/api/products", "/api/products/**",
+                        "/api/categories", "/api/categories/**",
+                        "/api/brands", "/api/brands/**",
+                        "/api/size", "/api/size/**",
+                        "/api/colors", "/api/colors/**",
+                        "/api/productsizes", "/api/productsizes/**",
+                        "/api/product-variants", "/api/product-variants/**",
+                        "/api/vouchers", "/api/vouchers/**",
+                        "/api/productattributes", "/api/productattributes/**",
+                        "/api/productattributemappings", "/api/productattributemappings/**",
+                        "/api/productimages", "/api/productimages/**",
+                        "/api/suppliers", "/api/suppliers/**").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers(HttpMethod.PUT,
                         "/api/products/**",
                         "/api/categories/**",
                         "/api/brands/**",
@@ -154,20 +177,36 @@ public class WebSecurityConfig {
                         "/api/productattributes/**",
                         "/api/productattributemappings/**",
                         "/api/productimages/**",
+                        "/api/suppliers/**",
+                        "/api/stockReceipts/**",
+                        "/api/receiptproduct/**").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers(HttpMethod.DELETE,
+                        "/api/products/**",
+                        "/api/categories/**",
+                        "/api/brands/**",
+                        "/api/size/**",
+                        "/api/colors/**",
+                        "/api/productsizes/**",
+                        "/api/product-variants/**",
+                        "/api/vouchers/**",
+                        "/api/productattributes/**",
+                        "/api/productattributemappings/**",
+                        "/api/productimages/**",
+                        "/api/suppliers/**",
+                        "/api/stockReceipts/**",
+                        "/api/receiptproduct/**").hasAnyRole("ADMIN", "MANAGER");
+
+                // ADMIN / MANAGER / STAFF operational endpoints: orders, invoices, create/view stock receipts, read suppliers, auth login history
+                auth.requestMatchers(
+                        "/api/invoice/**",
+                        "/api/detailedInvoices/**",
                         "/api/stockReceipts/**",
                         "/api/receiptproduct/**",
-                        "/api/suppliers/**",
                         "/api/feedback/**",
-                        "/api/userhistory-sse/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "SUPPLIER", "SELLER", "SUPPORT", "MARKETING");
-
-                // High-privilege account, role, lock, and verification endpoints
-                auth.requestMatchers(
-                        "/api/accounts/**",
-                        "/api/accountStaff/**",
-                        "/api/accountRole/**",
-                        "/api/role/**",
-                        "/api/lockreasons/**",
-                        "/api/verifications/**").hasAnyRole("ADMIN", "MANAGER");
+                        "/api/userhistory-sse/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
+                auth.requestMatchers(HttpMethod.GET,
+                        "/api/suppliers", "/api/suppliers/**",
+                        "/api/vouchers", "/api/vouchers/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
 
                 auth.anyRequest().authenticated();
             })

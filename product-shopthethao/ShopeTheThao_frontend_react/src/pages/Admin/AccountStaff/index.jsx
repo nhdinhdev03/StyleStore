@@ -39,7 +39,8 @@ import {
 } from "components/Admin/Accounts/AccountStatusBadges";
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import { getRoleMeta } from "hooks/roles";
-import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
+import { getStoredRoles, isStrictAdmin, canPerformAction } from "utils/roleManager";
+import { ADMIN_ACTIONS } from "hooks/roles";
 import ErrorBoundary from "antd/es/alert/ErrorBoundary";
 
 const AccountStaff = () => {
@@ -518,13 +519,21 @@ const AccountStaff = () => {
         },
       ],
     },
-    {
-      ...ActionColumn(handleEditData, handleDelete, {
-        onToggleLock: handleToggleLock,
-        onChangeRole: isAdmin ? (record) => setRoleTarget(record) : undefined,
-      }),
-      fixed: "right",
-    },
+    ...(() => {
+      const roles = getStoredRoles();
+      const actionCol = ActionColumn(handleEditData, handleDelete, {
+        canEdit: canPerformAction(roles, ADMIN_ACTIONS.STAFF_EDIT),
+        canDelete: canPerformAction(roles, ADMIN_ACTIONS.STAFF_DELETE),
+        onToggleLock: canPerformAction(roles, ADMIN_ACTIONS.STAFF_LOCK)
+          ? handleToggleLock
+          : undefined,
+        onChangeRole:
+          isAdmin && canPerformAction(roles, ADMIN_ACTIONS.STAFF_CHANGE_ROLE)
+            ? (record) => setRoleTarget(record)
+            : undefined,
+      });
+      return actionCol ? [{ ...actionCol, fixed: "right" }] : [];
+    })(),
   ];
 
   const handleSearch = (value) => {

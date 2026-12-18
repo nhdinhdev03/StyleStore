@@ -25,7 +25,13 @@ import {
 } from "lucide-react";
 import { ADMIN_ROUTES, ROUTES } from "constants/routeConstants";
 import { useAuth } from "hooks/useAuth";
-import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
+import { getRoleMeta } from "hooks/roles";
+import {
+  canAccessAdminRoute,
+  getHighestRole,
+  getStoredRoles,
+  isStrictAdmin,
+} from "utils/roleManager";
 
 export const ADMIN_NAV_GROUPS = [
   {
@@ -86,12 +92,21 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
   const isAdmin = useMemo(() => isStrictAdmin(roles), [roles]);
 
   const primaryRoleLabel = useMemo(() => {
-    const clean = roles.map((r) => String(r).replace(/^ROLE_/i, "").toUpperCase());
-    if (clean.includes("ADMIN")) return "Quản trị viên";
-    if (clean.includes("MANAGER")) return "Quản lý";
-    if (clean.includes("STAFF")) return "Nhân viên";
-    return clean[0] || "Vận hành";
+    const highest = getHighestRole(roles);
+    return getRoleMeta(highest).label || "Vận hành";
   }, [roles]);
+
+  const visibleNavGroups = useMemo(
+    () =>
+      ADMIN_NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) =>
+            (!item.adminOnly || isAdmin) && canAccessAdminRoute(roles, item.to)
+        ),
+      })).filter((group) => group.items.length > 0),
+    [roles, isAdmin]
+  );
 
   return (
     <div className="h-full flex flex-col overflow-hidden bg-[var(--ss-sidebar-bg)]">
@@ -133,16 +148,14 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
         aria-label="Menu quản trị"
         className="flex-1 overflow-y-auto ss-dark-scrollbar py-4 px-2.5 flex flex-col gap-5"
       >
-        {ADMIN_NAV_GROUPS.map((group) => (
+        {visibleNavGroups.map((group) => (
           <div key={group.title} className="flex flex-col gap-1">
             {!collapsed && (
               <p className="px-2.5 mb-1 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[var(--ss-sidebar-group)] m-0">
                 {group.title}
               </p>
             )}
-            {group.items
-              .filter((item) => !item.adminOnly || isAdmin)
-              .map(({ label, to, Icon }) => {
+            {group.items.map(({ label, to, Icon }) => {
                 const displayLabel =
                   to === ADMIN_ROUTES.USERS.HISTORY && !isAdmin
                     ? "Lịch sử đăng nhập"

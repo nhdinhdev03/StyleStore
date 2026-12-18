@@ -5,32 +5,51 @@ import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 
 const ActionColumn = (handleEditData, handleDelete, options = {}) => {
-  const { onToggleLock, onChangeRole } = options;
+  const {
+    onToggleLock,
+    onChangeRole,
+    canEdit = true,
+    canDelete = true,
+  } = options;
+
+  const showEdit = canEdit && typeof handleEditData === "function";
+  const showDelete = canDelete && typeof handleDelete === "function";
   const showLockToggle = typeof onToggleLock === "function";
   const showRoleChange =
     typeof onChangeRole === "function" && isStrictAdmin(getStoredRoles());
-  const extraCount = (showLockToggle ? 1 : 0) + (showRoleChange ? 1 : 0);
+
+  const visibleCount =
+    (showEdit ? 1 : 0) +
+    (showDelete ? 1 : 0) +
+    (showLockToggle ? 1 : 0) +
+    (showRoleChange ? 1 : 0);
+
+  if (visibleCount === 0) {
+    return null;
+  }
 
   return {
     title: "Thao tác",
     key: "actions",
     align: "center",
-    width: 120 + extraCount * 44,
+    width: Math.max(88, 44 + visibleCount * 42),
     render: (_, record) => {
       const isActive = record?.status === 1;
       const isAdmin = isStrictAdmin(getStoredRoles());
       return (
         <Space size={8}>
-          <Tooltip title="Chỉnh sửa">
-            <button
-              type="button"
-              className="ss-action-btn ss-action-btn--primary"
-              onClick={() => handleEditData(record)}
-              aria-label={`Chỉnh sửa #${record?.id ?? ""}`}
-            >
-              <Pencil size={15} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </Tooltip>
+          {showEdit && (
+            <Tooltip title="Chỉnh sửa">
+              <button
+                type="button"
+                className="ss-action-btn ss-action-btn--primary"
+                onClick={() => handleEditData(record)}
+                aria-label={`Chỉnh sửa #${record?.id ?? ""}`}
+              >
+                <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          )}
 
           {showRoleChange && (
             <Tooltip title="Đổi vai trò / chức vụ">
@@ -77,33 +96,35 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
               </Popconfirm>
             ))}
 
-          <Popconfirm
-            title={
-              <div className="flex items-center gap-2">
-                <ExclamationCircleOutlined className="text-[var(--ss-danger)]" />
-                <span>Xác nhận xóa</span>
-              </div>
-            }
-            description={
-              isAdmin
-                ? "Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
-                : "Bạn có chắc chắn muốn xóa mục này?"
-            }
-            okText={isAdmin ? "Chuyển vào thùng rác" : "Xóa"}
-            cancelText="Hủy"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => handleDelete(record.id)}
-          >
-            <Tooltip title="Xóa">
-              <button
-                type="button"
-                className="ss-action-btn ss-action-btn--danger"
-                aria-label={`Xóa #${record?.id ?? ""}`}
-              >
-                <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </Tooltip>
-          </Popconfirm>
+          {showDelete && (
+            <Popconfirm
+              title={
+                <div className="flex items-center gap-2">
+                  <ExclamationCircleOutlined className="text-[var(--ss-danger)]" />
+                  <span>Xác nhận xóa</span>
+                </div>
+              }
+              description={
+                isAdmin
+                  ? "Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
+                  : "Bạn có chắc chắn muốn xóa mục này?"
+              }
+              okText={isAdmin ? "Chuyển vào thùng rác" : "Xóa"}
+              cancelText="Hủy"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => handleDelete(record.id)}
+            >
+              <Tooltip title="Xóa">
+                <button
+                  type="button"
+                  className="ss-action-btn ss-action-btn--danger"
+                  aria-label={`Xóa #${record?.id ?? ""}`}
+                >
+                  <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </Popconfirm>
+          )}
         </Space>
       );
     },

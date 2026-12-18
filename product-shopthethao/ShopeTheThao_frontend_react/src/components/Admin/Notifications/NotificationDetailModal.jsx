@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { getActionMeta } from "pages/Admin/UserHistory/actionMeta";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import { canAccessAdminRoute, getStoredRoles } from "utils/roleManager";
 import {
   extractOrderIdFromLog,
   parseDeviceInfo,
@@ -44,6 +45,8 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
 
   const meta = getActionMeta(notification.actionType);
   const orderId = extractOrderIdFromLog(notification);
+  const canViewOrders = canAccessAdminRoute(getStoredRoles(), ADMIN_ROUTES.INVOICES.LIST);
+  const showOrderLinks = Boolean(orderId) && canViewOrders;
   const parsedNote = parseLogSegments(notification.note);
   const deviceLabel = parseDeviceInfo(notification.deviceInfo);
   const isRead = notification.readStatus === 1 || Boolean(notification.read);
@@ -98,12 +101,12 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
-            justifyContent: orderId ? "space-between" : "flex-end",
+            justifyContent: showOrderLinks ? "space-between" : "flex-end",
             gap: 8,
             paddingTop: 4,
           }}
         >
-          {orderId && (
+          {showOrderLinks && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               <Button
                 type="primary"

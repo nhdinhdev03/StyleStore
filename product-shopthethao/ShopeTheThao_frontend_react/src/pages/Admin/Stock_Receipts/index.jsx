@@ -25,6 +25,8 @@ import {
   StockReceiptForm,
   TableActions,
 } from "components/Admin";
+import { ADMIN_ACTIONS } from "hooks/roles";
+import { canPerformAction, getStoredRoles } from "utils/roleManager";
 
 const computeReceiptTotals = (receipt) => {
   const items = Array.isArray(receipt?.receiptProducts) ? receipt.receiptProducts : [];
@@ -412,14 +414,19 @@ const Stock_Receipts = () => {
       key: "actions",
       width: 135,
       align: "center",
-      render: (_, record) => (
-        <TableActions
-          record={record}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-          onView={handleViewReceipt}
-        />
-      ),
+      render: (_, record) => {
+        const userRoles = getStoredRoles();
+        const canEditReceipt = canPerformAction(userRoles, ADMIN_ACTIONS.STOCK_RECEIPTS_EDIT);
+        const canDeleteReceipt = canPerformAction(userRoles, ADMIN_ACTIONS.STOCK_RECEIPTS_DELETE);
+        return (
+          <TableActions
+            record={record}
+            onEdit={canEditReceipt ? handleEdit : undefined}
+            onDelete={canDeleteReceipt ? handleDelete : undefined}
+            onView={handleViewReceipt}
+          />
+        );
+      },
     },
   ];
 

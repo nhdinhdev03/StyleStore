@@ -1,68 +1,211 @@
 import { ADMIN_ROUTES } from "constants/routeConstants";
 
+/**
+ * 4 Core System Roles (aligned 1-to-1 with ProductShop.dbo.Roles):
+ * 1. ADMIN   — Quản trị viên hệ thống (Full control)
+ * 2. MANAGER — Quản lý vận hành (Operations, Catalog, Orders, Customers, Staff — no Roles/OTP/Trash)
+ * 3. STAFF   — Nhân viên cửa hàng (Orders, Invoices, Read-only Products/Stock, Create/Print Stock Receipts, Read-only Comments)
+ * 4. USER    — Tài khoản người dùng (Storefront only)
+ */
 export const ROLES = {
-  ADMIN: 'ADMIN',
-  MANAGER: 'MANAGER',
-  SUPPLIER: 'SUPPLIER',
-  STAFF: 'STAFF',
-  SELLER: 'SELLER',
-  SUPPORT: 'SUPPORT',
-  MARKETING: 'MARKETING',
-  USER: 'USER',
-  CUSTOMER: 'CUSTOMER',
+  ADMIN: "ADMIN",
+  MANAGER: "MANAGER",
+  STAFF: "STAFF",
+  USER: "USER",
 };
 
+export const ALL_SYSTEM_ROLE_CODES = [
+  ROLES.ADMIN,
+  ROLES.MANAGER,
+  ROLES.STAFF,
+  ROLES.USER,
+];
+
+export const ADMIN_PORTAL_ROLES = [
+  ROLES.ADMIN,
+  ROLES.MANAGER,
+  ROLES.STAFF,
+];
+
 export const ROLE_META = {
-  ADMIN: { label: 'Quản trị viên', color: 'volcano', description: 'Toàn quyền quản trị hệ thống' },
-  MANAGER: { label: 'Quản lý', color: 'orange', description: 'Quản lý vận hành, đơn hàng và nhân sự' },
-  SUPPLIER: { label: 'Nhà cung cấp', color: 'purple', description: 'Đối tác cung cấp hàng hóa và kho' },
-  STAFF: { label: 'Nhân viên', color: 'blue', description: 'Nhân viên cửa hàng và xử lý đơn' },
-  SELLER: { label: 'Bán hàng', color: 'cyan', description: 'Nhân viên kinh doanh và bán hàng' },
-  SUPPORT: { label: 'CSKH', color: 'geekblue', description: 'Chăm sóc và hỗ trợ khách hàng' },
-  MARKETING: { label: 'Marketing', color: 'magenta', description: 'Khuyến mãi và truyền thông' },
-  USER: { label: 'Người dùng', color: 'default', description: 'Tài khoản người dùng thông thường' },
-  CUSTOMER: { label: 'Khách hàng', color: 'default', description: 'Khách hàng mua sắm' },
-  VIP: { label: 'Khách VIP', color: 'gold', description: 'Khách hàng thân thiết' },
-  GUEST: { label: 'Khách vãng lai', color: 'default', description: 'Quyền xem cơ bản' },
+  ADMIN: {
+    label: "Quản trị viên",
+    color: "volcano",
+    group: "admin",
+    description: "Toàn quyền quản trị hệ thống, nhân sự, phân quyền, xác thực OTP và thùng rác.",
+    scopes: [
+      "Toàn bộ Bảng điều khiển & Biểu đồ doanh thu",
+      "Toàn quyền Sản phẩm, Danh mục, Kho & Nhà cung cấp",
+      "Quản lý Đơn hàng & In hóa đơn A4",
+      "Quản lý Khách hàng, Nhân viên & Đổi vai trò",
+      "Phân quyền, Xác thực OTP, Nhật ký đầy đủ & Thùng rác",
+    ],
+  },
+  MANAGER: {
+    label: "Quản lý vận hành",
+    color: "orange",
+    group: "admin",
+    description: "Điều hành kinh doanh, biểu đồ doanh thu, kho hàng, đơn hàng, khách hàng và đội ngũ nhân viên.",
+    scopes: [
+      "Bảng điều khiển & Biểu đồ doanh thu",
+      "Toàn quyền Sản phẩm, Danh mục, Kho & Phiếu nhập",
+      "Quản lý Đơn hàng & In hóa đơn A4",
+      "Quản lý Khách hàng, Nhân viên (thêm/sửa/khóa) & Tài khoản bị khóa",
+      "Kiểm duyệt Bình luận & Lịch sử đăng nhập",
+    ],
+  },
+  STAFF: {
+    label: "Nhân viên cửa hàng",
+    color: "blue",
+    group: "admin",
+    description: "Xử lý đơn hàng, in hóa đơn A4, tra cứu sản phẩm/tồn kho và lập phiếu nhập kho (không được xóa dữ liệu hay truy cập hệ thống).",
+    scopes: [
+      "Bảng điều khiển (đơn hàng & cảnh báo tồn kho)",
+      "Tra cứu Sản phẩm & Tồn kho theo size (chỉ xem)",
+      "Lập & In Phiếu nhập kho (không được sửa/xóa)",
+      "Xử lý Đơn hàng & In Chi tiết hóa đơn A4",
+      "Xem Bình luận & Lịch sử đăng nhập cá nhân",
+    ],
+  },
+  USER: {
+    label: "Người dùng",
+    color: "default",
+    group: "customer",
+    description: "Tài khoản khách hàng mua sắm trực tuyến trên cửa hàng StyleStore (không truy cập trang quản trị).",
+    scopes: [
+      "Mua sắm, Giỏ hàng & Thanh toán",
+      "Hồ sơ cá nhân & Sổ địa chỉ 34 Tỉnh/Thành",
+      "Theo dõi & Lịch sử đơn hàng",
+      "Danh sách yêu thích",
+    ],
+  },
+};
+
+/**
+ * Exact Admin portal route allow-list per role.
+ * Note: ADMIN_ROUTES.PORTAL ("/nhdinh") is matched strictly by equality in canAccessAdminRoute
+ * so it NEVER leaks access to child routes under "/nhdinh/*".
+ */
+export const ROLE_ALLOWED_ADMIN_ROUTES = {
+  [ROLES.ADMIN]: ["*"],
+  [ROLES.MANAGER]: [
+    ADMIN_ROUTES.PORTAL,
+    ADMIN_ROUTES.ANALYTICS.CHARTS,
+    ADMIN_ROUTES.CATALOG.PRODUCTS,
+    ADMIN_ROUTES.CATALOG.CATEGORIES,
+    ADMIN_ROUTES.CATALOG.ATTRIBUTES,
+    ADMIN_ROUTES.CATALOG.PRODUCT_SIZES,
+    ADMIN_ROUTES.INVENTORY.SIZES,
+    ADMIN_ROUTES.INVENTORY.BRANDS,
+    ADMIN_ROUTES.INVENTORY.SUPPLIERS,
+    ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS,
+    ADMIN_ROUTES.INVOICES.LIST,
+    ADMIN_ROUTES.INVOICES.DETAILS,
+    ADMIN_ROUTES.USERS.ACCOUNTS,
+    ADMIN_ROUTES.USERS.STAFF,
+    ADMIN_ROUTES.USERS.ACCOUNTSLOCK,
+    ADMIN_ROUTES.USERS.COMMENTS,
+    ADMIN_ROUTES.USERS.HISTORY,
+  ],
+  [ROLES.STAFF]: [
+    ADMIN_ROUTES.PORTAL,
+    ADMIN_ROUTES.CATALOG.PRODUCTS,
+    ADMIN_ROUTES.CATALOG.PRODUCT_SIZES,
+    ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS,
+    ADMIN_ROUTES.INVOICES.LIST,
+    ADMIN_ROUTES.INVOICES.DETAILS,
+    ADMIN_ROUTES.USERS.COMMENTS,
+    ADMIN_ROUTES.USERS.HISTORY,
+  ],
+};
+
+/**
+ * Granular operational business actions per role.
+ * Any action not explicitly listed is hidden from UI AND blocked at Backend Spring Security.
+ */
+export const ADMIN_ACTIONS = {
+  PRODUCTS_CREATE: "products:create",
+  PRODUCTS_EDIT: "products:edit",
+  PRODUCTS_DELETE: "products:delete",
+  CATALOG_META_WRITE: "catalog_meta:write",
+  CATALOG_META_DELETE: "catalog_meta:delete",
+  SUPPLIERS_WRITE: "suppliers:write",
+  SUPPLIERS_DELETE: "suppliers:delete",
+  STOCK_RECEIPTS_CREATE: "stock_receipts:create",
+  STOCK_RECEIPTS_EDIT: "stock_receipts:edit",
+  STOCK_RECEIPTS_DELETE: "stock_receipts:delete",
+  ORDERS_UPDATE_STATUS: "orders:update_status",
+  ACCOUNTS_CREATE: "accounts:create",
+  ACCOUNTS_EDIT: "accounts:edit",
+  ACCOUNTS_LOCK: "accounts:lock",
+  ACCOUNTS_DELETE: "accounts:delete",
+  STAFF_CREATE: "staff:create",
+  STAFF_EDIT: "staff:edit",
+  STAFF_LOCK: "staff:lock",
+  STAFF_DELETE: "staff:delete",
+  STAFF_CHANGE_ROLE: "staff:change_role",
+  COMMENTS_DELETE: "comments:delete",
+};
+
+export const ROLE_ALLOWED_ACTIONS = {
+  [ROLES.ADMIN]: ["*"],
+  [ROLES.MANAGER]: [
+    ADMIN_ACTIONS.PRODUCTS_CREATE,
+    ADMIN_ACTIONS.PRODUCTS_EDIT,
+    ADMIN_ACTIONS.PRODUCTS_DELETE,
+    ADMIN_ACTIONS.CATALOG_META_WRITE,
+    ADMIN_ACTIONS.CATALOG_META_DELETE,
+    ADMIN_ACTIONS.SUPPLIERS_WRITE,
+    ADMIN_ACTIONS.SUPPLIERS_DELETE,
+    ADMIN_ACTIONS.STOCK_RECEIPTS_CREATE,
+    ADMIN_ACTIONS.STOCK_RECEIPTS_EDIT,
+    ADMIN_ACTIONS.STOCK_RECEIPTS_DELETE,
+    ADMIN_ACTIONS.ORDERS_UPDATE_STATUS,
+    ADMIN_ACTIONS.ACCOUNTS_CREATE,
+    ADMIN_ACTIONS.ACCOUNTS_EDIT,
+    ADMIN_ACTIONS.ACCOUNTS_LOCK,
+    ADMIN_ACTIONS.ACCOUNTS_DELETE,
+    ADMIN_ACTIONS.STAFF_CREATE,
+    ADMIN_ACTIONS.STAFF_EDIT,
+    ADMIN_ACTIONS.STAFF_LOCK,
+    ADMIN_ACTIONS.COMMENTS_DELETE,
+  ],
+  [ROLES.STAFF]: [
+    ADMIN_ACTIONS.STOCK_RECEIPTS_CREATE,
+    ADMIN_ACTIONS.ORDERS_UPDATE_STATUS,
+  ],
 };
 
 export const getRoleMeta = (roleName) => {
-  const key = String(roleName || '').trim().replace(/^ROLE_/i, '').toUpperCase();
-  return ROLE_META[key] || { label: key || 'Khác', color: 'default', description: '' };
+  const key = String(roleName || "").trim().replace(/^ROLE_/i, "").toUpperCase();
+  return (
+    ROLE_META[key] || {
+      label: key || "Khác",
+      color: "default",
+      group: "customer",
+      description: "",
+      scopes: [],
+    }
+  );
 };
 
 export const ROLE_ROUTES = {
   [ROLES.ADMIN]: ADMIN_ROUTES.PORTAL,
   [ROLES.MANAGER]: ADMIN_ROUTES.PORTAL,
-  [ROLES.SUPPLIER]: ADMIN_ROUTES.PORTAL,
   [ROLES.STAFF]: ADMIN_ROUTES.PORTAL,
-  [ROLES.SELLER]: ADMIN_ROUTES.PORTAL,
-  [ROLES.SUPPORT]: ADMIN_ROUTES.PORTAL,
-  [ROLES.MARKETING]: ADMIN_ROUTES.PORTAL,
-  [ROLES.USER]: '/',
-  [ROLES.CUSTOMER]: '/',
+  [ROLES.USER]: "/",
 };
 
 export const ROLE_PERMISSIONS = {
-  [ROLES.ADMIN]: ['all', 'access_admin'],
-  [ROLES.MANAGER]: ['manage_orders', 'manage_users', 'view_reports', 'access_admin'],
-  [ROLES.SUPPLIER]: ['manage_products', 'view_inventory', 'access_admin'],
-  [ROLES.STAFF]: ['process_orders', 'view_products', 'access_admin'],
-  [ROLES.SELLER]: ['process_orders', 'view_products', 'access_admin'],
-  [ROLES.SUPPORT]: ['process_orders', 'view_products', 'access_admin'],
-  [ROLES.MARKETING]: ['manage_products', 'view_products', 'access_admin'],
-  [ROLES.USER]: ['view_products', 'place_orders'],
-  [ROLES.CUSTOMER]: ['view_products', 'place_orders'],
+  [ROLES.ADMIN]: ["all", "access_admin"],
+  [ROLES.MANAGER]: ["manage_orders", "manage_users", "manage_products", "view_reports", "access_admin"],
+  [ROLES.STAFF]: ["process_orders", "view_products", "view_inventory", "access_admin"],
+  [ROLES.USER]: ["view_products", "place_orders"],
 };
 
 export const ROLE_MESSAGES = {
-  [ROLES.ADMIN]: 'Chào mừng Quản trị viên!',
-  [ROLES.MANAGER]: 'Chào mừng Quản lý!',
-  [ROLES.SUPPLIER]: 'Chào mừng Nhà cung cấp!',
-  [ROLES.STAFF]: 'Chào mừng Nhân viên!',
-  [ROLES.SELLER]: 'Chào mừng Nhân viên bán hàng!',
-  [ROLES.SUPPORT]: 'Chào mừng Nhân viên CSKH!',
-  [ROLES.MARKETING]: 'Chào mừng Nhân viên Marketing!',
-  [ROLES.USER]: 'Đăng nhập thành công!',
-  [ROLES.CUSTOMER]: 'Đăng nhập thành công!',
+  [ROLES.ADMIN]: "Chào mừng Quản trị viên!",
+  [ROLES.MANAGER]: "Chào mừng Quản lý vận hành!",
+  [ROLES.STAFF]: "Chào mừng Nhân viên cửa hàng!",
+  [ROLES.USER]: "Đăng nhập thành công!",
 };

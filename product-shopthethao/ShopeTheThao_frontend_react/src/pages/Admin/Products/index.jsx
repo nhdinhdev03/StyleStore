@@ -22,6 +22,8 @@ import { useShop } from "context/ShopContext";
 import { productsApi } from "api/Admin";
 import "../index.scss";
 import { ProductColumns, ProductForm } from "components/Admin";
+import { ADMIN_ACTIONS } from "hooks/roles";
+import { canPerformAction, getStoredRoles } from "utils/roleManager";
 import "./Products.scss"; // Updated import for the CSS
 
 const Products = () => {
@@ -486,8 +488,15 @@ const Products = () => {
     setCurrentPage(1);
   };
 
-  // Sử dụng component ProductColumns
-  const columns = ProductColumns(handleEditData, handleDelete);
+  const userRoles = getStoredRoles();
+  const canCreateProduct = canPerformAction(userRoles, ADMIN_ACTIONS.PRODUCTS_CREATE);
+  const canEditProduct = canPerformAction(userRoles, ADMIN_ACTIONS.PRODUCTS_EDIT);
+  const canDeleteProduct = canPerformAction(userRoles, ADMIN_ACTIONS.PRODUCTS_DELETE);
+
+  const columns = ProductColumns(handleEditData, handleDelete, {
+    canEdit: canEditProduct,
+    canDelete: canDeleteProduct,
+  });
 
   // Handle search functionality
   const handleSearch = (value) => {
@@ -504,7 +513,7 @@ const Products = () => {
         </div>
 
         <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} sm={14} md={16} lg={18}>
+          <Col xs={24} sm={canCreateProduct ? 14 : 24} md={canCreateProduct ? 16 : 24} lg={canCreateProduct ? 18 : 24}>
             <Input
               placeholder="Tìm kiếm sản phẩm theo tên, mô tả, tên danh mục..."
               prefix={<SearchOutlined />}
@@ -513,21 +522,23 @@ const Products = () => {
               allowClear
             />
           </Col>
-          <Col xs={24} sm={10} md={8} lg={6} className="add-button-container">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => {
-                setOpen(true);
-                setTimeout(() => {
-                  form.setFieldsValue({ sizes: [] });
-                }, 0);
-              }}
-              className="add-btn"
-            >
-              Thêm sản phẩm
-            </Button>
-          </Col>
+          {canCreateProduct && (
+            <Col xs={24} sm={10} md={8} lg={6} className="add-button-container">
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => {
+                  setOpen(true);
+                  setTimeout(() => {
+                    form.setFieldsValue({ sizes: [] });
+                  }, 0);
+                }}
+                className="add-btn"
+              >
+                Thêm sản phẩm
+              </Button>
+            </Col>
+          )}
         </Row>
 
         <Modal

@@ -17,7 +17,7 @@ import { useAuth } from "hooks/useAuth";
 import { ROUTES, ADMIN_ROUTES } from "constants/routeConstants";
 import { Dropdown } from "components/ui";
 import { matchesVietnamese } from "utils/vietnameseSearch";
-import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
+import { canAccessAdminRoute, getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import NotificationDropdown from "components/Admin/Notifications/NotificationDropdown";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import { ADMIN_NAV_GROUPS } from "../Sidebar/Sidebar";
@@ -30,19 +30,22 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef(null);
 
-  const isAdmin = useMemo(() => {
-    const roles =
+  const effectiveRoles = useMemo(
+    () =>
       Array.isArray(user?.roles) && user.roles.length > 0
         ? user.roles
-        : getStoredRoles();
-    return isStrictAdmin(roles);
-  }, [user?.roles]);
+        : getStoredRoles(),
+    [user?.roles]
+  );
+
+  const isAdmin = useMemo(() => isStrictAdmin(effectiveRoles), [effectiveRoles]);
 
   const flatCommands = useMemo(() => {
     const out = [];
     ADMIN_NAV_GROUPS.forEach((g) => {
       g.items.forEach((item) => {
         if (item.adminOnly && !isAdmin) return;
+        if (!canAccessAdminRoute(effectiveRoles, item.to)) return;
         const displayLabel =
           item.to === ADMIN_ROUTES.USERS.HISTORY && !isAdmin
             ? "Lịch sử đăng nhập"
@@ -55,7 +58,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
       });
     });
     return out;
-  }, [isAdmin]);
+  }, [isAdmin, effectiveRoles]);
 
   const filteredCommands = useMemo(() => {
     if (!cmdQuery.trim()) return flatCommands;

@@ -125,13 +125,13 @@ public class CommentAPI {
         Comment comment = commentDAO.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy bình luận."));
 
-        boolean isAdminOrStaff = auth.getAuthorities().stream().anyMatch(a -> {
+        boolean canModerateComment = auth.getAuthorities().stream().anyMatch(a -> {
             String role = a.getAuthority();
-            return "ROLE_ADMIN".equals(role) || "ROLE_MANAGER".equals(role) || "ROLE_STAFF".equals(role);
+            return "ROLE_ADMIN".equals(role) || "ROLE_MANAGER".equals(role);
         });
         boolean isOwner = comment.getAccount() != null && auth.getName().equals(comment.getAccount().getId());
 
-        if (!isAdminOrStaff && !isOwner) {
+        if (!canModerateComment && !isOwner) {
             throw new AccessDeniedException("Bạn không có quyền xóa bình luận này.");
         }
 

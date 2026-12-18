@@ -24,7 +24,9 @@ const resolvePriceDisplay = (record) => {
   return formatVND(record?.price || 0);
 };
 
-const ProductColumns = (handleEditData, handleDelete) => [
+const ProductColumns = (handleEditData, handleDelete, options = {}) => {
+  const actionCol = ActionColumn(handleEditData, handleDelete, options);
+  return [
   {
     title: "ID",
     dataIndex: "id",
@@ -150,10 +152,8 @@ const ProductColumns = (handleEditData, handleDelete) => [
         </span>
       ),
   },
-  {
-    ...ActionColumn(handleEditData, handleDelete),
-    fixed: "right",
-  },
+  ...(actionCol ? [{ ...actionCol, fixed: "right" }] : []),
 ];
+};
 
 export default ProductColumns;
