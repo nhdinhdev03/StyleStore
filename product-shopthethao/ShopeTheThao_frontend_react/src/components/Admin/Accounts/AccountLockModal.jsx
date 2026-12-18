@@ -6,10 +6,10 @@ const AccountLockModal = ({ open, account, loading, onCancel, onConfirm }) => {
   const [form] = Form.useForm();
 
   useEffect(() => {
-    if (!open) {
+    if (open && account) {
       form.resetFields();
     }
-  }, [open, form]);
+  }, [open, account, form]);
 
   const handleSubmit = async () => {
     try {

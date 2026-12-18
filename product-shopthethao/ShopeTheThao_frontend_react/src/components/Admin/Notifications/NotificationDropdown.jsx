@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Badge, Dropdown, Spin, Empty, Tabs, Button, message } from "antd";
+import { Badge, Dropdown, Spin, Empty, Tabs, Button } from "antd";
+import { toast as message } from "components/ui/Toast";
 import {
   Bell,
   CheckCheck,
