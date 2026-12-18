@@ -44,23 +44,24 @@ public class UserHistoryAPI {
         this.sseService = sseService;
     }
 
-    private boolean isAdmin() {
+    private UserHistoryService.ViewerContext resolveViewer() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || auth.getAuthorities() == null) {
-            return false;
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            return new UserHistoryService.ViewerContext(null, 0);
         }
-        return auth.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        return UserHistoryService.ViewerContext.of(auth.getName(), auth.getAuthorities());
     }
 
     /**
-     * ADMIN: toàn bộ nhật ký hoạt động (thao tác hệ thống + lịch sử đăng nhập).
-     * Các role khác (MANAGER, STAFF, SUPPLIER): chỉ trả về lịch sử đăng nhập/đăng xuất.
+     * Phân quyền theo cấp bậc vai trò thực tế:
+     * - ADMIN: toàn bộ nhật ký hoạt động (thao tác hệ thống + lịch sử đăng nhập mọi vai trò).
+     * - MANAGER: lịch sử đăng nhập/đăng xuất của cá nhân, STAFF và USER (ẩn ADMIN & thao tác hệ thống).
+     * - STAFF: lịch sử đăng nhập/đăng xuất của cá nhân và USER (ẩn ADMIN, MANAGER, STAFF khác & thao tác hệ thống).
      */
     @GetMapping("/get/all")
     public ResponseEntity<List<UserHistoryDTO>> findAll() {
         try {
-            return ResponseEntity.ok(userHistoryService.getAllHistories(isAdmin()));
+            return ResponseEntity.ok(userHistoryService.getAllHistories(resolveViewer()));
         } catch (Exception e) {
             logger.error("Error fetching user histories: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -70,7 +71,7 @@ public class UserHistoryAPI {
     @GetMapping("/{historyId:\\d+}")
     public ResponseEntity<?> getById(@PathVariable Long historyId) {
         try {
-            Optional<UserHistoryDTO> dtoOpt = userHistoryService.getHistoryById(historyId, isAdmin());
+            Optional<UserHistoryDTO> dtoOpt = userHistoryService.getHistoryById(historyId, resolveViewer());
             return dtoOpt.<ResponseEntity<?>>map(ResponseEntity::ok)
                     .orElseGet(() -> ResponseEntity.notFound().build());
         } catch (AccessDeniedException e) {
@@ -85,16 +86,18 @@ public class UserHistoryAPI {
     @GetMapping(path = "/stream/auth-activities", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamAuthActivities(HttpServletRequest request) {
         String clientIp = request.getRemoteAddr();
-        logger.info("New auth activities SSE connection from: {}", clientIp);
+        UserHistoryService.ViewerContext viewer = resolveViewer();
+        logger.info("New auth activities SSE connection from: {} (user={}, level={})",
+                clientIp, viewer.userId(), viewer.roleLevel());
 
-        SseEmitter emitter = sseService.createAuthEmitter();
+        SseEmitter emitter = sseService.createAuthEmitter(viewer.userId(), viewer.roleLevel());
         if (emitter == null) {
             logger.debug("Failed to create auth emitter for {}, client may have disconnected", clientIp);
             return new SseEmitter(0L);
         }
 
         try {
-            userHistoryService.sendInitialAuthActivitiesToEmitter(emitter);
+            userHistoryService.sendInitialAuthActivitiesToEmitter(emitter, viewer);
         } catch (Exception e) {
             logger.debug("Failed to send initial auth activities to {}: {}", clientIp, e.getMessage());
             emitter.completeWithError(e);
@@ -131,7 +134,7 @@ public class UserHistoryAPI {
     public ResponseEntity<?> getAuthActivities() {
         try {
             Map<String, List<?>> response = new HashMap<>();
-            response.put("content", userHistoryService.getLatestAuthActivities());
+            response.put("content", userHistoryService.getLatestAuthActivities(resolveViewer()));
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             logger.error("Error fetching auth activities: {}", e.getMessage(), e);
@@ -155,7 +158,7 @@ public class UserHistoryAPI {
     @PostMapping("/{historyId:\\d+}/mark-as-read")
     public ResponseEntity<?> markAsRead(@PathVariable Long historyId) {
         try {
-            boolean success = userHistoryService.markAsRead(historyId, isAdmin());
+            boolean success = userHistoryService.markAsRead(historyId, resolveViewer());
             return success ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
         } catch (AccessDeniedException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -169,7 +172,7 @@ public class UserHistoryAPI {
     @PostMapping("/mark-all-auth-as-read")
     public ResponseEntity<?> markAllAuthAsRead() {
         try {
-            userHistoryService.markAllAuthAsRead();
+            userHistoryService.markAllAuthAsRead(resolveViewer());
             return ResponseEntity.ok().build();
         } catch (Exception e) {
             logger.error("Error marking all auth as read: {}", e.getMessage(), e);
@@ -192,7 +195,7 @@ public class UserHistoryAPI {
     @GetMapping("/unread-count")
     public ResponseEntity<?> getUnreadCount() {
         try {
-            Map<String, Integer> counts = userHistoryService.getUnreadCounts(isAdmin());
+            Map<String, Integer> counts = userHistoryService.getUnreadCounts(resolveViewer());
             return ResponseEntity.ok(counts);
         } catch (Exception e) {
             logger.error("Error fetching unread counts: {}", e.getMessage(), e);

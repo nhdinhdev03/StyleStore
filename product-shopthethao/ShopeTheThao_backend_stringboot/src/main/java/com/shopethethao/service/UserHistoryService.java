@@ -2,19 +2,22 @@ package com.shopethethao.service;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestAttributes;
@@ -24,6 +27,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.shopethethao.dto.UserHistoryDTO;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
+import com.shopethethao.modules.role.Role;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.modules.userHistory.UserHistory;
 import com.shopethethao.modules.userHistory.UserHistoryDAO;
@@ -36,11 +40,159 @@ public class UserHistoryService {
 
     public static final String AUDIT_LOGGED_REQUEST_ATTR = "STYLESTORE_AUDIT_LOGGED";
 
+    public static final int ROLE_LEVEL_USER = 1;
+    public static final int ROLE_LEVEL_STAFF = 2;
+    public static final int ROLE_LEVEL_MANAGER = 3;
+    public static final int ROLE_LEVEL_ADMIN = 4;
+
+    private static final Pattern NOTE_ROLE_PATTERN = Pattern.compile(
+            "(?i)(?:vai\\s*trò\\s*:\\s*([^\\r\\n—]+)|^\\s*(ADMIN|MANAGER|STAFF|USER)\\s*:)");
+
     private static final int MAX_STREAM_ITEMS = 100;
     private static final int MAX_LIST_ITEMS = 1000;
     private static final int MAX_NOTE_LENGTH = 1000;
     private static final int MAX_DEVICE_LENGTH = 200;
     private static final int MAX_IP_LENGTH = 45;
+
+    public record ViewerContext(String userId, int roleLevel) {
+        public boolean isAdmin() {
+            return roleLevel >= ROLE_LEVEL_ADMIN;
+        }
+
+        public static ViewerContext admin(String userId) {
+            return new ViewerContext(userId, ROLE_LEVEL_ADMIN);
+        }
+
+        public static ViewerContext of(String userId, Collection<? extends GrantedAuthority> authorities) {
+            int maxLevel = ROLE_LEVEL_USER;
+            if (authorities != null) {
+                for (GrantedAuthority authority : authorities) {
+                    if (authority != null && authority.getAuthority() != null) {
+                        maxLevel = Math.max(maxLevel, resolveRoleLevel(authority.getAuthority()));
+                    }
+                }
+            }
+            return new ViewerContext(userId, maxLevel);
+        }
+    }
+
+    public static int resolveRoleLevel(String rawRole) {
+        if (rawRole == null || rawRole.isBlank()) {
+            return ROLE_LEVEL_USER;
+        }
+        String normalized = rawRole.trim().toUpperCase(Locale.ROOT);
+        if (normalized.startsWith("ROLE_")) {
+            normalized = normalized.substring(5);
+        }
+        if (normalized.contains("ADMIN")) {
+            return ROLE_LEVEL_ADMIN;
+        }
+        if (normalized.contains("MANAGER")) {
+            return ROLE_LEVEL_MANAGER;
+        }
+        if (normalized.contains("STAFF") || normalized.contains("SUPPLIER")
+                || normalized.contains("SELLER") || normalized.contains("SUPPORT")
+                || normalized.contains("MARKETING")) {
+            return ROLE_LEVEL_STAFF;
+        }
+        return ROLE_LEVEL_USER;
+    }
+
+    public static String resolveHighestRoleName(Account account) {
+        if (account == null || account.getRoles() == null || account.getRoles().isEmpty()) {
+            return "USER";
+        }
+        String highest = "USER";
+        int highestLevel = 0;
+        for (Role role : account.getRoles()) {
+            if (role == null || role.getName() == null) {
+                continue;
+            }
+            String name = role.getName().name();
+            int level = resolveRoleLevel(name);
+            if (level > highestLevel) {
+                highestLevel = level;
+                highest = name;
+            }
+        }
+        return highest;
+    }
+
+    private int resolveNoteRoleLevel(String note) {
+        if (note == null || note.isBlank()) {
+            return 0;
+        }
+        Matcher matcher = NOTE_ROLE_PATTERN.matcher(note);
+        int maxFound = 0;
+        while (matcher.find()) {
+            String segment = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+            if (segment != null && !segment.isBlank()) {
+                for (String token : segment.split("[,;/|()\\s]+")) {
+                    if (!token.isBlank()) {
+                        String upper = token.trim().toUpperCase(Locale.ROOT);
+                        if ("ADMIN".equals(upper) || "ROLE_ADMIN".equals(upper)) {
+                            maxFound = Math.max(maxFound, ROLE_LEVEL_ADMIN);
+                        } else if ("MANAGER".equals(upper) || "ROLE_MANAGER".equals(upper)) {
+                            maxFound = Math.max(maxFound, ROLE_LEVEL_MANAGER);
+                        } else if ("STAFF".equals(upper) || "ROLE_STAFF".equals(upper)) {
+                            maxFound = Math.max(maxFound, ROLE_LEVEL_STAFF);
+                        } else if ("USER".equals(upper) || "ROLE_USER".equals(upper)) {
+                            maxFound = Math.max(maxFound, ROLE_LEVEL_USER);
+                        }
+                    }
+                }
+            }
+        }
+        return maxFound;
+    }
+
+    public int resolveRecordRoleLevel(UserHistory history) {
+        if (history == null) {
+            return ROLE_LEVEL_USER;
+        }
+        int accountLevel = ROLE_LEVEL_USER;
+        Account acc = history.getAccount();
+        if (acc != null && acc.getRoles() != null && !acc.getRoles().isEmpty()) {
+            for (Role role : acc.getRoles()) {
+                if (role != null && role.getName() != null) {
+                    accountLevel = Math.max(accountLevel, resolveRoleLevel(role.getName().name()));
+                }
+            }
+        }
+        int noteLevel = resolveNoteRoleLevel(history.getNote());
+        return Math.max(accountLevel, noteLevel);
+    }
+
+    /**
+     * Phân quyền xem nhật ký theo cấp bậc vai trò thực tế:
+     * - ADMIN (4): Xem toàn bộ nhật ký thao tác hệ thống & lịch sử đăng nhập của mọi vai trò.
+     * - MANAGER (3): Chỉ xem lịch sử đăng nhập/đăng xuất của chính mình, STAFF và USER (ẩn hoàn toàn ADMIN, MANAGER khác & thao tác hệ thống).
+     * - STAFF (2): Chỉ xem lịch sử đăng nhập/đăng xuất của chính mình và USER (ẩn hoàn toàn ADMIN, MANAGER, STAFF khác & thao tác hệ thống).
+     */
+    public boolean canViewerSee(UserHistory history, ViewerContext viewer) {
+        if (history == null || viewer == null) {
+            return false;
+        }
+        if (viewer.isAdmin()) {
+            return true;
+        }
+        // Non-admin roles can NEVER view system/operational actions
+        if (history.getActionType() != null && !history.getActionType().isAuthAction()) {
+            return false;
+        }
+
+        int targetLevel = resolveRecordRoleLevel(history);
+        boolean isSelf = viewer.userId() != null
+                && !viewer.userId().isBlank()
+                && viewer.userId().equalsIgnoreCase(history.getUserId());
+
+        if (isSelf) {
+            // Even for own account, do not expose historical higher-role entries if demoted
+            return targetLevel <= viewer.roleLevel();
+        }
+        // Other accounts: strictly lower role level only (blocks higher roles and same-rank peers)
+        return targetLevel < viewer.roleLevel();
+    }
 
     @Autowired
     private UserHistoryDAO userHistoryDAO;
@@ -146,9 +298,17 @@ public class UserHistoryService {
         }
         try {
             if (actionType.isAuthAction()) {
-                Map<String, List<UserHistoryDTO>> data = Collections.singletonMap("content",
-                        getLatestAuthActivities());
-                sseService.notifyAuthActivity(data);
+                List<UserHistory> rawAuth = userHistoryDAO.findByActionTypeInWithAccountOrderByDateDesc(
+                        UserActionType.AUTH_ACTION_TYPES);
+                sseService.notifyAuthActivityPerSubscriber(sub -> {
+                    ViewerContext viewer = new ViewerContext(sub.viewerUserId(), sub.viewerRoleLevel());
+                    List<UserHistoryDTO> scoped = rawAuth.stream()
+                            .filter(h -> canViewerSee(h, viewer))
+                            .limit(MAX_STREAM_ITEMS)
+                            .map(this::convertToDTO)
+                            .collect(Collectors.toList());
+                    return Collections.singletonMap("content", scoped);
+                });
             } else {
                 Map<String, List<UserHistoryDTO>> data = Collections.singletonMap("content",
                         getLatestAdminActivities());
@@ -161,10 +321,22 @@ public class UserHistoryService {
 
     @Transactional(readOnly = true)
     public List<UserHistoryDTO> getAllHistories(boolean includeSystemActions) {
-        List<UserHistory> histories = includeSystemActions
+        ViewerContext viewer = includeSystemActions
+                ? ViewerContext.admin(null)
+                : new ViewerContext(null, ROLE_LEVEL_STAFF);
+        return getAllHistories(viewer);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserHistoryDTO> getAllHistories(ViewerContext viewer) {
+        if (viewer == null) {
+            return Collections.emptyList();
+        }
+        List<UserHistory> histories = viewer.isAdmin()
                 ? userHistoryDAO.findAllWithAccountOrderByDateDesc()
                 : userHistoryDAO.findByActionTypeInWithAccountOrderByDateDesc(UserActionType.AUTH_ACTION_TYPES);
         return histories.stream()
+                .filter(h -> canViewerSee(h, viewer))
                 .limit(MAX_LIST_ITEMS)
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
@@ -172,23 +344,41 @@ public class UserHistoryService {
 
     @Transactional(readOnly = true)
     public Optional<UserHistoryDTO> getHistoryById(Long historyId, boolean canAccessSystemActions) {
+        ViewerContext viewer = canAccessSystemActions
+                ? ViewerContext.admin(null)
+                : new ViewerContext(null, ROLE_LEVEL_STAFF);
+        return getHistoryById(historyId, viewer);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UserHistoryDTO> getHistoryById(Long historyId, ViewerContext viewer) {
         Optional<UserHistory> opt = userHistoryDAO.findByIdWithAccount(historyId);
         if (opt.isEmpty()) {
             return Optional.empty();
         }
         UserHistory history = opt.get();
-        if (!canAccessSystemActions && history.getActionType() != null && !history.getActionType().isAuthAction()) {
-            throw new AccessDeniedException("Bạn chỉ có quyền xem lịch sử đăng nhập.");
+        if (!canViewerSee(history, viewer)) {
+            throw new AccessDeniedException(
+                    "Bạn không có quyền xem bản ghi nhật ký này theo cấp bậc vai trò hiện tại.");
         }
         return Optional.of(convertToDTO(history));
     }
 
     @Transactional(readOnly = true)
     public List<UserHistoryDTO> getLatestAuthActivities() {
+        return getLatestAuthActivities(ViewerContext.admin(null));
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserHistoryDTO> getLatestAuthActivities(ViewerContext viewer) {
         try {
-            Pageable pageable = PageRequest.of(0, MAX_STREAM_ITEMS, Sort.by(Sort.Direction.DESC, "historyDateTime"));
-            return userHistoryDAO.findByActionTypeIn(UserActionType.AUTH_ACTION_TYPES, pageable)
+            if (viewer == null) {
+                return Collections.emptyList();
+            }
+            return userHistoryDAO.findByActionTypeInWithAccountOrderByDateDesc(UserActionType.AUTH_ACTION_TYPES)
                     .stream()
+                    .filter(h -> canViewerSee(h, viewer))
+                    .limit(MAX_STREAM_ITEMS)
                     .map(this::convertToDTO)
                     .collect(Collectors.toList());
         } catch (Exception e) {
@@ -200,9 +390,9 @@ public class UserHistoryService {
     @Transactional(readOnly = true)
     public List<UserHistoryDTO> getLatestAdminActivities() {
         try {
-            Pageable pageable = PageRequest.of(0, MAX_STREAM_ITEMS, Sort.by(Sort.Direction.DESC, "historyDateTime"));
-            return userHistoryDAO.findByActionTypeNotIn(UserActionType.AUTH_ACTION_TYPES, pageable)
+            return userHistoryDAO.findByActionTypeNotInWithAccountOrderByDateDesc(UserActionType.AUTH_ACTION_TYPES)
                     .stream()
+                    .limit(MAX_STREAM_ITEMS)
                     .map(this::convertToDTO)
                     .collect(Collectors.toList());
         } catch (Exception e) {
@@ -211,9 +401,16 @@ public class UserHistoryService {
         }
     }
 
+    @Transactional(readOnly = true)
     public void sendInitialAuthActivitiesToEmitter(SseEmitter emitter) {
+        sendInitialAuthActivitiesToEmitter(emitter, ViewerContext.admin(null));
+    }
+
+    @Transactional(readOnly = true)
+    public void sendInitialAuthActivitiesToEmitter(SseEmitter emitter, ViewerContext viewer) {
         try {
-            Map<String, List<UserHistoryDTO>> data = Collections.singletonMap("content", getLatestAuthActivities());
+            Map<String, List<UserHistoryDTO>> data = Collections.singletonMap(
+                    "content", getLatestAuthActivities(viewer));
             emitter.send(SseEmitter.event()
                     .name("AUTH_ACTIVITY")
                     .data(data)
@@ -223,6 +420,7 @@ public class UserHistoryService {
         }
     }
 
+    @Transactional(readOnly = true)
     public void sendInitialAdminActivitiesToEmitter(SseEmitter emitter) {
         try {
             Map<String, List<UserHistoryDTO>> data = Collections.singletonMap("content", getLatestAdminActivities());
@@ -283,18 +481,26 @@ public class UserHistoryService {
 
     @Transactional
     public boolean markAsRead(Long historyId) {
-        return markAsRead(historyId, true);
+        return markAsRead(historyId, ViewerContext.admin(null));
     }
 
     @Transactional
     public boolean markAsRead(Long historyId, boolean canAccessSystemActions) {
-        Optional<UserHistory> optionalHistory = userHistoryDAO.findById(historyId);
+        ViewerContext viewer = canAccessSystemActions
+                ? ViewerContext.admin(null)
+                : new ViewerContext(null, ROLE_LEVEL_STAFF);
+        return markAsRead(historyId, viewer);
+    }
+
+    @Transactional
+    public boolean markAsRead(Long historyId, ViewerContext viewer) {
+        Optional<UserHistory> optionalHistory = userHistoryDAO.findByIdWithAccount(historyId);
         if (optionalHistory.isEmpty()) {
             return false;
         }
         UserHistory history = optionalHistory.get();
-        if (!canAccessSystemActions && history.getActionType() != null && !history.getActionType().isAuthAction()) {
-            throw new AccessDeniedException("Bạn không có quyền thao tác trên nhật ký hệ thống.");
+        if (!canViewerSee(history, viewer)) {
+            throw new AccessDeniedException("Bạn không có quyền thao tác trên bản ghi nhật ký này.");
         }
         history.setReadStatus(1);
         userHistoryDAO.save(history);
@@ -303,16 +509,23 @@ public class UserHistoryService {
 
     @Transactional
     public void markAllAuthAsRead() {
-        List<UserHistory> histories = userHistoryDAO.findByActionTypeInAndReadStatus(
+        markAllAuthAsRead(ViewerContext.admin(null));
+    }
+
+    @Transactional
+    public void markAllAuthAsRead(ViewerContext viewer) {
+        List<UserHistory> unreadAuth = userHistoryDAO.findByActionTypeInAndReadStatusWithAccount(
                 UserActionType.AUTH_ACTION_TYPES, 0);
-        for (UserHistory history : histories) {
+        List<UserHistory> allowed = unreadAuth.stream()
+                .filter(h -> canViewerSee(h, viewer))
+                .collect(Collectors.toList());
+        for (UserHistory history : allowed) {
             history.setReadStatus(1);
         }
 
-        if (!histories.isEmpty()) {
-            userHistoryDAO.saveAll(histories);
-            Map<String, List<UserHistoryDTO>> data = Collections.singletonMap("content", getLatestAuthActivities());
-            sseService.notifyAuthActivity(data);
+        if (!allowed.isEmpty()) {
+            userHistoryDAO.saveAll(allowed);
+            notifyClientsOfActivityChange(UserActionType.LOGIN);
         }
     }
 
@@ -333,14 +546,32 @@ public class UserHistoryService {
 
     @Transactional(readOnly = true)
     public Map<String, Integer> getUnreadCounts() {
-        return getUnreadCounts(true);
+        return getUnreadCounts(ViewerContext.admin(null));
     }
 
     @Transactional(readOnly = true)
     public Map<String, Integer> getUnreadCounts(boolean includeSystemActions) {
+        ViewerContext viewer = includeSystemActions
+                ? ViewerContext.admin(null)
+                : new ViewerContext(null, ROLE_LEVEL_STAFF);
+        return getUnreadCounts(viewer);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Integer> getUnreadCounts(ViewerContext viewer) {
         Map<String, Integer> counts = new HashMap<>();
-        int authCount = userHistoryDAO.countByActionTypeInAndReadStatus(UserActionType.AUTH_ACTION_TYPES, 0);
-        int adminCount = includeSystemActions
+        if (viewer == null) {
+            counts.put("authCount", 0);
+            counts.put("adminCount", 0);
+            counts.put("totalCount", 0);
+            return counts;
+        }
+        int authCount = (int) userHistoryDAO
+                .findByActionTypeInAndReadStatusWithAccount(UserActionType.AUTH_ACTION_TYPES, 0)
+                .stream()
+                .filter(h -> canViewerSee(h, viewer))
+                .count();
+        int adminCount = viewer.isAdmin()
                 ? userHistoryDAO.countByActionTypeNotInAndReadStatus(UserActionType.AUTH_ACTION_TYPES, 0)
                 : 0;
 
@@ -358,7 +589,17 @@ public class UserHistoryService {
         dto.setIdHistory(history.getIdHistory());
         dto.setUserId(history.getUserId());
         dto.setUsername(history.getUsername());
+        Account acc = history.getAccount();
+        if (acc != null) {
+            dto.setUserEmail(acc.getEmail());
+            dto.setUserAvatar(acc.getImage());
+            dto.setUserPhone(acc.getPhone());
+            dto.setHighestRole(resolveHighestRoleName(acc));
+        } else {
+            dto.setHighestRole("USER");
+        }
         dto.setUserRole(history.getUserRole());
+        dto.setRoleLevel(resolveRecordRoleLevel(history));
         dto.setActionType(history.getActionType());
         dto.setNote(history.getNote());
         dto.setIpAddress(history.getIpAddress());

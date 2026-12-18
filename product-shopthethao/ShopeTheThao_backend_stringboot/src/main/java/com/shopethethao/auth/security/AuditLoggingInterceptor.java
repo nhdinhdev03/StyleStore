@@ -60,9 +60,17 @@ public class AuditLoggingInterceptor implements HandlerInterceptor {
 
         ResolvedAction resolved = resolveAction(method.toUpperCase(Locale.ROOT), path);
         String outcome = isSuccess
-                ? "Thành công"
+                ? "Thành công (HTTP " + httpStatus + ")"
                 : "Thất bại (HTTP " + httpStatus + ")";
-        String note = String.format("%s (%s %s) — %s", resolved.label, method.toUpperCase(Locale.ROOT), path, outcome);
+        String note = String.format("""
+                %s
+                Chi tiết:
+                - API: %s %s
+                - Kết quả: %s""",
+                resolved.label,
+                method.toUpperCase(Locale.ROOT),
+                path,
+                outcome);
 
         userHistoryService.logUserActionSafely(
                 userId,

@@ -22,6 +22,8 @@ import com.shopethethao.auth.security.token.RefreshTokenService;
 import com.shopethethao.auth.security.token.TokenManager;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.refreshToken.RefreshToken;
+import com.shopethethao.modules.userHistory.UserActionType;
+import com.shopethethao.service.UserHistoryService;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,6 +45,9 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
 
     @Autowired
     private TokenManager tokenManager;
+
+    @Autowired
+    private UserHistoryService userHistoryService;
 
     @Value("${app.frontend.url:http://localhost:3000}")
     private String frontendUrl;
@@ -108,6 +113,46 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
                         .map(r -> r.getName().name())
                         .collect(Collectors.toList())
                 : List.of("USER");
+
+        if (result.isNewUser()) {
+            userHistoryService.logUserActionSafely(
+                    account.getId(),
+                    UserActionType.SIGNUP,
+                    String.format("""
+                            Đăng ký tài khoản mới qua Google OAuth
+                            Chi tiết:
+                            - Phương thức: Google OAuth
+                            - ID: %s
+                            - Họ tên: %s
+                            - Email: %s
+                            - Vai trò: %s""",
+                            account.getId(),
+                            account.getFullname() != null ? account.getFullname() : account.getId(),
+                            account.getEmail() != null ? account.getEmail() : "Chưa cập nhật",
+                            String.join(", ", roles)),
+                    request.getRemoteAddr(),
+                    request.getHeader("User-Agent"),
+                    1);
+        }
+
+        userHistoryService.logUserActionSafely(
+                account.getId(),
+                UserActionType.LOGIN,
+                String.format("""
+                        Đăng nhập thành công qua Google OAuth
+                        Chi tiết:
+                        - Phương thức: Google OAuth
+                        - ID: %s
+                        - Họ tên: %s
+                        - Email: %s
+                        - Vai trò: %s""",
+                        account.getId(),
+                        account.getFullname() != null ? account.getFullname() : account.getId(),
+                        account.getEmail() != null ? account.getEmail() : "Chưa cập nhật",
+                        String.join(", ", roles)),
+                request.getRemoteAddr(),
+                request.getHeader("User-Agent"),
+                1);
 
         // Pass tokens in URL fragment (#...) instead of query string so they are not sent in Referer/server logs
         StringBuilder fragment = new StringBuilder();

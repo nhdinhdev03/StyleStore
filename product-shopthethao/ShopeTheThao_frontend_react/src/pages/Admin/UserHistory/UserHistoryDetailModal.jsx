@@ -1,14 +1,18 @@
 import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Modal, Descriptions, Tag, Space, Button, Tooltip } from "antd";
-import { ExternalLink, FileSpreadsheet } from "lucide-react";
+import { ExternalLink, FileSpreadsheet, Mail, Monitor, Smartphone, Globe } from "lucide-react";
 import dayjs from "dayjs";
 import { getActionMeta } from "./actionMeta";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import { canAccessAdminRoute, getStoredRoles } from "utils/roleManager";
+import { Avatar, resolveProductImage } from "components/ui";
 import {
+  buildReadableActivitySummary,
   extractOrderIdFromLog,
-  parseDeviceInfo,
-  parseLogSegments,
+  formatIpDisplay,
+  formatRelativeTimeVi,
+  parseDeviceInfoDetailed,
 } from "utils/activityLogHelpers";
 
 const UserHistoryDetailModal = ({ visible, record, onClose }) => {
@@ -26,9 +30,13 @@ const UserHistoryDetailModal = ({ visible, record, onClose }) => {
   if (!record) return null;
 
   const meta = getActionMeta(record.actionType);
+  const summary = buildReadableActivitySummary(record);
   const orderId = extractOrderIdFromLog(record);
-  const parsedNote = parseLogSegments(record.note);
-  const deviceLabel = parseDeviceInfo(record.deviceInfo);
+  const canViewOrders = canAccessAdminRoute(getStoredRoles(), ADMIN_ROUTES.INVOICES.LIST);
+  const showOrderLinks = Boolean(orderId) && canViewOrders;
+  const device = parseDeviceInfoDetailed(record.deviceInfo);
+  const DeviceIcon = device.deviceType === "mobile" ? Smartphone : Monitor;
+  const avatarSrc = record.userAvatar ? resolveProductImage(record.userAvatar) : null;
 
   const handleGoToOrder = () => {
     onClose?.();
@@ -70,12 +78,12 @@ const UserHistoryDetailModal = ({ visible, record, onClose }) => {
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
-            justifyContent: orderId ? "space-between" : "flex-end",
+            justifyContent: showOrderLinks ? "space-between" : "flex-end",
             gap: 8,
             paddingTop: 4,
           }}
         >
-          {orderId && (
+          {showOrderLinks && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               <Button
                 type="primary"
@@ -101,70 +109,106 @@ const UserHistoryDetailModal = ({ visible, record, onClose }) => {
           <span className="font-mono font-semibold">#{record.idHistory}</span>
         </Descriptions.Item>
         <Descriptions.Item label="Người thực hiện">
-          <Space wrap size="small">
-            <span className="font-semibold">{record.username || "—"}</span>
-            {record.userId && <Tag color="purple">{record.userId}</Tag>}
-            {record.userRole && <Tag color="cyan">{record.userRole}</Tag>}
-          </Space>
+          <div className="flex items-center gap-2.5">
+            <Avatar
+              src={avatarSrc}
+              name={record.username || record.userId || "U"}
+              size="sm"
+              className="shrink-0 border border-line"
+            />
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <Space wrap size={6}>
+                <span className="font-semibold text-ink">
+                  {record.username || record.userId || "—"}
+                </span>
+                {record.userId && <Tag color="purple" style={{ margin: 0 }}>{record.userId}</Tag>}
+                <Tag color={summary.roleMeta.tagColor} style={{ margin: 0 }}>
+                  {summary.roleMeta.fullLabel}
+                </Tag>
+              </Space>
+              {record.userEmail && (
+                <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                  <Mail size={12} />
+                  {record.userEmail}
+                </span>
+              )}
+            </div>
+          </div>
         </Descriptions.Item>
         <Descriptions.Item label="Loại hành động">
           <Space wrap size="small">
             <Tag color={meta.color}>{meta.label}</Tag>
+            {summary.method && <Tag color="geekblue">{summary.method}</Tag>}
             <span className="text-xs font-mono text-ink-muted">
               ({record.actionType || "SYSTEM"})
             </span>
           </Space>
         </Descriptions.Item>
-        <Descriptions.Item label="Trạng thái">
+        <Descriptions.Item label="Kết quả">
           <Tag color={record.status === 1 ? "success" : "error"}>
             {record.status === 1 ? "Thành công" : "Thất bại"}
           </Tag>
         </Descriptions.Item>
         <Descriptions.Item label="Chi tiết nội dung">
           <div className="flex flex-col gap-2">
-            {parsedNote.headline && (
-              <div className="font-semibold text-[#141413]">{parsedNote.headline}</div>
+            {summary.headline && (
+              <div className="font-semibold text-[#141413]">{summary.headline}</div>
             )}
-            {parsedNote.keyValues.length > 0 && (
+            {summary.parsed.keyValues.length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {parsedNote.keyValues.map((item, idx) => (
+                {summary.parsed.keyValues.map((item, idx) => (
                   <div
                     key={`${item.label}-${idx}`}
                     className="rounded bg-[#fafaf8] px-2.5 py-1.5 border border-[#f0efe9]"
                   >
                     <span className="text-[11px] text-[#6b6a65] block">{item.label}</span>
-                    <span className="text-xs font-semibold text-[#141413] tabular-nums">
+                    <span className="text-xs font-semibold text-[#141413] tabular-nums break-words">
                       {item.value}
                     </span>
                   </div>
                 ))}
               </div>
             )}
-            {parsedNote.lines.length > 0 && (
+            {summary.parsed.lines.length > 0 && (
               <div className="text-xs text-[#3f3e3b] leading-relaxed">
-                {parsedNote.lines.map((line, idx) => (
+                {summary.parsed.lines.map((line, idx) => (
                   <div key={idx}>• {line}</div>
                 ))}
               </div>
             )}
-            {!parsedNote.headline &&
-              parsedNote.keyValues.length === 0 &&
-              parsedNote.lines.length === 0 && (
+            {!summary.headline &&
+              summary.parsed.keyValues.length === 0 &&
+              summary.parsed.lines.length === 0 && (
                 <span className="text-xs text-[#6b6a65] italic">Không có ghi chú</span>
               )}
           </div>
         </Descriptions.Item>
         <Descriptions.Item label="Thời gian">
-          {record.historyDateTime
-            ? dayjs(record.historyDateTime).format("HH:mm:ss DD/MM/YYYY")
-            : "—"}
+          <Space size={8}>
+            <span className="font-mono text-xs font-semibold">
+              {record.historyDateTime
+                ? dayjs(record.historyDateTime).format("HH:mm:ss DD/MM/YYYY")
+                : "—"}
+            </span>
+            {record.historyDateTime && (
+              <span className="text-xs text-ink-muted">
+                ({formatRelativeTimeVi(record.historyDateTime)})
+              </span>
+            )}
+          </Space>
         </Descriptions.Item>
         <Descriptions.Item label="Địa chỉ IP">
-          <span className="font-mono">{record.ipAddress || "N/A"}</span>
+          <span className="inline-flex items-center gap-1.5 font-mono text-xs">
+            <Globe size={13} className="text-ink-muted" />
+            {formatIpDisplay(record.ipAddress)}
+          </span>
         </Descriptions.Item>
         <Descriptions.Item label="Thiết bị / Trình duyệt">
           <Tooltip title={record.deviceInfo || "—"}>
-            <span className="text-xs font-medium">{deviceLabel}</span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+              <DeviceIcon size={13} className="text-ink-muted" />
+              {device.label}
+            </span>
           </Tooltip>
         </Descriptions.Item>
       </Descriptions>

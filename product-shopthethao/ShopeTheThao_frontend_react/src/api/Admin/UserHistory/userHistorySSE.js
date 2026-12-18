@@ -211,9 +211,15 @@ class UserHistorySSEService {
     }
   }
 
+  resetCache() {
+    this.lastAuthData = null;
+    this.lastAdminData = null;
+  }
+
   closeAllConnections() {
     this.closeAuthConnection();
     this.closeAdminConnection();
+    this.resetCache();
   }
 }
 

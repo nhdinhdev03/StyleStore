@@ -3,21 +3,25 @@ import { useNavigate } from "react-router-dom";
 import { Modal, Badge, Tag, Tooltip, Button } from "antd";
 import {
   Clock,
-  User,
   Globe,
   Monitor,
+  Smartphone,
   ExternalLink,
   FileSpreadsheet,
   Hash,
   Shield,
+  Mail,
 } from "lucide-react";
 import { getActionMeta } from "pages/Admin/UserHistory/actionMeta";
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import { canAccessAdminRoute, getStoredRoles } from "utils/roleManager";
+import { Avatar, resolveProductImage } from "components/ui";
 import {
+  buildReadableActivitySummary,
   extractOrderIdFromLog,
-  parseDeviceInfo,
-  parseLogSegments,
+  formatIpDisplay,
+  formatRelativeTimeVi,
+  parseDeviceInfoDetailed,
 } from "utils/activityLogHelpers";
 
 const formatDateTime = (dateTime) => {
@@ -33,7 +37,7 @@ const formatDateTime = (dateTime) => {
       minute: "2-digit",
       second: "2-digit",
     });
-  } catch (error) {
+  } catch {
     return String(dateTime);
   }
 };
@@ -44,12 +48,16 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
   if (!notification) return null;
 
   const meta = getActionMeta(notification.actionType);
+  const summary = buildReadableActivitySummary(notification);
   const orderId = extractOrderIdFromLog(notification);
   const canViewOrders = canAccessAdminRoute(getStoredRoles(), ADMIN_ROUTES.INVOICES.LIST);
   const showOrderLinks = Boolean(orderId) && canViewOrders;
-  const parsedNote = parseLogSegments(notification.note);
-  const deviceLabel = parseDeviceInfo(notification.deviceInfo);
+  const device = parseDeviceInfoDetailed(notification.deviceInfo);
+  const DeviceIcon = device.deviceType === "mobile" ? Smartphone : Monitor;
   const isRead = notification.readStatus === 1 || Boolean(notification.read);
+  const avatarSrc = notification.userAvatar
+    ? resolveProductImage(notification.userAvatar)
+    : null;
 
   const handleGoToOrder = () => {
     onClose?.();
@@ -87,6 +95,11 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
           <Tag color={meta.color} style={{ marginInlineEnd: 0, fontWeight: 600 }}>
             {meta.label}
           </Tag>
+          {summary.method && (
+            <Tag color="geekblue" style={{ marginInlineEnd: 0 }}>
+              {summary.method}
+            </Tag>
+          )}
         </div>
       }
       open={visible}
@@ -128,8 +141,36 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
       }
     >
       <div className="flex flex-col gap-4 pt-2">
-        {/* Metadata Strip */}
+        {/* Actor & Environment Metadata Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-[#e7e5e0] bg-[#fafaf8] p-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar
+              src={avatarSrc}
+              name={notification.username || notification.userId || "U"}
+              size="sm"
+              className="shrink-0 border border-[#e7e5e0]"
+            />
+            <div className="min-w-0">
+              <div className="text-[11px] uppercase tracking-wider text-[#6b6a65]">
+                Người thực hiện
+              </div>
+              <div className="text-xs font-semibold text-[#141413] truncate">
+                {notification.username || notification.userId || "N/A"}
+                {notification.userId && notification.username !== notification.userId && (
+                  <span className="font-mono text-[#6b6a65] ml-1">
+                    ({notification.userId})
+                  </span>
+                )}
+              </div>
+              {notification.userEmail && (
+                <div className="text-[11px] text-[#6b6a65] flex items-center gap-1 truncate">
+                  <Mail size={10} className="shrink-0" />
+                  <span className="truncate">{notification.userEmail}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white border border-[#e7e5e0] text-[#141413]">
               <Clock size={15} strokeWidth={2} />
@@ -141,20 +182,11 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
               <div className="text-xs font-semibold text-[#141413] tabular-nums truncate">
                 {formatDateTime(notification.historyDateTime)}
               </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white border border-[#e7e5e0] text-[#141413]">
-              <User size={15} strokeWidth={2} />
-            </span>
-            <div className="min-w-0">
-              <div className="text-[11px] uppercase tracking-wider text-[#6b6a65]">
-                Người thực hiện
-              </div>
-              <div className="text-xs font-semibold text-[#141413] truncate">
-                {notification.username || notification.userId || "N/A"}
-              </div>
+              {notification.historyDateTime && (
+                <div className="text-[11px] text-[#6b6a65]">
+                  {formatRelativeTimeVi(notification.historyDateTime)}
+                </div>
+              )}
             </div>
           </div>
 
@@ -167,14 +199,14 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
                 Địa chỉ IP
               </div>
               <div className="text-xs font-mono font-medium text-[#141413] truncate">
-                {notification.ipAddress || "N/A"}
+                {formatIpDisplay(notification.ipAddress)}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white border border-[#e7e5e0] text-[#141413]">
-              <Monitor size={15} strokeWidth={2} />
+              <DeviceIcon size={15} strokeWidth={2} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="text-[11px] uppercase tracking-wider text-[#6b6a65]">
@@ -182,7 +214,7 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
               </div>
               <Tooltip title={notification.deviceInfo || "Không có thông tin thiết bị"}>
                 <div className="text-xs font-medium text-[#141413] truncate">
-                  {deviceLabel}
+                  {device.label}
                 </div>
               </Tooltip>
             </div>
@@ -195,15 +227,15 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
             Nội dung chi tiết
           </div>
           <div className="rounded-lg border border-[#e7e5e0] bg-white p-4">
-            {parsedNote.headline && (
+            {summary.headline && (
               <div className="text-sm font-semibold text-[#141413] leading-snug">
-                {parsedNote.headline}
+                {summary.headline}
               </div>
             )}
 
-            {parsedNote.keyValues.length > 0 && (
+            {summary.parsed.keyValues.length > 0 && (
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 border-t border-[#f0efe9] pt-3">
-                {parsedNote.keyValues.map((item, idx) => (
+                {summary.parsed.keyValues.map((item, idx) => (
                   <div
                     key={`${item.label}-${idx}`}
                     className="rounded-md bg-[#fafaf8] px-3 py-2 border border-[#f0efe9]"
@@ -217,9 +249,9 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
               </div>
             )}
 
-            {parsedNote.lines.length > 0 && (
+            {summary.parsed.lines.length > 0 && (
               <div className="mt-2.5 flex flex-col gap-1 text-xs text-[#3f3e3b] leading-relaxed">
-                {parsedNote.lines.map((line, idx) => (
+                {summary.parsed.lines.map((line, idx) => (
                   <div key={idx} className="break-words">
                     • {line}
                   </div>
@@ -227,9 +259,9 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
               </div>
             )}
 
-            {!parsedNote.headline &&
-              parsedNote.keyValues.length === 0 &&
-              parsedNote.lines.length === 0 && (
+            {!summary.headline &&
+              summary.parsed.keyValues.length === 0 &&
+              summary.parsed.lines.length === 0 && (
                 <div className="text-xs text-[#6b6a65] italic">
                   Không có nội dung ghi chú.
                 </div>
@@ -252,13 +284,15 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
             <div className="text-[11px] text-[#6b6a65] flex items-center gap-1">
               <Shield size={11} /> Vai trò
             </div>
-            <div className="text-xs font-semibold text-[#141413] mt-0.5">
-              {notification.userRole || "N/A"}
+            <div className="mt-0.5">
+              <Tag color={summary.roleMeta.tagColor} style={{ margin: 0, fontSize: 11 }}>
+                {summary.roleMeta.label}
+              </Tag>
             </div>
           </div>
 
           <div>
-            <div className="text-[11px] text-[#6b6a65]">Trạng thái</div>
+            <div className="text-[11px] text-[#6b6a65]">Kết quả</div>
             <div className="mt-0.5">
               {notification.status === 1 ? (
                 <Badge status="success" text={<span className="text-xs">Thành công</span>} />
@@ -269,7 +303,7 @@ const NotificationDetailModal = forwardRef(({ visible, notification, onClose }, 
           </div>
 
           <div>
-            <div className="text-[11px] text-[#6b6a65]">Tình trạng</div>
+            <div className="text-[11px] text-[#6b6a65]">Trạng thái đọc</div>
             <div className="mt-0.5">
               {isRead ? (
                 <Badge status="success" text={<span className="text-xs">Đã đọc</span>} />

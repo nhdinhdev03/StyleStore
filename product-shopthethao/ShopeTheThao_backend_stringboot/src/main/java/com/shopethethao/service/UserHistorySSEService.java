@@ -7,6 +7,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +22,9 @@ import lombok.extern.slf4j.Slf4j;
 public class UserHistorySSEService {
     private static final Logger logger = LoggerFactory.getLogger(UserHistorySSEService.class);
 
-    private final CopyOnWriteArrayList<SseEmitter> authEmitters = new CopyOnWriteArrayList<>();
+    public record AuthSubscription(SseEmitter emitter, String viewerUserId, int viewerRoleLevel) {}
+
+    private final CopyOnWriteArrayList<AuthSubscription> authEmitters = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<SseEmitter> adminEmitters = new CopyOnWriteArrayList<>();
     private final ScheduledExecutorService heartbeatExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "SSE-Heartbeat-Thread");
@@ -48,12 +51,55 @@ public class UserHistorySSEService {
             logger.error("Error shutting down heartbeat executor", e);
             Thread.currentThread().interrupt();
         }
-        completeAllEmitters(authEmitters, "auth");
+        completeAllAuthEmitters();
         completeAllEmitters(adminEmitters, "admin");
     }
 
     public SseEmitter createAuthEmitter() {
-        return createEmitter(authEmitters, true);
+        return createAuthEmitter(null, 4);
+    }
+
+    public SseEmitter createAuthEmitter(String viewerUserId, int viewerRoleLevel) {
+        cleanDeadAuthEmitters();
+
+        if (authEmitters.size() >= MAX_EMITTERS) {
+            logger.warn("Max emitters reached ({}), removing oldest emitter for auth", MAX_EMITTERS);
+            AuthSubscription oldest = authEmitters.remove(0);
+            if (oldest != null) {
+                completeEmitter(oldest.emitter());
+            }
+        }
+
+        SseEmitter emitter = new SseEmitter(TIMEOUT);
+        AuthSubscription sub = new AuthSubscription(emitter, viewerUserId, viewerRoleLevel);
+        authEmitters.add(sub);
+
+        emitter.onCompletion(() -> {
+            authEmitters.remove(sub);
+            logger.debug("Auth emitter completed for user {}", viewerUserId);
+        });
+        emitter.onTimeout(() -> {
+            authEmitters.remove(sub);
+            logger.debug("Auth emitter timed out for user {}", viewerUserId);
+        });
+        emitter.onError(e -> {
+            authEmitters.remove(sub);
+            logger.debug("Auth emitter error for user {}: {}", viewerUserId, e.getMessage());
+        });
+
+        try {
+            emitter.send(SseEmitter.event()
+                    .name("INIT")
+                    .data("Connection established")
+                    .reconnectTime(5000));
+            logger.debug("Successfully initialized auth emitter for user {} (level {})", viewerUserId, viewerRoleLevel);
+        } catch (IOException e) {
+            logger.debug("Failed to initialize auth emitter due to client disconnection: {}", e.getMessage());
+            authEmitters.remove(sub);
+            completeEmitter(emitter);
+            return null;
+        }
+        return emitter;
     }
 
     public SseEmitter createAdminEmitter() {
@@ -81,7 +127,7 @@ public class UserHistorySSEService {
                     .reconnectTime(5000));
             logger.debug("Successfully initialized {} emitter", isAuth ? "auth" : "admin");
         } catch (IOException e) {
-            logger.debug("Failed to initialize {} emitter due to client disconnection: {}", 
+            logger.debug("Failed to initialize {} emitter due to client disconnection: {}",
                     isAuth ? "auth" : "admin", e.getMessage());
             emitters.remove(emitter);
             completeEmitter(emitter);
@@ -107,11 +153,37 @@ public class UserHistorySSEService {
 
     private void sendHeartbeat() {
         try {
-            sendToEmitters(authEmitters, "HEARTBEAT", "ping", true);
+            sendToAuthEmitters("HEARTBEAT", sub -> "ping");
             sendToEmitters(adminEmitters, "HEARTBEAT", "ping", false);
         } catch (Exception e) {
             logger.debug("Error in heartbeat: {}", e.getMessage());
-            // Không ném lỗi ra ngoài để tránh lan truyền lên stack trace
+        }
+    }
+
+    private void sendToAuthEmitters(String eventName, Function<AuthSubscription, Object> payloadSupplier) {
+        List<AuthSubscription> deadSubs = new ArrayList<>();
+
+        for (AuthSubscription sub : authEmitters) {
+            if (sub == null || sub.emitter() == null) {
+                deadSubs.add(sub);
+                continue;
+            }
+            try {
+                Object payload = payloadSupplier.apply(sub);
+                sub.emitter().send(SseEmitter.event()
+                        .name(eventName)
+                        .data(payload)
+                        .id(String.valueOf(System.currentTimeMillis()))
+                        .reconnectTime(5000));
+            } catch (Exception e) {
+                deadSubs.add(sub);
+                completeEmitter(sub.emitter());
+                log.debug("auth emitter disconnected - event: {}, reason: {}", eventName, e.getMessage());
+            }
+        }
+
+        if (!deadSubs.isEmpty()) {
+            authEmitters.removeAll(deadSubs);
         }
     }
 
@@ -133,7 +205,7 @@ public class UserHistorySSEService {
             } catch (Exception e) {
                 deadEmitters.add(emitter);
                 completeEmitter(emitter);
-                log.debug("{} emitter disconnected - event: {}, reason: {}", 
+                log.debug("{} emitter disconnected - event: {}, reason: {}",
                     emitterType, eventName, e.getMessage());
             }
         }
@@ -141,6 +213,21 @@ public class UserHistorySSEService {
         if (!deadEmitters.isEmpty()) {
             emitters.removeAll(deadEmitters);
             log.debug("Removed {} dead {} emitters", deadEmitters.size(), emitterType);
+        }
+    }
+
+    private void cleanDeadAuthEmitters() {
+        List<AuthSubscription> deadSubs = new ArrayList<>();
+        for (AuthSubscription sub : authEmitters) {
+            if (sub == null || sub.emitter() == null || !isEmitterAlive(sub.emitter())) {
+                deadSubs.add(sub);
+                if (sub != null) {
+                    completeEmitter(sub.emitter());
+                }
+            }
+        }
+        if (!deadSubs.isEmpty()) {
+            authEmitters.removeAll(deadSubs);
         }
     }
 
@@ -158,7 +245,7 @@ public class UserHistorySSEService {
 
         if (!deadEmitters.isEmpty()) {
             emitters.removeAll(deadEmitters);
-            log.debug("Cleaned {} {} emitters - before: {}, after: {}", 
+            log.debug("Cleaned {} {} emitters - before: {}, after: {}",
                 deadEmitters.size(), emitterType, initialCount, emitters.size());
         }
     }
@@ -182,6 +269,16 @@ public class UserHistorySSEService {
         }
     }
 
+    private void completeAllAuthEmitters() {
+        authEmitters.forEach(sub -> {
+            if (sub != null) {
+                completeEmitter(sub.emitter());
+            }
+        });
+        authEmitters.clear();
+        logger.debug("Completed all auth emitters");
+    }
+
     private void completeAllEmitters(List<SseEmitter> emitters, String type) {
         emitters.forEach(this::completeEmitter);
         emitters.clear();
@@ -189,7 +286,11 @@ public class UserHistorySSEService {
     }
 
     public void notifyAuthActivity(Object data) {
-        sendToEmitters(authEmitters, "AUTH_ACTIVITY", data, true);
+        sendToAuthEmitters("AUTH_ACTIVITY", sub -> data);
+    }
+
+    public void notifyAuthActivityPerSubscriber(Function<AuthSubscription, Object> payloadSupplier) {
+        sendToAuthEmitters("AUTH_ACTIVITY", payloadSupplier);
     }
 
     public void notifyAdminActivity(Object data) {
@@ -205,10 +306,20 @@ public class UserHistorySSEService {
     }
 
     public void removeEmittersForUser(String userId) {
-        // Do not tear down other admins' active SSE connections on a single user logout;
-        // only clean up dead/disconnected emitters.
-        cleanDeadEmitters(authEmitters, true);
+        if (userId != null && !userId.isBlank()) {
+            List<AuthSubscription> userSubs = new ArrayList<>();
+            for (AuthSubscription sub : authEmitters) {
+                if (sub != null && userId.equalsIgnoreCase(sub.viewerUserId())) {
+                    userSubs.add(sub);
+                    completeEmitter(sub.emitter());
+                }
+            }
+            if (!userSubs.isEmpty()) {
+                authEmitters.removeAll(userSubs);
+            }
+        }
+        cleanDeadAuthEmitters();
         cleanDeadEmitters(adminEmitters, false);
-        log.debug("Cleaned dead SSE emitters after logout for user {}", userId);
+        log.debug("Cleaned SSE emitters after logout for user {}", userId);
     }
 }

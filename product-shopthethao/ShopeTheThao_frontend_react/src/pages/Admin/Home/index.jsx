@@ -38,6 +38,12 @@ import {
   Avatar,
   resolveProductImage,
 } from "components/ui";
+import NotificationDetailModal from "components/Admin/Notifications/NotificationDetailModal";
+import {
+  buildReadableActivitySummary,
+  canViewerSeeHistoryRecord,
+  formatRelativeTimeVi,
+} from "utils/activityLogHelpers";
 
 const AdminIndex = () => {
   const { user } = useAuth();
@@ -51,9 +57,10 @@ const AdminIndex = () => {
   );
 
   const isAdmin = useMemo(() => isStrictAdmin(roles), [roles]);
+  const highestRole = useMemo(() => getHighestRole(roles), [roles]);
   const roleLabel = useMemo(
-    () => getRoleMeta(getHighestRole(roles)).label || "Vận hành",
-    [roles]
+    () => getRoleMeta(highestRole).label || "Vận hành",
+    [highestRole]
   );
 
   const perms = useMemo(
@@ -87,6 +94,7 @@ const AdminIndex = () => {
   const [lowStockItems, setLowStockItems] = useState([]);
   const [recentOrders, setRecentOrders] = useState([]);
   const [activities, setActivities] = useState([]);
+  const [selectedActivity, setSelectedActivity] = useState(null);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -253,13 +261,18 @@ const AdminIndex = () => {
         perms.history && adminActRes.status === "fulfilled"
           ? adminActRes.value?.data?.content ?? adminActRes.value?.data ?? []
           : [];
-      setActivities(Array.isArray(rawActivities) ? rawActivities.slice(0, 6) : []);
+      const scopedActivities = Array.isArray(rawActivities)
+        ? rawActivities.filter((item) =>
+            canViewerSeeHistoryRecord(item, roles, user?.id)
+          )
+        : [];
+      setActivities(scopedActivities.slice(0, 6));
     } catch {
       setError("Không thể tải số liệu tổng quan từ máy chủ.");
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, perms]);
+  }, [isAdmin, perms, roles, user?.id]);
 
   useEffect(() => {
     loadDashboard();
@@ -740,47 +753,89 @@ const AdminIndex = () => {
                 perms.orders ? "xl:col-span-5" : "xl:col-span-12"
               } p-5 rounded-md border border-line bg-surface`}
             >
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-sm font-display font-bold text-ink m-0">
-                  {isAdmin ? "Hoạt động quản trị gần nhất" : "Lịch sử đăng nhập gần nhất"}
-                </h2>
+              <div className="flex items-start justify-between gap-2 mb-4">
+                <div>
+                  <h2 className="text-sm font-display font-bold text-ink m-0">
+                    {isAdmin ? "Hoạt động quản trị gần nhất" : "Lịch sử đăng nhập gần nhất"}
+                  </h2>
+                  <p className="text-[11px] text-ink-muted mt-0.5 m-0">
+                    {isAdmin
+                      ? "Thao tác hệ thống mới nhất trên toàn bộ vai trò"
+                      : highestRole === "MANAGER"
+                      ? "Phạm vi: Quản lý (cá nhân), Nhân viên & Khách hàng"
+                      : "Phạm vi: Tài khoản của bạn & Khách hàng"}
+                  </p>
+                </div>
                 <Link
                   to={ADMIN_ROUTES.USERS.HISTORY}
-                  className="text-xs font-semibold text-ink-secondary hover:text-brand"
+                  className="text-xs font-semibold text-ink-secondary hover:text-brand shrink-0"
                 >
                   {isAdmin ? "Xem nhật ký →" : "Xem lịch sử →"}
                 </Link>
               </div>
               {activities.length === 0 ? (
                 <p className="text-xs text-ink-muted py-6 text-center m-0">
-                  Chưa có nhật ký hoạt động mới.
+                  Chưa có bản ghi nào trong phạm vi quyền của bạn.
                 </p>
               ) : (
                 <ul className="divide-y divide-line-subtle m-0 p-0 list-none">
-                  {activities.map((act, idx) => (
-                    <li key={act.idHistory || idx} className="py-2.5 first:pt-0 last:pb-0 flex items-start gap-2.5">
-                      <span className="w-7 h-7 rounded-full bg-surface-subtle border border-line-subtle inline-flex items-center justify-center shrink-0 mt-0.5">
-                        <Clock className="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-ink line-clamp-2 m-0 leading-relaxed">
-                          {act.note || act.actionType || "Hoạt động hệ thống"}
-                        </p>
-                        <p className="text-[11px] font-mono text-ink-muted mt-0.5 m-0">
-                          {act.username || act.userId || "Hệ thống"} ·{" "}
-                          {act.historyDateTime
-                            ? new Date(act.historyDateTime).toLocaleString("vi-VN")
-                            : ""}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
+                  {activities.map((act, idx) => {
+                    const summary = buildReadableActivitySummary(act);
+                    const avatarSrc = act.userAvatar
+                      ? resolveProductImage(act.userAvatar)
+                      : null;
+                    return (
+                      <li
+                        key={act.idHistory || idx}
+                        onClick={() => setSelectedActivity(act)}
+                        className="py-2.5 px-2 -mx-2 rounded-sm first:pt-1.5 last:pb-1.5 flex items-start gap-2.5 cursor-pointer hover:bg-canvas/80 transition-colors"
+                      >
+                        <Avatar
+                          src={avatarSrc}
+                          name={summary.actorName}
+                          size="xs"
+                          className="shrink-0 mt-0.5 border border-line"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-ink truncate m-0">
+                              {summary.headline}
+                            </p>
+                            <span className="text-[10px] font-mono text-ink-muted shrink-0">
+                              {formatRelativeTimeVi(act.historyDateTime)}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${summary.roleMeta.pillClass}`}
+                            >
+                              {summary.roleMeta.label}
+                            </span>
+                            {act.status !== 1 && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                                Thất bại
+                              </span>
+                            )}
+                            <span className="text-[11px] text-ink-muted truncate">
+                              {summary.detailLine}
+                            </span>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
           )}
         </div>
       )}
+
+      <NotificationDetailModal
+        visible={Boolean(selectedActivity)}
+        notification={selectedActivity}
+        onClose={() => setSelectedActivity(null)}
+      />
     </div>
   );
 };

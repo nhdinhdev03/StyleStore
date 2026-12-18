@@ -8,21 +8,32 @@ import {
   Select,
   Tabs,
   Button as AntButton,
+  Tooltip,
 } from "antd";
 import dayjs from "dayjs";
 import {
   SearchOutlined,
   ClockCircleOutlined,
-  EyeOutlined,
   ReloadOutlined,
   CheckOutlined,
 } from "@ant-design/icons";
-import { ShieldAlert, ShieldCheck, Activity, LogIn, BellRing, Eye } from "lucide-react";
+import {
+  ShieldAlert,
+  ShieldCheck,
+  Activity,
+  LogIn,
+  BellRing,
+  Eye,
+  Monitor,
+  Smartphone,
+  Globe,
+} from "lucide-react";
 import "./user_historis.scss";
 import { userHistoryApi } from "api/Admin";
 import { useAuth } from "hooks/useAuth";
 import { getHighestRole, getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { toast as message } from "components/ui/Toast";
+import { Avatar, resolveProductImage } from "components/ui";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import UserHistoryDetailModal from "./UserHistoryDetailModal";
 import PaginationComponent from "components/User/PaginationComponent";
@@ -32,6 +43,16 @@ import {
   getActionMeta,
   isAuthActionType,
 } from "./actionMeta";
+import {
+  buildReadableActivitySummary,
+  canViewerSeeHistoryRecord,
+  formatIpDisplay,
+  formatRelativeTimeVi,
+  getRoleBadgeMeta,
+  getVisibleRoleFilterOptions,
+  normalizeRoleCode,
+  parseDeviceInfoDetailed,
+} from "utils/activityLogHelpers";
 
 const { RangePicker } = DatePicker;
 
@@ -41,14 +62,16 @@ const UserHistory = () => {
     () => (Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : getStoredRoles()),
     [user?.roles]
   );
+  const viewerUserId = user?.id || null;
   const isAdmin = useMemo(() => isStrictAdmin(effectiveRoles), [effectiveRoles]);
-  const currentRoleLabel = useMemo(() => getHighestRole(effectiveRoles), [effectiveRoles]);
+  const highestRole = useMemo(() => getHighestRole(effectiveRoles), [effectiveRoles]);
 
   const [loading, setLoading] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
   const [histories, setHistories] = useState([]);
   const [activeTab, setActiveTab] = useState(isAdmin ? "all" : "auth");
   const [searchText, setSearchText] = useState("");
+  const [roleFilter, setRoleFilter] = useState("ALL");
   const [actionFilter, setActionFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [dateRange, setDateRange] = useState(null);
@@ -66,20 +89,23 @@ const UserHistory = () => {
   const fetchHistories = useCallback(async () => {
     setLoading(true);
     try {
+      let rawList = [];
       if (isAdmin) {
         const response = await userHistoryApi.getAll();
-        const list = Array.isArray(response?.data) ? response.data : [];
-        setHistories(list);
+        rawList = Array.isArray(response?.data) ? response.data : [];
       } else {
         const response = await userHistoryApi.getAllauthactivities();
-        const list = Array.isArray(response?.data?.content)
+        rawList = Array.isArray(response?.data?.content)
           ? response.data.content
           : Array.isArray(response?.data)
           ? response.data
           : [];
-        setHistories(list);
       }
-    } catch (error) {
+      const visibleList = rawList.filter((item) =>
+        canViewerSeeHistoryRecord(item, effectiveRoles, viewerUserId)
+      );
+      setHistories(visibleList);
+    } catch {
       message.error(
         isAdmin
           ? "Không thể tải nhật ký hoạt động người dùng."
@@ -88,7 +114,7 @@ const UserHistory = () => {
     } finally {
       setLoading(false);
     }
-  }, [isAdmin]);
+  }, [isAdmin, effectiveRoles, viewerUserId]);
 
   useEffect(() => {
     fetchHistories();
@@ -109,6 +135,11 @@ const UserHistory = () => {
               ? { ...item, readStatus: 1 }
               : item
           )
+        );
+        window.dispatchEvent(
+          new CustomEvent("notificationRead", {
+            detail: { idHistory: selectedRecord.idHistory },
+          })
         );
       } catch {
         message.error("Không thể cập nhật trạng thái đã xem.");
@@ -161,6 +192,11 @@ const UserHistory = () => {
     return { total, authCount, systemCount, unreadCount, successCount, failedCount };
   }, [histories]);
 
+  const roleFilterOptions = useMemo(
+    () => getVisibleRoleFilterOptions(effectiveRoles),
+    [effectiveRoles]
+  );
+
   // Action dropdown options scoped by role & active tab
   const actionOptions = useMemo(() => {
     const entries = Object.entries(ACTION_META).filter(([key, meta]) => {
@@ -190,6 +226,11 @@ const UserHistory = () => {
       if (isAdmin && activeTab === "auth" && !isAuth) return false;
       if (isAdmin && activeTab === "system" && isAuth) return false;
 
+      if (roleFilter !== "ALL") {
+        const recordRoleCode = normalizeRoleCode(item.highestRole || item.userRole);
+        if (recordRoleCode !== roleFilter) return false;
+      }
+
       if (actionFilter !== "ALL" && item.actionType !== actionFilter) {
         return false;
       }
@@ -199,11 +240,15 @@ const UserHistory = () => {
 
       if (query) {
         const meta = getActionMeta(item.actionType);
+        const roleMeta = getRoleBadgeMeta(item);
         const hit = matchesVietnamese(
           searchText,
           item.username,
           item.userId,
+          item.userEmail,
           item.userRole,
+          roleMeta.label,
+          roleMeta.fullLabel,
           item.actionType,
           meta.label,
           item.note,
@@ -223,7 +268,16 @@ const UserHistory = () => {
 
       return true;
     });
-  }, [histories, isAdmin, activeTab, actionFilter, statusFilter, searchText, dateRange]);
+  }, [
+    histories,
+    isAdmin,
+    activeTab,
+    roleFilter,
+    actionFilter,
+    statusFilter,
+    searchText,
+    dateRange,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredHistories.length / pageSize));
   const paginatedHistories = useMemo(
@@ -240,92 +294,144 @@ const UserHistory = () => {
       title: "ID",
       dataIndex: "idHistory",
       key: "idHistory",
-      width: 78,
-      render: (id) => <span className="font-mono text-xs text-ink-secondary">#{id}</span>,
+      width: 72,
+      render: (id) => (
+        <span className="font-mono text-xs text-ink-secondary">#{id}</span>
+      ),
     },
     {
-      title: "Người dùng",
+      title: "Tài khoản & Vai trò",
       dataIndex: "username",
       key: "username",
-      width: 210,
-      render: (text, record) => (
-        <Space direction="vertical" size={2}>
-          <span className="font-semibold text-ink">{text || "—"}</span>
-          <Space size={4} wrap>
-            <Tag color="purple" style={{ margin: 0 }}>
-              {record.userId}
-            </Tag>
-            {record.userRole && (
-              <Tag color="cyan" style={{ margin: 0 }}>
-                {record.userRole}
-              </Tag>
-            )}
-          </Space>
-        </Space>
-      ),
+      width: 245,
+      render: (text, record) => {
+        const roleMeta = getRoleBadgeMeta(record);
+        const avatarSrc = record.userAvatar
+          ? resolveProductImage(record.userAvatar)
+          : null;
+        return (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar
+              src={avatarSrc}
+              name={text || record.userId || "U"}
+              size="sm"
+              className="shrink-0 border border-line"
+            />
+            <div className="min-w-0 flex flex-col gap-0.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="font-semibold text-xs text-ink truncate">
+                  {text || record.userId || "—"}
+                </span>
+                <Tag
+                  color={roleMeta.tagColor}
+                  style={{ margin: 0, fontSize: 10, lineHeight: "16px", padding: "0 5px" }}
+                >
+                  {roleMeta.label}
+                </Tag>
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] text-ink-muted truncate">
+                <span className="font-mono">{record.userId}</span>
+                {record.userEmail && (
+                  <>
+                    <span>·</span>
+                    <span className="truncate">{record.userEmail}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      },
     },
     {
       title: "Hành động",
       dataIndex: "actionType",
       key: "actionType",
-      width: 195,
-      render: (text) => {
-        const meta = getActionMeta(text);
-        return (
-          <Tag color={meta.color} style={{ fontWeight: 500 }}>
-            {meta.label}
-          </Tag>
-        );
-      },
-    },
-    {
-      title: "Chi tiết thao tác",
-      dataIndex: "note",
-      key: "note",
-      width: 300,
-      render: (note) => (
-        <span className="line-clamp-2 text-xs text-ink-secondary">
-          {note || "—"}
-        </span>
-      ),
-    },
-    {
-      title: "Thời gian",
-      dataIndex: "historyDateTime",
-      key: "historyDateTime",
-      width: 170,
-      render: (text) => (
-        <Space size={6}>
-          <ClockCircleOutlined className="text-ink-muted" />
-          <span className="font-mono text-xs">
-            {text ? dayjs(text).format("HH:mm:ss DD/MM/YYYY") : "—"}
-          </span>
-        </Space>
-      ),
-    },
-    {
-      title: "Thiết bị & IP",
-      dataIndex: "deviceInfo",
-      key: "deviceInfo",
-      width: 160,
+      width: 180,
       render: (text, record) => {
-        const browser =
-          (text || "").match(/Edg|Chrome|Firefox|Safari|Postman/i)?.[0] || "Trình duyệt";
+        const meta = getActionMeta(text);
+        const summary = buildReadableActivitySummary(record);
         return (
-          <Space direction="vertical" size={2}>
-            <Tag style={{ margin: 0 }}>{browser === "Edg" ? "Edge" : browser}</Tag>
-            <span className="text-[11px] font-mono text-ink-muted">
-              IP: {record.ipAddress || "N/A"}
-            </span>
+          <Space direction="vertical" size={3}>
+            <Tag color={meta.color} style={{ fontWeight: 600, margin: 0 }}>
+              {meta.label}
+            </Tag>
+            {summary.method && (
+              <span className="text-[11px] text-ink-muted">{summary.method}</span>
+            )}
           </Space>
         );
       },
     },
     {
+      title: "Chi tiết hoạt động",
+      dataIndex: "note",
+      key: "note",
+      width: 310,
+      render: (_, record) => {
+        const summary = buildReadableActivitySummary(record);
+        return (
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="text-xs font-medium text-ink line-clamp-1">
+              {summary.headline}
+            </span>
+            <span className="text-[11px] text-ink-secondary line-clamp-1">
+              {summary.detailLine}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      title: "Thiết bị & Mạng",
+      dataIndex: "deviceInfo",
+      key: "deviceInfo",
+      width: 185,
+      render: (text, record) => {
+        const device = parseDeviceInfoDetailed(text);
+        const DeviceIcon = device.deviceType === "mobile" ? Smartphone : Monitor;
+        return (
+          <Tooltip title={text || "Không có User-Agent"}>
+            <div className="flex flex-col gap-0.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                <DeviceIcon size={12} className="text-ink-muted shrink-0" />
+                <span className="truncate">{device.label}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-ink-muted">
+                <Globe size={11} className="shrink-0" />
+                <span>{formatIpDisplay(record.ipAddress)}</span>
+              </span>
+            </div>
+          </Tooltip>
+        );
+      },
+    },
+    {
+      title: "Thời gian",
+      dataIndex: "historyDateTime",
+      key: "historyDateTime",
+      width: 165,
+      render: (text) => (
+        <div className="flex flex-col gap-0.5">
+          <Space size={5}>
+            <ClockCircleOutlined className="text-ink-muted text-[11px]" />
+            <span className="font-mono text-xs text-ink">
+              {text ? dayjs(text).format("HH:mm:ss DD/MM/YYYY") : "—"}
+            </span>
+          </Space>
+          {text && (
+            <span className="text-[11px] text-ink-muted pl-4">
+              {formatRelativeTimeVi(text)}
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
       title: "Kết quả",
       dataIndex: "status",
       key: "status",
-      width: 110,
+      width: 105,
       render: (status) => (
         <Tag color={status === 1 ? "success" : "error"}>
           {status === 1 ? "Thành công" : "Thất bại"}
@@ -336,7 +442,7 @@ const UserHistory = () => {
       title: "Trạng thái",
       dataIndex: "readStatus",
       key: "readStatus",
-      width: 105,
+      width: 100,
       render: (status) => (
         <Tag color={status === 1 ? "default" : "gold"}>
           {status === 1 ? "Đã xem" : "Chưa xem"}
@@ -346,7 +452,7 @@ const UserHistory = () => {
     {
       title: "Xem",
       key: "actions",
-      width: 68,
+      width: 64,
       align: "center",
       fixed: "right",
       render: (_, record) => (
@@ -382,6 +488,23 @@ const UserHistory = () => {
         { label: "Chưa xem", value: summaryStats.unreadCount, Icon: BellRing },
       ];
 
+  const roleScopeMessage =
+    highestRole === "MANAGER" ? (
+      <>
+        Phạm vi phân quyền (<strong>Quản lý vận hành · MANAGER</strong>): Bạn chỉ xem được{" "}
+        <strong>Lịch sử đăng nhập / đăng xuất</strong> của tài khoản cá nhân,{" "}
+        <strong>Nhân viên</strong> và <strong>Khách hàng</strong>. Toàn bộ lịch sử của{" "}
+        <strong>Quản trị viên (ADMIN)</strong> và nhật ký thao tác hệ thống đều được ẩn để bảo mật.
+      </>
+    ) : (
+      <>
+        Phạm vi phân quyền (<strong>Nhân viên cửa hàng · STAFF</strong>): Bạn chỉ xem được{" "}
+        <strong>Lịch sử đăng nhập / đăng xuất</strong> của chính bạn và{" "}
+        <strong>Khách hàng</strong>. Lịch sử của{" "}
+        <strong>Quản trị viên, Quản lý vận hành, nhân viên khác</strong> và mọi thao tác hệ thống đều được ẩn.
+      </>
+    );
+
   return (
     <div className="size-page">
       <div className="content-wrapper flex flex-col gap-5">
@@ -393,8 +516,10 @@ const UserHistory = () => {
             </h2>
             <p className="text-xs text-ink-muted m-0">
               {isAdmin
-                ? "Theo dõi toàn bộ thao tác người dùng, thay đổi dữ liệu quản trị và lịch sử đăng nhập theo thời gian thực."
-                : "Theo dõi lịch sử đăng nhập, đăng xuất và xác thực tài khoản trên hệ thống."}
+                ? "Theo dõi toàn bộ thao tác quản trị, thay đổi dữ liệu và lịch sử đăng nhập của tất cả vai trò theo thời gian thực."
+                : highestRole === "MANAGER"
+                ? "Theo dõi lịch sử đăng nhập, đăng xuất và phương thức xác thực của quản lý cá nhân, nhân viên và khách hàng."
+                : "Theo dõi phiên đăng nhập của tài khoản cá nhân và khách hàng trên hệ thống."}
             </p>
           </div>
           <Space wrap>
@@ -417,18 +542,14 @@ const UserHistory = () => {
           </Space>
         </div>
 
-        {/* Non-Admin Role Scope Banner */}
+        {/* Non-Admin Role Hierarchy Scope Banner */}
         {!isAdmin && (
           <div className="px-4 py-3 rounded-md bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] flex items-start gap-2.5 text-xs text-ink">
             <ShieldAlert
               className="w-4 h-4 text-[var(--ss-warning)] shrink-0 mt-0.5"
               aria-hidden="true"
             />
-            <span>
-              Chế độ giới hạn quyền (<strong>{currentRoleLabel}</strong>): Bạn chỉ có quyền xem{" "}
-              <strong>Lịch sử đăng nhập / đăng xuất</strong>. Nhật ký thao tác hệ thống chi tiết chỉ dành cho{" "}
-              <strong>Quản trị viên (ADMIN)</strong>.
-            </span>
+            <span>{roleScopeMessage}</span>
           </div>
         )}
 
@@ -473,9 +594,9 @@ const UserHistory = () => {
 
         {/* Filters */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-4">
+          <div className="md:col-span-3">
             <Input
-              placeholder="Tìm tên, ID, vai trò, hành động, IP..."
+              placeholder="Tìm tên, email, ID, IP..."
               prefix={<SearchOutlined />}
               value={searchText}
               onChange={(e) => {
@@ -485,7 +606,18 @@ const UserHistory = () => {
               allowClear
             />
           </div>
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
+            <Select
+              style={{ width: "100%" }}
+              value={roleFilter}
+              options={roleFilterOptions}
+              onChange={(val) => {
+                setRoleFilter(val);
+                setCurrentPage(1);
+              }}
+            />
+          </div>
+          <div className="md:col-span-2">
             <Select
               style={{ width: "100%" }}
               value={actionFilter}
@@ -535,7 +667,7 @@ const UserHistory = () => {
             onClick: () => handleRowClick(record),
             className: record.readStatus === 0 ? "unread-row" : "",
           })}
-          scroll={{ x: 1150 }}
+          scroll={{ x: 1240 }}
           pagination={false}
         />
 

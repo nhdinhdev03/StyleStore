@@ -32,6 +32,32 @@ public interface UserHistoryDAO extends JpaRepository<UserHistory, Long>, JpaSpe
     @Query("SELECT DISTINCT h FROM UserHistory h " +
            "LEFT JOIN FETCH h.account a " +
            "LEFT JOIN FETCH a.roles " +
+           "WHERE h.actionType NOT IN :actionTypes " +
+           "ORDER BY h.historyDateTime DESC")
+    List<UserHistory> findByActionTypeNotInWithAccountOrderByDateDesc(
+            @Param("actionTypes") List<UserActionType> actionTypes);
+
+    @Query("SELECT DISTINCT h FROM UserHistory h " +
+           "LEFT JOIN FETCH h.account a " +
+           "LEFT JOIN FETCH a.roles " +
+           "WHERE h.actionType IN :actionTypes AND h.readStatus = :readStatus " +
+           "ORDER BY h.historyDateTime DESC")
+    List<UserHistory> findByActionTypeInAndReadStatusWithAccount(
+            @Param("actionTypes") List<UserActionType> actionTypes,
+            @Param("readStatus") Integer readStatus);
+
+    @Query("SELECT DISTINCT h FROM UserHistory h " +
+           "LEFT JOIN FETCH h.account a " +
+           "LEFT JOIN FETCH a.roles " +
+           "WHERE h.actionType NOT IN :actionTypes AND h.readStatus = :readStatus " +
+           "ORDER BY h.historyDateTime DESC")
+    List<UserHistory> findByActionTypeNotInAndReadStatusWithAccount(
+            @Param("actionTypes") List<UserActionType> actionTypes,
+            @Param("readStatus") Integer readStatus);
+
+    @Query("SELECT DISTINCT h FROM UserHistory h " +
+           "LEFT JOIN FETCH h.account a " +
+           "LEFT JOIN FETCH a.roles " +
            "WHERE h.idHistory = :id")
     Optional<UserHistory> findByIdWithAccount(@Param("id") Long id);
 

@@ -9,7 +9,12 @@ public class UserHistoryDTO {
     private Long idHistory; // Changed from Integer to Long to match entity
     private String userId;
     private String username;
+    private String userEmail;
+    private String userAvatar;
+    private String userPhone;
     private String userRole;
+    private String highestRole;
+    private Integer roleLevel;
     private UserActionType actionType;
     private String note;
     private String ipAddress;

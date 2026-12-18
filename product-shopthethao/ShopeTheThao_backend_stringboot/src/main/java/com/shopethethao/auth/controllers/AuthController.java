@@ -157,7 +157,7 @@ public class AuthController {
             accountDAO.save(account);
 
             // Log successful login
-            logSuccessfulLogin(userDetails, roles, request);
+            logSuccessfulLogin(userDetails, roles, request, "Tài khoản & mật khẩu");
 
             // Return successful response
             JwtResponseDTO jwtResponse = new JwtResponseDTO(
@@ -216,7 +216,16 @@ public class AuthController {
             accOpt.ifPresent(acc -> userHistoryService.logUserActionSafely(
                     acc.getId(),
                     UserActionType.LOGIN_FAILED,
-                    "Đăng nhập thất bại — " + reason,
+                    String.format("""
+                            Đăng nhập thất bại
+                            Chi tiết:
+                            - Phương thức: Tài khoản & mật khẩu
+                            - Tài khoản nhập: %s
+                            - Email: %s
+                            - Lý do: %s""",
+                            trimmed,
+                            acc.getEmail() != null ? acc.getEmail() : "Chưa cập nhật",
+                            reason),
                     request.getRemoteAddr(),
                     request.getHeader("User-Agent"),
                     0));
@@ -231,19 +240,34 @@ public class AuthController {
         refreshTokenService.deleteByAccountId(userId);
     }
 
-    private void logSuccessfulLogin(UserDetailsImpl userDetails, List<String> roles, HttpServletRequest request) {
+    private void logSuccessfulLogin(UserDetailsImpl userDetails, List<String> roles, HttpServletRequest request,
+            String loginMethod) {
         try {
+            String methodLabel = (loginMethod != null && !loginMethod.isBlank())
+                    ? loginMethod
+                    : "Tài khoản & mật khẩu";
+            String displayName = (userDetails.getFullname() != null && !userDetails.getFullname().isBlank())
+                    ? userDetails.getFullname()
+                    : userDetails.getId();
+            String email = (userDetails.getEmail() != null && !userDetails.getEmail().isBlank())
+                    ? userDetails.getEmail()
+                    : "Chưa cập nhật";
             userHistoryService.logUserAction(
                     userDetails.getId(),
                     UserActionType.LOGIN,
                     String.format("""
-                            Đăng nhập thành công
+                            Đăng nhập thành công qua %s
                             Chi tiết:
+                            - Phương thức: %s
                             - ID: %s
                             - Họ tên: %s
+                            - Email: %s
                             - Vai trò: %s""",
+                            methodLabel,
+                            methodLabel,
                             userDetails.getId(),
-                            userDetails.getFullname(),
+                            displayName,
+                            email,
                             String.join(", ", roles)),
                     request.getRemoteAddr(),
                     request.getHeader("User-Agent"));
@@ -287,7 +311,7 @@ public class AuthController {
                         1);
             }
 
-            JwtResponseDTO jwtResponse = issueJwtSession(account, request);
+            JwtResponseDTO jwtResponse = issueJwtSession(account, request, "Google OAuth");
             jwtResponse.setAuthProvider(account.getAuthProvider() != null ? account.getAuthProvider() : "GOOGLE");
             jwtResponse.setIsNewUser(result.isNewUser());
             return ResponseEntity.ok(jwtResponse);
@@ -484,7 +508,7 @@ public class AuthController {
             account = accountDAO.save(account);
         }
 
-        return ResponseEntity.ok(issueJwtSession(account, request));
+        return ResponseEntity.ok(issueJwtSession(account, request, "Email OTP"));
     }
 
     @Transactional
@@ -767,7 +791,7 @@ public class AuthController {
         securityAccount = accountDAO.save(securityAccount);
 
         // Tự động đăng nhập ngay sau khi xác thực OTP thành công (không cần đăng nhập lại)
-        return ResponseEntity.ok(issueJwtSession(securityAccount, request));
+        return ResponseEntity.ok(issueJwtSession(securityAccount, request, "Xác thực OTP đăng ký"));
     }
 
     private ResponseEntity<?> validateAndConsumeEmailOtp(Account account, String rawOtp) {
@@ -805,7 +829,7 @@ public class AuthController {
         return null;
     }
 
-    private JwtResponseDTO issueJwtSession(Account account, HttpServletRequest request) {
+    private JwtResponseDTO issueJwtSession(Account account, HttpServletRequest request, String loginMethod) {
         String userId = account.getId();
         cleanupExistingTokens(userId);
 
@@ -825,7 +849,7 @@ public class AuthController {
                 .collect(Collectors.toList());
 
         String gender = (userDetails.getGender() != null) ? userDetails.getGender().toString() : "Không xác định";
-        logSuccessfulLogin(userDetails, roles, request);
+        logSuccessfulLogin(userDetails, roles, request, loginMethod);
 
         JwtResponseDTO dto = new JwtResponseDTO(
                 userDetails.getId(),
@@ -1015,14 +1039,16 @@ public class AuthController {
                                 userId,
                                 UserActionType.LOGOUT,
                                 String.format("""
-                                        Đăng xuất thành công
+                                        Đăng xuất khỏi hệ thống
                                         Chi tiết:
                                         - ID: %s
                                         - Họ tên: %s
+                                        - Email: %s
                                         - Vai trò: %s
                                         - Thời gian: %s""",
                                         account.getId(),
-                                        account.getFullname(),
+                                        account.getFullname() != null ? account.getFullname() : account.getId(),
+                                        account.getEmail() != null ? account.getEmail() : "Chưa cập nhật",
                                         rolesStr,
                                         LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))),
                                 request.getRemoteAddr(),
