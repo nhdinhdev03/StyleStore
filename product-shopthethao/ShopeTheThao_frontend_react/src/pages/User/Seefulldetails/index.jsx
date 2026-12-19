@@ -355,7 +355,7 @@ const Seefulldetails = () => {
           </div>
 
           {/* Purchase Panel */}
-          <div className="lg:col-span-5 lg:sticky lg:top-[112px] flex flex-col gap-5 bg-surface border border-line rounded-md p-5 sm:p-7">
+          <div className="lg:col-span-5 lg:sticky lg:top-[88px] flex flex-col gap-5 bg-white border border-[#0B1324]/[0.08] rounded-2xl p-5 sm:p-7 shadow-[0_14px_38px_-18px_rgba(11,19,36,0.12)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Badge tone="neutral">{product.category}</Badge>
@@ -520,12 +520,12 @@ const Seefulldetails = () => {
                           setQuantity(1);
                         }}
                         className={[
-                          "inline-flex items-center justify-center gap-2 min-w-[54px] min-h-[44px] px-3.5 rounded-sm text-sm font-mono font-semibold border transition-all duration-fast cursor-pointer",
+                          "inline-flex items-center justify-center gap-2 min-w-[54px] min-h-[44px] px-3.5 rounded-xl text-sm font-mono font-semibold border transition-all duration-fast cursor-pointer",
                           isSelected
-                            ? "bg-brand text-ink-inverse border-brand shadow-ss-xs"
+                            ? "bg-[#0B1324] text-white border-[#0B1324] shadow-[0_6px_16px_-6px_rgba(11,19,36,0.45)]"
                             : soldOut
                             ? "bg-surface-subtle text-ink-muted border-line-subtle line-through opacity-50 cursor-not-allowed"
-                            : "bg-surface text-ink border-line hover:border-brand",
+                            : "bg-white text-ink border-[#CBD5E1] hover:border-[#0B1324]",
                         ].join(" ")}
                       >
                         {variant.colorHex && (
@@ -588,10 +588,10 @@ const Seefulldetails = () => {
                   onClick={() => toggleWishlist(product)}
                   aria-label={liked ? "Bỏ yêu thích sản phẩm" : "Lưu vào yêu thích"}
                   aria-pressed={liked}
-                  className={`w-12 h-[50px] rounded-sm border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                  className={`w-12 h-[50px] rounded-xl border inline-flex items-center justify-center shrink-0 transition-all cursor-pointer ${
                     liked
-                      ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent"
-                      : "bg-surface border-line-control text-ink hover:border-brand"
+                      ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent shadow-sm"
+                      : "bg-white border-[#CBD5E1] text-ink hover:border-brand"
                   }`}
                 >
                   <Heart className={`w-5 h-5 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
@@ -635,7 +635,7 @@ const Seefulldetails = () => {
         {/* ================================================================
             PRODUCT TABS (DESCRIPTION, SPECS, SHIPPING, REAL COMMENTS)
            ================================================================ */}
-        <div className="mt-12 bg-surface border border-line rounded-md overflow-hidden">
+        <div className="mt-12 bg-white border border-[#0B1324]/[0.08] rounded-2xl overflow-hidden shadow-[0_12px_32px_-18px_rgba(11,19,36,0.1)]">
           <div
             role="tablist"
             aria-label="Thông tin chi tiết sản phẩm"
@@ -885,15 +885,15 @@ const Seefulldetails = () => {
 
                               {/* Official StyleStore Replies */}
                               {replies.length > 0 && (
-                                <div className="mt-3 pl-3.5 border-l-2 border-brand/40 flex flex-col gap-2">
+                                <div className="mt-3 pl-3.5 border-l-2 border-[#C81E2B]/50 flex flex-col gap-2">
                                   {replies.map((reply) => (
                                     <div
                                       key={reply.id}
-                                      className="p-3 rounded-md bg-canvas border border-line-subtle"
+                                      className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]"
                                     >
-                                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
-                                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#0B1324] text-white text-[11px] font-semibold">
+                                          <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[#FB7185]" aria-hidden="true" />
                                           <span>Phản hồi từ StyleStore</span>
                                         </span>
                                         {reply.createdAt && (

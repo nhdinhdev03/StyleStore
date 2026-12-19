@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Mail, ShieldCheck, ArrowLeft, RefreshCw, Sparkles } from "lucide-react";
+import { Mail, ShieldCheck, ArrowLeft, RefreshCw } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import useCountdown from "hooks/useCountdown";
@@ -116,13 +116,13 @@ const RegisterForm = ({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-xl sm:text-[24px] font-display font-extrabold tracking-[-0.025em] text-ink m-0">
+        <h2 className="text-2xl sm:text-[26px] font-display font-extrabold tracking-[-0.03em] text-ink m-0">
           {step === 1 ? "Tạo tài khoản nhanh" : "Nhập mã xác thực OTP"}
         </h2>
-        <p className="text-xs sm:text-[13.5px] text-ink-muted mt-1 leading-relaxed m-0">
+        <p className="text-[13.5px] text-ink-muted mt-1.5 leading-relaxed m-0">
           {step === 1
-            ? "Chỉ cần email & mã OTP — hoàn tất trong 30 giây, không bắt buộc đặt mật khẩu ngay."
-            : "Nhập mã 6 chữ số vừa gửi tới hộp thư của bạn để kích hoạt và vào thẳng cửa hàng."}
+            ? "Chỉ cần Email & mã OTP 6 số — hoàn tất trong 30 giây, không cần mật khẩu ngay."
+            : "Nhập mã xác thực vừa gửi tới hộp thư của bạn để kích hoạt và vào cửa hàng."}
         </p>
       </div>
 
@@ -158,15 +158,16 @@ const RegisterForm = ({
               }}
             />
 
-            <div className="px-3.5 py-3 rounded-xl bg-[#F5F7FB] border border-[#0B1324]/[0.06] text-xs text-ink-secondary flex items-start gap-2.5 leading-relaxed">
-              <span className="w-6 h-6 rounded-lg bg-[#FEF2F2] text-[#C81E2B] inline-flex items-center justify-center shrink-0 mt-0.5">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              </span>
+            <p className="flex items-start gap-2 text-xs text-ink-muted leading-relaxed m-0">
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-[#C81E2B] shrink-0 mt-1.5"
+                aria-hidden="true"
+              />
               <span>
-                Họ tên, số điện thoại, địa chỉ giao hàng và mật khẩu có thể bổ sung linh hoạt bất kỳ lúc nào trong mục{" "}
+                Họ tên, số điện thoại, sổ địa chỉ 34 Tỉnh/Thành và mật khẩu có thể cập nhật linh hoạt trong{" "}
                 <strong className="text-ink font-semibold">Hồ sơ cá nhân</strong>.
               </span>
-            </div>
+            </p>
 
             <Button
               type="submit"
@@ -175,7 +176,7 @@ const RegisterForm = ({
               fullWidth
               loading={loading}
               leftIcon={<Mail className="w-4 h-4" />}
-              className="rounded-[10px] ss-btn-sheen shadow-[0_6px_18px_-6px_rgba(11,19,36,0.45)]"
+              className="rounded-xl shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
             >
               {loading ? "Đang gửi mã OTP..." : "Tiếp tục & Nhận mã OTP"}
             </Button>
@@ -273,7 +274,7 @@ const RegisterForm = ({
               fullWidth
               loading={loading}
               leftIcon={<ShieldCheck className="w-4 h-4" />}
-              className="rounded-[10px] ss-btn-sheen shadow-[0_6px_18px_-6px_rgba(11,19,36,0.45)]"
+              className="rounded-xl shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
             >
               {loading ? "Đang xác thực..." : "Hoàn tất & Vào trang chủ"}
             </Button>

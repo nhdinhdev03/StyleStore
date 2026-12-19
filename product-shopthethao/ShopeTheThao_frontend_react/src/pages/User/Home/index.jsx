@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -34,8 +35,7 @@ const HERO_SLIDES = [
       "Trang bị chạy bộ, tập luyện và thời trang thể thao tối giản — chất liệu thoáng khí, form chuẩn, sẵn sàng giao nhanh toàn quốc.",
     primaryCta: { label: "Mua sắm bộ sưu tập", to: "/products" },
     secondaryCta: { label: "Hàng mới về", to: "/products?sort=newest" },
-    image:
-      "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fm=webp&fit=crop&w=1400&q=80",
+    image: "/images/hero-flagship.jpg",
     imageAlt: "Vận động viên trong bộ sưu tập thể thao StyleStore 2026",
   },
   {
@@ -66,8 +66,7 @@ const HERO_SLIDES = [
   },
 ];
 
-const POSTER_IMG =
-  "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?auto=format&fm=webp&fit=crop&w=700&q=75";
+const POSTER_IMG = "/images/auth-editorial.jpg";
 const EDITORIAL_SPLIT_IMG =
   "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fm=webp&fit=crop&w=1000&q=80";
 
@@ -210,32 +209,42 @@ const HomeIndex = () => {
   return (
     <div className="bg-canvas text-ink">
       {/* ================================================================
-          1. FULL-BLEED FLAGSHIP HERO CAROUSEL (ICONDENIM Editorial Pattern)
+          1. FULL-BLEED FLAGSHIP HERO CAROUSEL (Bespoke Studio Campaign)
          ================================================================ */}
       <section
-        className="relative bg-surface-dark text-white overflow-hidden"
+        className="relative bg-[#060B15] text-white overflow-hidden"
         aria-roledescription="carousel"
         aria-label="Bộ sưu tập nổi bật StyleStore"
         onMouseEnter={() => setSliderPaused(true)}
         onMouseLeave={() => setSliderPaused(false)}
       >
-        <div className="relative min-h-[500px] sm:min-h-[560px] lg:min-h-[620px] flex items-center">
-          {/* Background Editorial Imagery */}
+        <div className="relative min-h-[520px] sm:min-h-[590px] lg:min-h-[650px] flex items-center">
+          {/* Background Editorial Imagery with Smooth Crossfade & Subtle Zoom */}
           <div className="absolute inset-0">
-            <ProductImage
-              key={slide.id}
-              src={slide.image}
-              alt={slide.imageAlt}
-              loading="eager"
-              fetchPriority="high"
-              className="w-full h-full object-cover object-center transition-opacity duration-slow"
-            />
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={slide.id}
+                initial={{ opacity: 0.45, scale: 1.04 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0.35 }}
+                transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 will-change-transform"
+              >
+                <ProductImage
+                  src={slide.image}
+                  alt={slide.imageAlt}
+                  loading="eager"
+                  fetchPriority="high"
+                  className="w-full h-full object-cover object-center"
+                />
+              </motion.div>
+            </AnimatePresence>
             <div
-              className="absolute inset-0 bg-gradient-to-r from-[#0b1324]/92 via-[#0b1324]/65 to-[#0b1324]/25"
+              className="absolute inset-0 bg-gradient-to-r from-[#060B15]/[0.92] via-[#060B15]/60 to-[#060B15]/15"
               aria-hidden="true"
             />
             <div
-              className="absolute inset-0 bg-gradient-to-t from-[#0b1324]/75 via-transparent to-transparent"
+              className="absolute inset-0 bg-gradient-to-t from-[#060B15]/80 via-transparent to-[#060B15]/25"
               aria-hidden="true"
             />
           </div>
@@ -243,39 +252,50 @@ const HomeIndex = () => {
           {/* Foreground Content */}
           <div className="ss-container relative z-10 py-14 sm:py-16 lg:py-20">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-              <div className="lg:col-span-7 flex flex-col gap-5">
-                <span className="inline-flex items-center gap-2 w-fit px-3 py-1 rounded-xs bg-white/10 backdrop-blur-sm border border-white/20 text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-white/95">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--ss-accent-bright)]" />
-                  {slide.eyebrow}
-                </span>
-
-                <h1
-                  className="font-display font-extrabold text-white tracking-[-0.035em] leading-[1.06] m-0"
-                  style={{ fontSize: "var(--ss-text-hero)" }}
-                >
-                  {slide.headline}
-                  <span className="block text-white/85 mt-1">{slide.accentLine}</span>
-                </h1>
-
-                <p className="text-sm sm:text-base lg:text-lg text-white/80 leading-relaxed max-w-xl m-0">
-                  {slide.subtitle}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link
-                    to={slide.primaryCta.to}
-                    className="inline-flex items-center justify-center gap-2.5 min-h-[48px] px-7 rounded-sm bg-white text-brand text-sm font-bold hover:bg-accent hover:text-white transition-colors duration-fast"
+              <div className="lg:col-span-7">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={slide.id}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -12 }}
+                    transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex flex-col gap-5"
                   >
-                    <span>{slide.primaryCta.label}</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </Link>
-                  <Link
-                    to={slide.secondaryCta.to}
-                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-sm bg-white/10 backdrop-blur-sm text-white text-sm font-semibold border border-white/30 hover:bg-white/20 transition-colors duration-fast"
-                  >
-                    <span>{slide.secondaryCta.label}</span>
-                  </Link>
-                </div>
+                    <span className="inline-flex items-center gap-2 w-fit px-3.5 py-1.5 rounded-full bg-[#070D19]/65 backdrop-blur-md border border-white/20 text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-white/95">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#E12D39]" />
+                      {slide.eyebrow}
+                    </span>
+
+                    <h1
+                      className="font-display font-extrabold text-white tracking-[-0.038em] leading-[1.04] m-0"
+                      style={{ fontSize: "var(--ss-text-hero)" }}
+                    >
+                      {slide.headline}
+                      <span className="block text-white/85 mt-1">{slide.accentLine}</span>
+                    </h1>
+
+                    <p className="text-sm sm:text-base lg:text-lg text-white/80 leading-relaxed max-w-xl m-0">
+                      {slide.subtitle}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                      <Link
+                        to={slide.primaryCta.to}
+                        className="group inline-flex items-center justify-center gap-2.5 min-h-[50px] px-7 rounded-xl bg-white text-[#0B1324] text-sm font-bold shadow-[0_12px_30px_-8px_rgba(255,255,255,0.35)] hover:bg-[#E12D39] hover:text-white transition-all duration-fast"
+                      >
+                        <span>{slide.primaryCta.label}</span>
+                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                      </Link>
+                      <Link
+                        to={slide.secondaryCta.to}
+                        className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-[#070D19]/55 backdrop-blur-md text-white text-sm font-semibold border border-white/25 hover:bg-white/15 transition-all duration-fast"
+                      >
+                        <span>{slide.secondaryCta.label}</span>
+                      </Link>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
               </div>
 
               {/* Right Floating Live Product Spotlight */}
@@ -283,9 +303,9 @@ const HomeIndex = () => {
                 <div className="lg:col-span-5 lg:flex lg:justify-end">
                   <Link
                     to={ROUTES.SHOP.DETAILS(heroSpotlightProduct.id)}
-                    className="group w-full max-w-sm bg-surface/95 backdrop-blur-md text-ink border border-white/20 rounded-md p-3.5 sm:p-4 flex items-center gap-3.5 shadow-ss-lg hover:border-white transition-all"
+                    className="group w-full max-w-sm bg-white/95 backdrop-blur-xl text-ink border border-white/30 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5 shadow-[0_24px_56px_-12px_rgba(6,11,21,0.5)] hover:-translate-y-0.5 hover:bg-white transition-all duration-base"
                   >
-                    <div className="w-16 h-20 rounded-xs overflow-hidden bg-surface-subtle shrink-0">
+                    <div className="w-16 h-20 rounded-xl overflow-hidden bg-surface-subtle shrink-0">
                       <ProductImage
                         src={heroSpotlightProduct.thumbnail}
                         alt={heroSpotlightProduct.name}
@@ -293,7 +313,7 @@ const HomeIndex = () => {
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-accent m-0">
+                      <p className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#C81E2B] m-0">
                         Đang sẵn kho · {heroSpotlightProduct.brand || "StyleStore"}
                       </p>
                       <p className="text-sm font-display font-bold text-ink line-clamp-1 mt-0.5 group-hover:text-accent transition-colors m-0">
@@ -305,7 +325,7 @@ const HomeIndex = () => {
                           : formatVND(getDiscountedPrice(heroSpotlightProduct))}
                       </p>
                     </div>
-                    <span className="w-9 h-9 rounded-full bg-brand text-white inline-flex items-center justify-center shrink-0 group-hover:bg-accent transition-colors">
+                    <span className="w-9 h-9 rounded-full bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 group-hover:bg-[#C81E2B] transition-colors">
                       <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
                     </span>
                   </Link>
@@ -321,7 +341,7 @@ const HomeIndex = () => {
               setActiveSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
             }
             aria-label="Banner trước"
-            className="hidden sm:inline-flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-black/30 hover:bg-black/55 text-white border border-white/20 backdrop-blur-sm items-center justify-center transition-colors cursor-pointer"
+            className="hidden sm:inline-flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-[#070D19]/50 hover:bg-[#070D19]/80 text-white border border-white/20 backdrop-blur-md items-center justify-center transition-all cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -329,29 +349,35 @@ const HomeIndex = () => {
             type="button"
             onClick={() => setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
             aria-label="Banner tiếp theo"
-            className="hidden sm:inline-flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-black/30 hover:bg-black/55 text-white border border-white/20 backdrop-blur-sm items-center justify-center transition-colors cursor-pointer"
+            className="hidden sm:inline-flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-[#070D19]/50 hover:bg-[#070D19]/80 text-white border border-white/20 backdrop-blur-md items-center justify-center transition-all cursor-pointer"
           >
             <ChevronRight className="w-5 h-5" aria-hidden="true" />
           </button>
 
-          {/* Bottom-Center Pagination Pills + Pause Toggle (WCAG 2.2 AA auto-rotation control) */}
-          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/35 backdrop-blur-sm border border-white/15">
-            {HERO_SLIDES.map((s, idx) => {
-              const active = idx === activeSlide;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setActiveSlide(idx)}
-                  aria-label={`Chuyển đến banner ${idx + 1}`}
-                  aria-current={active ? "true" : undefined}
-                  className={`h-2 rounded-full border-0 transition-all cursor-pointer ${
-                    active ? "w-7 bg-white" : "w-2 bg-white/45 hover:bg-white/75"
-                  }`}
-                />
-              );
-            })}
-            <span className="w-px h-3 bg-white/20 mx-0.5" aria-hidden="true" />
+          {/* Bottom-Center Pagination Pills + Slide Counter + Pause Toggle */}
+          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#070D19]/60 backdrop-blur-md border border-white/15">
+            <span className="text-[10px] font-mono font-bold text-white/80 tabular-nums">
+              0{activeSlide + 1}/0{HERO_SLIDES.length}
+            </span>
+            <span className="w-px h-3 bg-white/20" aria-hidden="true" />
+            <div className="flex items-center gap-1.5">
+              {HERO_SLIDES.map((s, idx) => {
+                const active = idx === activeSlide;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setActiveSlide(idx)}
+                    aria-label={`Chuyển đến banner ${idx + 1}`}
+                    aria-current={active ? "true" : undefined}
+                    className={`h-2 rounded-full border-0 transition-all cursor-pointer ${
+                      active ? "w-7 bg-white" : "w-2 bg-white/40 hover:bg-white/75"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+            <span className="w-px h-3 bg-white/20" aria-hidden="true" />
             <button
               type="button"
               onClick={() => setSliderPaused((p) => !p)}
@@ -369,14 +395,14 @@ const HomeIndex = () => {
       </section>
 
       {/* ================================================================
-          2. 4-COLUMN TRUST & SERVICE BAR (Spaced Inset Strip Below Hero)
+          2. 4-COLUMN TRUST & SERVICE BAR (Elevated Architectural Bento Strip)
          ================================================================ */}
       <section className="ss-container pt-8 sm:pt-10 lg:pt-12 pb-2" aria-label="Cam kết dịch vụ">
-        <div className="bg-surface border border-line rounded-md px-5 py-6 sm:px-7 sm:py-7 shadow-ss-xs">
+        <div className="bg-white border border-[#0B1324]/[0.08] rounded-2xl px-5 py-6 sm:px-7 sm:py-7 shadow-[0_10px_30px_-16px_rgba(11,19,36,0.12)]">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
             {TRUST_PILLARS.map(({ Icon, title, desc }) => (
-              <div key={title} className="flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-full bg-surface-subtle border border-line flex items-center justify-center text-brand shrink-0">
+              <div key={title} className="group flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-xl bg-[#F4F6FA] border border-[#E2E8F0] flex items-center justify-center text-[#0B1324] group-hover:bg-[#0B1324] group-hover:text-white group-hover:border-[#0B1324] transition-all duration-fast shrink-0">
                   <Icon className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
@@ -425,13 +451,19 @@ const HomeIndex = () => {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setSelectedCategoryTab(tab)}
-                    className={`relative pb-3.5 text-xs sm:text-sm font-bold uppercase tracking-[0.04em] whitespace-nowrap bg-transparent border-0 border-b-2 transition-colors cursor-pointer ${
-                      active
-                        ? "border-brand text-ink"
-                        : "border-transparent text-ink-muted hover:text-ink"
+                    className={`relative pb-3.5 text-xs sm:text-sm font-bold uppercase tracking-[0.04em] whitespace-nowrap bg-transparent border-0 transition-colors cursor-pointer ${
+                      active ? "text-ink" : "text-ink-muted hover:text-ink"
                     }`}
                   >
                     {label}
+                    {active && (
+                      <motion.span
+                        layoutId="home-category-underline"
+                        transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                        className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-full bg-[#0B1324]"
+                        aria-hidden="true"
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -468,7 +500,7 @@ const HomeIndex = () => {
                     ? "/products?sort=newest"
                     : `/products?category=${encodeURIComponent(selectedCategoryTab)}`
                 }
-                className="hidden xl:flex group relative rounded-sm overflow-hidden bg-surface-dark text-white flex-col justify-end p-6 min-h-[380px]"
+                className="hidden xl:flex group relative rounded-2xl overflow-hidden bg-[#060B15] text-white flex-col justify-end p-6 min-h-[380px] shadow-[0_14px_34px_-16px_rgba(11,19,36,0.35)]"
               >
                 <ProductImage
                   src={POSTER_IMG}
@@ -510,10 +542,10 @@ const HomeIndex = () => {
             <div className="mt-10 flex justify-center">
               <Link
                 to="/products"
-                className="inline-flex items-center gap-2 min-h-[46px] px-8 rounded-sm border border-brand bg-surface text-brand text-xs sm:text-sm font-bold uppercase tracking-[0.06em] hover:bg-brand hover:text-white transition-colors"
+                className="group inline-flex items-center gap-2 min-h-[48px] px-8 rounded-xl border border-[#0B1324] bg-white text-[#0B1324] text-xs sm:text-sm font-bold uppercase tracking-[0.06em] shadow-[0_4px_14px_-6px_rgba(11,19,36,0.16)] hover:bg-[#0B1324] hover:text-white transition-all"
               >
                 <span>Xem tất cả {activeProducts.length} sản phẩm</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
             </div>
           </>
@@ -552,25 +584,25 @@ const HomeIndex = () => {
                 <Link
                   key={cat.id}
                   to={`/products?category=${encodeURIComponent(cat.name)}`}
-                  className="group relative aspect-[4/3] sm:aspect-[5/4] rounded-md overflow-hidden bg-surface-dark border border-line flex flex-col justify-between p-6"
+                  className="group relative aspect-[4/3] sm:aspect-[5/4] rounded-2xl overflow-hidden bg-[#060B15] border border-[#0B1324]/[0.08] shadow-[0_10px_28px_-14px_rgba(11,19,36,0.22)] hover:shadow-[0_20px_44px_-16px_rgba(11,19,36,0.34)] transition-all duration-base flex flex-col justify-between p-6"
                 >
                   {cat.image && (
                     <ProductImage
                       src={cat.image}
                       alt={cat.name}
-                      className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-slow ease-editorial"
+                      className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:scale-[1.07] transition-transform duration-slow ease-editorial"
                     />
                   )}
                   <div
-                    className="absolute inset-0 bg-gradient-to-t from-[#0b1324]/90 via-[#0b1324]/35 to-[#0b1324]/15"
+                    className="absolute inset-0 bg-gradient-to-t from-[#060B15]/[0.92] via-[#060B15]/35 to-[#060B15]/15"
                     aria-hidden="true"
                   />
 
                   <div className="relative z-10 flex items-center justify-between">
-                    <span className="px-2.5 py-1 rounded-xs bg-white/15 backdrop-blur-sm border border-white/20 text-[11px] font-mono font-semibold text-white tabular-nums">
+                    <span className="px-3 py-1 rounded-full bg-[#070D19]/60 backdrop-blur-md border border-white/20 text-[11px] font-mono font-semibold text-white tabular-nums">
                       {cat.count > 0 ? `${cat.count} sản phẩm` : "Khám phá"}
                     </span>
-                    <span className="w-9 h-9 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-white inline-flex items-center justify-center group-hover:bg-white group-hover:text-brand transition-colors">
+                    <span className="w-10 h-10 rounded-full bg-[#070D19]/60 backdrop-blur-md border border-white/20 text-white inline-flex items-center justify-center group-hover:bg-white group-hover:text-[#0B1324] transition-all">
                       <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
                     </span>
                   </div>
@@ -644,9 +676,14 @@ const HomeIndex = () => {
           7. EDITORIAL BRAND STORY SPLIT (Athletic Navy Contrast)
          ================================================================ */}
       <section className="ss-container pb-12 lg:pb-16">
-        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-md overflow-hidden bg-surface-dark text-ink-inverse border border-white/10">
-          <div className="lg:col-span-6 p-8 sm:p-12 lg:p-16 flex flex-col justify-center gap-5">
-            <p className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[var(--ss-accent-bright)] m-0">
+        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden bg-[#070D19] text-ink-inverse border border-white/10 shadow-[0_24px_60px_-24px_rgba(7,13,25,0.45)]">
+          <div className="lg:col-span-6 p-8 sm:p-12 lg:p-16 flex flex-col justify-center gap-5 relative">
+            <div
+              className="absolute top-0 left-0 bottom-0 w-[3px] bg-gradient-to-b from-[#E12D39] via-[#E12D39]/50 to-transparent"
+              aria-hidden="true"
+            />
+            <p className="inline-flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#FB7185] m-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#E12D39]" aria-hidden="true" />
               StyleStore Performance Lab
             </p>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-display font-extrabold text-white leading-[1.12] tracking-tight m-0">
@@ -658,14 +695,14 @@ const HomeIndex = () => {
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
                 to="/products"
-                className="inline-flex items-center gap-2 min-h-[46px] px-6 rounded-sm bg-white text-brand text-sm font-bold hover:bg-surface-subtle transition-colors"
+                className="group inline-flex items-center gap-2 min-h-[48px] px-6 rounded-xl bg-white text-[#0B1324] text-sm font-bold hover:bg-[#E12D39] hover:text-white transition-all"
               >
                 <span>Khám phá cửa hàng</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
               <Link
                 to="/about"
-                className="inline-flex items-center gap-2 min-h-[46px] px-6 rounded-sm border border-white/25 text-white text-sm font-semibold hover:bg-white/10 transition-colors"
+                className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-xl border border-white/20 bg-white/[0.05] text-white text-sm font-semibold hover:bg-white/15 transition-all"
               >
                 <span>Câu chuyện thương hiệu</span>
               </Link>

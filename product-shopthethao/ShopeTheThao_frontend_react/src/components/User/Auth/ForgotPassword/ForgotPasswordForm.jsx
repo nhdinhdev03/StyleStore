@@ -116,14 +116,14 @@ const ForgotPasswordForm = ({
       </button>
 
       <div>
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF2F2] border border-[#FECDD3] text-[10.5px] font-mono uppercase tracking-[0.1em] text-[#C81E2B] font-bold mb-2">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF2F2] border border-[#FECDD3] text-[10.5px] font-mono uppercase tracking-[0.1em] text-[#C81E2B] font-bold mb-2.5">
           <KeyRound className="w-3 h-3" aria-hidden="true" />
           <span>Khôi phục tài khoản</span>
         </div>
-        <h2 className="text-xl sm:text-[24px] font-display font-extrabold tracking-[-0.025em] text-ink m-0">
+        <h2 className="text-2xl sm:text-[26px] font-display font-extrabold tracking-[-0.03em] text-ink m-0">
           Quên mật khẩu
         </h2>
-        <p className="text-xs sm:text-[13.5px] text-ink-muted mt-1 leading-relaxed m-0">
+        <p className="text-[13.5px] text-ink-muted mt-1.5 leading-relaxed m-0">
           {otpSent
             ? `Nhập mã OTP 6 chữ số đã gửi tới ${forgotPasswordEmail} và thiết lập mật khẩu mới.`
             : "Nhập email đã đăng ký tài khoản để nhận mã OTP xác thực đặt lại mật khẩu."}
@@ -169,7 +169,7 @@ const ForgotPasswordForm = ({
               fullWidth
               loading={loading}
               leftIcon={<Mail className="w-4 h-4" />}
-              className="rounded-[10px] ss-btn-sheen shadow-[0_6px_18px_-6px_rgba(11,19,36,0.45)]"
+              className="rounded-xl shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
             >
               {loading ? "Đang gửi mã OTP..." : "Gửi mã xác thực OTP"}
             </Button>
@@ -256,7 +256,7 @@ const ForgotPasswordForm = ({
               fullWidth
               loading={loading}
               leftIcon={<ShieldCheck className="w-4 h-4" />}
-              className="rounded-[10px] ss-btn-sheen shadow-[0_6px_18px_-6px_rgba(11,19,36,0.45)]"
+              className="rounded-xl shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
             >
               {loading ? "Đang cập nhật..." : "Xác nhận đặt lại mật khẩu"}
             </Button>

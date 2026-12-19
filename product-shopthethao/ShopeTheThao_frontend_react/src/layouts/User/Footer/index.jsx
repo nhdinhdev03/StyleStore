@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Mail, Phone, MapPin, ArrowUpRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
 import { ROUTES } from "constants/routeConstants";
 import { BrandLogo } from "components/ui";
+import { SovereigntyMark } from "components/User/Auth/AuthShared";
 import { useShop } from "context/ShopContext";
 
 const PAYMENT_BADGES = ["COD", "VNPay QR", "Visa", "Mastercard", "MoMo"];
@@ -12,15 +13,31 @@ const Footer = () => {
   const topCategories = categories.slice(0, 6);
 
   return (
-    <footer className="bg-surface-dark text-ink-inverse mt-auto border-t border-white/10">
+    <footer className="relative bg-[#070D19] text-ink-inverse mt-auto overflow-hidden">
+      {/* Top Signature Obsidian-to-Crimson Hairline */}
+      <div
+        className="h-[3px] w-full bg-gradient-to-r from-[#0B1324] via-[#C81E2B] to-[#0B1324]"
+        aria-hidden="true"
+      />
+      {/* Subtle Ambient Corner Glow */}
+      <div
+        className="pointer-events-none absolute -top-24 right-0 w-96 h-96 rounded-full opacity-50"
+        style={{
+          background:
+            "radial-gradient(circle, rgba(225,45,57,0.14) 0%, transparent 70%)",
+        }}
+        aria-hidden="true"
+      />
+
       {/* Flagship Membership Strip */}
-      <div className="border-b border-white/10">
-        <div className="ss-container py-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+      <div className="relative z-10 border-b border-white/10">
+        <div className="ss-container py-10 sm:py-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[var(--ss-accent-bright)]">
+            <p className="inline-flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#FB7185] m-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#E12D39]" aria-hidden="true" />
               StyleStore Club · Thành viên chính hãng
             </p>
-            <h2 className="text-xl sm:text-2xl font-display font-extrabold text-white mt-1.5 tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-display font-extrabold text-white mt-2 tracking-[-0.025em]">
               Đăng ký nhanh bằng Email OTP hoặc Google để nhận ưu đãi & lưu sổ địa chỉ giao hàng
             </h2>
           </div>
@@ -28,14 +45,14 @@ const Footer = () => {
             <Link
               to={ROUTES.AUTH.LOGIN}
               state={{ activeTab: "register" }}
-              className="inline-flex items-center gap-2 min-h-[46px] px-6 rounded-sm bg-white text-brand text-sm font-bold hover:bg-surface-subtle transition-colors"
+              className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-xl bg-white text-[#0B1324] text-sm font-bold shadow-[0_8px_24px_-8px_rgba(255,255,255,0.3)] hover:bg-[#E12D39] hover:text-white transition-all duration-fast"
             >
               <span>Tham gia miễn phí</span>
               <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 min-h-[46px] px-5 rounded-sm border border-white/25 text-white text-sm font-semibold hover:bg-white/10 transition-colors"
+              className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-xl border border-white/20 bg-white/[0.05] text-white text-sm font-semibold hover:bg-white/15 transition-all duration-fast"
             >
               <span>Mua sắm ngay</span>
             </Link>
@@ -191,11 +208,14 @@ const Footer = () => {
         </div>
       </div>
 
-      {/* Bottom Legal & Trust Strip */}
-      <div className="border-t border-white/10">
-        <div className="ss-container py-5 flex flex-col sm:flex-row items-center justify-between gap-3 sm:pr-16 text-xs text-[var(--ss-text-inverse-muted)]">
-          <p className="m-0">© {new Date().getFullYear()} StyleStore Vietnam. Bảo lưu mọi quyền.</p>
-          <div className="flex flex-wrap items-center gap-4 text-[11px] font-mono opacity-85">
+      {/* Bottom Legal, Sovereignty & Trust Strip */}
+      <div className="relative z-10 border-t border-white/10">
+        <div className="ss-container py-5 flex flex-col md:flex-row items-center justify-between gap-4 md:pr-16 text-xs text-[var(--ss-text-inverse-muted)]">
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
+            <p className="m-0">© {new Date().getFullYear()} StyleStore Vietnam. Bảo lưu mọi quyền.</p>
+            <SovereigntyMark variant="dark" className="!py-1 !px-3 !text-[11px]" />
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-mono opacity-85">
             <span className="inline-flex items-center gap-1">
               <Truck className="w-3.5 h-3.5" aria-hidden="true" />
               Freeship đơn từ 500K

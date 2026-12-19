@@ -333,7 +333,7 @@ const Products = () => {
   return (
     <div className="bg-canvas min-h-[70dvh] pb-16">
       {/* Top Header Strip */}
-      <div className="bg-surface border-b border-line">
+      <div className="bg-gradient-to-b from-[#F8FAFC] to-white border-b border-line">
         <div className="ss-container py-6 sm:py-8">
           <Breadcrumb
             items={[
@@ -374,15 +374,15 @@ const Products = () => {
                 )}
               </Button>
 
-              <div className="inline-flex items-center rounded-sm border border-line bg-surface p-0.5">
+              <div className="inline-flex items-center rounded-xl border border-line bg-white p-1 shadow-[0_1px_2px_rgba(11,19,36,0.04)]">
                 <button
                   type="button"
                   onClick={() => setViewMode("grid")}
                   aria-label="Hiển thị dạng lưới"
                   aria-pressed={viewMode === "grid"}
-                  className={`w-9 h-9 inline-flex items-center justify-center rounded-xs border-0 transition-colors ${
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-lg border-0 transition-all ${
                     viewMode === "grid"
-                      ? "bg-brand text-ink-inverse"
+                      ? "bg-[#0B1324] text-white shadow-sm"
                       : "bg-transparent text-ink-secondary hover:text-ink"
                   }`}
                 >
@@ -393,9 +393,9 @@ const Products = () => {
                   onClick={() => setViewMode("list")}
                   aria-label="Hiển thị dạng danh sách"
                   aria-pressed={viewMode === "list"}
-                  className={`w-9 h-9 inline-flex items-center justify-center rounded-xs border-0 transition-colors ${
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-lg border-0 transition-all ${
                     viewMode === "list"
-                      ? "bg-brand text-ink-inverse"
+                      ? "bg-[#0B1324] text-white shadow-sm"
                       : "bg-transparent text-ink-secondary hover:text-ink"
                   }`}
                 >
@@ -409,7 +409,7 @@ const Products = () => {
                   aria-label="Sắp xếp sản phẩm"
                   value={sortOption}
                   onChange={(e) => handleSortChange(e.target.value)}
-                  className="h-10 py-0 pl-3 pr-8 rounded-sm border border-line-control bg-surface text-xs sm:text-sm font-medium text-ink focus:border-brand focus:outline-none cursor-pointer"
+                  className="h-11 py-0 pl-3.5 pr-9 rounded-xl border border-[#CBD5E1] bg-white text-xs sm:text-sm font-semibold text-ink shadow-[0_1px_2px_rgba(11,19,36,0.04)] focus:border-brand focus:ring-4 focus:ring-brand/10 focus:outline-none cursor-pointer transition-all"
                 >
                   <option value="default">Sắp xếp: Mặc định</option>
                   <option value="newest">Mới nhất</option>
@@ -498,14 +498,14 @@ const Products = () => {
               {activeFilterChips.map((chip) => (
                 <span
                   key={chip.key}
-                  className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-xs bg-surface-subtle border border-line text-xs font-medium text-ink"
+                  className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-surface-subtle border border-line text-xs font-semibold text-ink"
                 >
                   <span>{chip.label}</span>
                   <button
                     type="button"
                     onClick={chip.onRemove}
                     aria-label={`Bỏ bộ lọc ${chip.label}`}
-                    className="w-5 h-5 inline-flex items-center justify-center rounded-xs text-ink-muted hover:text-ink hover:bg-surface-muted bg-transparent border-0"
+                    className="w-5 h-5 inline-flex items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-surface-muted bg-transparent border-0"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -529,7 +529,7 @@ const Products = () => {
           {/* Desktop Filter Sidebar */}
           <aside
             aria-label="Bộ lọc sản phẩm"
-            className="hidden lg:block lg:col-span-3 sticky top-[128px] bg-surface border border-line rounded-md p-5"
+            className="hidden lg:block lg:col-span-3 sticky top-[92px] bg-white border border-[#0B1324]/[0.08] rounded-2xl p-5 shadow-[0_10px_30px_-18px_rgba(11,19,36,0.12)]"
           >
             <FilterPanel {...filterPanelProps} />
           </aside>

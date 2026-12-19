@@ -3,13 +3,13 @@ import { AlertCircle, ChevronDown, Eye, EyeOff, Check } from "lucide-react";
 
 const baseInputClasses = (hasError, disabled, density = "user") =>
   [
-    density === "admin" ? "min-h-[38px] py-2" : "min-h-[44px] py-2.5",
-    "w-full bg-surface text-ink text-sm rounded-sm border px-3.5",
-    "placeholder:text-ink-muted transition-[border-color,box-shadow,background-color] duration-fast",
-    "focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15",
+    density === "admin" ? "min-h-[38px] py-2" : "min-h-[46px] py-2.5",
+    "w-full bg-[#F8FAFC] text-ink text-sm rounded-[10px] border px-3.5",
+    "placeholder:text-ink-muted/80 transition-[border-color,box-shadow,background-color] duration-fast",
+    "focus:outline-none focus:bg-white focus:border-brand focus:ring-4 focus:ring-brand/10",
     hasError
-      ? "border-[var(--ss-danger)] focus:border-[var(--ss-danger)] focus:ring-[var(--ss-danger)]/15"
-      : "border-line-control hover:border-brand/70",
+      ? "bg-[#FEF2F2]/40 border-[var(--ss-danger)] focus:bg-white focus:border-[var(--ss-danger)] focus:ring-[var(--ss-danger)]/15"
+      : "border-[#CBD5E1] hover:border-[#94A3B8] hover:bg-white",
     disabled ? "bg-surface-subtle text-ink-muted cursor-not-allowed border-line" : "",
   ]
     .filter(Boolean)
@@ -289,11 +289,11 @@ export const Checkbox = ({
         <span
           aria-hidden="true"
           className={[
-            "w-5 h-5 rounded-xs border flex items-center justify-center transition-colors duration-fast",
+            "w-5 h-5 rounded-[6px] border flex items-center justify-center transition-all duration-fast",
             "peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2",
             checked
-              ? "bg-brand border-brand text-ink-inverse"
-              : "bg-surface border-line-control hover:border-brand",
+              ? "bg-brand border-brand text-ink-inverse shadow-[0_2px_6px_-2px_rgba(11,19,36,0.45)]"
+              : "bg-white border-[#CBD5E1] hover:border-brand",
           ].join(" ")}
         >
           {checked && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
@@ -340,9 +340,9 @@ export const RadioGroup = ({
             <label
               key={opt.value}
               className={[
-                "flex items-start gap-3 p-3.5 rounded-md border cursor-pointer transition-all duration-fast",
+                "flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all duration-fast",
                 isSelected
-                  ? "border-brand bg-brand-soft/60"
+                  ? "border-brand bg-brand-soft/60 shadow-[0_2px_10px_-4px_rgba(11,19,36,0.14)]"
                   : "border-line bg-surface hover:border-line-strong",
                 opt.disabled ? "opacity-50 cursor-not-allowed" : "",
               ].join(" ")}

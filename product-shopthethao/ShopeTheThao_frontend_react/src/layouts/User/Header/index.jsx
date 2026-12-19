@@ -163,10 +163,10 @@ const Header = ({ onMobileMenuToggle }) => {
 
   return (
     <header
-      className={`sticky top-0 z-header w-full bg-surface transition-[box-shadow,border-color] duration-base ${
+      className={`sticky top-0 z-header w-full bg-white/90 backdrop-blur-lg transition-[box-shadow,border-color,background-color] duration-base ${
         scrolled
-          ? "border-b border-line shadow-ss-sm"
-          : "border-b border-line-subtle"
+          ? "border-b border-[#0B1324]/[0.09] shadow-[0_8px_28px_-14px_rgba(11,19,36,0.14)]"
+          : "border-b border-[#0B1324]/[0.06]"
       }`}
     >
       {/* Single-Row Flagship Header (64px Desktop / 58px Mobile) */}
@@ -224,7 +224,7 @@ const Header = ({ onMobileMenuToggle }) => {
 
             {/* Full-Width Editorial Mega Menu Panel */}
             {megaMenuOpen && (
-              <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-surface border-t border-b border-line shadow-ss-lg">
+              <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-white/95 backdrop-blur-xl border-t border-b border-line shadow-[0_24px_56px_-18px_rgba(11,19,36,0.18)]">
                 <div className="ss-container py-7">
                   <div className="grid grid-cols-12 gap-8">
                     {/* Left 8 cols: 3 structured link columns */}
@@ -316,9 +316,9 @@ const Header = ({ onMobileMenuToggle }) => {
                           key={item.id}
                           to={ROUTES.SHOP.DETAILS(item.id)}
                           onClick={() => setMegaMenuOpen(false)}
-                          className="group flex items-center gap-3.5 p-2.5 rounded-md border border-line bg-surface-subtle/60 hover:border-brand hover:bg-surface transition-all"
+                          className="group flex items-center gap-3.5 p-2.5 rounded-xl border border-line bg-[#F8FAFC] hover:border-brand hover:bg-white hover:shadow-ss-sm transition-all"
                         >
-                          <div className="w-16 h-20 rounded-xs overflow-hidden bg-surface-subtle shrink-0">
+                          <div className="w-16 h-20 rounded-lg overflow-hidden bg-surface-subtle shrink-0">
                             <ProductImage
                               src={item.thumbnail}
                               alt={item.name}
@@ -391,15 +391,15 @@ const Header = ({ onMobileMenuToggle }) => {
               />
             </button>
             {brandMenuOpen && (
-              <div className="ss-dropdown-enter absolute left-0 top-full pt-1 z-dropdown">
-                <div className="w-60 bg-surface border border-line rounded-md shadow-ss-lg p-3">
+              <div className="ss-dropdown-enter absolute left-0 top-full pt-1.5 z-dropdown">
+                <div className="w-60 bg-white/95 backdrop-blur-xl border border-line rounded-2xl shadow-[0_20px_48px_-14px_rgba(11,19,36,0.18)] p-2.5">
                   <ul className="flex flex-col gap-0.5 m-0 p-0 list-none">
                     {featuredBrands.map((brandName) => (
                       <li key={brandName}>
                         <Link
                           to={`/products?brand=${encodeURIComponent(brandName)}`}
                           onClick={() => setBrandMenuOpen(false)}
-                          className="flex items-center justify-between px-3 py-2 rounded-xs text-sm font-medium text-ink hover:bg-surface-subtle transition-colors"
+                          className="flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium text-ink hover:bg-surface-subtle transition-colors"
                         >
                           <span>{brandName}</span>
                           <ChevronRight className="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" />
@@ -567,7 +567,7 @@ const Header = ({ onMobileMenuToggle }) => {
             <Link
               to={ROUTES.AUTH.LOGIN}
               aria-label="Đăng nhập"
-              className="inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-auto sm:min-h-[40px] sm:px-4 rounded-full text-xs font-semibold bg-brand text-ink-inverse hover:bg-brand-hover transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-auto sm:min-h-[40px] sm:px-5 rounded-full text-xs font-bold bg-[#0B1324] text-white shadow-[0_4px_12px_-4px_rgba(11,19,36,0.45)] hover:bg-[#1B2A4A] transition-all whitespace-nowrap"
             >
               <User className="w-4 h-4" aria-hidden="true" />
               <span className="hidden sm:inline">Đăng nhập</span>

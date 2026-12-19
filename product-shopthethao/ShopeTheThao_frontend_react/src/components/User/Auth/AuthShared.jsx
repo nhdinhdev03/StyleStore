@@ -45,13 +45,13 @@ export const SovereigntyMark = ({ variant = "light", className = "" }) => {
   const isDark = variant === "dark";
   return (
     <div
-      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium tracking-[0.015em] transition-colors ${
+      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[11.5px] font-medium tracking-[0.015em] transition-colors ${
         isDark
-          ? "bg-white/[0.07] border-white/[0.14] text-white/92 backdrop-blur-sm"
-          : "bg-white/90 border-[#0B1324]/[0.1] text-ink-secondary shadow-[0_1px_3px_rgba(11,19,36,0.06)] backdrop-blur-sm"
+          ? "bg-[#070D19]/70 border-white/20 text-white/95 backdrop-blur-md shadow-[0_4px_16px_rgba(0,0,0,0.28)]"
+          : "bg-[#F8FAFC] border-[#0B1324]/[0.1] text-ink-secondary shadow-[0_1px_2px_rgba(11,19,36,0.04)]"
       } ${className}`}
     >
-      <VietnamStarIcon className="w-4 h-4" />
+      <VietnamStarIcon className="w-3.5 h-3.5" />
       <span>Hoang Sa, Truong Sa belong to Viet Nam.</span>
     </div>
   );
@@ -61,7 +61,7 @@ export const SovereigntyMark = ({ variant = "light", className = "" }) => {
  * Shared spring transition preset for Auth panels (GPU transform & opacity only).
  */
 export const AUTH_PANEL_TRANSITION = {
-  duration: 0.24,
+  duration: 0.28,
   ease: [0.22, 1, 0.36, 1],
 };
 
@@ -70,7 +70,7 @@ export const AUTH_PANEL_TRANSITION = {
  */
 export const AuthStepIndicator = ({ currentStep = 1, steps = [] }) => (
   <div
-    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#F5F7FB] border border-[#0B1324]/[0.06] mb-1"
+    className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] mb-1"
     aria-label={`Bước ${currentStep} trên ${steps.length}`}
   >
     {steps.map((label, idx) => {
@@ -82,14 +82,14 @@ export const AuthStepIndicator = ({ currentStep = 1, steps = [] }) => (
           <div className="flex items-center gap-2 min-w-0">
             <motion.span
               initial={false}
-              animate={{ scale: active ? 1.05 : 1 }}
-              transition={{ type: "spring", stiffness: 420, damping: 28 }}
+              animate={{ scale: active ? 1.06 : 1 }}
+              transition={{ type: "spring", stiffness: 440, damping: 28 }}
               className={`w-6 h-6 rounded-full text-[11px] font-mono font-bold inline-flex items-center justify-center shrink-0 transition-colors duration-200 ${
                 active
                   ? "bg-[#0B1324] text-white shadow-[0_0_0_4px_rgba(11,19,36,0.10)]"
                   : completed
                   ? "bg-[#047857] text-white shadow-[0_2px_8px_-2px_rgba(4,120,87,0.45)]"
-                  : "bg-white text-ink-muted border border-[#D5DDE8]"
+                  : "bg-white text-ink-muted border border-[#CBD5E1]"
               }`}
             >
               {completed ? (
@@ -112,7 +112,7 @@ export const AuthStepIndicator = ({ currentStep = 1, steps = [] }) => (
           </div>
           {idx < steps.length - 1 && (
             <div
-              className="flex-1 h-[3px] rounded-full bg-[#E2E8F0] overflow-hidden"
+              className="flex-1 h-[2.5px] rounded-full bg-[#E2E8F0] overflow-hidden"
               aria-hidden="true"
             >
               <motion.div

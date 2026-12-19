@@ -129,21 +129,21 @@ export const ProductCard = ({
   if (layout === "list") {
     return (
       <article
-        className={`group flex flex-col sm:flex-row gap-4 sm:gap-6 p-4 bg-surface border border-line rounded-md hover:border-brand/50 transition-colors duration-base ${className}`}
+        className={`group flex flex-col sm:flex-row gap-4 sm:gap-6 p-4 sm:p-5 bg-surface border border-line rounded-2xl hover:border-brand/40 hover:shadow-[0_14px_34px_-16px_rgba(11,19,36,0.14)] transition-all duration-base ${className}`}
       >
         <Link
           to={detailUrl}
-          className="relative w-full sm:w-44 aspect-[3/4] rounded-sm overflow-hidden bg-surface-subtle shrink-0"
+          className="relative w-full sm:w-44 aspect-[3/4] rounded-xl overflow-hidden bg-surface-subtle shrink-0"
         >
           <ProductImage
             src={primaryImg}
             fallbackSrcs={product.images?.slice(1)}
             alt={product.name}
             loading={priority ? "eager" : "lazy"}
-            className="w-full h-full object-cover transition-transform duration-slow ease-editorial group-hover:scale-[1.04]"
+            className="w-full h-full object-cover transition-transform duration-slow ease-editorial group-hover:scale-[1.06]"
           />
           {hasDiscount && (
-            <span className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[11px] font-mono font-bold bg-accent text-white rounded-xs">
+            <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 text-[10.5px] font-mono font-bold bg-accent text-white rounded-full shadow-sm">
               -{discountPct}%
             </span>
           )}
@@ -248,7 +248,7 @@ export const ProductCard = ({
                 type="button"
                 disabled={isOutOfStock}
                 onClick={handleQuickAdd}
-                className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-sm text-xs font-semibold bg-brand text-ink-inverse border border-brand hover:bg-brand-hover disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-[10px] text-xs font-semibold bg-brand text-ink-inverse border border-brand hover:bg-brand-hover disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {justAdded ? (
                   <>
@@ -277,8 +277,8 @@ export const ProductCard = ({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      {/* 3:4 Portrait Studio Image Stage (ICONDENIM-inspired clean gallery framing) */}
-      <div className="relative aspect-[3/4] w-full bg-surface-subtle rounded-sm overflow-hidden">
+      {/* 3:4 Portrait Flagship Studio Image Stage */}
+      <div className="relative aspect-[3/4] w-full bg-[#F3F5F8] rounded-2xl overflow-hidden border border-[#0B1324]/[0.06] shadow-[0_2px_8px_rgba(11,19,36,0.03)] group-hover:shadow-[0_18px_36px_-18px_rgba(11,19,36,0.2)] transition-shadow duration-base">
         <Link to={detailUrl} className="block w-full h-full" aria-label={product.name}>
           <ProductImage
             key={primaryImg}
@@ -290,7 +290,7 @@ export const ProductCard = ({
             className={`w-full h-full object-cover transition-transform duration-slow ease-editorial ${
               selectedColorId !== null ? "ss-img-fade" : ""
             } ${
-              isOutOfStock ? "opacity-60 grayscale-[35%]" : "group-hover:scale-[1.04]"
+              isOutOfStock ? "opacity-60 grayscale-[35%]" : "group-hover:scale-[1.06]"
             }`}
           />
           {hasSecondary && !isOutOfStock && (
@@ -305,20 +305,20 @@ export const ProductCard = ({
           )}
         </Link>
 
-        {/* Top-left Crisp Promo / Status Badges */}
-        <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1 pointer-events-none">
+        {/* Top-left Crisp Flagship Pill Badges */}
+        <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5 pointer-events-none">
           {hasDiscount && (
-            <span className="px-2 py-0.5 text-[10px] font-mono font-bold bg-accent text-white rounded-xs tracking-wide">
+            <span className="px-2.5 py-0.5 text-[10px] font-mono font-bold bg-[#C81E2B] text-white rounded-full tracking-wide shadow-[0_4px_12px_-2px_rgba(200,30,43,0.45)]">
               -{discountPct}%
             </span>
           )}
           {product.isNew && !isOutOfStock && (
-            <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-[0.08em] bg-brand text-white rounded-xs">
-              Hàng mới
+            <span className="px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-[0.08em] bg-[#0B1324]/90 backdrop-blur-sm text-white rounded-full">
+              Mới
             </span>
           )}
           {isOutOfStock && (
-            <span className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] bg-brand/85 text-white rounded-xs">
+            <span className="px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] bg-[#0B1324]/80 backdrop-blur-sm text-white rounded-full">
               Hết hàng
             </span>
           )}
@@ -330,23 +330,23 @@ export const ProductCard = ({
           onClick={handleToggleWishlist}
           aria-label={liked ? `Bỏ yêu thích ${product.name}` : `Lưu ${product.name} vào yêu thích`}
           aria-pressed={liked}
-          className={`absolute top-2.5 right-2.5 inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full border transition-all duration-fast active:scale-90 cursor-pointer ${
+          className={`absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-full border transition-all duration-fast active:scale-90 cursor-pointer ${
             justLiked ? "ss-heart-pop" : ""
           } ${
             liked
-              ? "bg-accent text-white border-accent shadow-ss-xs"
-              : "bg-surface/90 backdrop-blur-[2px] text-ink border-line/80 hover:border-brand hover:bg-surface"
+              ? "bg-[#C81E2B] text-white border-[#C81E2B] shadow-[0_6px_14px_-4px_rgba(200,30,43,0.5)]"
+              : "bg-white/90 backdrop-blur-md text-ink border-[#0B1324]/[0.08] shadow-[0_2px_8px_rgba(11,19,36,0.08)] hover:border-brand hover:bg-white"
           }`}
         >
-          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
+          <Heart className={`w-4 h-4 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
         </button>
 
-        {/* Desktop Hover Floating Pill (Quick Add + Quick View) */}
+        {/* Desktop Hover Floating Obsidian Glass Action Dock (Quick Add + Quick View) */}
         <div
-          className={`hidden md:flex items-center gap-1 absolute bottom-3 left-1/2 -translate-x-1/2 px-1.5 py-1.5 rounded-full bg-surface/95 backdrop-blur-sm border border-line shadow-ss-md transition-all duration-base ease-editorial ${
+          className={`hidden md:flex items-center gap-1.5 absolute bottom-3 left-1/2 -translate-x-1/2 p-1.5 rounded-full bg-[#070D19]/[0.88] backdrop-blur-md border border-white/15 shadow-[0_14px_30px_-8px_rgba(7,13,25,0.55)] transition-all duration-base ease-editorial ${
             hovered || justAdded
               ? "opacity-100 translate-y-0"
-              : "opacity-0 translate-y-2 pointer-events-none"
+              : "opacity-0 translate-y-2.5 pointer-events-none"
           }`}
         >
           <button
@@ -360,12 +360,12 @@ export const ProductCard = ({
                 : `Thêm ${product.name} vào giỏ hàng`
             }
             className={[
-              "inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold border-0 transition-all active:scale-95 whitespace-nowrap cursor-pointer",
+              "inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-semibold border-0 transition-all active:scale-95 whitespace-nowrap cursor-pointer",
               justAdded
-                ? "bg-[var(--ss-success)] text-white ss-added-pulse"
+                ? "bg-[#047857] text-white ss-added-pulse"
                 : isOutOfStock
-                ? "bg-surface-subtle text-ink-muted cursor-not-allowed"
-                : "bg-brand text-white hover:bg-accent",
+                ? "bg-white/10 text-white/50 cursor-not-allowed"
+                : "bg-white text-[#0B1324] hover:bg-[#E12D39] hover:text-white",
             ].join(" ")}
           >
             {justAdded ? (
@@ -386,7 +386,7 @@ export const ProductCard = ({
               onClick={handleOpenQuickView}
               title="Xem nhanh"
               aria-label={`Xem nhanh ${product.name}`}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-transparent text-ink hover:bg-surface-subtle border-0 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/10 text-white hover:bg-white/20 border-0 transition-colors cursor-pointer"
             >
               <Eye className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -404,12 +404,12 @@ export const ProductCard = ({
               : `Thêm nhanh ${product.name} vào giỏ`
           }
           className={[
-            "md:hidden absolute bottom-2.5 right-2.5 inline-flex items-center justify-center w-9 h-9 rounded-sm border shadow-ss-xs transition-all active:scale-95",
+            "md:hidden absolute bottom-2.5 right-2.5 inline-flex items-center justify-center w-9 h-9 rounded-full border shadow-[0_4px_12px_rgba(11,19,36,0.14)] transition-all active:scale-95",
             justAdded
-              ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white ss-added-pulse"
+              ? "bg-[#047857] border-[#047857] text-white ss-added-pulse"
               : isOutOfStock
-              ? "bg-surface/85 border-line text-ink-muted cursor-not-allowed"
-              : "bg-surface/95 border-line text-ink",
+              ? "bg-white/85 border-line text-ink-muted cursor-not-allowed"
+              : "bg-[#0B1324] border-[#0B1324] text-white",
           ].join(" ")}
         >
           {justAdded ? (

@@ -70,10 +70,10 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
                 aria-selected={isActive}
                 aria-label={`Xem ảnh ${idx + 1} của ${productName}`}
                 onClick={() => setActiveIndex(idx)}
-                className={`relative w-16 h-20 md:w-20 md:h-24 rounded-sm overflow-hidden border shrink-0 bg-surface-subtle p-0 transition-all duration-fast ${
+                className={`relative w-16 h-20 md:w-20 md:h-24 rounded-xl overflow-hidden border shrink-0 bg-surface-subtle p-0 transition-all duration-fast ${
                   isActive
-                    ? "border-brand ring-1 ring-brand"
-                    : "border-line opacity-75 hover:opacity-100 hover:border-line-strong"
+                    ? "border-[#0B1324] ring-2 ring-[#0B1324]/20"
+                    : "border-line opacity-70 hover:opacity-100 hover:border-line-strong"
                 }`}
               >
                 <ProductImage
@@ -90,7 +90,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
       {/* Main Viewport */}
       <div className="flex-1 min-w-0">
         <div
-          className="relative aspect-[4/5] sm:aspect-square w-full bg-surface-subtle rounded-md overflow-hidden border border-line-subtle group"
+          className="relative aspect-[4/5] sm:aspect-square w-full bg-[#F3F5F8] rounded-2xl overflow-hidden border border-[#0B1324]/[0.07] shadow-[0_8px_28px_-14px_rgba(11,19,36,0.12)] group"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
@@ -107,7 +107,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
             type="button"
             onClick={() => setLightboxOpen(true)}
             aria-label="Phóng to hình ảnh sản phẩm"
-            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-surface/95 text-ink text-xs font-medium border border-line shadow-ss-xs hover:border-brand transition-colors"
+            className="absolute bottom-3.5 right-3.5 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur-md text-ink text-xs font-semibold border border-[#0B1324]/[0.08] shadow-[0_4px_14px_rgba(11,19,36,0.12)] hover:border-brand transition-all"
           >
             <ZoomIn className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">Phóng to</span>
@@ -119,7 +119,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
                 type="button"
                 onClick={goPrev}
                 aria-label="Ảnh trước"
-                className="absolute left-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface/95 text-ink border border-line shadow-ss-xs hover:border-brand transition-colors"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/95 backdrop-blur-md text-ink border border-[#0B1324]/[0.08] shadow-[0_4px_14px_rgba(11,19,36,0.12)] hover:border-brand transition-all"
               >
                 <ChevronLeft className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -127,11 +127,11 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
                 type="button"
                 onClick={goNext}
                 aria-label="Ảnh tiếp theo"
-                className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface/95 text-ink border border-line shadow-ss-xs hover:border-brand transition-colors"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/95 backdrop-blur-md text-ink border border-[#0B1324]/[0.08] shadow-[0_4px_14px_rgba(11,19,36,0.12)] hover:border-brand transition-all"
               >
                 <ChevronRight className="w-5 h-5" aria-hidden="true" />
               </button>
-              <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-xs bg-brand/80 text-ink-inverse text-xs font-mono tabular-nums">
+              <span className="absolute bottom-3.5 left-3.5 px-3 py-1 rounded-full bg-[#070D19]/75 backdrop-blur-md text-white text-xs font-mono tabular-nums">
                 {activeIndex + 1} / {safeImages.length}
               </span>
             </>

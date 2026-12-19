@@ -130,7 +130,7 @@ const CartDrawer = () => {
       ) : (
         <div className="flex flex-col gap-4">
           {/* Gamified Free Shipping + Voucher Progress */}
-          <div className="p-3.5 rounded-sm bg-surface-subtle border border-line-subtle flex flex-col gap-2">
+          <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col gap-2">
             <div className="flex items-center gap-2 text-xs font-medium text-ink">
               <Truck className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
               {cartTotals.amountToFreeShipping > 0 ? (
@@ -165,7 +165,7 @@ const CartDrawer = () => {
                 <Link
                   to={ROUTES.SHOP.DETAILS(item.productId || item.id)}
                   onClick={() => setCartDrawerOpen(false)}
-                  className="w-20 h-24 rounded-xs overflow-hidden bg-surface-subtle border border-line-subtle shrink-0"
+                  className="w-20 h-24 rounded-xl overflow-hidden bg-surface-subtle border border-line-subtle shrink-0"
                 >
                   <ProductImage
                     src={item.image}
