@@ -66,6 +66,7 @@ const AdminUserHistory = lazy(() => import("../pages/Admin/UserHistory"));
 const AdminTrash = lazy(() => import("../pages/Admin/Trash"));
 const AdminVouchers = lazy(() => import("../pages/Admin/Vouchers"));
 const AdminAnnouncements = lazy(() => import("../pages/Admin/Announcements"));
+const AdminHeroSlides = lazy(() => import("../pages/Admin/HeroSlides"));
 
 export const publicRoutes = [
   { path: ROUTES.HOME, component: HomeIndex, layout: UserLayout },
@@ -247,6 +248,11 @@ export const privateRoutes = [
   {
     path: ADMIN_ROUTES.INVOICES.ANNOUNCEMENTS,
     component: AdminAnnouncements,
+    layout: AdminLayout,
+  },
+  {
+    path: ADMIN_ROUTES.INVOICES.HERO_SLIDES,
+    component: AdminHeroSlides,
     layout: AdminLayout,
   },
   {

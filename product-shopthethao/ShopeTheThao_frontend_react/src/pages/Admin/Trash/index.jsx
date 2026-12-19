@@ -418,7 +418,7 @@ const AdminTrash = () => {
           columns={columns}
           dataSource={paginatedData}
           loading={loading}
-          scroll={{ x: 980 }}
+          scroll={{ x: 1020 }}
           pagination={false}
           locale={{
             emptyText: (

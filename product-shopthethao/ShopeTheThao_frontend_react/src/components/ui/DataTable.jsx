@@ -30,10 +30,20 @@ export const DataTable = ({
     onSortChange(col.key, nextDir);
   };
 
+  const hasToolbar = Boolean(onSearchChange || filtersSlot || actionsSlot);
+  const scrollRadiusClass =
+    hasToolbar && pagination
+      ? ""
+      : hasToolbar
+      ? "rounded-b-xl"
+      : pagination
+      ? "rounded-t-xl"
+      : "rounded-xl";
+
   return (
-    <div className={`w-full min-w-0 max-w-full bg-surface border border-[#0B1324]/[0.08] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(11,19,36,0.03)] ${className}`}>
-      {(onSearchChange || filtersSlot || actionsSlot) && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 bg-[#FAFBFD] border-b border-[#0B1324]/[0.07]">
+    <div className={`w-full min-w-0 max-w-full bg-surface border border-[#0B1324]/[0.08] rounded-xl overflow-visible shadow-[0_1px_2px_rgba(11,19,36,0.03)] ${className}`}>
+      {hasToolbar && (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 bg-[#FAFBFD] border-b border-[#0B1324]/[0.07] rounded-t-xl">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             {onSearchChange && (
               <div className="relative w-full sm:w-80">
@@ -80,11 +90,11 @@ export const DataTable = ({
           />
         </div>
       ) : (
-        <div className="overflow-x-auto ss-scrollbar">
+        <div className={`overflow-x-auto ss-scrollbar ${scrollRadiusClass}`}>
           <table className="w-full border-collapse text-left">
-            <thead className="sticky top-0 z-10">
-              <tr className="bg-[#F6F8FC] border-b border-[#E5EBF3]">
-                {columns.map((col) => {
+            <thead className="sticky top-0 z-[15]">
+              <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                {columns.map((col, colIdx) => {
                   const isSorted = sortBy === col.key;
                   const ariaSort = col.sortable
                     ? isSorted
@@ -93,15 +103,18 @@ export const DataTable = ({
                         : "descending"
                       : "none"
                     : undefined;
-                  const isFixedRight = col.fixed === "right";
+                  const isFixedRight =
+                    col.fixed === "right" ||
+                    (colIdx === columns.length - 1 &&
+                      columns.some((c) => c.fixed === "right"));
                   return (
                     <th
                       key={col.key}
                       scope="col"
                       aria-sort={ariaSort}
-                      style={{ width: col.width, minWidth: col.width }}
+                      style={{ width: col.width, minWidth: isFixedRight ? undefined : col.width }}
                       className={`${
-                        isFixedRight ? "px-2 sm:px-4" : "px-3 sm:px-4"
+                        isFixedRight ? "px-2 sm:px-3.5" : "px-3 sm:px-4"
                       } py-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-secondary whitespace-nowrap ${
                         col.align === "right"
                           ? "text-right"
@@ -110,7 +123,7 @@ export const DataTable = ({
                           : "text-left"
                       } ${
                         isFixedRight
-                          ? "sticky right-0 z-20 bg-[#F6F8FC] border-l border-[#E5EBF3] shadow-[-8px_0_12px_-10px_rgba(11,19,36,0.2)]"
+                          ? "sticky right-0 z-20 bg-[#F8FAFC] border-l border-[#E2E8F0] shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.08)] text-center"
                           : ""
                       }`}
                     >
@@ -145,8 +158,11 @@ export const DataTable = ({
                   key={getKey(row, idx)}
                   className="group border-b border-[#EFF3F8] last:border-b-0 hover:bg-[#F4F7FC] transition-colors"
                 >
-                  {columns.map((col) => {
-                    const isFixedRight = col.fixed === "right";
+                  {columns.map((col, colIdx) => {
+                    const isFixedRight =
+                      col.fixed === "right" ||
+                      (colIdx === columns.length - 1 &&
+                        columns.some((c) => c.fixed === "right"));
                     const rawVal = row?.[col.dataIndex];
                     const cellContent = col.render
                       ? col.render(rawVal, row, idx)
@@ -157,7 +173,7 @@ export const DataTable = ({
                       <td
                         key={col.key}
                         className={`${
-                          isFixedRight ? "px-2 sm:px-4" : "px-3 sm:px-4"
+                          isFixedRight ? "px-1.5 sm:px-3.5" : "px-3 sm:px-4"
                         } py-3 sm:py-3.5 text-sm text-ink align-middle ${
                           col.numeric ? "tabular-nums" : ""
                         } ${
@@ -168,7 +184,7 @@ export const DataTable = ({
                             : "text-left"
                         } ${
                           isFixedRight
-                            ? "sticky right-0 z-10 bg-white group-hover:bg-[#F4F7FC] border-l border-[#EFF3F8] shadow-[-8px_0_12px_-10px_rgba(11,19,36,0.18)]"
+                            ? "sticky right-0 z-10 bg-white group-hover:bg-[#F4F7FC] border-l border-[#E2E8F0] shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.08)] whitespace-nowrap text-center"
                             : ""
                         }`}
                       >

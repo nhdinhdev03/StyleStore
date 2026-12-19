@@ -667,7 +667,7 @@ const UserHistory = () => {
               onClick: () => handleRowClick(record),
               className: record.readStatus === 0 ? "unread-row" : "",
             })}
-            scroll={{ x: 1240 }}
+            scroll={{ x: 1440 }}
             pagination={false}
           />
         </div>

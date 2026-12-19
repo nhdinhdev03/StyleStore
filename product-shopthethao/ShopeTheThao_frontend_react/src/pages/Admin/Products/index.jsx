@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from "react";
-import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import {
   Button,
   Form,
@@ -510,7 +509,6 @@ const Products = () => {
       <div className="content-wrapper">
         <div className="header-container">
           <h2 className="page-title">Quản lý Sản phẩm</h2>
-          <TrashShortcutButton module="PRODUCTS" />
         </div>
 
         <Row gutter={[16, 16]} className="header-actions">
@@ -623,7 +621,7 @@ const Products = () => {
             pagination={false}
             columns={columns}
             loading={loading}
-            scroll={{ x: 1300 }}
+            scroll={{ x: 1460 }}
             dataSource={products.map((product, index) => ({
               ...product,
               key: product.id ?? `product-${index}`,

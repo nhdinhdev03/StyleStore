@@ -148,7 +148,7 @@ $font-xxl: 24px;
     margin-bottom: 20px;
     border-radius: 8px;
     border: 1px solid #f0f0f0;
-    overflow: hidden;
+    overflow: visible;
 
     .ant-table-wrapper {
       border-radius: 8px;
@@ -188,7 +188,7 @@ $font-xxl: 24px;
       
       .ant-table {
         font-size: $font-sm;
-        min-width: 600px;
+        min-width: 0;
       }
     }
     

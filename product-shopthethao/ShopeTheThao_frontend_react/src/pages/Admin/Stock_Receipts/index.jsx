@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import {
   Table,
   message,
@@ -461,7 +460,6 @@ const Stock_Receipts = () => {
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <TrashShortcutButton module="STOCK_RECEIPTS" />
             <Button
               icon={<ReloadOutlined />}
               onClick={() => setRefreshTick((t) => t + 1)}
@@ -606,7 +604,7 @@ const Stock_Receipts = () => {
             columns={columns}
             pagination={false}
             loading={loading}
-            scroll={{ x: 1220 }}
+            scroll={{ x: 1340 }}
             dataSource={stockReceipts.map((receipt) => {
               const { totalQty, totalValue } = computeReceiptTotals(receipt);
               return {

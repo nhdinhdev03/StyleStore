@@ -165,7 +165,7 @@ const Verifications = () => {
           loading={loading}
           dataSource={filteredData}
           rowKey="id"
-          scroll={{ x: 1180 }}
+          scroll={{ x: 1200 }}
         />
       </div>
 

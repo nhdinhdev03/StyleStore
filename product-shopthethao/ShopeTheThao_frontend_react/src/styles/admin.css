@@ -106,15 +106,23 @@
   line-height: 1.25;
 }
 
-/* Unified Filter / Search / Primary CTA Toolbar */
+/* Unified Filter / Search / Primary CTA Toolbar (never add CSS gap on AntD <Row> with 24-grid cols!) */
 [data-theme="admin"] .ss-admin-main .header-actions {
   margin-bottom: 18px;
   align-items: center;
-  gap: 10px;
+  row-gap: 12px;
+}
+
+[data-theme="admin"] .ss-admin-main .header-actions .add-button-container {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
 }
 
 [data-theme="admin"] .ss-admin-main .header-actions .search-input,
 [data-theme="admin"] .ss-admin-main .search-input {
+  width: 100%;
+  max-width: none;
   min-height: 40px;
   height: 40px;
   border-radius: 10px;
@@ -185,8 +193,8 @@
 [data-theme="admin"] .ss-admin-main .size-table-container {
   border: 1px solid rgba(11, 19, 36, 0.08);
   border-radius: 12px;
-  overflow: hidden !important;
-  overflow-x: hidden !important;
+  overflow: visible !important;
+  overflow-x: visible !important;
   background-color: #ffffff;
   margin-bottom: 0;
   box-shadow: 0 1px 2px rgba(11, 19, 36, 0.025);
@@ -194,40 +202,46 @@
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper {
   width: 100%;
-  max-width: 100%;
+  min-width: 0 !important;
+  max-width: 100% !important;
   overflow: visible !important;
   overflow-x: visible !important;
 }
 
+[data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table,
+[data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-container {
+  width: 100%;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+  background: #ffffff;
+  border-radius: 11px;
+  border: none;
+}
+
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-content {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto !important;
   -webkit-overflow-scrolling: touch;
-}
-
-[data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table {
-  background: #ffffff;
-  border-radius: 12px;
-}
-
-[data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-container {
-  border: none;
-  border-radius: 12px;
+  border-radius: 11px;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > th,
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > td {
-  background-color: #f6f8fc;
+  background-color: #f8fafc;
   color: #475569;
   font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  border-bottom: 1px solid #e5ebf3;
+  border-bottom: 1px solid #e2e8f0;
   border-right: none;
   padding: 13px 14px;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr > td {
+  background-color: #ffffff;
   border-bottom: 1px solid #eff3f8;
   border-right: none;
   color: #0b1324;
@@ -244,34 +258,55 @@
   background-color: #f4f7fc;
 }
 
-/* Sticky right THAO TÁC column — opaque surface & crisp elevation separator on all screens */
+/* Sticky right THAO TÁC column — floating surface, opaque bg, crisp z-index across all Admin tables */
+[data-theme="admin"] .ss-admin-main .table-container .ant-table-has-fix-right .ant-table-thead > tr > th:last-child,
+[data-theme="admin"] .ss-admin-main .size-table-container .ant-table-has-fix-right .ant-table-thead > tr > th:last-child,
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-right,
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > td.ant-table-cell-fix-right {
   position: sticky !important;
   right: 0 !important;
-  z-index: 4 !important;
-  background-color: #f6f8fc !important;
-  white-space: nowrap;
+  z-index: 20 !important;
+  background-color: #f8fafc !important;
+  border-left: 1px solid #e2e8f0 !important;
+  box-shadow: -4px 0 8px -2px rgba(0, 0, 0, 0.08) !important;
+  white-space: nowrap !important;
+  text-align: center !important;
 }
 
-[data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell-fix-right {
+[data-theme="admin"] .ss-admin-main .table-container .ant-table-has-fix-right .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td:last-child,
+[data-theme="admin"] .ss-admin-main .size-table-container .ant-table-has-fix-right .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td:last-child,
+[data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td.ant-table-cell-fix-right {
   position: sticky !important;
   right: 0 !important;
-  z-index: 3 !important;
+  z-index: 10 !important;
   background-color: #ffffff !important;
+  border-left: 1px solid #e2e8f0 !important;
+  box-shadow: -4px 0 8px -2px rgba(0, 0, 0, 0.08) !important;
+  white-space: nowrap !important;
+  text-align: center !important;
 }
 
-[data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right {
+[data-theme="admin"] .ss-admin-main .table-container .ant-table-has-fix-right .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row):hover > td:last-child,
+[data-theme="admin"] .ss-admin-main .size-table-container .ant-table-has-fix-right .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row):hover > td:last-child,
+[data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row):hover > td.ant-table-cell-fix-right {
   background-color: #f4f7fc !important;
 }
 
-[data-theme="admin"] .ss-admin-main .ant-table-cell-fix-right-first {
-  border-left: 1px solid #e5ebf3 !important;
-  box-shadow: -8px 0 12px -10px rgba(11, 19, 36, 0.22);
+[data-theme="admin"] .ss-admin-main .table-container .ant-table-has-fix-right .ant-table-tbody > tr.ant-table-row-selected > td:last-child,
+[data-theme="admin"] .ss-admin-main .size-table-container .ant-table-has-fix-right .ant-table-tbody > tr.ant-table-row-selected > td:last-child,
+[data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr.ant-table-row-selected > td.ant-table-cell-fix-right {
+  background-color: #f1f5f9 !important;
 }
 
-[data-theme="admin"] .ss-admin-main .ant-table-cell-fix-right-first::after {
-  box-shadow: inset -10px 0 14px -10px rgba(11, 19, 36, 0.18);
+[data-theme="admin"] .ss-admin-main .ant-table-cell-fix-right-first {
+  border-left: 1px solid #e2e8f0 !important;
+  box-shadow: -4px 0 8px -2px rgba(0, 0, 0, 0.08) !important;
+}
+
+[data-theme="admin"] .ss-admin-main .ant-table-cell-fix-right-first::after,
+[data-theme="admin"] .ss-admin-main .ant-table-cell-fix-right-last::after {
+  content: none !important;
+  box-shadow: none !important;
 }
 
 /* Mobile-optimized compact table padding & action buttons for clean narrow viewports */
@@ -281,9 +316,16 @@
     padding: 10px 10px;
   }
 
+  [data-theme="admin"] .ss-admin-main .table-container .ant-table-has-fix-right .ant-table-thead > tr > th:last-child,
+  [data-theme="admin"] .ss-admin-main .size-table-container .ant-table-has-fix-right .ant-table-thead > tr > th:last-child,
+  [data-theme="admin"] .ss-admin-main .table-container .ant-table-has-fix-right .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td:last-child,
+  [data-theme="admin"] .ss-admin-main .size-table-container .ant-table-has-fix-right .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td:last-child,
   [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-right,
-  [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell-fix-right {
+  [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td.ant-table-cell-fix-right {
     padding: 8px 6px !important;
+    white-space: nowrap !important;
+    width: auto !important;
+    min-width: 72px;
   }
 
   [data-theme="admin"] .ss-admin-main .ss-action-btn {
@@ -393,39 +435,6 @@
   }
 }
 
-/* Trash Shortcut Button unified operational styling */
-.ss-trash-shortcut {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: 9px;
-  border: 1px solid #d5dde8;
-  background-color: #ffffff;
-  color: #414b5b;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(11, 19, 36, 0.04);
-  transition:
-    background-color var(--ss-duration-fast) var(--ss-ease-standard),
-    border-color var(--ss-duration-fast) var(--ss-ease-standard),
-    color var(--ss-duration-fast) var(--ss-ease-standard);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .ss-trash-shortcut:hover {
-    background-color: var(--ss-danger-bg);
-    border-color: var(--ss-danger-border);
-    color: var(--ss-danger);
-  }
-}
-
-.ss-trash-shortcut:active {
-  transform: scale(0.98);
-}
-
 /* Refined Live Status Pulse Dot */
 @keyframes ss-status-pulse {
   0%, 100% {
@@ -454,6 +463,10 @@
 @media (max-width: 640px) {
   [data-theme="admin"] .ss-admin-main .pagination-container {
     justify-content: center;
+  }
+
+  [data-theme="admin"] .ss-admin-main .header-actions .add-button-container {
+    justify-content: stretch;
   }
 
   [data-theme="admin"] .ss-admin-main .header-actions .add-button-container,

@@ -1,20 +1,18 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
   Truck,
   RotateCcw,
   ShieldCheck,
   Headphones,
-  Pause,
-  Play,
 } from "lucide-react";
-import { useShop, formatVND, getDiscountedPrice } from "context/ShopContext";
-import { ROUTES } from "constants/routeConstants";
+import { useShop } from "context/ShopContext";
+import heroSlidesApi from "api/Admin/HeroSlides/heroSlidesApi";
+import { DEFAULT_HERO_SLIDES } from "constants/heroSlidePresets";
+import HeroSlideshow from "components/common/HeroSlideshow";
 import {
   ProductCard,
   ProductGridSkeleton,
@@ -24,47 +22,6 @@ import {
   Button,
 } from "components/ui";
 import QuickView from "components/User/Products/QuickView";
-
-const HERO_SLIDES = [
-  {
-    id: "athletic-2026",
-    eyebrow: "BỘ SƯU TẬP HIỆU SUẤT 2026",
-    headline: "Chuyển động chuẩn xác.",
-    accentLine: "Phong cách bền bỉ.",
-    subtitle:
-      "Trang bị chạy bộ, tập luyện và thời trang thể thao tối giản — chất liệu thoáng khí, form chuẩn, sẵn sàng giao nhanh toàn quốc.",
-    primaryCta: { label: "Mua sắm bộ sưu tập", to: "/products" },
-    secondaryCta: { label: "Hàng mới về", to: "/products?sort=newest" },
-    image: "/images/hero-flagship.jpg",
-    imageAlt: "Vận động viên trong bộ sưu tập thể thao StyleStore 2026",
-  },
-  {
-    id: "urban-running",
-    eyebrow: "URBAN RUNNING · STUDIO DROP",
-    headline: "Tối ưu từng bước chạy.",
-    accentLine: "Nhẹ nhàng & bứt tốc.",
-    subtitle:
-      "Tuyển chọn giày chạy bộ đệm khí, áo Dri-FIT thấm hút tức thì và phụ kiện đồng hành từ phòng tập ra đường phố.",
-    primaryCta: { label: "Khám phá ngay", to: "/products?sort=newest" },
-    secondaryCta: { label: "Xem ưu đãi", to: "/products?sort=price-asc" },
-    image:
-      "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fm=webp&fit=crop&w=1400&q=80",
-    imageAlt: "Chạy bộ đường phố cùng trang bị hiệu suất StyleStore",
-  },
-  {
-    id: "training-essentials",
-    eyebrow: "TRAINING ESSENTIALS",
-    headline: "Tinh gọn trong thiết kế.",
-    accentLine: "Mạnh mẽ khi vận động.",
-    subtitle:
-      "Phom dáng hiện đại chuẩn thể hình người Việt — dễ phối đồ hàng ngày, bền màu sau hàng trăm buổi tập.",
-    primaryCta: { label: "Xem toàn bộ sản phẩm", to: "/products" },
-    secondaryCta: { label: "Về StyleStore", to: "/about" },
-    image:
-      "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fm=webp&fit=crop&w=1400&q=80",
-    imageAlt: "Không gian tập luyện chuyên nghiệp StyleStore Athletic",
-  },
-];
 
 const POSTER_IMG = "/images/auth-editorial.jpg";
 const EDITORIAL_SPLIT_IMG =
@@ -104,37 +61,31 @@ const HomeIndex = () => {
     recentlyViewedProducts,
   } = useShop();
 
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [sliderPaused, setSliderPaused] = useState(false);
+  const [heroSlides, setHeroSlides] = useState(DEFAULT_HERO_SLIDES);
   const [selectedCategoryTab, setSelectedCategoryTab] = useState("ALL");
   const [selectedBrandTab, setSelectedBrandTab] = useState("ALL");
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
-  // Auto-advance hero slider (respecting pause & prefers-reduced-motion)
+  // Fetch dynamic active Hero Slides managed from Admin Portal (falls back cleanly if empty/unreachable)
   useEffect(() => {
-    if (sliderPaused) return undefined;
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
-    ) {
-      return undefined;
-    }
-    const id = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 6500);
-    return () => clearInterval(id);
-  }, [sliderPaused]);
+    const controller = new AbortController();
+    heroSlidesApi
+      .getActive({ signal: controller.signal })
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) {
+          setHeroSlides(list);
+        }
+      })
+      .catch(() => {
+        // Keep DEFAULT_HERO_SLIDES seamlessly on abort or temporary network issue
+      });
+    return () => controller.abort();
+  }, []);
 
   const activeProducts = useMemo(
     () => products.filter((p) => p.status !== false),
     [products]
   );
-
-  const heroSpotlightProduct = useMemo(() => {
-    const inStock = activeProducts.filter((p) => p.inStock);
-    if (inStock.length === 0) return activeProducts[0] || null;
-    return inStock[activeSlide % inStock.length];
-  }, [activeProducts, activeSlide]);
 
   const categoryCards = useMemo(() => {
     const counts = activeProducts.reduce((acc, p) => {
@@ -204,195 +155,12 @@ const HomeIndex = () => {
       .slice(0, 4);
   }, [activeProducts, selectedBrandTab]);
 
-  const slide = HERO_SLIDES[activeSlide];
-
   return (
     <div className="bg-canvas text-ink">
       {/* ================================================================
-          1. FULL-BLEED FLAGSHIP HERO CAROUSEL (Bespoke Studio Campaign)
+          1. FULL-BLEED DB-DRIVEN FLAGSHIP HERO SLIDESHOW (Managed in Admin)
          ================================================================ */}
-      <section
-        className="relative bg-[#060B15] text-white overflow-hidden"
-        aria-roledescription="carousel"
-        aria-label="Bộ sưu tập nổi bật StyleStore"
-        onMouseEnter={() => setSliderPaused(true)}
-        onMouseLeave={() => setSliderPaused(false)}
-      >
-        <div className="relative min-h-[520px] sm:min-h-[590px] lg:min-h-[650px] flex items-center">
-          {/* Background Editorial Imagery with Smooth Crossfade & Subtle Zoom */}
-          <div className="absolute inset-0">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={slide.id}
-                initial={{ opacity: 0.45, scale: 1.04 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0.35 }}
-                transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute inset-0 will-change-transform"
-              >
-                <ProductImage
-                  src={slide.image}
-                  alt={slide.imageAlt}
-                  loading="eager"
-                  fetchPriority="high"
-                  className="w-full h-full object-cover object-center"
-                />
-              </motion.div>
-            </AnimatePresence>
-            <div
-              className="absolute inset-0 bg-gradient-to-r from-[#060B15]/[0.92] via-[#060B15]/60 to-[#060B15]/15"
-              aria-hidden="true"
-            />
-            <div
-              className="absolute inset-0 bg-gradient-to-t from-[#060B15]/80 via-transparent to-[#060B15]/25"
-              aria-hidden="true"
-            />
-          </div>
-
-          {/* Foreground Content */}
-          <div className="ss-container relative z-10 py-14 sm:py-16 lg:py-20">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-              <div className="lg:col-span-7">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={slide.id}
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -12 }}
-                    transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-                    className="flex flex-col gap-5"
-                  >
-                    <span className="inline-flex items-center gap-2 w-fit px-3.5 py-1.5 rounded-full bg-[#070D19]/65 backdrop-blur-md border border-white/20 text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-white/95">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#E12D39]" />
-                      {slide.eyebrow}
-                    </span>
-
-                    <h1
-                      className="font-display font-extrabold text-white tracking-[-0.038em] leading-[1.04] m-0"
-                      style={{ fontSize: "var(--ss-text-hero)" }}
-                    >
-                      {slide.headline}
-                      <span className="block text-white/85 mt-1">{slide.accentLine}</span>
-                    </h1>
-
-                    <p className="text-sm sm:text-base lg:text-lg text-white/80 leading-relaxed max-w-xl m-0">
-                      {slide.subtitle}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-3 pt-2">
-                      <Link
-                        to={slide.primaryCta.to}
-                        className="group inline-flex items-center justify-center gap-2.5 min-h-[50px] px-7 rounded-[12px] bg-white text-[#0B1324] text-sm font-bold shadow-[0_12px_30px_-8px_rgba(255,255,255,0.35)] hover:bg-[#E12D39] hover:text-white transition-all duration-fast"
-                      >
-                        <span>{slide.primaryCta.label}</span>
-                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                      </Link>
-                      <Link
-                        to={slide.secondaryCta.to}
-                        className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-[12px] bg-[#070D19]/55 backdrop-blur-md text-white text-sm font-semibold border border-white/25 hover:bg-white/15 transition-all duration-fast"
-                      >
-                        <span>{slide.secondaryCta.label}</span>
-                      </Link>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-
-              {/* Right Floating Live Product Spotlight */}
-              {heroSpotlightProduct && (
-                <div className="lg:col-span-5 lg:flex lg:justify-end">
-                  <Link
-                    to={ROUTES.SHOP.DETAILS(heroSpotlightProduct.id)}
-                    className="group w-full max-w-sm bg-white/95 backdrop-blur-xl text-ink border border-white/30 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5 shadow-[0_24px_56px_-12px_rgba(6,11,21,0.5)] hover:-translate-y-0.5 hover:bg-white transition-all duration-base"
-                  >
-                    <div className="w-16 h-20 rounded-xl overflow-hidden bg-surface-subtle shrink-0">
-                      <ProductImage
-                        src={heroSpotlightProduct.thumbnail}
-                        alt={heroSpotlightProduct.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-slow"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#C81E2B] m-0">
-                        Đang sẵn kho · {heroSpotlightProduct.brand || "StyleStore"}
-                      </p>
-                      <p className="text-sm font-display font-bold text-ink line-clamp-1 mt-0.5 group-hover:text-accent transition-colors m-0">
-                        {heroSpotlightProduct.name}
-                      </p>
-                      <p className="text-sm font-mono font-bold text-ink mt-1 ss-price m-0">
-                        {heroSpotlightProduct.hasPriceRange
-                          ? `Từ ${formatVND(getDiscountedPrice(heroSpotlightProduct))}`
-                          : formatVND(getDiscountedPrice(heroSpotlightProduct))}
-                      </p>
-                    </div>
-                    <span className="w-9 h-9 rounded-full bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 group-hover:bg-[#C81E2B] transition-colors">
-                      <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                    </span>
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Slider Prev / Next Controls */}
-          <button
-            type="button"
-            onClick={() =>
-              setActiveSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
-            }
-            aria-label="Banner trước"
-            className="hidden sm:inline-flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-[#070D19]/50 hover:bg-[#070D19]/80 text-white border border-white/20 backdrop-blur-md items-center justify-center transition-all cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
-            aria-label="Banner tiếp theo"
-            className="hidden sm:inline-flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-[#070D19]/50 hover:bg-[#070D19]/80 text-white border border-white/20 backdrop-blur-md items-center justify-center transition-all cursor-pointer"
-          >
-            <ChevronRight className="w-5 h-5" aria-hidden="true" />
-          </button>
-
-          {/* Bottom-Center Pagination Pills + Slide Counter + Pause Toggle */}
-          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#070D19]/60 backdrop-blur-md border border-white/15">
-            <span className="text-[10px] font-mono font-bold text-white/80 tabular-nums">
-              0{activeSlide + 1}/0{HERO_SLIDES.length}
-            </span>
-            <span className="w-px h-3 bg-white/20" aria-hidden="true" />
-            <div className="flex items-center gap-1.5">
-              {HERO_SLIDES.map((s, idx) => {
-                const active = idx === activeSlide;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setActiveSlide(idx)}
-                    aria-label={`Chuyển đến banner ${idx + 1}`}
-                    aria-current={active ? "true" : undefined}
-                    className={`h-2 rounded-full border-0 transition-all cursor-pointer ${
-                      active ? "w-7 bg-white" : "w-2 bg-white/40 hover:bg-white/75"
-                    }`}
-                  />
-                );
-              })}
-            </div>
-            <span className="w-px h-3 bg-white/20" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => setSliderPaused((p) => !p)}
-              aria-label={sliderPaused ? "Tiếp tục chạy banner" : "Tạm dừng banner"}
-              className="w-6 h-6 inline-flex items-center justify-center rounded-full text-white/85 hover:text-white bg-transparent border-0 cursor-pointer"
-            >
-              {sliderPaused ? (
-                <Play className="w-3 h-3" aria-hidden="true" />
-              ) : (
-                <Pause className="w-3 h-3" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
-      </section>
+      <HeroSlideshow slides={heroSlides} products={activeProducts} />
 
       {/* ================================================================
           2. 4-COLUMN TRUST & SERVICE BAR (Elevated Architectural Bento Strip)

@@ -311,6 +311,39 @@ CREATE TABLE [dbo].[Roles] (
 );
 GO
 
+CREATE TABLE [dbo].[Hero_Slides] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [name] NVARCHAR(120) NOT NULL,
+    [eyebrow] NVARCHAR(120) NULL,
+    [headline] NVARCHAR(200) NOT NULL,
+    [accent_line] NVARCHAR(200) NULL,
+    [subtitle] NVARCHAR(500) NULL,
+    [image_url] NVARCHAR(500) NOT NULL,
+    [mobile_image_url] NVARCHAR(500) NULL,
+    [image_alt] NVARCHAR(220) NULL,
+    [focal_point] VARCHAR(20) NOT NULL CONSTRAINT [DF_Hero_Slides_FocalPoint] DEFAULT ('CENTER'),
+    [text_align] VARCHAR(12) NOT NULL CONSTRAINT [DF_Hero_Slides_TextAlign] DEFAULT ('LEFT'),
+    [overlay_style] VARCHAR(20) NOT NULL CONSTRAINT [DF_Hero_Slides_Overlay] DEFAULT ('DARK_GRADIENT'),
+    [overlay_opacity] INT NOT NULL CONSTRAINT [DF_Hero_Slides_Opacity] DEFAULT ((72)),
+    [accent_color] VARCHAR(20) NOT NULL CONSTRAINT [DF_Hero_Slides_Accent] DEFAULT ('#E12D39'),
+    [text_theme] VARCHAR(10) NOT NULL CONSTRAINT [DF_Hero_Slides_TextTheme] DEFAULT ('LIGHT'),
+    [primary_cta_label] NVARCHAR(80) NULL,
+    [primary_cta_url] NVARCHAR(300) NULL,
+    [secondary_cta_label] NVARCHAR(80) NULL,
+    [secondary_cta_url] NVARCHAR(300) NULL,
+    [show_spotlight] BIT NOT NULL CONSTRAINT [DF_Hero_Slides_Spotlight] DEFAULT ((1)),
+    [spotlight_product_id] INT NULL,
+    [transition_effect] VARCHAR(20) NOT NULL CONSTRAINT [DF_Hero_Slides_Transition] DEFAULT ('KEN_BURNS'),
+    [autoplay_duration_ms] INT NOT NULL CONSTRAINT [DF_Hero_Slides_Duration] DEFAULT ((6500)),
+    [sort_order] INT NOT NULL CONSTRAINT [DF_Hero_Slides_SortOrder] DEFAULT ((1)),
+    [is_active] BIT NOT NULL CONSTRAINT [DF_Hero_Slides_Active] DEFAULT ((1)),
+    [starts_at] DATETIME2(7) NULL,
+    [ends_at] DATETIME2(7) NULL,
+    [created_at] DATETIME2(7) NOT NULL CONSTRAINT [DF_Hero_Slides_CreatedAt] DEFAULT (sysdatetime()),
+    [updated_at] DATETIME2(7) NOT NULL CONSTRAINT [DF_Hero_Slides_UpdatedAt] DEFAULT (sysdatetime())
+);
+GO
+
 CREATE TABLE [dbo].[Site_Announcements] (
     [id] INT IDENTITY(1, 1) NOT NULL,
     [name] NVARCHAR(120) NOT NULL,
@@ -470,6 +503,7 @@ ALTER TABLE [dbo].[RefreshToken] ADD CONSTRAINT [UQ__RefreshT__9F6BDB130E76B305]
 ALTER TABLE [dbo].[RefreshToken] ADD CONSTRAINT [PK__RefreshT__3213E83FE8ADE7AD] PRIMARY KEY CLUSTERED ([id]);
 ALTER TABLE [dbo].[Roles] ADD CONSTRAINT [UQ__Roles__72E12F1B8D3629CD] UNIQUE NONCLUSTERED ([name]);
 ALTER TABLE [dbo].[Roles] ADD CONSTRAINT [PK__Roles__3213E83F9A597027] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Hero_Slides] ADD CONSTRAINT [PK_Hero_Slides] PRIMARY KEY CLUSTERED ([id]);
 ALTER TABLE [dbo].[Site_Announcements] ADD CONSTRAINT [PK__Site_Ann__3213E83F9368441F] PRIMARY KEY CLUSTERED ([id]);
 ALTER TABLE [dbo].[Sizes] ADD CONSTRAINT [UQ__Sizes__72E12F1B0FEE5D49] UNIQUE NONCLUSTERED ([name]);
 ALTER TABLE [dbo].[Sizes] ADD CONSTRAINT [PK__Sizes__3213E83F28765B64] PRIMARY KEY CLUSTERED ([id]);
@@ -530,6 +564,22 @@ ALTER TABLE [dbo].[Receipt_Products] WITH CHECK ADD CONSTRAINT [CK__Receipt_P__p
 ALTER TABLE [dbo].[Receipt_Products] CHECK CONSTRAINT [CK__Receipt_P__price__6166761E];
 ALTER TABLE [dbo].[Receipt_Products] WITH CHECK ADD CONSTRAINT [CK__Receipt_P__quant__607251E5] CHECK ([quantity]>(0));
 ALTER TABLE [dbo].[Receipt_Products] CHECK CONSTRAINT [CK__Receipt_P__quant__607251E5];
+ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_FocalPoint] CHECK ([focal_point] IN ('CENTER', 'TOP', 'BOTTOM', 'LEFT', 'RIGHT'));
+ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_FocalPoint];
+ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_TextAlign] CHECK ([text_align] IN ('LEFT', 'CENTER', 'RIGHT'));
+ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_TextAlign];
+ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_Overlay] CHECK ([overlay_style] IN ('DARK_GRADIENT', 'CRIMSON_GLOW', 'NAVY_BLUE', 'SOFT_LIGHT', 'NONE'));
+ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_Overlay];
+ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_Opacity] CHECK ([overlay_opacity] BETWEEN 0 AND 95);
+ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_Opacity];
+ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_TextTheme] CHECK ([text_theme] IN ('LIGHT', 'DARK'));
+ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_TextTheme];
+ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_Transition] CHECK ([transition_effect] IN ('KEN_BURNS', 'FADE', 'SLIDE_LEFT', 'ZOOM_OUT'));
+ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_Transition];
+ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_Duration] CHECK ([autoplay_duration_ms] BETWEEN 2500 AND 15000);
+ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_Duration];
+ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_Time] CHECK ([starts_at] IS NULL OR [ends_at] IS NULL OR [ends_at] > [starts_at]);
+ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_Time];
 ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Freq] CHECK ([display_frequency]='EVERY_VISIT' OR [display_frequency]='ONCE_PER_DAY' OR [display_frequency]='ONCE_PER_SESSION');
 ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_Freq];
 ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Mode] CHECK ([render_mode]='CUSTOM_CODE' OR [render_mode]='TEMPLATE');
@@ -669,6 +719,7 @@ CREATE NONCLUSTERED INDEX [idx_provinces_code_name] ON [dbo].[provinces] ([code_
 CREATE NONCLUSTERED INDEX [idx_provinces_unit] ON [dbo].[provinces] ([administrative_unit_id]);
 CREATE NONCLUSTERED INDEX [IX_ReceiptProducts_Variant] ON [dbo].[Receipt_Products] ([variant_id]);
 CREATE NONCLUSTERED INDEX [IX_RefreshToken_User] ON [dbo].[RefreshToken] ([user_id]);
+CREATE NONCLUSTERED INDEX [IX_Hero_Slides_Active] ON [dbo].[Hero_Slides] ([is_active], [sort_order] ASC, [id] ASC);
 CREATE NONCLUSTERED INDEX [IX_Site_Announcements_Active] ON [dbo].[Site_Announcements] ([is_active], [priority] DESC, [id] DESC);
 CREATE NONCLUSTERED INDEX [IX_Sizes_DeletedAt] ON [dbo].[Sizes] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
 CREATE NONCLUSTERED INDEX [IX_Receipts_CreatedBy] ON [dbo].[Stock_Receipts] ([created_by]);

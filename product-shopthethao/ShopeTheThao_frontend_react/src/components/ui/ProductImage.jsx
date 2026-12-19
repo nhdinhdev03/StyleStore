@@ -28,6 +28,11 @@ const UNREACHABLE_HOSTS = [
   "www.sportsshoes.com",
 ];
 
+const ALLOWED_PUBLIC_IMAGES = new Set([
+  "/images/hero-flagship.jpg",
+  "/images/auth-editorial.jpg",
+]);
+
 export const resolveProductImage = (src, fallback = PRODUCT_PLACEHOLDER_SVG) => {
   if (!src || typeof src !== "string") return fallback;
   const trimmed = src.trim();
@@ -40,7 +45,7 @@ export const resolveProductImage = (src, fallback = PRODUCT_PLACEHOLDER_SVG) => 
   }
 
   if (trimmed.startsWith("/images/")) {
-    return fallback;
+    return ALLOWED_PUBLIC_IMAGES.has(trimmed) ? trimmed : fallback;
   }
 
   return getUploadImageUrl(trimmed, fallback);

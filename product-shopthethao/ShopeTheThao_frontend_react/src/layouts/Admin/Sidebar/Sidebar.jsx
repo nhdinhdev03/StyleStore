@@ -24,6 +24,7 @@ import {
   Trash2,
   Ticket,
   Megaphone,
+  Images,
 } from "lucide-react";
 import { ADMIN_ROUTES, ROUTES } from "constants/routeConstants";
 import { BrandLogo } from "components/ui";
@@ -64,6 +65,7 @@ export const ADMIN_NAV_GROUPS = [
       { label: "Quản lý đơn hàng", to: ADMIN_ROUTES.INVOICES.LIST, Icon: Receipt, keywords: "hoa don order invoice" },
       { label: "Chi tiết hóa đơn", to: ADMIN_ROUTES.INVOICES.DETAILS, Icon: FileSpreadsheet, keywords: "chi tiet don hang" },
       { label: "Mã giảm giá (Voucher)", to: ADMIN_ROUTES.INVOICES.VOUCHERS, Icon: Ticket, keywords: "voucher khuyen mai giam gia ma uu dai le tet", adminOnly: true },
+      { label: "Slideshow Trang chủ", to: ADMIN_ROUTES.INVOICES.HERO_SLIDES, Icon: Images, keywords: "slideshow banner trang chu hero anh quang cao" },
       { label: "Thông báo & Dịp lễ", to: ADMIN_ROUTES.INVOICES.ANNOUNCEMENTS, Icon: Megaphone, keywords: "thong bao popup dip le tet banner import code" },
     ],
   },

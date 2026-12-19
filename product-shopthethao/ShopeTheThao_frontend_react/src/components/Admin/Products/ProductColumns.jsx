@@ -99,16 +99,16 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
     title: "Ảnh sản phẩm",
     dataIndex: "images",
     key: "images",
-    width: 160,
+    width: 184,
     render: (_, record) => (
-      <Space size="small">
+      <Space size={6}>
         {record.images && record.images.length > 0 ? (
           record.images.slice(0, 3).map((image, index) => (
             <Image
               key={index}
-              width={52}
-              height={52}
-              style={{ objectFit: "cover", borderRadius: 4 }}
+              width={50}
+              height={50}
+              style={{ objectFit: "cover", borderRadius: 6 }}
               src={getUploadImageUrl(image.imageUrl)}
               alt={record.name || "Ảnh sản phẩm"}
             />
@@ -122,10 +122,10 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
   {
     title: "Giá hiển thị",
     key: "price",
-    width: 135,
+    width: 195,
     align: "right",
     render: (_, record) => (
-      <span className="font-mono font-bold ss-price">
+      <span className="font-mono font-bold text-[13px] ss-price whitespace-nowrap block">
         {resolvePriceDisplay(record)}
       </span>
     ),
@@ -134,27 +134,35 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
     title: "Biến thể (Size · Màu · Tồn · Giá)",
     dataIndex: "sizes",
     key: "sizes",
-    width: 240,
+    width: 310,
     render: (sizes, record) =>
       Array.isArray(sizes) && sizes.length > 0 ? (
-        <Space direction="vertical" size={4}>
+        <div className="flex flex-col gap-1.5 min-w-0">
           {sizes.map((size, index) => (
-            <div key={size.id || index} className="text-xs font-mono tabular-nums">
-              <strong>{size.size?.name || "Size"}</strong>
-              {size.color?.name ? ` (${size.color.name})` : ""} · {size.quantity} SP ·{" "}
-              <span className="font-semibold">
-                {formatVND(size.price ?? record.price ?? 0)}
+            <div
+              key={size.id || index}
+              className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs font-mono tabular-nums leading-snug py-1 px-2 rounded-md bg-[#F8FAFC] border border-[#E8EDF4]"
+            >
+              <strong className="text-ink whitespace-nowrap">
+                {size.size?.name || "Size"}
+                {size.color?.name ? ` (${size.color.name})` : ""}
+              </strong>
+              <span className="text-ink-muted whitespace-nowrap">
+                · {size.quantity} SP
+              </span>
+              <span className="font-semibold text-ink whitespace-nowrap">
+                · {formatVND(size.price ?? record.price ?? 0)}
               </span>
               {size.compareAtPrice > (size.price ?? 0) && (
-                <span className="line-through text-ink-muted ml-1.5">
+                <span className="line-through text-ink-muted text-[11px] whitespace-nowrap">
                   {formatVND(size.compareAtPrice)}
                 </span>
               )}
             </div>
           ))}
-        </Space>
+        </div>
       ) : (
-        <span className="text-xs font-mono text-ink-muted">
+        <span className="text-xs font-mono text-ink-muted whitespace-nowrap">
           Mặc định · {resolveTotalStock(record)} SP · {formatVND(record.price || 0)}
         </span>
       ),

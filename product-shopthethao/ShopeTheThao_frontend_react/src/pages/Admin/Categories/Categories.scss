@@ -174,7 +174,7 @@ $font-xxl: 24px;
   width: 100%;
   margin-bottom: 20px;
   border-radius: 12px;
-  overflow: hidden;
+  overflow: visible;
   
   .ant-table-wrapper {
     width: 100%;
@@ -213,7 +213,7 @@ $font-xxl: 24px;
     
     .ant-table {
       font-size: $font-sm;
-      min-width: 600px; // Ensure table doesn't shrink too much
+      min-width: 0;
     }
   }
   
@@ -233,10 +233,6 @@ $font-xxl: 24px;
 @media screen and (max-width: 768px) {
   .table-container {
     width: 100%;
-  }
-
-  .ant-table {
-    min-width: 600px; // Đảm bảo không bị co bảng quá mức
   }
 
   // 🔹 Thu nhỏ khoảng cách cho nút và chữ trên mobile

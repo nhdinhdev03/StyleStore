@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import {
   RefreshCw,
   Trash2,
@@ -231,7 +230,6 @@ const Comments = () => {
               { value: "HIDDEN", label: "Đang ẩn" },
             ]}
           />
-          <TrashShortcutButton module="COMMENTS" />
           <Button
             variant="secondary"
             size="sm"

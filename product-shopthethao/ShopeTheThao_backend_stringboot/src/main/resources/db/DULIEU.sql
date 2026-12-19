@@ -855,5 +855,37 @@ SET IDENTITY_INSERT [dbo].[Comments] OFF;
 DBCC CHECKIDENT (N'dbo.Comments', RESEED) WITH NO_INFOMSGS;
 GO
 
+/* ---------- [Hero_Slides] (3 slide mặc định) ---------- */
+IF OBJECT_ID('dbo.Hero_Slides', 'U') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM [dbo].[Hero_Slides])
+BEGIN
+    INSERT INTO [dbo].[Hero_Slides]
+        ([name], [eyebrow], [headline], [accent_line], [subtitle], [image_url], [image_alt],
+         [focal_point], [text_align], [overlay_style], [overlay_opacity], [accent_color], [text_theme],
+         [primary_cta_label], [primary_cta_url], [secondary_cta_label], [secondary_cta_url],
+         [show_spotlight], [transition_effect], [autoplay_duration_ms], [sort_order], [is_active])
+    VALUES
+        (N'Flagship Hiệu Suất 2026', N'BỘ SƯU TẬP HIỆU SUẤT 2026', N'Chuyển động chuẩn xác.', N'Phong cách bền bỉ.',
+         N'Trang bị chạy bộ, tập luyện và thời trang thể thao tối giản — chất liệu thoáng khí, form chuẩn, sẵn sàng giao nhanh toàn quốc.',
+         N'/images/hero-flagship.jpg', N'Vận động viên trong bộ sưu tập thể thao StyleStore 2026',
+         'CENTER', 'LEFT', 'DARK_GRADIENT', 74, '#E12D39', 'LIGHT',
+         N'Mua sắm bộ sưu tập', N'/products', N'Hàng mới về', N'/products?sort=newest',
+         1, 'KEN_BURNS', 6500, 1, 1),
+        (N'Urban Running Studio', N'URBAN RUNNING · STUDIO DROP', N'Tối ưu từng bước chạy.', N'Nhẹ nhàng & bứt tốc.',
+         N'Tuyển chọn giày chạy bộ đệm khí, áo Dri-FIT thấm hút tức thì và phụ kiện đồng hành từ phòng tập ra đường phố.',
+         N'https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fm=webp&fit=crop&w=1600&q=85',
+         N'Chạy bộ đường phố cùng trang bị hiệu suất StyleStore',
+         'CENTER', 'LEFT', 'CRIMSON_GLOW', 72, '#FB7185', 'LIGHT',
+         N'Khám phá ngay', N'/products?sort=newest', N'Xem ưu đãi', N'/products?sort=price-asc',
+         1, 'SLIDE_LEFT', 6500, 2, 1),
+        (N'Training Essentials', N'TRAINING ESSENTIALS', N'Tinh gọn trong thiết kế.', N'Mạnh mẽ khi vận động.',
+         N'Phom dáng hiện đại chuẩn thể hình người Việt — dễ phối đồ hàng ngày, bền màu sau hàng trăm buổi tập.',
+         N'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fm=webp&fit=crop&w=1600&q=85',
+         N'Không gian tập luyện chuyên nghiệp StyleStore Athletic',
+         'CENTER', 'LEFT', 'NAVY_BLUE', 74, '#60A5FA', 'LIGHT',
+         N'Xem toàn bộ sản phẩm', N'/products', N'Về StyleStore', N'/about',
+         1, 'ZOOM_OUT', 6500, 3, 1);
+END
+GO
+
 PRINT N'Hoàn tất nạp dữ liệu khởi tạo ProductShop (DULIEU.sql).';
 GO

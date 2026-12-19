@@ -18,6 +18,7 @@ const ADMIN_PATH_META = {
   [ADMIN_ROUTES.INVOICES.DETAILS]: { group: "Đơn hàng & Khuyến mãi", title: "Chi tiết hóa đơn" },
   [ADMIN_ROUTES.INVOICES.VOUCHERS]: { group: "Đơn hàng & Khuyến mãi", title: "Mã giảm giá (Voucher)" },
   [ADMIN_ROUTES.INVOICES.ANNOUNCEMENTS]: { group: "Đơn hàng & Khuyến mãi", title: "Thông báo & Dịp lễ" },
+  [ADMIN_ROUTES.INVOICES.HERO_SLIDES]: { group: "Đơn hàng & Khuyến mãi", title: "Slideshow Trang chủ" },
   [ADMIN_ROUTES.USERS.ACCOUNTS]: { group: "Người dùng & Hệ thống", title: "Tài khoản khách hàng" },
   [ADMIN_ROUTES.USERS.STAFF]: { group: "Người dùng & Hệ thống", title: "Tài khoản nhân viên" },
   [ADMIN_ROUTES.USERS.ACCOUNTSLOCK]: { group: "Người dùng & Hệ thống", title: "Tài khoản bị khóa" },

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import { RefreshCw, ExternalLink, PackagePlus } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
@@ -122,7 +121,6 @@ const ProductSizes = () => {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <TrashShortcutButton module="VARIANTS" />
           <Button
             variant="secondary"
             size="sm"

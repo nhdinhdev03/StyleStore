@@ -378,7 +378,7 @@ const Detailed_Invoices = () => {
             rowKey="id"
             loading={loading}
             pagination={false}
-            scroll={{ x: 1200 }}
+            scroll={{ x: 1320 }}
             className="detailed-invoices-table"
           />
         </div>

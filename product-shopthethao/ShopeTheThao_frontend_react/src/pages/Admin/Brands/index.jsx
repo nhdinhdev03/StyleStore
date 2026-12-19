@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import { message, Button, Form, Row, Col, Input, Tag } from "antd";
 import { PlusOutlined, SearchOutlined, ReloadOutlined } from "@ant-design/icons";
 
@@ -189,7 +188,6 @@ const Brands = () => {
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <TrashShortcutButton module="BRANDS" />
             <Button
               icon={<ReloadOutlined />}
               onClick={() => setRefreshTick((t) => t + 1)}

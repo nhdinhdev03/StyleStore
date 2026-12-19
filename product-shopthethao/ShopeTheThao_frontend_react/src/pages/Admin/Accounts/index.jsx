@@ -31,7 +31,6 @@ import { AccountModal } from "components/Admin";
 import AccountLockModal from "components/Admin/Accounts/AccountLockModal";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import UserStatCard from "components/Admin/Accounts/UserStatCard";
-import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
 import {
   AccountStatusTag,
   AccountVerifiedTag,
@@ -453,7 +452,6 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
         <Row justify="space-between" align="middle" className="header-container">
           <h2 className="page-title">Quản lý tài khoản</h2>
           <Space wrap>
-            <TrashShortcutButton module="ACCOUNTS" />
             <Button
               type="primary"
               icon={<PlusOutlined />}

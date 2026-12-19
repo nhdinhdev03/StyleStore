@@ -687,7 +687,7 @@ const columnsCancelled = [
                 ...item,
                 key: item.id || index,
               }))}
-              scroll={{ x: 880 }}
+              scroll={{ x: 1000 }}
               pagination={false}
             />
           </div>
@@ -728,7 +728,7 @@ const columnsCancelled = [
                 ...item,
                 key: item.id || index,
               }))}
-              scroll={{ x: 880 }}
+              scroll={{ x: 1000 }}
               pagination={false}
             />
           </div>
@@ -769,7 +769,7 @@ const columnsCancelled = [
                 ...item,
                 key: item.id || index,
               }))}
-              scroll={{ x: 880 }}
+              scroll={{ x: 1000 }}
               pagination={false}
             />
           </div>
@@ -810,7 +810,7 @@ const columnsCancelled = [
                 ...item,
                 key: item.id || index,
               }))}
-              scroll={{ x: 880 }}
+              scroll={{ x: 1000 }}
               pagination={false}
             />
           </div>

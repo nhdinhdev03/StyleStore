@@ -774,7 +774,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           dataSource={paginatedData}
           loading={loading}
           pagination={false}
-          scroll={{ x: 980 }}
+          scroll={{ x: 1020 }}
           locale={{
             emptyText:
               "Chưa có thông báo sự kiện nào. Nhấn 'Tạo thông báo mới' để thiết kế thông báo Tết / dịp lễ hoặc import code HTML/CSS/JS.",

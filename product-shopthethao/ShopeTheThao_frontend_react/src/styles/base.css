@@ -235,24 +235,33 @@ textarea {
   background-color: var(--ss-text-muted);
 }
 
-/* Dark sleek scrollbar for Obsidian Admin Sidebar */
-.ss-dark-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+/* Dark ultra-sleek scrollbar for Obsidian Admin Sidebar (never triggers thick Chromium gutter) */
+@supports not selector(::-webkit-scrollbar) {
+  .ss-dark-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  }
 }
 .ss-dark-scrollbar::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
 }
 .ss-dark-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
+.ss-dark-scrollbar::-webkit-scrollbar-corner {
+  background: transparent;
+}
 .ss-dark-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.16);
+  background-color: rgba(255, 255, 255, 0.08);
   border-radius: 9999px;
+  transition: background-color 150ms ease;
+}
+.ss-dark-scrollbar:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.22);
 }
 .ss-dark-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.3);
+  background-color: rgba(255, 255, 255, 0.36);
 }
 
 /* Ant Design Layout Alignment (tokens driven by ADMIN_ANTD_THEME) */
