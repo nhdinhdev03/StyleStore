@@ -1,10 +1,7 @@
 package com.shopethethao.modules.suppliers;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.shopethethao.modules.stock_receipts.StockReceipt;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;

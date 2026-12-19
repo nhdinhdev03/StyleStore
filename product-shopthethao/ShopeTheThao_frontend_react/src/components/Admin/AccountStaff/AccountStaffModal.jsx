@@ -22,7 +22,6 @@ import {
   UnlockOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
-import { Modal as AntModal } from "antd";
 import { getRoleMeta } from "hooks/roles";
 
 const AccountStaffModal = ({
@@ -50,7 +49,7 @@ const AccountStaffModal = ({
   // Modify the handleCancel function
   const handleModalCancel = () => {
     if (isUnlocked) {
-      AntModal.warning({
+      Modal.warning({
         title: "Không thể hủy",
         content: "Vui lòng cập nhật thông tin sau khi mở khóa tài khoản",
         okText: "Đã hiểu",
@@ -62,7 +61,7 @@ const AccountStaffModal = ({
 
   // Modify the handleUnlockAndDisable function
   const handleUnlockAndDisable = (lockReasonId) => {
-    AntModal.confirm({
+    Modal.confirm({
       title: "Xác nhận mở khóa",
       content: "Bạn có chắc chắn muốn mở khóa tài khoản này?",
       okText: "Đồng ý",
@@ -72,7 +71,7 @@ const AccountStaffModal = ({
         setIsFormDisabled(false);
         setIsUnlocked(true);
         form.setFieldsValue({ status: true });
-        AntModal.success({
+        Modal.success({
           title: "Mở khóa thành công",
           content: "Vui lòng cập nhật thông tin để hoàn tất",
           okText: "Đã hiểu",

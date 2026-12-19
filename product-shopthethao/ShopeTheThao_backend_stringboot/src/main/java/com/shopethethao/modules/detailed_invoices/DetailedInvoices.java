@@ -8,7 +8,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shopethethao.modules.invoices.Invoice;
 import com.shopethethao.modules.productSizes.ProductSize;
 import com.shopethethao.modules.products.Product;
-import com.shopethethao.modules.size.Size;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

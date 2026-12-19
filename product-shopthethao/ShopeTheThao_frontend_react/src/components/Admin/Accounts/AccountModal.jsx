@@ -21,7 +21,6 @@ import {
   HomeOutlined,
   UnlockOutlined,
 } from "@ant-design/icons";
-import { Modal as AntModal } from 'antd';
 
 const AccountModal = ({
   open,
@@ -44,7 +43,7 @@ const AccountModal = ({
 
   const handleModalCancel = () => {
     if (isUnlocked) {
-      AntModal.warning({
+      Modal.warning({
         title: 'Không thể hủy',
         content: 'Vui lòng cập nhật thông tin sau khi mở khóa tài khoản',
         okText: 'Đã hiểu',
@@ -55,7 +54,7 @@ const AccountModal = ({
   };
 
   const handleUnlockAndDisable = (lockReasonId) => {
-    AntModal.confirm({
+    Modal.confirm({
       title: 'Xác nhận mở khóa',
       content: 'Bạn có chắc chắn muốn mở khóa tài khoản này?',
       okText: 'Đồng ý',
@@ -65,7 +64,7 @@ const AccountModal = ({
         setIsFormDisabled(false);
         setIsUnlocked(true);
         form.setFieldsValue({ status: true });
-        AntModal.success({
+        Modal.success({
           title: 'Mở khóa thành công',
           content: 'Vui lòng cập nhật thông tin để hoàn tất',
           okText: 'Đã hiểu',

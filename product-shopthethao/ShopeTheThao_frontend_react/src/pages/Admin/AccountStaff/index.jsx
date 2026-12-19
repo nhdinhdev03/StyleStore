@@ -38,9 +38,8 @@ import {
   AccountVerifiedTag,
 } from "components/Admin/Accounts/AccountStatusBadges";
 import { ADMIN_ROUTES } from "constants/routeConstants";
-import { getRoleMeta } from "hooks/roles";
+import { getRoleMeta, ADMIN_ACTIONS } from "hooks/roles";
 import { getStoredRoles, isStrictAdmin, canPerformAction } from "utils/roleManager";
-import { ADMIN_ACTIONS } from "hooks/roles";
 import ErrorBoundary from "antd/es/alert/ErrorBoundary";
 
 const AccountStaff = () => {

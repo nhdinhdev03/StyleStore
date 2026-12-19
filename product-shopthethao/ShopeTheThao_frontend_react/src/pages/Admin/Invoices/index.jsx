@@ -31,10 +31,6 @@ import {
   CalendarOutlined,
   TagOutlined,
   ShoppingOutlined,
-  ClockCircleOutlined,
-  SyncOutlined,
-  CheckCircleOutlined,
-  CloseCircleOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
 
