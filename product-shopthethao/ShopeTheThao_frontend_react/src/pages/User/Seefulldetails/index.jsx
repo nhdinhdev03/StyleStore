@@ -645,7 +645,7 @@ const Seefulldetails = () => {
               { id: "description", label: "Mô tả sản phẩm" },
               { id: "specs", label: "Thông số & Kích cỡ" },
               { id: "policy", label: "Vận chuyển & Đổi trả" },
-              { id: "reviews", label: `Bình luận (${comments.length})` },
+              { id: "reviews", label: `Bình luận (${comments.filter((c) => !c.parentId).length})` },
             ].map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -821,53 +821,101 @@ const Seefulldetails = () => {
                   </div>
                 </form>
 
-                {/* Real DB Comments List */}
-                {comments.length === 0 ? (
-                  <div className="py-8 text-center text-ink-muted flex flex-col items-center gap-2">
-                    <MessageSquare className="w-6 h-6 opacity-60" aria-hidden="true" />
-                    <p className="text-sm">Chưa có nhận xét nào cho sản phẩm này.</p>
-                  </div>
-                ) : (
-                  <ul className="flex flex-col divide-y divide-line-subtle">
-                    {comments.map((c) => {
-                      const authorName =
-                        c.account?.fullname || c.userFullname || c.account?.id || "Khách hàng";
-                      return (
-                        <li key={c.id} className="py-4 flex items-start gap-3.5">
-                          <Avatar
-                            src={c.account?.image}
-                            name={authorName}
-                            size="sm"
-                            className="bg-brand text-ink-inverse border-0"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm font-semibold text-ink">
-                                  {authorName}
-                                </span>
-                                {c.rating > 0 && (
-                                  <span className="inline-flex items-center gap-0.5 text-xs font-mono text-amber-600">
-                                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                                    {c.rating}/5
+                {/* Real DB Comments List (grouped with official StyleStore replies) */}
+                {(() => {
+                  const repliesByParent = new Map();
+                  const rootComments = [];
+                  comments.forEach((item) => {
+                    if (item.parentId) {
+                      const list = repliesByParent.get(item.parentId) || [];
+                      list.push(item);
+                      repliesByParent.set(item.parentId, list);
+                    } else {
+                      rootComments.push(item);
+                    }
+                  });
+
+                  if (rootComments.length === 0) {
+                    return (
+                      <div className="py-8 text-center text-ink-muted flex flex-col items-center gap-2">
+                        <MessageSquare className="w-6 h-6 opacity-60" aria-hidden="true" />
+                        <p className="text-sm">Chưa có nhận xét nào cho sản phẩm này.</p>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <ul className="flex flex-col divide-y divide-line-subtle">
+                      {rootComments.map((c) => {
+                        const authorName =
+                          c.account?.fullname || c.userFullname || c.account?.id || "Khách hàng";
+                        const replies = (repliesByParent.get(c.id) || []).sort(
+                          (a, b) => a.id - b.id
+                        );
+                        return (
+                          <li key={c.id} className="py-4 flex items-start gap-3.5">
+                            <Avatar
+                              src={c.account?.image}
+                              name={authorName}
+                              size="sm"
+                              className="bg-brand text-ink-inverse border-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-semibold text-ink">
+                                    {authorName}
+                                  </span>
+                                  {c.rating > 0 && (
+                                    <span className="inline-flex items-center gap-0.5 text-xs font-mono text-amber-600">
+                                      <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                                      {c.rating}/5
+                                    </span>
+                                  )}
+                                </div>
+                                {c.createdAt && (
+                                  <span className="text-xs font-mono text-ink-muted">
+                                    {new Date(c.createdAt).toLocaleDateString("vi-VN")}
                                   </span>
                                 )}
                               </div>
-                              {c.createdAt && (
-                                <span className="text-xs font-mono text-ink-muted">
-                                  {new Date(c.createdAt).toLocaleDateString("vi-VN")}
-                                </span>
+                              <p className="text-sm text-ink-secondary mt-1 leading-relaxed">
+                                {c.content}
+                              </p>
+
+                              {/* Official StyleStore Replies */}
+                              {replies.length > 0 && (
+                                <div className="mt-3 pl-3.5 border-l-2 border-brand/40 flex flex-col gap-2">
+                                  {replies.map((reply) => (
+                                    <div
+                                      key={reply.id}
+                                      className="p-3 rounded-md bg-canvas border border-line-subtle"
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
+                                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                          <span>Phản hồi từ StyleStore</span>
+                                        </span>
+                                        {reply.createdAt && (
+                                          <span className="text-[11px] font-mono text-ink-muted">
+                                            {new Date(reply.createdAt).toLocaleDateString("vi-VN")}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="text-sm text-ink-secondary leading-relaxed m-0 whitespace-pre-line">
+                                        {reply.content}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
                               )}
                             </div>
-                            <p className="text-sm text-ink-secondary mt-1 leading-relaxed">
-                              {c.content}
-                            </p>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  );
+                })()}
               </div>
             )}
           </div>

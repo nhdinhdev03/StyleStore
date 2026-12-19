@@ -54,42 +54,45 @@ public class FeedbackAPI {
     @PostMapping("/submit")
     public ResponseEntity<?> submitFeedback(@RequestBody Feedback feedbackModal) {
         try {
-            // Validate input
-            if (feedbackModal.getEmail() == null || feedbackModal.getEmail().trim().isEmpty()) {
-                return new ResponseEntity<>("Email không được để trống", HttpStatus.BAD_REQUEST);
+            String email = feedbackModal != null && feedbackModal.getEmail() != null
+                    ? feedbackModal.getEmail().trim()
+                    : "";
+            if (email.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("message", "Email không được để trống."));
             }
-            
-            if (!feedbackModal.getEmail().endsWith("@gmail.com")) {
-                return new ResponseEntity<>("Email phải có đuôi @gmail.com", HttpStatus.BAD_REQUEST);
+
+            if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("message", "Địa chỉ email không đúng định dạng."));
             }
-            
-            if (feedbackModal.getMessage() == null || feedbackModal.getMessage().trim().isEmpty()) {
-                return new ResponseEntity<>("Nội dung góp ý không được để trống", HttpStatus.BAD_REQUEST);
+
+            String content = feedbackModal.getMessage() != null ? feedbackModal.getMessage().trim() : "";
+            if (content.length() < 5) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("message", "Nội dung góp ý phải có tối thiểu 5 ký tự."));
             }
-            
-            // Ensure required fields are set
+
+            feedbackModal.setEmail(email);
+            feedbackModal.setMessage(content);
             feedbackModal.setCreatedAt(LocalDateTime.now());
             feedbackModal.setStatus(0);
-            
-            // Save feedback to database
+
             feedbackDAO.save(feedbackModal);
-            
-            // Send feedback email
-            emailUtil.sendFeedbackEmail(feedbackModal.getEmail(), feedbackModal.getMessage());
-            
-            // Return success response
+
+            try {
+                emailUtil.sendFeedbackEmail(email, content);
+            } catch (MessagingException mailEx) {
+                // Keep feedback recorded in DB even if SMTP is temporarily unavailable
+            }
+
             Map<String, String> response = new HashMap<>();
             response.put("status", "success");
             response.put("message", "Cảm ơn bạn đã góp ý! Chúng tôi đã nhận được phản hồi của bạn.");
-            
             return ResponseEntity.ok(response);
-            
-        } catch (MessagingException e) {
-            // Handle email sending error
-            return new ResponseEntity<>("Có lỗi xảy ra khi gửi góp ý: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
         } catch (Exception e) {
-            // Handle other errors
-            return new ResponseEntity<>("Đã xảy ra lỗi: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Đã xảy ra lỗi khi gửi góp ý. Vui lòng thử lại sau."));
         }
     }
 

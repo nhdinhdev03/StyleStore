@@ -126,6 +126,7 @@ public class WebSecurityConfig {
 
                 // Authenticated customer + staff endpoints (fine-grained ownership checked in controllers)
                 auth.requestMatchers("/api/accounts/me", "/api/account-addresses/**", "/users/me").authenticated();
+                auth.requestMatchers(HttpMethod.POST, "/api/comment/*/reply").hasAnyRole("ADMIN", "MANAGER");
                 auth.requestMatchers(HttpMethod.POST, "/api/invoice", "/api/comment", "/api/upload", "/api/upload/**").authenticated();
                 auth.requestMatchers(HttpMethod.GET, "/api/invoice/my-orders", "/api/invoice/get/**").authenticated();
                 auth.requestMatchers(HttpMethod.PUT, "/api/invoice/*/status", "/api/upload/**").authenticated();

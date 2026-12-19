@@ -49,8 +49,6 @@ import com.shopethethao.modules.invoices.InvoiceDAO;
 import com.shopethethao.modules.invoices.InvoiceStatus;
 import com.shopethethao.modules.invoices.InvoiceStatusHistory;
 import com.shopethethao.modules.invoices.InvoiceStatusHistoryDAO;
-import com.shopethethao.modules.payments.Payment;
-import com.shopethethao.modules.payments.PaymentDAO;
 import com.shopethethao.modules.productSizes.ProductSize;
 import com.shopethethao.modules.productSizes.ProductSizeDAO;
 import com.shopethethao.modules.product_Images.ProductImages;
@@ -86,9 +84,6 @@ public class OrderCheckoutService {
 
     @Autowired
     private DetailedInvoicesDAO detailedInvoicesDAO;
-
-    @Autowired(required = false)
-    private PaymentDAO paymentDAO;
 
     @Autowired(required = false)
     private InventoryTransactionDAO inventoryTransactionDAO;
@@ -284,6 +279,11 @@ public class OrderCheckoutService {
         invoice.setDiscountAmount(discount.setScale(2, RoundingMode.HALF_UP));
         invoice.setShippingFee(shippingFee.setScale(2, RoundingMode.HALF_UP));
         invoice.setTotalAmount(totalAmount);
+        invoice.setPaymentMethod(canonicalPaymentMethod);
+        invoice.setPaymentStatus("COD".equals(canonicalPaymentMethod) ? "UNPAID" : "PAID");
+        if (!"COD".equals(canonicalPaymentMethod)) {
+            invoice.setPaidAt(LocalDateTime.now());
+        }
         invoice.setStatus(InvoiceStatus.PENDING);
 
         Invoice savedInvoice = invoiceDAO.save(invoice);
@@ -313,20 +313,6 @@ public class OrderCheckoutService {
                 tx.setCreatedAt(LocalDateTime.now());
                 inventoryTransactionDAO.save(tx);
             }
-        }
-
-        if (paymentDAO != null) {
-            Payment payment = new Payment();
-            payment.setInvoice(savedInvoice);
-            payment.setMethod(canonicalPaymentMethod);
-            payment.setAmount(totalAmount);
-            payment.setStatus("COD".equals(canonicalPaymentMethod) ? "PENDING" : "PAID");
-            if (!"COD".equals(canonicalPaymentMethod)) {
-                payment.setPaidAt(LocalDateTime.now());
-                payment.setTransactionRef("SANDBOX-" + savedInvoice.getId() + "-" + System.currentTimeMillis());
-            }
-            Payment savedPay = paymentDAO.save(payment);
-            savedInvoice.setPayments(List.of(savedPay));
         }
 
         if (statusHistoryDAO != null) {
@@ -384,13 +370,13 @@ public class OrderCheckoutService {
                             "Không tìm thấy lý do hủy với ID: " + request.getCancelReasonId()));
             invoice.setCancelReason(cancelReason);
             restoreStockAndVoucherForReversedInvoice(invoice, "CANCEL");
-            updatePaymentStatusOnOrderEvent(invoice.getId(), "CANCELLED");
+            updatePaymentStatusOnOrderEvent(invoice, "FAILED");
         } else if (targetStatus == InvoiceStatus.RETURNED) {
             restoreStockAndVoucherForReversedInvoice(invoice, "RETURN");
-            updatePaymentStatusOnOrderEvent(invoice.getId(), "REFUNDED");
+            updatePaymentStatusOnOrderEvent(invoice, "REFUNDED");
         } else if (targetStatus == InvoiceStatus.DELIVERED) {
             invoice.setCancelReason(null);
-            updatePaymentStatusOnOrderEvent(invoice.getId(), "PAID");
+            updatePaymentStatusOnOrderEvent(invoice, "PAID");
         } else {
             invoice.setCancelReason(null);
         }
@@ -595,26 +581,21 @@ public class OrderCheckoutService {
         }
     }
 
-    private void updatePaymentStatusOnOrderEvent(Integer invoiceId, String targetPayStatus) {
-        if (paymentDAO == null) return;
-        List<Payment> payments = paymentDAO.findByInvoice_IdOrderByIdDesc(invoiceId);
-        for (Payment p : payments) {
-            if ("CANCELLED".equals(targetPayStatus)) {
-                if ("PENDING".equalsIgnoreCase(p.getStatus())) {
-                    p.setStatus("CANCELLED");
-                    paymentDAO.save(p);
-                }
-            } else if ("PAID".equals(targetPayStatus)) {
-                if ("PENDING".equalsIgnoreCase(p.getStatus())) {
-                    p.setStatus("PAID");
-                    p.setPaidAt(LocalDateTime.now());
-                    paymentDAO.save(p);
-                }
-            } else if ("REFUNDED".equals(targetPayStatus)) {
-                if ("PAID".equalsIgnoreCase(p.getStatus())) {
-                    p.setStatus("REFUNDED");
-                    paymentDAO.save(p);
-                }
+    private void updatePaymentStatusOnOrderEvent(Invoice invoice, String targetPayStatus) {
+        if (invoice == null) return;
+        String current = invoice.getPrimaryPaymentStatus();
+        if ("FAILED".equals(targetPayStatus)) {
+            if ("PENDING".equalsIgnoreCase(current) || "UNPAID".equalsIgnoreCase(current)) {
+                invoice.setPaymentStatus("FAILED");
+            }
+        } else if ("PAID".equals(targetPayStatus)) {
+            if ("PENDING".equalsIgnoreCase(current) || "UNPAID".equalsIgnoreCase(current)) {
+                invoice.setPaymentStatus("PAID");
+                invoice.setPaidAt(LocalDateTime.now());
+            }
+        } else if ("REFUNDED".equals(targetPayStatus)) {
+            if ("PAID".equalsIgnoreCase(current)) {
+                invoice.setPaymentStatus("REFUNDED");
             }
         }
     }

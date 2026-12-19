@@ -49,27 +49,35 @@ public interface AccountDAO extends JpaRepository<Account, String> {
     Page<Account> findByRoles(@Param("role") Role role, Pageable pageable);
 
     Page<Account> findByRolesAndStatus(Role role, int status, Pageable pageable);
+
     long countByRolesAndStatus(Role role, int status);
 
     @Query("SELECT DISTINCT a FROM Account a JOIN a.roles r WHERE r.name IN :roleNames AND a.status = :status AND a.deletedAt IS NULL")
-    Page<Account> findDistinctByRoleNamesAndStatus(@Param("roleNames") Collection<ERole> roleNames, @Param("status") int status, Pageable pageable);
+    Page<Account> findDistinctByRoleNamesAndStatus(@Param("roleNames") Collection<ERole> roleNames,
+            @Param("status") int status, Pageable pageable);
 
     @Query("SELECT COUNT(DISTINCT a.id) FROM Account a JOIN a.roles r WHERE r.name IN :roleNames AND a.status = :status AND a.deletedAt IS NULL")
-    long countDistinctByRoleNamesAndStatus(@Param("roleNames") Collection<ERole> roleNames, @Param("status") int status);
+    long countDistinctByRoleNamesAndStatus(@Param("roleNames") Collection<ERole> roleNames,
+            @Param("status") int status);
 
     long countByStatus(Integer status);
+
     long countByDeletedAtIsNull();
+
     long countByVerifiedTrue();
+
     long countByVerifiedFalse();
 
     List<Account> findByDeletedAtIsNull();
+
     List<Account> findByDeletedAtIsNotNullOrderByDeletedAtDesc();
 
     @Query("SELECT COUNT(DISTINCT a.id) FROM Account a JOIN a.roles r WHERE r.name = :roleName AND a.status = :status")
     long countDistinctByRoleNameAndStatus(@Param("roleName") ERole roleName, @Param("status") Integer status);
 
     @Query("SELECT COUNT(DISTINCT a.id) FROM Account a JOIN a.roles r WHERE r.name = :roleName AND a.status = :status AND a.verified = :verified")
-    long countDistinctByRoleNameAndStatusAndVerified(@Param("roleName") ERole roleName, @Param("status") Integer status, @Param("verified") Boolean verified);
+    long countDistinctByRoleNameAndStatusAndVerified(@Param("roleName") ERole roleName, @Param("status") Integer status,
+            @Param("verified") Boolean verified);
 
     // jwt
 
@@ -106,20 +114,19 @@ public interface AccountDAO extends JpaRepository<Account, String> {
     Account findByIdAndPassword(String id, String password);
 
     Page<Account> findByStatus(int status, Pageable pageable);
-    
+
     @Query("SELECT a FROM Account a WHERE a.status = 0 AND (a.fullname LIKE %?1% OR a.email LIKE %?1% OR a.phone LIKE %?1%)")
     Page<Account> searchLockedAccounts(String keyword, Pageable pageable);
 
     @Query("""
-        SELECT a FROM Account a 
-        WHERE a.status = 1 
-        AND a.verified = true 
-        AND a.email IS NOT NULL 
-        ORDER BY a.id 
-        LIMIT :batchSize OFFSET :offset
-        """)
+            SELECT a FROM Account a
+            WHERE a.status = 1
+            AND a.verified = true
+            AND a.email IS NOT NULL
+            ORDER BY a.id
+            LIMIT :batchSize OFFSET :offset
+            """)
     List<Account> findActiveUsersWithVerifiedEmail(
-        @Param("offset") int offset, 
-        @Param("batchSize") int batchSize
-    );
+            @Param("offset") int offset,
+            @Param("batchSize") int batchSize);
 }

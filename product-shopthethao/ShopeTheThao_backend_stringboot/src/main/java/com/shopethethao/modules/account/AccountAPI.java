@@ -39,7 +39,6 @@ import com.shopethethao.auth.payload.response.MessageResponse;
 import com.shopethethao.dto.AccountServiceDTO;
 import com.shopethethao.dto.AccountsUserDto;
 import com.shopethethao.dto.PAGEAUTHDTO;
-import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.modules.lock_reasons.LockReasons;
 import com.shopethethao.modules.lock_reasons.LockReasonsDAO;
 import com.shopethethao.modules.role.Role;

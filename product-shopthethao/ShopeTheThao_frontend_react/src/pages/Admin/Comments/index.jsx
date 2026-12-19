@@ -1,7 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
-import { RefreshCw, Trash2, Star, Eye, EyeOff } from "lucide-react";
-import { message } from "antd";
+import {
+  RefreshCw,
+  Trash2,
+  Star,
+  Eye,
+  EyeOff,
+  Reply,
+  Pencil,
+  ShieldCheck,
+  Send,
+  MessageSquare,
+} from "lucide-react";
+import { message, Modal, Input, Select } from "antd";
 import axiosClient from "api/global/axiosClient";
 import { DataTable, Button, ConfirmDialog, ErrorState } from "components/ui";
 import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
@@ -10,13 +21,30 @@ import { matchesVietnamese } from "utils/vietnameseSearch";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
 
+const { TextArea } = Input;
+
+const QUICK_REPLIES = [
+  "Cảm ơn bạn đã tin tưởng và ủng hộ StyleStore!",
+  "Sản phẩm này dự kiến về thêm hàng trong 3–5 ngày tới, bạn bấm theo dõi sản phẩm để cập nhật sớm nhất nhé.",
+  "Bạn vui lòng kiểm tra tin nhắn hoặc liên hệ hotline 1900 6868 để StyleStore hỗ trợ chi tiết cho bạn ạ.",
+  "Cảm ơn góp ý chân thành của bạn! StyleStore sẽ cải thiện dịch vụ tốt hơn nữa.",
+];
+
 const Comments = () => {
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
+  const [replyFilter, setReplyFilter] = useState("ALL");
+
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Reply modal state (supports creating a new reply or editing an existing reply)
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [editingReply, setEditingReply] = useState(null);
+  const [replyText, setReplyText] = useState("");
+  const [replySubmitting, setReplySubmitting] = useState(false);
 
   const canModerateComments = canPerformAction(
     getStoredRoles(),
@@ -40,18 +68,52 @@ const Comments = () => {
     fetchComments();
   }, [fetchComments]);
 
+  // Group flat DB rows into root customer comments + chronological nested shop replies
+  const threadedComments = useMemo(() => {
+    const repliesMap = new Map();
+    const roots = [];
+
+    comments.forEach((c) => {
+      if (c.parentId) {
+        const list = repliesMap.get(c.parentId) || [];
+        list.push(c);
+        repliesMap.set(c.parentId, list);
+      } else {
+        roots.push(c);
+      }
+    });
+
+    return roots.map((root) => {
+      const replies = (repliesMap.get(root.id) || []).sort((a, b) => a.id - b.id);
+      return { ...root, replies };
+    });
+  }, [comments]);
+
+  const stats = useMemo(() => {
+    const total = threadedComments.length;
+    const unreplied = threadedComments.filter((c) => c.replies.length === 0).length;
+    const replied = total - unreplied;
+    return { total, unreplied, replied };
+  }, [threadedComments]);
+
   const filtered = useMemo(() => {
-    if (!search.trim()) return comments;
-    return comments.filter((c) =>
-      matchesVietnamese(
+    return threadedComments.filter((c) => {
+      if (replyFilter === "UNREPLIED" && c.replies.length > 0) return false;
+      if (replyFilter === "REPLIED" && c.replies.length === 0) return false;
+      if (replyFilter === "HIDDEN" && !c.isHidden) return false;
+
+      if (!search.trim()) return true;
+      const replyContents = c.replies.map((r) => r.content);
+      return matchesVietnamese(
         search,
         c.content,
         c.account?.fullname,
         c.account?.id,
-        c.product?.name
-      )
-    );
-  }, [comments, search]);
+        c.product?.name,
+        ...replyContents
+      );
+    });
+  }, [threadedComments, replyFilter, search]);
 
   const {
     currentPage,
@@ -63,6 +125,53 @@ const Comments = () => {
     paginatedData: paged,
     resetPage,
   } = useClientPagination(filtered, 10);
+
+  const openReplyModal = (parentComment, existingReply = null) => {
+    setReplyTarget(parentComment);
+    setEditingReply(existingReply);
+    setReplyText(existingReply ? existingReply.content : "");
+  };
+
+  const closeReplyModal = () => {
+    if (replySubmitting) return;
+    setReplyTarget(null);
+    setEditingReply(null);
+    setReplyText("");
+  };
+
+  const handleSubmitReply = async () => {
+    if (!replyTarget) return;
+    const trimmed = replyText.trim();
+    if (trimmed.length < 2) {
+      message.warning("Nội dung phản hồi phải có tối thiểu 2 ký tự.");
+      return;
+    }
+
+    setReplySubmitting(true);
+    try {
+      if (editingReply) {
+        await axiosClient.put(`/comment/${editingReply.id}`, {
+          content: trimmed,
+        });
+        message.success("Đã cập nhật nội dung phản hồi.");
+      } else {
+        await axiosClient.post(`/comment/${replyTarget.id}/reply`, {
+          content: trimmed,
+        });
+        message.success(`Đã gửi phản hồi cho bình luận #${replyTarget.id}.`);
+      }
+      setReplyTarget(null);
+      setEditingReply(null);
+      setReplyText("");
+      fetchComments();
+    } catch (err) {
+      message.error(
+        err?.response?.data?.message || "Không thể gửi phản hồi lúc này."
+      );
+    } finally {
+      setReplySubmitting(false);
+    }
+  };
 
   const handleToggleVisibility = async (row) => {
     try {
@@ -79,7 +188,9 @@ const Comments = () => {
     setDeleting(true);
     try {
       await axiosClient.delete(`/comment/${deleteTarget.id}`);
-      message.success("Đã xóa bình luận.");
+      message.success(
+        deleteTarget.parentId ? "Đã xóa phản hồi." : "Đã xóa bình luận."
+      );
       setDeleteTarget(null);
       fetchComments();
     } catch (err) {
@@ -95,14 +206,28 @@ const Comments = () => {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-display font-extrabold text-ink">
+          <h1 className="text-xl font-display font-extrabold text-ink m-0">
             Quản lý bình luận sản phẩm
           </h1>
-          <p className="text-xs text-ink-muted mt-0.5">
-            Theo dõi và kiểm duyệt nhận xét của khách hàng trên trang chi tiết sản phẩm
+          <p className="text-xs text-ink-muted mt-0.5 m-0">
+            Theo dõi, kiểm duyệt và phản hồi trực tiếp nhận xét của khách hàng trên trang chi tiết sản phẩm
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
+          <Select
+            value={replyFilter}
+            onChange={(val) => {
+              setReplyFilter(val);
+              resetPage();
+            }}
+            className="w-48"
+            options={[
+              { value: "ALL", label: `Tất cả (${stats.total})` },
+              { value: "UNREPLIED", label: `Chưa phản hồi (${stats.unreplied})` },
+              { value: "REPLIED", label: `Đã phản hồi (${stats.replied})` },
+              { value: "HIDDEN", label: "Đang ẩn" },
+            ]}
+          />
           <TrashShortcutButton module="COMMENTS" />
           <Button
             variant="secondary"
@@ -140,7 +265,7 @@ const Comments = () => {
             key: "product",
             title: "Sản phẩm",
             render: (_, row) => (
-              <span className="font-medium text-ink line-clamp-2 max-w-[220px]">
+              <span className="font-medium text-ink line-clamp-2 max-w-[200px]">
                 {row.product?.name || `SP #${row.productId || "—"}`}
               </span>
             ),
@@ -157,7 +282,7 @@ const Comments = () => {
           {
             key: "rating",
             title: "Đánh giá",
-            width: "95px",
+            width: "90px",
             render: (_, row) =>
               row.rating ? (
                 <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-amber-600">
@@ -170,16 +295,86 @@ const Comments = () => {
           },
           {
             key: "content",
-            title: "Nội dung",
+            title: "Nội dung & Phản hồi",
             render: (_, row) => (
-              <div className="flex flex-col gap-1">
-                <p className={`text-sm max-w-md leading-relaxed ${row.isHidden ? "text-ink-muted line-through" : "text-ink"}`}>
-                  {row.content}
-                </p>
-                {row.isHidden && (
-                  <span className="text-[11px] font-semibold text-[var(--ss-warning)]">
-                    Đang ẩn trên trang sản phẩm
-                  </span>
+              <div className="flex flex-col gap-2 max-w-lg">
+                <div>
+                  <p
+                    className={`text-sm leading-relaxed m-0 ${
+                      row.isHidden ? "text-ink-muted line-through" : "text-ink"
+                    }`}
+                  >
+                    {row.content}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    {row.isHidden && (
+                      <span className="text-[11px] font-semibold text-[var(--ss-warning)]">
+                        Đang ẩn trên trang sản phẩm
+                      </span>
+                    )}
+                    {row.replies?.length === 0 ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                        <MessageSquare className="w-3 h-3" />
+                        Chưa phản hồi
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        <ShieldCheck className="w-3 h-3" />
+                        Đã phản hồi ({row.replies.length})
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Official Shop Replies */}
+                {row.replies?.length > 0 && (
+                  <div className="flex flex-col gap-1.5 pl-3 border-l-2 border-brand/40">
+                    {row.replies.map((reply) => (
+                      <div
+                        key={reply.id}
+                        className="p-2.5 rounded-md bg-canvas border border-line-subtle text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="inline-flex items-center gap-1 font-semibold text-brand">
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              StyleStore ({reply.account?.fullname || reply.account?.id || "Admin"})
+                            </span>
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="font-mono text-[11px] text-ink-muted">
+                              {reply.createdAt
+                                ? new Date(reply.createdAt).toLocaleDateString("vi-VN")
+                                : ""}
+                            </span>
+                            {canModerateComments && (
+                              <>
+                                <button
+                                  type="button"
+                                  title="Sửa phản hồi"
+                                  onClick={() => openReplyModal(row, reply)}
+                                  className="p-1 rounded hover:bg-surface text-ink-secondary hover:text-brand border-0 bg-transparent cursor-pointer"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Xóa phản hồi"
+                                  onClick={() => setDeleteTarget(reply)}
+                                  className="p-1 rounded hover:bg-red-50 text-ink-secondary hover:text-red-600 border-0 bg-transparent cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-ink-secondary leading-relaxed m-0 whitespace-pre-line">
+                          {reply.content}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             ),
@@ -187,6 +382,7 @@ const Comments = () => {
           {
             key: "createdAt",
             title: "Ngày đăng",
+            width: "105px",
             render: (_, row) => (
               <span className="font-mono text-xs text-ink-muted">
                 {row.createdAt
@@ -201,9 +397,18 @@ const Comments = () => {
                   key: "actions",
                   title: "Thao tác",
                   align: "center",
-                  width: "120px",
+                  width: "150px",
                   render: (_, row) => (
                     <div className="inline-flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openReplyModal(row, null)}
+                        title="Phản hồi bình luận"
+                        aria-label={`Phản hồi bình luận #${row.id}`}
+                        className="ss-action-btn ss-action-btn--info"
+                      >
+                        <Reply size={15} strokeWidth={2} aria-hidden="true" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleToggleVisibility(row)}
@@ -250,14 +455,109 @@ const Comments = () => {
         itemLabel="bình luận"
       />
 
+      {/* Reply / Edit Reply Modal */}
+      <Modal
+        open={Boolean(replyTarget)}
+        onCancel={closeReplyModal}
+        onOk={handleSubmitReply}
+        confirmLoading={replySubmitting}
+        okText={
+          <span className="inline-flex items-center gap-1.5">
+            <Send className="w-3.5 h-3.5" />
+            {editingReply ? "Lưu chỉnh sửa" : "Gửi phản hồi"}
+          </span>
+        }
+        cancelText="Hủy"
+        width={600}
+        centered
+        destroyOnClose
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Reply className="w-4 h-4 text-brand" />
+            {editingReply
+              ? `Chỉnh sửa phản hồi bình luận #${replyTarget?.id}`
+              : `Phản hồi bình luận #${replyTarget?.id}`}
+          </span>
+        }
+      >
+        {replyTarget && (
+          <div className="flex flex-col gap-4 mt-3">
+            {/* Original customer comment context */}
+            <div className="p-3.5 rounded-lg bg-canvas border border-line text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <span className="font-semibold text-ink">
+                  {replyTarget.account?.fullname || replyTarget.account?.id || "Khách hàng"}
+                  <span className="font-normal text-ink-muted ml-1.5">
+                    · {replyTarget.product?.name || `SP #${replyTarget.productId}`}
+                  </span>
+                </span>
+                {replyTarget.rating > 0 && (
+                  <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-amber-600">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                    {replyTarget.rating}/5
+                  </span>
+                )}
+              </div>
+              <p className="text-ink-secondary leading-relaxed m-0">
+                {replyTarget.content}
+              </p>
+            </div>
+
+            {/* Quick reply suggestions */}
+            {!editingReply && (
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-2 m-0">
+                  Gợi ý trả lời nhanh
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_REPLIES.map((tpl, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setReplyText(tpl)}
+                      className="text-left text-xs px-2.5 py-1.5 rounded-md border border-line bg-surface hover:border-brand hover:text-brand text-ink-secondary transition-colors cursor-pointer"
+                    >
+                      {tpl.length > 52 ? `${tpl.slice(0, 52)}...` : tpl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="admin-comment-reply-input"
+                className="block text-xs font-semibold text-ink mb-1.5"
+              >
+                Nội dung phản hồi từ StyleStore
+              </label>
+              <TextArea
+                id="admin-comment-reply-input"
+                rows={4}
+                maxLength={2000}
+                showCount
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="Nhập câu trả lời hỗ trợ hoặc lời cảm ơn tới khách hàng..."
+                autoFocus
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
+
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onClose={() => !deleting && setDeleteTarget(null)}
         onConfirm={handleDelete}
         loading={deleting}
-        title="Xóa bình luận này?"
-        description="Bình luận sẽ bị gỡ vĩnh viễn khỏi trang chi tiết sản phẩm."
-        confirmText="Xóa bình luận"
+        title={deleteTarget?.parentId ? "Xóa phản hồi này?" : "Xóa bình luận này?"}
+        description={
+          deleteTarget?.parentId
+            ? "Phản hồi của Shop sẽ bị ẩn khỏi trang chi tiết sản phẩm."
+            : "Bình luận sẽ được chuyển khỏi trang chi tiết sản phẩm."
+        }
+        confirmText={deleteTarget?.parentId ? "Xóa phản hồi" : "Xóa bình luận"}
       />
     </div>
   );

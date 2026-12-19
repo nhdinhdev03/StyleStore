@@ -65,7 +65,7 @@ public class BrandAPI {
             }
             Sort sort = Sort.by(Sort.Order.desc("id"));
             Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
-            
+
             Page<Brand> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
                 String kw = search.get().trim();
@@ -97,7 +97,7 @@ public class BrandAPI {
 
     // Create a new brand
     @PostMapping
-    public ResponseEntity<?> createBrand(@RequestBody Brand brand, 
+    public ResponseEntity<?> createBrand(@RequestBody Brand brand,
             Authentication authentication,
             HttpServletRequest request) {
         try {
@@ -105,10 +105,10 @@ public class BrandAPI {
             if (brand.getName() == null || brand.getName().trim().isEmpty()) {
                 String errorMessage = "Tên thương hiệu không được để trống!";
                 adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    "THÊM THẤT BẠI: " + errorMessage,
-                    "BRAND");
+                        authentication.getName(),
+                        request,
+                        "THÊM THẤT BẠI: " + errorMessage,
+                        "BRAND");
                 return new ResponseEntity<>(errorMessage, HttpStatus.BAD_REQUEST);
             }
             if (brand.getPhoneNumber() == null || brand.getPhoneNumber().trim().isEmpty()) {
@@ -119,15 +119,17 @@ public class BrandAPI {
             if (brand.getPhoneNumber().length() > 15) {
                 return new ResponseEntity<>("Số điện thoại không được vượt quá 15 ký tự!", HttpStatus.BAD_REQUEST);
             }
-            if (brand.getEmail() != null) brand.setEmail(brand.getEmail().trim());
-            if (brand.getAddress() != null) brand.setAddress(brand.getAddress().trim());
+            if (brand.getEmail() != null)
+                brand.setEmail(brand.getEmail().trim());
+            if (brand.getAddress() != null)
+                brand.setAddress(brand.getAddress().trim());
 
             if (brandsDAO.existsByNameIgnoreCase(brand.getName())) {
                 return new ResponseEntity<>("Thương hiệu '" + brand.getName() + "' đã tồn tại!", HttpStatus.CONFLICT);
             }
 
             Brand savedBrand = brandsDAO.save(brand);
-            
+
             String logMessage = String.format("""
                     Thêm thương hiệu mới:
                     - Mã: %d
@@ -142,25 +144,25 @@ public class BrandAPI {
                     savedBrand.getAddress() != null ? savedBrand.getAddress() : "Không có");
 
             adminLogService.logAdminAction(
-                authentication.getName(),
-                request,
-                logMessage,
-                "BRAND");
+                    authentication.getName(),
+                    request,
+                    logMessage,
+                    "BRAND");
 
             Map<String, Object> response = new HashMap<>();
             response.put("brand", savedBrand);
             response.put("message", "Thêm thương hiệu thành công");
             response.put("createdBy", authentication.getName());
             response.put("createdAt", LocalDateTime.now());
-            
+
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             String errorMessage = "Không thể tạo thương hiệu: " + e.getMessage();
             adminLogService.logAdminAction(
-                authentication.getName(), 
-                request, 
-                "LỖI: " + errorMessage,
-                "BRAND");
+                    authentication.getName(),
+                    request,
+                    "LỖI: " + errorMessage,
+                    "BRAND");
             return new ResponseEntity<>(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
@@ -169,7 +171,7 @@ public class BrandAPI {
     @PutMapping("/{id}")
     public ResponseEntity<?> updateBrand(
             @PathVariable Integer id,
-            @RequestBody Brand brand, 
+            @RequestBody Brand brand,
             Authentication authentication,
             HttpServletRequest request) {
         try {
@@ -177,10 +179,10 @@ public class BrandAPI {
             if (optionalBrand.isEmpty()) {
                 String errorMessage = String.format("Thương hiệu #%d không tồn tại!", id);
                 adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    "CẬP NHẬT THẤT BẠI: " + errorMessage,
-                    "BRAND");
+                        authentication.getName(),
+                        request,
+                        "CẬP NHẬT THẤT BẠI: " + errorMessage,
+                        "BRAND");
                 return new ResponseEntity<>(errorMessage, HttpStatus.NOT_FOUND);
             }
 
@@ -195,8 +197,10 @@ public class BrandAPI {
             if (brand.getPhoneNumber().length() > 15) {
                 return new ResponseEntity<>("Số điện thoại không được vượt quá 15 ký tự!", HttpStatus.BAD_REQUEST);
             }
-            if (brand.getEmail() != null) brand.setEmail(brand.getEmail().trim());
-            if (brand.getAddress() != null) brand.setAddress(brand.getAddress().trim());
+            if (brand.getEmail() != null)
+                brand.setEmail(brand.getEmail().trim());
+            if (brand.getAddress() != null)
+                brand.setAddress(brand.getAddress().trim());
 
             if (brandsDAO.existsByNameIgnoreCaseAndIdNot(brand.getName(), id)) {
                 return new ResponseEntity<>("Thương hiệu '" + brand.getName() + "' đã tồn tại!", HttpStatus.CONFLICT);
@@ -209,16 +213,16 @@ public class BrandAPI {
                 Brand updatedBrand = brandsDAO.save(existingBrand);
 
                 String changeLog = String.format("""
-                    Cập nhật thương hiệu #%d:
-                    %s""",
-                    id,
-                    String.join(System.lineSeparator(), changes));
+                        Cập nhật thương hiệu #%d:
+                        %s""",
+                        id,
+                        String.join(System.lineSeparator(), changes));
 
                 adminLogService.logAdminAction(
-                    authentication.getName(),
-                    request,
-                    changeLog,
-                    "BRAND");
+                        authentication.getName(),
+                        request,
+                        changeLog,
+                        "BRAND");
 
                 Map<String, Object> response = new HashMap<>();
                 response.put("brand", updatedBrand);
@@ -233,10 +237,10 @@ public class BrandAPI {
         } catch (Exception e) {
             String errorMessage = String.format("Lỗi khi cập nhật thương hiệu #%d: %s", id, e.getMessage());
             adminLogService.logAdminAction(
-                authentication.getName(), 
-                request, 
-                "LỖI: " + errorMessage,
-                "BRAND");
+                    authentication.getName(),
+                    request,
+                    "LỖI: " + errorMessage,
+                    "BRAND");
             return new ResponseEntity<>(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
@@ -244,7 +248,7 @@ public class BrandAPI {
     // Delete a brand
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteBrand(
-            @PathVariable Integer id, 
+            @PathVariable Integer id,
             Authentication authentication,
             HttpServletRequest request) {
         try {
@@ -252,10 +256,10 @@ public class BrandAPI {
             if (existingBrand.isEmpty()) {
                 String errorMessage = String.format("Thương hiệu #%d không tồn tại!", id);
                 adminLogService.logAdminAction(
-                    authentication.getName(), 
-                    request, 
-                    "XÓA THẤT BẠI: " + errorMessage,
-                    "BRAND");
+                        authentication.getName(),
+                        request,
+                        "XÓA THẤT BẠI: " + errorMessage,
+                        "BRAND");
                 return new ResponseEntity<>(errorMessage, HttpStatus.NOT_FOUND);
             }
 
@@ -270,23 +274,23 @@ public class BrandAPI {
             brandsDAO.save(brand);
 
             String logMessage = String.format("""
-                Chuyển thương hiệu vào Thùng rác:
-                - Mã: %d
-                - Tên thương hiệu: %s
-                - Số điện thoại: %s
-                - Email: %s
-                - Địa chỉ: %s""",
-                id,
-                brand.getName(),
-                brand.getPhoneNumber(),
-                brand.getEmail() != null ? brand.getEmail() : "Không có",
-                brand.getAddress() != null ? brand.getAddress() : "Không có");
+                    Chuyển thương hiệu vào Thùng rác:
+                    - Mã: %d
+                    - Tên thương hiệu: %s
+                    - Số điện thoại: %s
+                    - Email: %s
+                    - Địa chỉ: %s""",
+                    id,
+                    brand.getName(),
+                    brand.getPhoneNumber(),
+                    brand.getEmail() != null ? brand.getEmail() : "Không có",
+                    brand.getAddress() != null ? brand.getAddress() : "Không có");
 
             adminLogService.logAdminAction(
-                authentication.getName(),
-                request,
-                logMessage,
-                "BRAND");
+                    authentication.getName(),
+                    request,
+                    logMessage,
+                    "BRAND");
 
             boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
                     .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
@@ -302,40 +306,40 @@ public class BrandAPI {
         } catch (Exception e) {
             String errorMessage = String.format("Lỗi khi xóa thương hiệu #%d: %s", id, e.getMessage());
             adminLogService.logAdminAction(
-                authentication.getName(), 
-                request, 
-                "LỖI: " + errorMessage,
-                "BRAND");
+                    authentication.getName(),
+                    request,
+                    "LỖI: " + errorMessage,
+                    "BRAND");
             return new ResponseEntity<>(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     private List<String> trackChanges(Brand existingBrand, Brand newBrand) {
         List<String> changes = new ArrayList<>();
-        
+
         if (!Objects.equals(existingBrand.getName(), newBrand.getName())) {
             changes.add(String.format("- Tên thương hiệu:%n  + Cũ: '%s'%n  + Mới: '%s'",
-                existingBrand.getName(), newBrand.getName()));
+                    existingBrand.getName(), newBrand.getName()));
             existingBrand.setName(newBrand.getName());
         }
 
         if (!Objects.equals(existingBrand.getPhoneNumber(), newBrand.getPhoneNumber())) {
             changes.add(String.format("- Số điện thoại:%n  + Cũ: '%s'%n  + Mới: '%s'",
-                existingBrand.getPhoneNumber(), newBrand.getPhoneNumber()));
+                    existingBrand.getPhoneNumber(), newBrand.getPhoneNumber()));
             existingBrand.setPhoneNumber(newBrand.getPhoneNumber());
         }
 
         if (!Objects.equals(existingBrand.getEmail(), newBrand.getEmail())) {
             changes.add(String.format("- Email:%n  + Cũ: '%s'%n  + Mới: '%s'",
-                existingBrand.getEmail() != null ? existingBrand.getEmail() : "Không có",
-                newBrand.getEmail() != null ? newBrand.getEmail() : "Không có"));
+                    existingBrand.getEmail() != null ? existingBrand.getEmail() : "Không có",
+                    newBrand.getEmail() != null ? newBrand.getEmail() : "Không có"));
             existingBrand.setEmail(newBrand.getEmail());
         }
 
         if (!Objects.equals(existingBrand.getAddress(), newBrand.getAddress())) {
             changes.add(String.format("- Địa chỉ:%n  + Cũ: '%s'%n  + Mới: '%s'",
-                existingBrand.getAddress() != null ? existingBrand.getAddress() : "Không có",
-                newBrand.getAddress() != null ? newBrand.getAddress() : "Không có"));
+                    existingBrand.getAddress() != null ? existingBrand.getAddress() : "Không có",
+                    newBrand.getAddress() != null ? newBrand.getAddress() : "Không có"));
             existingBrand.setAddress(newBrand.getAddress());
         }
 

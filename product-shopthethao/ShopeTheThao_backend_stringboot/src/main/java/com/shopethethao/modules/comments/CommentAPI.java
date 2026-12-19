@@ -106,6 +106,89 @@ public class CommentAPI {
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
+    @PostMapping("/{parentId}/reply")
+    public ResponseEntity<?> replyToComment(
+            @PathVariable Integer parentId,
+            @RequestBody Map<String, Object> body) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new MessageResponse("Vui lòng đăng nhập."));
+        }
+
+        boolean canReply = auth.getAuthorities().stream().anyMatch(a -> {
+            String role = a.getAuthority();
+            return "ROLE_ADMIN".equals(role) || "ROLE_MANAGER".equals(role);
+        });
+        if (!canReply) {
+            throw new AccessDeniedException("Chỉ Quản trị viên hoặc Quản lý mới có quyền phản hồi bình luận.");
+        }
+
+        String content = body != null && body.get("content") != null
+                ? String.valueOf(body.get("content")).trim()
+                : "";
+        if (content.length() < 2 || content.length() > 2000) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Nội dung phản hồi phải từ 2 đến 2000 ký tự."));
+        }
+
+        Comment parent = commentDAO.findById(parentId)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy bình luận gốc."));
+        if (parent.getDeletedAt() != null) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Không thể phản hồi bình luận đã bị xóa."));
+        }
+
+        Integer rootParentId = parent.getParentId() != null ? parent.getParentId() : parent.getId();
+        Account staffAccount = accountDAO.findById(auth.getName())
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy tài khoản."));
+
+        Comment reply = new Comment();
+        reply.setParentId(rootParentId);
+        reply.setProduct(parent.getProduct());
+        reply.setAccount(staffAccount);
+        reply.setContent(content);
+        reply.setRating(null);
+        reply.setLikeCount(0);
+        reply.setIsHidden(false);
+        reply.setCreatedAt(LocalDateTime.now());
+
+        Comment saved = commentDAO.save(reply);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateCommentContent(
+            @PathVariable Integer id,
+            @RequestBody Map<String, Object> body) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new MessageResponse("Vui lòng đăng nhập."));
+        }
+
+        boolean canModerate = auth.getAuthorities().stream().anyMatch(a -> {
+            String role = a.getAuthority();
+            return "ROLE_ADMIN".equals(role) || "ROLE_MANAGER".equals(role);
+        });
+        if (!canModerate) {
+            throw new AccessDeniedException("Bạn không có quyền chỉnh sửa nội dung phản hồi này.");
+        }
+
+        String content = body != null && body.get("content") != null
+                ? String.valueOf(body.get("content")).trim()
+                : "";
+        if (content.length() < 2 || content.length() > 2000) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Nội dung phải từ 2 đến 2000 ký tự."));
+        }
+
+        Comment existing = commentDAO.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy bình luận."));
+        existing.setContent(content);
+        return ResponseEntity.ok(commentDAO.save(existing));
+    }
+
     @PutMapping("/{id}/toggle-visibility")
     public ResponseEntity<?> toggleVisibility(@PathVariable Integer id) {
         Comment comment = commentDAO.findById(id)

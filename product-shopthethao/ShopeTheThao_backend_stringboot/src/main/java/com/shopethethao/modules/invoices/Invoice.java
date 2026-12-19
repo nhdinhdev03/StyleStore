@@ -12,7 +12,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.cancelReason.CancelReason;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoices;
-import com.shopethethao.modules.payments.Payment;
 import com.shopethethao.modules.vouchers.Voucher;
 
 import jakarta.persistence.CascadeType;
@@ -43,7 +42,7 @@ import lombok.ToString;
 @Getter
 @Setter
 @EqualsAndHashCode(of = "id")
-@ToString(exclude = {"cancelReason", "detailedInvoices", "payments", "voucher", "user"})
+@ToString(exclude = {"cancelReason", "detailedInvoices", "voucher", "user"})
 @NoArgsConstructor
 @AllArgsConstructor
 public class Invoice {
@@ -89,6 +88,15 @@ public class Invoice {
     @Column(name = "total_amount", insertable = false, updatable = false, precision = 18, scale = 2)
     private BigDecimal totalAmount;
 
+    @Column(name = "payment_method", nullable = false, length = 30)
+    private String paymentMethod = "COD";
+
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private String paymentStatus = "UNPAID";
+
+    @Column(name = "paid_at")
+    private LocalDateTime paidAt;
+
     @JsonIgnore
     @Column(name = "row_version", insertable = false, updatable = false)
     private byte[] rowVersion;
@@ -104,10 +112,6 @@ public class Invoice {
     @OneToMany(mappedBy = "invoice", fetch = FetchType.LAZY, cascade = CascadeType.PERSIST)
     @JsonManagedReference("invoice-details")
     private List<DetailedInvoices> detailedInvoices = new ArrayList<>();
-
-    @OneToMany(mappedBy = "invoice", fetch = FetchType.EAGER)
-    @JsonManagedReference("invoice-payments")
-    private List<Payment> payments = new ArrayList<>();
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "user_id", nullable = false,
@@ -128,6 +132,8 @@ public class Invoice {
             recipientPhone = user != null && user.getPhone() != null ? user.getPhone() : "0900000000";
         }
         if (shippingAddress == null) shippingAddress = "";
+        if (paymentMethod == null || paymentMethod.trim().isEmpty()) paymentMethod = "COD";
+        if (paymentStatus == null || paymentStatus.trim().isEmpty()) paymentStatus = "UNPAID";
     }
 
     @PreUpdate
@@ -156,19 +162,13 @@ public class Invoice {
         return sub.subtract(disc).add(ship).max(BigDecimal.ZERO);
     }
 
-    @JsonProperty("paymentMethod")
+    @JsonIgnore
     public String getPrimaryPaymentMethod() {
-        if (payments != null && !payments.isEmpty()) {
-            return payments.get(payments.size() - 1).getMethod();
-        }
-        return "COD";
+        return paymentMethod != null && !paymentMethod.trim().isEmpty() ? paymentMethod : "COD";
     }
 
-    @JsonProperty("paymentStatus")
+    @JsonIgnore
     public String getPrimaryPaymentStatus() {
-        if (payments != null && !payments.isEmpty()) {
-            return payments.get(payments.size() - 1).getStatus();
-        }
-        return "PENDING";
+        return paymentStatus != null && !paymentStatus.trim().isEmpty() ? paymentStatus : "UNPAID";
     }
 }
