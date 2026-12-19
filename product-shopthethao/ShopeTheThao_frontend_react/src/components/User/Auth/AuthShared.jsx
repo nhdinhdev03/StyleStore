@@ -1,5 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { Check } from "lucide-react";
 import { ROUTES } from "constants/routeConstants";
 import { BrandLogo } from "components/ui";
 
@@ -29,7 +31,7 @@ export const AuthBrandLockup = ({ variant = "light", to = ROUTES.HOME }) => {
   return (
     <Link
       to={to}
-      className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded-sm"
+      className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded-lg"
     >
       <BrandLogo size="md" variant={variant} subtitle="Athletic Studio" />
     </Link>
@@ -45,8 +47,8 @@ export const SovereigntyMark = ({ variant = "light", className = "" }) => {
     <div
       className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium tracking-[0.015em] transition-colors ${
         isDark
-          ? "bg-white/[0.06] border-white/15 text-white/90"
-          : "bg-surface border-line text-ink-secondary shadow-ss-xs"
+          ? "bg-white/[0.07] border-white/[0.14] text-white/92 backdrop-blur-sm"
+          : "bg-white/90 border-[#0B1324]/[0.1] text-ink-secondary shadow-[0_1px_3px_rgba(11,19,36,0.06)] backdrop-blur-sm"
       } ${className}`}
     >
       <VietnamStarIcon className="w-4 h-4" />
@@ -56,11 +58,19 @@ export const SovereigntyMark = ({ variant = "light", className = "" }) => {
 };
 
 /**
- * Compact 2-Step Visual Progress Bar for Register & Forgot Password flows.
+ * Shared spring transition preset for Auth panels (GPU transform & opacity only).
+ */
+export const AUTH_PANEL_TRANSITION = {
+  duration: 0.24,
+  ease: [0.22, 1, 0.36, 1],
+};
+
+/**
+ * Animated 2-Step Visual Progress Indicator for Register & Forgot Password flows.
  */
 export const AuthStepIndicator = ({ currentStep = 1, steps = [] }) => (
   <div
-    className="flex items-center gap-2 mb-5"
+    className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#F5F7FB] border border-[#0B1324]/[0.06] mb-1"
     aria-label={`Bước ${currentStep} trên ${steps.length}`}
   >
     {steps.map((label, idx) => {
@@ -70,23 +80,30 @@ export const AuthStepIndicator = ({ currentStep = 1, steps = [] }) => (
       return (
         <React.Fragment key={label}>
           <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`w-6 h-6 rounded-full text-[11px] font-mono font-bold inline-flex items-center justify-center shrink-0 transition-colors ${
+            <motion.span
+              initial={false}
+              animate={{ scale: active ? 1.05 : 1 }}
+              transition={{ type: "spring", stiffness: 420, damping: 28 }}
+              className={`w-6 h-6 rounded-full text-[11px] font-mono font-bold inline-flex items-center justify-center shrink-0 transition-colors duration-200 ${
                 active
-                  ? "bg-brand text-white ring-4 ring-brand/10"
+                  ? "bg-[#0B1324] text-white shadow-[0_0_0_4px_rgba(11,19,36,0.10)]"
                   : completed
-                  ? "bg-emerald-600 text-white"
-                  : "bg-surface-subtle text-ink-muted border border-line"
+                  ? "bg-[#047857] text-white shadow-[0_2px_8px_-2px_rgba(4,120,87,0.45)]"
+                  : "bg-white text-ink-muted border border-[#D5DDE8]"
               }`}
             >
-              {completed ? "✓" : stepNum}
-            </span>
+              {completed ? (
+                <Check className="w-3.5 h-3.5" strokeWidth={2.8} aria-hidden="true" />
+              ) : (
+                stepNum
+              )}
+            </motion.span>
             <span
-              className={`text-xs truncate ${
+              className={`text-xs truncate transition-colors duration-200 ${
                 active
-                  ? "font-semibold text-ink"
+                  ? "font-bold text-ink"
                   : completed
-                  ? "font-medium text-emerald-700"
+                  ? "font-semibold text-[#047857]"
                   : "font-medium text-ink-muted"
               }`}
             >
@@ -95,11 +112,16 @@ export const AuthStepIndicator = ({ currentStep = 1, steps = [] }) => (
           </div>
           {idx < steps.length - 1 && (
             <div
-              className={`flex-1 h-[2px] rounded-full transition-colors ${
-                completed ? "bg-emerald-500" : "bg-line"
-              }`}
+              className="flex-1 h-[3px] rounded-full bg-[#E2E8F0] overflow-hidden"
               aria-hidden="true"
-            />
+            >
+              <motion.div
+                initial={false}
+                animate={{ scaleX: completed ? 1 : 0 }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                className="h-full w-full origin-left rounded-full bg-[#047857]"
+              />
+            </div>
           )}
         </React.Fragment>
       );

@@ -1,10 +1,11 @@
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, KeyRound, Mail, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import useCountdown from "hooks/useCountdown";
 import { Input, Button } from "components/ui";
-import { AuthStepIndicator } from "../AuthShared";
+import { AUTH_PANEL_TRANSITION, AuthStepIndicator } from "../AuthShared";
 
 const ForgotPasswordForm = ({
   forgotPasswordEmail,
@@ -105,21 +106,24 @@ const ForgotPasswordForm = ({
       <button
         type="button"
         onClick={onCancel}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink bg-transparent border-0 w-fit min-h-[36px] -ml-1 px-1 rounded-xs transition-colors"
+        className="group inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-ink bg-transparent border-0 w-fit min-h-[34px] -ml-1.5 px-2 rounded-lg hover:bg-[#F5F7FB] transition-colors cursor-pointer"
       >
-        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+        <ArrowLeft
+          className="w-3.5 h-3.5 transition-transform duration-150 group-hover:-translate-x-0.5"
+          aria-hidden="true"
+        />
         Quay lại đăng nhập
       </button>
 
       <div>
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.14em] text-accent font-semibold mb-1.5">
-          <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF2F2] border border-[#FECDD3] text-[10.5px] font-mono uppercase tracking-[0.1em] text-[#C81E2B] font-bold mb-2">
+          <KeyRound className="w-3 h-3" aria-hidden="true" />
           <span>Khôi phục tài khoản</span>
         </div>
-        <h2 className="text-xl sm:text-2xl font-display font-extrabold tracking-[-0.02em] text-ink">
+        <h2 className="text-xl sm:text-[24px] font-display font-extrabold tracking-[-0.025em] text-ink m-0">
           Quên mật khẩu
         </h2>
-        <p className="text-xs sm:text-sm text-ink-muted mt-1 leading-relaxed">
+        <p className="text-xs sm:text-[13.5px] text-ink-muted mt-1 leading-relaxed m-0">
           {otpSent
             ? `Nhập mã OTP 6 chữ số đã gửi tới ${forgotPasswordEmail} và thiết lập mật khẩu mới.`
             : "Nhập email đã đăng ký tài khoản để nhận mã OTP xác thực đặt lại mật khẩu."}
@@ -131,125 +135,150 @@ const ForgotPasswordForm = ({
         steps={["Xác nhận Email", "Đặt mật khẩu mới"]}
       />
 
-      {!otpSent ? (
-        <form onSubmit={handleSendOtp} noValidate className="flex flex-col gap-4">
-          <Input
-            label="Email tài khoản"
-            type="email"
-            required
-            autoFocus
-            autoComplete="email"
-            placeholder="ban@email.com"
-            value={forgotPasswordEmail}
-            error={error}
-            onChange={(e) => {
-              setForgotPasswordEmail(e.target.value);
-              if (error) setError("");
-            }}
-          />
-
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={loading}
-            leftIcon={<Mail className="w-4 h-4" />}
+      <AnimatePresence mode="wait" initial={false}>
+        {!otpSent ? (
+          <motion.form
+            key="forgot-step-1"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={AUTH_PANEL_TRANSITION}
+            onSubmit={handleSendOtp}
+            noValidate
+            className="flex flex-col gap-4"
           >
-            {loading ? "Đang gửi mã OTP..." : "Gửi mã xác thực OTP"}
-          </Button>
-        </form>
-      ) : (
-        <form onSubmit={handleResetPassword} noValidate className="flex flex-col gap-4">
-          <div className="px-3.5 py-2.5 rounded-md bg-[var(--bg-editorial)] border border-line-subtle flex items-center justify-between gap-2 text-xs">
-            <span className="text-ink-secondary truncate">
-              Email: <strong className="text-ink font-semibold">{forgotPasswordEmail}</strong>
-            </span>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => {
-                setOtpSent(false);
-                setOtp("");
-                setError("");
+            <Input
+              label="Email tài khoản"
+              type="email"
+              required
+              autoFocus
+              autoComplete="email"
+              placeholder="ban@email.com"
+              value={forgotPasswordEmail}
+              error={error}
+              onChange={(e) => {
+                setForgotPasswordEmail(e.target.value);
+                if (error) setError("");
               }}
-              className="font-semibold text-accent hover:underline bg-transparent border-0 shrink-0 min-h-[32px] px-1"
+            />
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={loading}
+              leftIcon={<Mail className="w-4 h-4" />}
+              className="rounded-[10px] ss-btn-sheen shadow-[0_6px_18px_-6px_rgba(11,19,36,0.45)]"
             >
-              Đổi email
-            </button>
-          </div>
-
-          <Input
-            label="Mã xác thực OTP (6 chữ số)"
-            required
-            autoFocus
-            maxLength={6}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="● ● ● ● ● ●"
-            inputClassName="font-mono tracking-[0.28em] text-center text-base font-bold"
-            value={otp}
-            onChange={(e) => {
-              setOtp(e.target.value.replace(/\s+/g, ""));
-              if (error) setError("");
-            }}
-          />
-
-          <Input
-            label="Mật khẩu mới"
-            type="password"
-            required
-            autoComplete="new-password"
-            placeholder="Tối thiểu 6 ký tự"
-            value={newPassword}
-            onChange={(e) => {
-              setNewPassword(e.target.value);
-              if (error) setError("");
-            }}
-          />
-
-          <Input
-            label="Xác nhận mật khẩu mới"
-            type="password"
-            required
-            autoComplete="new-password"
-            placeholder="Nhập lại mật khẩu mới"
-            value={confirmPassword}
-            error={error}
-            onChange={(e) => {
-              setConfirmPassword(e.target.value);
-              if (error) setError("");
-            }}
-          />
-
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={loading}
-            leftIcon={<ShieldCheck className="w-4 h-4" />}
+              {loading ? "Đang gửi mã OTP..." : "Gửi mã xác thực OTP"}
+            </Button>
+          </motion.form>
+        ) : (
+          <motion.form
+            key="forgot-step-2"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={AUTH_PANEL_TRANSITION}
+            onSubmit={handleResetPassword}
+            noValidate
+            className="flex flex-col gap-4"
           >
-            {loading ? "Đang cập nhật..." : "Xác nhận đặt lại mật khẩu"}
-          </Button>
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#F5F7FB] border border-[#0B1324]/[0.07] flex items-center justify-between gap-2 text-xs">
+              <span className="text-ink-secondary truncate">
+                Email:{" "}
+                <strong className="text-ink font-semibold">
+                  {forgotPasswordEmail}
+                </strong>
+              </span>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setOtpSent(false);
+                  setOtp("");
+                  setError("");
+                }}
+                className="font-semibold text-[#C81E2B] hover:underline bg-transparent border-0 shrink-0 min-h-[30px] px-1.5 cursor-pointer"
+              >
+                Đổi email
+              </button>
+            </div>
 
-          <div className="flex items-center justify-between text-xs text-ink-muted pt-1">
-            <span>Chưa nhận được mã OTP?</span>
-            <button
-              type="button"
-              disabled={countdown > 0 || resending}
-              onClick={handleResendOtp}
-              className="inline-flex items-center gap-1.5 font-semibold text-ink hover:text-accent disabled:opacity-50 bg-transparent border-0 min-h-[36px]"
+            <Input
+              label="Mã xác thực OTP (6 chữ số)"
+              required
+              autoFocus
+              maxLength={6}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="● ● ● ● ● ●"
+              inputClassName="font-mono tracking-[0.34em] text-center text-lg font-extrabold rounded-xl"
+              value={otp}
+              onChange={(e) => {
+                setOtp(e.target.value.replace(/\s+/g, ""));
+                if (error) setError("");
+              }}
+            />
+
+            <Input
+              label="Mật khẩu mới"
+              type="password"
+              required
+              autoComplete="new-password"
+              placeholder="Tối thiểu 6 ký tự"
+              value={newPassword}
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                if (error) setError("");
+              }}
+            />
+
+            <Input
+              label="Xác nhận mật khẩu mới"
+              type="password"
+              required
+              autoComplete="new-password"
+              placeholder="Nhập lại mật khẩu mới"
+              value={confirmPassword}
+              error={error}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (error) setError("");
+              }}
+            />
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={loading}
+              leftIcon={<ShieldCheck className="w-4 h-4" />}
+              className="rounded-[10px] ss-btn-sheen shadow-[0_6px_18px_-6px_rgba(11,19,36,0.45)]"
             >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
-                aria-hidden="true"
-              />
-              {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại mã OTP"}
-            </button>
-          </div>
-        </form>
-      )}
+              {loading ? "Đang cập nhật..." : "Xác nhận đặt lại mật khẩu"}
+            </Button>
+
+            <div className="flex items-center justify-between text-xs text-ink-muted pt-1">
+              <span>Chưa nhận được mã OTP?</span>
+              <button
+                type="button"
+                disabled={countdown > 0 || resending}
+                onClick={handleResendOtp}
+                className="inline-flex items-center gap-1.5 font-semibold text-ink hover:text-[#C81E2B] disabled:opacity-50 bg-transparent border-0 min-h-[34px] cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại mã OTP"}
+              </button>
+            </div>
+          </motion.form>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

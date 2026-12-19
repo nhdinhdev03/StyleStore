@@ -271,7 +271,7 @@ const GoogleSignInButton = ({
           type="button"
           disabled={verifying || disabled}
           onClick={handleFallbackClick}
-          className="w-full min-h-[44px] px-4 py-2.5 rounded-sm border border-line bg-surface text-ink text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-all duration-150 hover:bg-surface-subtle hover:border-brand active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full min-h-[44px] px-4 py-2.5 rounded-[10px] border border-[#D5DDE8] bg-white text-ink text-sm font-semibold inline-flex items-center justify-center gap-2.5 shadow-[0_1px_2px_rgba(11,19,36,0.04)] transition-all duration-150 hover:bg-[#F8FAFC] hover:border-[#0B1324] hover:shadow-[0_4px_12px_-4px_rgba(11,19,36,0.12)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#0B1324]/10 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           {verifying ? (
             <>
