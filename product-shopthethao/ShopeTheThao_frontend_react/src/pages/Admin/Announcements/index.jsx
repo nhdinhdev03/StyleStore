@@ -651,15 +651,15 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
   return (
     <div className="flex flex-col gap-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="header-container !mb-0">
         <div>
-          <h1 className="text-xl sm:text-2xl font-display font-extrabold text-ink m-0 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-lg bg-brand text-white inline-flex items-center justify-center shrink-0">
-              <Megaphone className="w-5 h-5" />
+          <h1 className="page-title flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-xl bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(11,19,36,0.28)]">
+              <Megaphone className="w-[18px] h-[18px]" />
             </span>
             <span>Thông báo toàn trang &amp; Chào mừng Dịp lễ</span>
           </h1>
-          <p className="text-xs sm:text-sm text-ink-secondary mt-1 m-0">
+          <p className="text-xs text-ink-muted mt-1.5 m-0">
             Tùy chỉnh popup trang trí Tết, lễ hội hoặc import trọn bộ code HTML + CSS + JavaScript (pháo hoa, lì xì, tuyết rơi, hiệu ứng tương tác) với khung hiển thị lớn.
           </p>
         </div>
@@ -680,50 +680,50 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
 
       {/* 4 KPI Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-xl border border-line bg-surface flex items-center justify-between">
+        <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-ink-secondary m-0">Tổng chiến dịch</p>
-            <p className="text-2xl font-mono font-extrabold text-ink mt-1 m-0 tabular-nums">
+            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Tổng chiến dịch</p>
+            <p className="text-2xl font-mono font-extrabold text-[#0B1324] mt-1.5 m-0 tabular-nums leading-none">
               {stats.total}
             </p>
           </div>
-          <span className="w-10 h-10 rounded-lg bg-surface-subtle text-ink flex items-center justify-center">
+          <span className="w-10 h-10 rounded-xl bg-[#0B1324]/[0.06] text-[#0B1324] ring-1 ring-[#0B1324]/10 flex items-center justify-center shrink-0">
             <Megaphone className="w-5 h-5" />
           </span>
         </div>
 
-        <div className="p-4 rounded-xl border border-line bg-surface flex items-center justify-between">
+        <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-ink-secondary m-0">Đang hiển thị live</p>
-            <p className="text-2xl font-mono font-extrabold text-emerald-600 mt-1 m-0 tabular-nums">
+            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Đang hiển thị live</p>
+            <p className="text-2xl font-mono font-extrabold text-[#047857] mt-1.5 m-0 tabular-nums leading-none">
               {stats.live}
             </p>
           </div>
-          <span className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <span className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#047857] ring-1 ring-[#A7F3D0] flex items-center justify-center shrink-0">
             <CheckCircle2 className="w-5 h-5" />
           </span>
         </div>
 
-        <div className="p-4 rounded-xl border border-line bg-surface flex items-center justify-between">
+        <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-ink-secondary m-0">Đã lên lịch lễ</p>
-            <p className="text-2xl font-mono font-extrabold text-blue-600 mt-1 m-0 tabular-nums">
+            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Đã lên lịch lễ</p>
+            <p className="text-2xl font-mono font-extrabold text-[#1D4ED8] mt-1.5 m-0 tabular-nums leading-none">
               {stats.scheduled}
             </p>
           </div>
-          <span className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+          <span className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE] flex items-center justify-center shrink-0">
             <Clock className="w-5 h-5" />
           </span>
         </div>
 
-        <div className="p-4 rounded-xl border border-line bg-surface flex items-center justify-between">
+        <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-ink-secondary m-0">Đang tắt / Hết hạn</p>
-            <p className="text-2xl font-mono font-extrabold text-ink-secondary mt-1 m-0 tabular-nums">
+            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Đang tắt / Hết hạn</p>
+            <p className="text-2xl font-mono font-extrabold text-ink-secondary mt-1.5 m-0 tabular-nums leading-none">
               {stats.inactive}
             </p>
           </div>
-          <span className="w-10 h-10 rounded-lg bg-surface-subtle text-ink-muted flex items-center justify-center">
+          <span className="w-10 h-10 rounded-xl bg-white border border-[#0B1324]/[0.08] text-ink-muted flex items-center justify-center shrink-0">
             <PowerOff className="w-5 h-5" />
           </span>
         </div>

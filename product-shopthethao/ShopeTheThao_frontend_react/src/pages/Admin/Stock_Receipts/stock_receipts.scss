@@ -76,9 +76,9 @@ $font-xxl: 24px;
   .page-title {
     @include heading-xl;
     margin-bottom: 16px;
-    color: #141413;
-    border-left: 4px solid #b83b23;
-    padding-left: 12px;
+    color: var(--ss-text);
+    border-left: none;
+    padding-left: 0;
   }
   
   .header-container {
@@ -105,8 +105,8 @@ $font-xxl: 24px;
       }
       
       &:hover, &:focus {
-        border-color: #141413;
-        box-shadow: 0 0 0 2px rgba(20, 20, 19, 0.08);
+        border-color: var(--ss-primary);
+        box-shadow: 0 0 0 3px rgba(11, 19, 36, 0.08);
       }
 
       @include responsive($breakpoint-mobile-l) {
@@ -159,14 +159,14 @@ $font-xxl: 24px;
     }
 
     .ant-table-thead > tr > th.ant-table-cell-fix-right {
-      background-color: #f5f5f3;
+      background-color: #f6f8fc;
     }
     
     .ant-table-thead > tr > th {
-      background-color: #f5f5f3;
-      color: #57534e;
-      font-weight: 600;
-      border-right: 1px solid #f0efe9;
+      background-color: #f6f8fc;
+      color: #475569;
+      font-weight: 700;
+      border-right: none;
       text-align: center;
       
       &:last-child {
@@ -175,7 +175,7 @@ $font-xxl: 24px;
     }
     
     .ant-table-tbody > tr > td {
-      border-right: 1px solid #f0f0f0;
+      border-right: none;
       padding: 12px;
       
       &:last-child {

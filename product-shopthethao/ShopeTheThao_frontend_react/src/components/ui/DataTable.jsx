@@ -31,14 +31,14 @@ export const DataTable = ({
   };
 
   return (
-    <div className={`bg-surface border border-line rounded-md overflow-hidden ${className}`}>
+    <div className={`bg-surface border border-[#0B1324]/[0.08] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(11,19,36,0.03)] ${className}`}>
       {(onSearchChange || filtersSlot || actionsSlot) && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 border-b border-line-subtle">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 bg-[#FAFBFD] border-b border-[#0B1324]/[0.07]">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             {onSearchChange && (
-              <div className="relative w-full sm:w-72">
+              <div className="relative w-full sm:w-80">
                 <Search
-                  className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -47,7 +47,7 @@ export const DataTable = ({
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="w-full min-h-[40px] pl-9 pr-8 text-sm bg-canvas border border-line rounded-sm focus:outline-none focus:border-brand focus:bg-surface transition-colors"
+                  className="w-full min-h-[40px] pl-9 pr-8 text-sm bg-white border border-[#D5DDE8] rounded-[10px] focus:outline-none focus:border-[#0B1324] focus:shadow-[0_0_0_3px_rgba(11,19,36,0.08)] transition-all"
                 />
                 {searchValue && (
                   <button
@@ -83,7 +83,7 @@ export const DataTable = ({
         <div className="overflow-x-auto ss-scrollbar">
           <table className="w-full border-collapse text-left">
             <thead className="sticky top-0 z-10">
-              <tr className="bg-surface-subtle border-b border-line">
+              <tr className="bg-[#F6F8FC] border-b border-[#E5EBF3]">
                 {columns.map((col) => {
                   const isSorted = sortBy === col.key;
                   const ariaSort = col.sortable
@@ -136,7 +136,7 @@ export const DataTable = ({
               {data.map((row, idx) => (
                 <tr
                   key={getKey(row, idx)}
-                  className="border-b border-line-subtle last:border-b-0 hover:bg-canvas/70 transition-colors"
+                  className="border-b border-[#EFF3F8] last:border-b-0 hover:bg-[#F4F7FC] transition-colors"
                 >
                   {columns.map((col) => {
                     const rawVal = row?.[col.dataIndex];

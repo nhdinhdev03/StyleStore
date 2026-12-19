@@ -1,8 +1,7 @@
 /* ==========================================================================
-   StyleStore Admin Console — Unified UI/UX Pro Max Consistency Layer
-   Normalizes all 20 Admin pages (legacy SCSS + modern Tailwind) so every
-   header, toolbar, button, table, tab, modal, and pagination control shares
-   one crisp Warm Classic operational visual language.
+   StyleStore Admin Console — Unified UI/UX Pro Max 2026 Visual System
+   Elevates ALL 22 Admin pages (legacy SCSS + modern Tailwind) with one crisp
+   Obsidian Navy & Flagship Crimson operational language.
    ========================================================================== */
 
 [data-theme="admin"] .ss-admin-main .accounts-page,
@@ -26,7 +25,7 @@
   background: transparent;
 }
 
-/* Remove double-nested card box inside AdminLayout's main card */
+/* Remove double-nested card box inside AdminLayout workspace panel */
 [data-theme="admin"] .ss-admin-main .content-wrapper {
   padding: 0;
   margin: 0;
@@ -36,70 +35,118 @@
   box-shadow: none;
 }
 
+/* Workspace card subtle elevation for CRUD/table pages */
+[data-theme="admin"] .ss-admin-workspace-card {
+  background: #ffffff;
+  border: 1px solid rgba(11, 19, 36, 0.08);
+  border-radius: 16px;
+  box-shadow: var(--ss-admin-card-shadow);
+}
+
+/* Reusable elevated Bento card surface */
+[data-theme="admin"] .ss-bento-card {
+  background: #ffffff;
+  border: 1px solid rgba(11, 19, 36, 0.08);
+  border-radius: 16px;
+  box-shadow: var(--ss-admin-card-shadow);
+  transition:
+    border-color var(--ss-duration-fast) var(--ss-ease-standard),
+    box-shadow var(--ss-duration-base) var(--ss-ease-out),
+    transform var(--ss-duration-base) var(--ss-ease-out);
+}
+
+[data-theme="admin"] .ss-bento-card--interactive:hover {
+  border-color: rgba(11, 19, 36, 0.16);
+  box-shadow: var(--ss-admin-card-shadow-hover);
+  transform: translateY(-2px);
+}
+
 /* Unified Admin Page Header Bar */
 [data-theme="admin"] .ss-admin-main .header-container {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 16px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid var(--ss-border-subtle);
+  gap: 14px;
+  padding-bottom: 18px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(11, 19, 36, 0.07);
 }
 
 [data-theme="admin"] .ss-admin-main .page-title {
-  font-family: var(--ss-font-sans);
-  font-size: clamp(1.15rem, 1.8vw, 1.375rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--ss-text);
+  font-family: var(--ss-font-display);
+  font-size: clamp(1.2rem, 1.8vw, 1.45rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #0b1324;
   margin: 0;
   padding: 0;
   border-left: none;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 /* Unified Filter / Search / Primary CTA Toolbar */
 [data-theme="admin"] .ss-admin-main .header-actions {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
   align-items: center;
+  gap: 10px;
 }
 
 [data-theme="admin"] .ss-admin-main .header-actions .search-input,
 [data-theme="admin"] .ss-admin-main .search-input {
-  min-height: 38px;
-  height: 38px;
-  border-radius: var(--ss-radius-sm);
-  border-color: var(--ss-border-control);
-  background-color: var(--ss-surface);
-  transition: border-color var(--ss-duration-fast) var(--ss-ease-standard),
+  min-height: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border-color: #d5dde8;
+  background-color: #f8fafc;
+  transition:
+    border-color var(--ss-duration-fast) var(--ss-ease-standard),
+    background-color var(--ss-duration-fast) var(--ss-ease-standard),
     box-shadow var(--ss-duration-fast) var(--ss-ease-standard);
 }
 
+[data-theme="admin"] .ss-admin-main .search-input input {
+  background-color: transparent;
+}
+
 [data-theme="admin"] .ss-admin-main .search-input .ant-input-prefix {
-  color: var(--ss-text-muted);
+  color: #64748b;
+  margin-inline-end: 8px;
 }
 
 [data-theme="admin"] .ss-admin-main .search-input:hover,
 [data-theme="admin"] .ss-admin-main .search-input:focus-within {
-  border-color: var(--ss-primary);
-  box-shadow: 0 0 0 2px rgba(11, 19, 36, 0.12);
+  background-color: #ffffff;
+  border-color: #0b1324;
+  box-shadow: 0 0 0 3px rgba(11, 19, 36, 0.08);
 }
 
-/* Unified Primary & Secondary Buttons (no layout-shifting translateY jitter) */
+/* Unified Primary & Secondary Buttons */
 [data-theme="admin"] .ss-admin-main .add-btn,
 [data-theme="admin"] .ss-admin-main .ant-btn {
   min-height: 38px;
-  border-radius: var(--ss-radius-sm);
+  border-radius: 9px;
   font-weight: 600;
   font-size: 0.8125rem;
   letter-spacing: -0.005em;
   transition:
     background-color var(--ss-duration-fast) var(--ss-ease-standard),
     border-color var(--ss-duration-fast) var(--ss-ease-standard),
+    box-shadow var(--ss-duration-fast) var(--ss-ease-standard),
     color var(--ss-duration-fast) var(--ss-ease-standard),
     opacity var(--ss-duration-fast) var(--ss-ease-standard);
+}
+
+[data-theme="admin"] .ss-admin-main .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous) {
+  background: linear-gradient(180deg, #13203b 0%, #0b1324 100%);
+  border-color: #0b1324;
+  box-shadow: 0 1px 2px rgba(11, 19, 36, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="admin"] .ss-admin-main .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):hover {
+  background: linear-gradient(180deg, #1c2e54 0%, #111c33 100%);
+  border-color: #111c33;
+  box-shadow: 0 4px 12px -2px rgba(11, 19, 36, 0.24);
 }
 
 [data-theme="admin"] .ss-admin-main .add-btn:hover {
@@ -109,47 +156,50 @@
 [data-theme="admin"] .ss-admin-main .ant-btn-sm {
   min-height: 32px;
   font-size: 0.75rem;
+  border-radius: 7px;
 }
 
 /* Unified Modern Horizontal-Rule Data Tables */
 [data-theme="admin"] .ss-admin-main .table-container,
 [data-theme="admin"] .ss-admin-main .size-table-container {
-  border: 1px solid var(--ss-border);
-  border-radius: var(--ss-radius-md);
+  border: 1px solid rgba(11, 19, 36, 0.08);
+  border-radius: 12px;
   overflow: hidden;
-  background-color: var(--ss-surface);
+  background-color: #ffffff;
   margin-bottom: 0;
+  box-shadow: 0 1px 2px rgba(11, 19, 36, 0.025);
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table {
-  background: var(--ss-surface);
-  border-radius: var(--ss-radius-md);
+  background: #ffffff;
+  border-radius: 12px;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-container {
   border: none;
-  border-radius: var(--ss-radius-md);
+  border-radius: 12px;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > th,
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > td {
-  background-color: var(--ss-surface-subtle);
-  color: var(--ss-text-secondary);
-  font-size: 0.7rem;
-  font-weight: 600;
+  background-color: #f6f8fc;
+  color: #475569;
+  font-size: 0.6875rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.055em;
-  border-bottom: 1px solid var(--ss-border);
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid #e5ebf3;
   border-right: none;
-  padding: 12px 14px;
+  padding: 13px 14px;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr > td {
-  border-bottom: 1px solid var(--ss-border-subtle);
+  border-bottom: 1px solid #eff3f8;
   border-right: none;
-  color: var(--ss-text);
-  padding: 12px 14px;
+  color: #0b1324;
+  padding: 13px 14px;
   vertical-align: middle;
+  transition: background-color 140ms ease;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr:last-child > td {
@@ -157,12 +207,39 @@
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr:hover > td {
-  background-color: var(--p-ivory-50);
+  background-color: #f4f7fc;
 }
 
 /* Sticky right THAO TÁC column crisp subtle separator */
 [data-theme="admin"] .ss-admin-main .ant-table-cell-fix-right-first::after {
-  box-shadow: inset -8px 0 10px -8px rgba(20, 20, 19, 0.14);
+  box-shadow: inset -10px 0 12px -10px rgba(11, 19, 36, 0.16);
+}
+
+/* Refined AntD Tags inside Admin */
+[data-theme="admin"] .ss-admin-main .ant-tag {
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 11.5px;
+  padding: 1px 8px;
+}
+
+/* Refined Admin Modals */
+.ss-admin-active .ant-modal .ant-modal-content {
+  border-radius: 16px;
+  border: 1px solid rgba(11, 19, 36, 0.08);
+  box-shadow: 0 24px 60px -16px rgba(11, 19, 36, 0.24);
+}
+
+.ss-admin-active .ant-modal .ant-modal-header {
+  border-bottom: 1px solid #eef2f7;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+}
+
+.ss-admin-active .ant-modal .ant-modal-footer {
+  border-top: 1px solid #eef2f7;
+  padding-top: 14px;
+  margin-top: 18px;
 }
 
 /* Unified Pagination Footer Row */
@@ -174,7 +251,7 @@
   gap: 12px;
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid var(--ss-border-subtle);
+  border-top: 1px solid rgba(11, 19, 36, 0.07);
 }
 
 [data-theme="admin"] .ss-admin-main .pagination-container .ant-select {
@@ -182,20 +259,30 @@
   margin-left: 0;
 }
 
-/* Unified Admin Tabs */
+/* Unified Modern Admin Tabs */
 [data-theme="admin"] .ss-admin-main .ant-tabs-nav {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
+}
+
+[data-theme="admin"] .ss-admin-main .ant-tabs-nav::before {
+  border-bottom: 1px solid rgba(11, 19, 36, 0.08);
 }
 
 [data-theme="admin"] .ss-admin-main .ant-tabs-tab {
   font-weight: 500;
-  color: var(--ss-text-secondary);
-  padding: 10px 4px;
+  color: #556070;
+  padding: 10px 6px;
+  transition: color 150ms ease;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-tabs-tab-active .ant-tabs-tab-btn {
-  font-weight: 600;
-  color: var(--ss-text);
+  font-weight: 700;
+  color: #0b1324;
+}
+
+[data-theme="admin"] .ss-admin-main .ant-tabs-ink-bar {
+  height: 2.5px;
+  border-radius: 9999px;
 }
 
 /* Unified Action Button Accent Variant (for restore/ship/promote) */
@@ -221,12 +308,13 @@
   gap: 6px;
   min-height: 38px;
   padding: 0 14px;
-  border-radius: var(--ss-radius-sm);
-  border: 1px solid var(--ss-border-strong);
-  background-color: var(--ss-surface);
-  color: var(--ss-text-secondary);
+  border-radius: 9px;
+  border: 1px solid #d5dde8;
+  background-color: #ffffff;
+  color: #414b5b;
   font-size: 0.8125rem;
   font-weight: 600;
+  box-shadow: 0 1px 2px rgba(11, 19, 36, 0.04);
   transition:
     background-color var(--ss-duration-fast) var(--ss-ease-standard),
     border-color var(--ss-duration-fast) var(--ss-ease-standard),
@@ -243,6 +331,30 @@
 
 .ss-trash-shortcut:active {
   transform: scale(0.98);
+}
+
+/* Refined Live Status Pulse Dot */
+@keyframes ss-status-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(4, 120, 87, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(4, 120, 87, 0);
+  }
+}
+
+.ss-live-dot {
+  animation: ss-status-pulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-live-dot {
+    animation: none;
+  }
+
+  [data-theme="admin"] .ss-bento-card--interactive:hover {
+    transform: none;
+  }
 }
 
 /* Mobile Admin responsiveness */

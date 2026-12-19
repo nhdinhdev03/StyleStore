@@ -17,7 +17,8 @@ import { useAuth } from "hooks/useAuth";
 import { ROUTES, ADMIN_ROUTES } from "constants/routeConstants";
 import { Dropdown } from "components/ui";
 import { matchesVietnamese } from "utils/vietnameseSearch";
-import { canAccessAdminRoute, getStoredRoles, isStrictAdmin } from "utils/roleManager";
+import { canAccessAdminRoute, getHighestRole, getStoredRoles, isStrictAdmin } from "utils/roleManager";
+import { getRoleMeta } from "hooks/roles";
 import NotificationDropdown from "components/Admin/Notifications/NotificationDropdown";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import { ADMIN_NAV_GROUPS } from "../Sidebar/Sidebar";
@@ -39,6 +40,10 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
   );
 
   const isAdmin = useMemo(() => isStrictAdmin(effectiveRoles), [effectiveRoles]);
+  const roleLabel = useMemo(
+    () => getRoleMeta(getHighestRole(effectiveRoles)).label || "Vận hành",
+    [effectiveRoles]
+  );
 
   const flatCommands = useMemo(() => {
     const out = [];
@@ -123,14 +128,14 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
 
   return (
     <>
-      <header className="shrink-0 z-header h-16 bg-surface border-b border-line px-4 sm:px-6 flex items-center justify-between gap-4">
+      <header className="shrink-0 z-header h-16 bg-white/85 backdrop-blur-md border-b border-[#0B1324]/[0.07] px-4 sm:px-6 flex items-center justify-between gap-4 shadow-[0_1px_2px_rgba(11,19,36,0.025)]">
         {/* Left: Sidebar Toggle + Command Search Trigger */}
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={onToggleSidebar}
             aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
-            className="w-10 h-10 rounded-sm border border-line bg-surface hover:bg-surface-subtle hover:border-brand text-ink inline-flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+            className="w-9 h-9 rounded-[10px] border border-[#0B1324]/[0.1] bg-white hover:bg-[#F5F7FB] hover:border-[#0B1324]/25 text-ink inline-flex items-center justify-center transition-all duration-fast shrink-0 cursor-pointer shadow-[0_1px_2px_rgba(11,19,36,0.04)]"
           >
             {isMobile ? (
               <Menu className="w-4 h-4" aria-hidden="true" />
@@ -145,13 +150,13 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
           <button
             type="button"
             onClick={() => setCmdOpen(true)}
-            className="hidden sm:inline-flex items-center justify-between gap-3 w-full max-w-xs h-10 px-3 rounded-sm border border-line bg-canvas hover:border-brand/60 hover:bg-surface text-xs text-ink-muted transition-colors cursor-pointer"
+            className="hidden sm:inline-flex items-center justify-between gap-3 w-full max-w-sm h-[38px] px-3.5 rounded-[10px] border border-[#0B1324]/[0.09] bg-[#F5F7FB] hover:border-[#0B1324]/25 hover:bg-white text-xs text-ink-muted transition-all duration-fast cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 truncate">
-              <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <Search className="w-3.5 h-3.5 shrink-0 text-slate-400" aria-hidden="true" />
               <span className="truncate">Chuyển nhanh chức năng quản trị...</span>
             </span>
-            <kbd className="px-1.5 py-0.5 rounded-xs bg-surface border border-line font-mono text-[10px] font-semibold text-ink-secondary shrink-0">
+            <kbd className="px-1.5 py-0.5 rounded-[5px] bg-white border border-[#0B1324]/[0.1] font-mono text-[10px] font-semibold text-ink-secondary shrink-0 shadow-[0_1px_1px_rgba(11,19,36,0.04)]">
               Ctrl K
             </kbd>
           </button>
@@ -159,8 +164,8 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
 
         {/* Right: Live Status, Storefront Link, Notifications, Profile */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] text-[11px] font-semibold text-[var(--ss-success)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--ss-success)]" />
+          <span className="hidden xl:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0]/80 text-[11px] font-semibold text-[#047857]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#059669] ss-live-dot" />
             Trực tuyến
           </span>
 
@@ -168,14 +173,14 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
             type="button"
             onClick={() => setCmdOpen(true)}
             aria-label="Tìm nhanh chức năng quản trị"
-            className="sm:hidden w-10 h-10 rounded-sm border border-line bg-surface text-ink inline-flex items-center justify-center cursor-pointer"
+            className="sm:hidden w-9 h-9 rounded-[10px] border border-[#0B1324]/[0.1] bg-white text-ink inline-flex items-center justify-center cursor-pointer"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
           </button>
 
           <Link
             to={ROUTES.HOME}
-            className="hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-sm border border-line bg-canvas text-xs font-semibold text-ink-secondary hover:text-ink hover:border-brand transition-colors"
+            className="hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[10px] border border-[#0B1324]/[0.1] bg-white text-xs font-semibold text-ink-secondary hover:text-ink hover:border-[#0B1324]/30 hover:bg-[#F8FAFC] transition-all duration-fast shadow-[0_1px_2px_rgba(11,19,36,0.03)]"
           >
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Cửa hàng</span>
@@ -185,24 +190,29 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
 
           <Dropdown
             align="right"
-            widthClass="w-56"
+            widthClass="w-60"
             trigger={({ open, toggle }) => (
               <button
                 type="button"
                 onClick={toggle}
                 aria-expanded={open}
                 aria-label="Menu tài khoản quản trị"
-                className="inline-flex items-center gap-2 min-h-[40px] pl-1.5 pr-2.5 rounded-sm border border-line bg-surface hover:border-brand transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2.5 min-h-[40px] pl-1.5 pr-3 rounded-[10px] border border-[#0B1324]/[0.1] bg-white hover:border-[#0B1324]/25 hover:bg-[#F8FAFC] transition-all duration-fast cursor-pointer shadow-[0_1px_2px_rgba(11,19,36,0.03)]"
               >
                 <UserAvatar
                   src={user?.image}
                   name={user?.fullname || user?.id || "A"}
                   size={28}
                 />
-                <span className="hidden md:block text-xs font-semibold text-ink max-w-[120px] truncate">
-                  {user?.fullname || user?.id || "Quản trị viên"}
+                <span className="hidden md:flex flex-col items-start text-left leading-tight">
+                  <span className="text-xs font-bold text-ink max-w-[120px] truncate">
+                    {user?.fullname || user?.id || "Quản trị viên"}
+                  </span>
+                  <span className="text-[10px] font-medium text-ink-muted truncate max-w-[120px]">
+                    {roleLabel}
+                  </span>
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" />
+                <ChevronDown className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
               </button>
             )}
           >
@@ -254,11 +264,11 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
           role="dialog"
           aria-modal="true"
           aria-label="Chuyển nhanh trang quản trị"
-          className="fixed inset-0 z-modal flex items-start justify-center pt-[12vh] px-4 bg-brand/55 backdrop-blur-[3px]"
+          className="fixed inset-0 z-modal flex items-start justify-center pt-[11vh] px-4 bg-[#0B1324]/55 backdrop-blur-[4px]"
           onClick={() => setCmdOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-surface border border-line-strong rounded-lg shadow-ss-lg overflow-hidden"
+            className="ss-dropdown-enter w-full max-w-lg bg-surface border border-[#0B1324]/[0.12] rounded-2xl shadow-[0_32px_64px_-16px_rgba(11,19,36,0.32)] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={handleCmdKeyDown}
           >

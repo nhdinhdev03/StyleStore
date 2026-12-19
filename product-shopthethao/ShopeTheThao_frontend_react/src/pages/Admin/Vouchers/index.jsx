@@ -501,7 +501,7 @@ const AdminVouchers = () => {
     <div className="size-page">
       <div className="content-wrapper flex flex-col gap-5">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="header-container">
           <div>
             <h2 className="page-title !mb-1">Quản lý Mã giảm giá (Voucher)</h2>
             <p className="text-xs text-ink-muted m-0">
@@ -525,21 +525,21 @@ const AdminVouchers = () => {
         </div>
 
         {/* KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {kpiCards.map(({ label, value, Icon, tone }) => (
             <div
               key={label}
-              className="p-4 rounded-md bg-surface border border-line flex items-center justify-between gap-3"
+              className="group p-4 rounded-2xl bg-[#FAFBFD] border border-[#0B1324]/[0.07] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3"
             >
               <div>
-                <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-ink-muted m-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">
                   {label}
                 </p>
-                <p className={`text-2xl font-display font-extrabold tabular-nums mt-1 mb-0 ${tone}`}>
+                <p className={`text-2xl font-mono font-extrabold tabular-nums mt-1.5 mb-0 leading-none ${tone}`}>
                   {value.toLocaleString("vi-VN")}
                 </p>
               </div>
-              <div className="w-9 h-9 rounded-sm bg-canvas border border-line-subtle flex items-center justify-center text-ink-secondary shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-white border border-[#0B1324]/[0.08] shadow-[0_1px_2px_rgba(11,19,36,0.04)] flex items-center justify-center text-ink-secondary shrink-0 transition-transform duration-fast group-hover:scale-105">
                 <Icon className="w-4 h-4" aria-hidden="true" />
               </div>
             </div>

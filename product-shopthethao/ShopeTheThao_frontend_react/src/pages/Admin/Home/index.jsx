@@ -15,6 +15,7 @@ import {
   Truck,
   XCircle,
   Plus,
+  Sparkles,
 } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import userHistoryApi from "api/Admin/UserHistory/userHistoryApi";
@@ -30,7 +31,6 @@ import {
   isStrictAdmin,
 } from "utils/roleManager";
 import {
-  Button,
   StatusBadge,
   Skeleton,
   ErrorState,
@@ -284,10 +284,12 @@ const AdminIndex = () => {
       cards.push({
         label: "Doanh thu ghi nhận",
         value: formatVND(stats.totalRevenue),
-        sub: `${stats.deliveredOrders} đã giao · ${stats.shippingOrders} đang giao`,
+        chip: `${stats.deliveredOrders} đã giao`,
+        chipTone: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
+        sub: `${stats.shippingOrders} đơn đang giao`,
         Icon: Banknote,
-        barColor: "bg-accent",
-        iconTone: "bg-accent-soft text-accent",
+        iconTone: "bg-[#FEF2F2] text-[#C81E2B] ring-1 ring-[#FECDD3]",
+        glow: "radial-gradient(circle at top right, rgba(200,30,43,0.09), transparent 62%)",
         to: ADMIN_ROUTES.ANALYTICS.CHARTS,
       });
     }
@@ -295,13 +297,15 @@ const AdminIndex = () => {
       cards.push({
         label: "Tổng đơn hàng",
         value: stats.totalOrders.toLocaleString("vi-VN"),
-        sub:
+        chip: stats.pendingOrders > 0 ? `${stats.pendingOrders} chờ duyệt` : "Ổn định",
+        chipTone:
           stats.pendingOrders > 0
-            ? `${stats.pendingOrders} đơn đang chờ duyệt`
-            : "Không có đơn tồn đọng",
+            ? "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]"
+            : "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
+        sub: `${stats.cancelledOrders} đơn đã hủy`,
         Icon: Receipt,
-        barColor: "bg-brand",
-        iconTone: "bg-surface-subtle text-brand",
+        iconTone: "bg-[#0B1324]/[0.06] text-[#0B1324] ring-1 ring-[#0B1324]/10",
+        glow: "radial-gradient(circle at top right, rgba(11,19,36,0.07), transparent 62%)",
         to: ADMIN_ROUTES.INVOICES.LIST,
       });
     }
@@ -309,16 +313,24 @@ const AdminIndex = () => {
       cards.push({
         label: "Danh mục sản phẩm",
         value: stats.totalProducts.toLocaleString("vi-VN"),
-        sub:
+        chip:
           stats.lowStockProducts > 0
-            ? `${stats.lowStockProducts} SP tồn kho thấp (≤15)`
-            : "Tồn kho tất cả SKU ổn định",
+            ? `${stats.lowStockProducts} sắp hết`
+            : "Đủ hàng",
+        chipTone:
+          stats.lowStockProducts > 0
+            ? "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]"
+            : "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
+        sub: "Ngưỡng cảnh báo ≤ 15",
         Icon: Package,
-        barColor: stats.lowStockProducts > 0 ? "bg-amber-600" : "bg-emerald-700",
         iconTone:
           stats.lowStockProducts > 0
-            ? "bg-[var(--ss-warning-bg)] text-[var(--ss-warning)]"
-            : "bg-[var(--ss-success-bg)] text-[var(--ss-success)]",
+            ? "bg-[#FFFBEB] text-[#B45309] ring-1 ring-[#FDE68A]"
+            : "bg-[#ECFDF5] text-[#047857] ring-1 ring-[#A7F3D0]",
+        glow:
+          stats.lowStockProducts > 0
+            ? "radial-gradient(circle at top right, rgba(217,119,6,0.10), transparent 62%)"
+            : "radial-gradient(circle at top right, rgba(4,120,87,0.09), transparent 62%)",
         to: ADMIN_ROUTES.CATALOG.PRODUCTS,
       });
     }
@@ -326,10 +338,12 @@ const AdminIndex = () => {
       cards.push({
         label: "Khách hàng đăng ký",
         value: stats.totalCustomers.toLocaleString("vi-VN"),
-        sub: "Tài khoản đang hoạt động",
+        chip: "Hoạt động",
+        chipTone: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
+        sub: "Tài khoản khách hàng",
         Icon: Users,
-        barColor: "bg-blue-700",
-        iconTone: "bg-[var(--ss-info-bg)] text-[var(--ss-info)]",
+        iconTone: "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]",
+        glow: "radial-gradient(circle at top right, rgba(29,78,216,0.09), transparent 62%)",
         to: ADMIN_ROUTES.USERS.ACCOUNTS,
       });
     }
@@ -373,28 +387,40 @@ const AdminIndex = () => {
         label: "Chờ xác nhận",
         count: stats.pendingOrders,
         pct: Math.round((stats.pendingOrders / total) * 100),
-        color: "bg-amber-600",
+        bar: "bg-amber-500",
+        dot: "bg-amber-500",
+        soft: "bg-[#FFFBEB] border-[#FDE68A]/80",
+        iconColor: "text-amber-700",
         Icon: Clock,
       },
       {
         label: "Đang vận chuyển",
         count: stats.shippingOrders,
         pct: Math.round((stats.shippingOrders / total) * 100),
-        color: "bg-blue-700",
+        bar: "bg-blue-600",
+        dot: "bg-blue-600",
+        soft: "bg-[#EFF6FF] border-[#BFDBFE]/80",
+        iconColor: "text-blue-700",
         Icon: Truck,
       },
       {
         label: "Giao thành công",
         count: stats.deliveredOrders,
         pct: Math.round((stats.deliveredOrders / total) * 100),
-        color: "bg-emerald-700",
+        bar: "bg-emerald-600",
+        dot: "bg-emerald-600",
+        soft: "bg-[#ECFDF5] border-[#A7F3D0]/80",
+        iconColor: "text-emerald-700",
         Icon: CheckCircle2,
       },
       {
         label: "Đã hủy",
         count: stats.cancelledOrders,
         pct: Math.round((stats.cancelledOrders / total) * 100),
-        color: "bg-red-700",
+        bar: "bg-rose-600",
+        dot: "bg-rose-600",
+        soft: "bg-[#FEF2F2] border-[#FECACA]/80",
+        iconColor: "text-rose-700",
         Icon: XCircle,
       },
     ];
@@ -412,71 +438,87 @@ const AdminIndex = () => {
   );
 
   if (error) {
-    return <ErrorState description={error} onRetry={loadDashboard} />;
+    return (
+      <div className="ss-bento-card p-6">
+        <ErrorState description={error} onRetry={loadDashboard} />
+      </div>
+    );
   }
 
   const showMiddleRow = perms.orders || perms.products;
   const showBottomRow = perms.orders || perms.history;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-line-subtle">
-        <div>
-          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.12em] text-ink-muted m-0">
-            {todayFormatted} · Vai trò: {roleLabel}
-          </p>
-          <h1 className="text-xl sm:text-2xl font-display font-extrabold text-ink mt-1 m-0 tracking-tight">
-            Xin chào, {user?.fullname || user?.id || roleLabel}
-          </h1>
-          <p className="text-xs text-ink-secondary mt-0.5 m-0">
-            Chỉ hiển thị các số liệu và thao tác thuộc phạm vi phân quyền của bạn.
-          </p>
-        </div>
+    <div className="flex flex-col gap-5 sm:gap-6">
+      {/* Executive Obsidian Command Hero Banner */}
+      <section className="ss-admin-hero relative overflow-hidden rounded-2xl px-5 py-5 sm:px-7 sm:py-6 text-white">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-2.5">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.1] border border-white/[0.14] text-[11px] font-semibold text-white/95 backdrop-blur-sm">
+                <Sparkles className="w-3 h-3 text-[#FB7185]" aria-hidden="true" />
+                {roleLabel}
+              </span>
+              <span className="text-[11px] font-mono font-medium uppercase tracking-[0.1em] text-white/60">
+                {todayFormatted}
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-[26px] font-display font-extrabold text-white m-0 tracking-tight leading-tight">
+              Xin chào, {user?.fullname || user?.id || roleLabel}
+            </h1>
+            <p className="text-xs sm:text-[13px] text-white/70 mt-1.5 m-0 max-w-xl">
+              Trung tâm điều hành StyleStore — tổng hợp trực tiếp các chỉ số và thao tác thuộc phạm vi phân quyền của bạn.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={loadDashboard}
-            loading={loading}
-            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-          >
-            Làm mới
-          </Button>
-          {perms.createProduct && (
-            <Link
-              to={ADMIN_ROUTES.CATALOG.PRODUCTS}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-sm border border-line-strong bg-surface text-ink text-xs font-semibold hover:border-brand transition-colors"
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={loadDashboard}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[10px] border border-white/[0.16] bg-white/[0.07] hover:bg-white/[0.14] text-white text-xs font-semibold transition-all duration-fast cursor-pointer disabled:opacity-60"
             >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Sản phẩm</span>
-            </Link>
-          )}
-          {!perms.charts && perms.createStockReceipt && (
-            <Link
-              to={ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-sm bg-brand text-white text-xs font-semibold hover:bg-brand-hover transition-colors"
-            >
-              <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Phiếu nhập kho</span>
-            </Link>
-          )}
-          {perms.charts && (
-            <Link
-              to={ADMIN_ROUTES.ANALYTICS.CHARTS}
-              className="inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-sm bg-brand text-white text-xs font-semibold hover:bg-brand-hover transition-colors"
-            >
-              <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Biểu đồ doanh thu</span>
-            </Link>
-          )}
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>Làm mới</span>
+            </button>
+            {perms.createProduct && (
+              <Link
+                to={ADMIN_ROUTES.CATALOG.PRODUCTS}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[10px] border border-white/[0.18] bg-white text-[#0B1324] hover:bg-slate-100 text-xs font-bold transition-all duration-fast shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sản phẩm</span>
+              </Link>
+            )}
+            {!perms.charts && perms.createStockReceipt && (
+              <Link
+                to={ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-[10px] bg-[#E12D39] hover:bg-[#C81E2B] text-white text-xs font-bold transition-all duration-fast shadow-[0_6px_18px_-4px_rgba(225,45,57,0.55)]"
+              >
+                <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Phiếu nhập kho</span>
+              </Link>
+            )}
+            {perms.charts && (
+              <Link
+                to={ADMIN_ROUTES.ANALYTICS.CHARTS}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-[10px] bg-[#E12D39] hover:bg-[#C81E2B] text-white text-xs font-bold transition-all duration-fast shadow-[0_6px_18px_-4px_rgba(225,45,57,0.55)]"
+              >
+                <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Biểu đồ doanh thu</span>
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
       {partialWarning && !loading && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-sm bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] text-xs text-[var(--ss-warning)]"
+          className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-xs font-medium text-[#92400E]"
         >
           <span className="inline-flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -485,50 +527,58 @@ const AdminIndex = () => {
           <button
             type="button"
             onClick={loadDashboard}
-            className="font-semibold underline hover:opacity-80 bg-transparent border-0 cursor-pointer"
+            className="font-bold underline hover:opacity-80 bg-transparent border-0 cursor-pointer text-[#92400E]"
           >
             Tải lại
           </button>
         </div>
       )}
 
+      {/* Bento KPI Grid — Elevated Clean Surfaces (no harsh top border stripes) */}
       {kpiCards.length > 0 && (
         <div className={`grid ${kpiGridCols} gap-4`}>
           {loading
             ? kpiCards.map((c) => (
-                <div key={c.label} className="p-5 rounded-md border border-line bg-surface">
-                  <Skeleton className="h-3 w-24 mb-3" />
-                  <Skeleton className="h-7 w-32 mb-2" />
-                  <Skeleton className="h-3 w-40" />
+                <div key={c.label} className="ss-bento-card p-5">
+                  <Skeleton className="h-3.5 w-28 mb-4" />
+                  <Skeleton className="h-8 w-36 mb-3" />
+                  <Skeleton className="h-4 w-24" />
                 </div>
               ))
-            : kpiCards.map(({ label, value, sub, Icon, barColor, iconTone, to }) => (
+            : kpiCards.map(({ label, value, chip, chipTone, sub, Icon, iconTone, glow, to }) => (
                 <Link
                   key={label}
                   to={to}
-                  className="group relative overflow-hidden p-5 rounded-md border border-line bg-surface hover:border-brand/50 hover:shadow-ss-sm transition-all duration-fast flex flex-col gap-2.5"
+                  style={{ backgroundImage: glow }}
+                  className="ss-bento-card ss-bento-card--interactive group relative overflow-hidden p-5 flex flex-col gap-3"
                 >
-                  <span
-                    className={`absolute top-0 inset-x-0 h-[3px] ${barColor}`}
-                    aria-hidden="true"
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono font-bold uppercase tracking-[0.08em] text-ink-muted">
-                      {label}
-                    </span>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="block text-[11px] font-bold uppercase tracking-[0.07em] text-ink-muted">
+                        {label}
+                      </span>
+                      <div className="mt-2 text-2xl sm:text-[26px] font-mono font-extrabold text-ink ss-price tracking-tight tabular-nums leading-none">
+                        {value}
+                      </div>
+                    </div>
                     <span
-                      className={`w-8 h-8 rounded-sm inline-flex items-center justify-center shrink-0 ${iconTone}`}
+                      className={`w-11 h-11 rounded-xl inline-flex items-center justify-center shrink-0 transition-transform duration-base group-hover:scale-105 ${iconTone}`}
                     >
-                      <Icon className="w-4 h-4" aria-hidden="true" />
+                      <Icon className="w-5 h-5" aria-hidden="true" />
                     </span>
                   </div>
-                  <div className="text-2xl font-mono font-extrabold text-ink ss-price tracking-tight">
-                    {value}
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-xs text-ink-secondary">
-                    <span className="truncate">{sub}</span>
+
+                  <div className="pt-3 mt-auto border-t border-line-subtle flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold border whitespace-nowrap ${chipTone}`}
+                      >
+                        {chip}
+                      </span>
+                      <span className="text-[11px] text-ink-muted truncate">{sub}</span>
+                    </div>
                     <ArrowUpRight
-                      className="w-3.5 h-3.5 text-ink-muted group-hover:text-brand shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      className="w-4 h-4 text-ink-muted group-hover:text-[#C81E2B] shrink-0 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                       aria-hidden="true"
                     />
                   </div>
@@ -537,63 +587,100 @@ const AdminIndex = () => {
         </div>
       )}
 
+      {/* Middle Analytics & Low-Stock Row */}
       {showMiddleRow && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {perms.orders && (
             <div
               className={`${
                 perms.products ? "lg:col-span-7" : "lg:col-span-12"
-              } p-5 rounded-md border border-line bg-surface flex flex-col gap-4`}
+              } ss-bento-card p-5 sm:p-6 flex flex-col gap-5`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-display font-bold text-ink m-0">
+                  <h2 className="text-[15px] font-display font-bold text-ink m-0">
                     Tiến độ xử lý đơn hàng
                   </h2>
                   <p className="text-xs text-ink-muted mt-0.5 m-0">
-                    Phân bổ trực tiếp trên tổng {stats.totalOrders} đơn hàng
+                    Phân bổ trực tiếp trên tổng{" "}
+                    <strong className="font-mono text-ink">{stats.totalOrders}</strong> đơn hàng
                   </p>
                 </div>
                 <Link
                   to={ADMIN_ROUTES.INVOICES.LIST}
-                  className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] hover:bg-[#FEE2E2] text-xs font-semibold text-[#C81E2B] transition-colors shrink-0"
                 >
                   Quản lý đơn
                   <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>
               </div>
 
-              <div className="flex flex-col gap-3.5">
-                {statusBars.map(({ label, count, pct, color, Icon }) => (
-                  <div key={label} className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-2 font-semibold text-ink">
-                        <Icon className="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" />
+              {/* Multi-segment proportional bar */}
+              <div
+                className="w-full h-3 rounded-full bg-[#F1F5F9] overflow-hidden flex gap-0.5 p-0.5"
+                role="img"
+                aria-label={`Tỷ lệ trạng thái trên ${stats.totalOrders} đơn hàng`}
+              >
+                {statusBars.map(({ label, count, pct, bar }) =>
+                  count > 0 ? (
+                    <div
+                      key={label}
+                      title={`${label}: ${count} đơn (${pct}%)`}
+                      className={`h-full rounded-full transition-all duration-slow ease-editorial ${bar}`}
+                      style={{ width: `${Math.max(4, pct)}%` }}
+                    />
+                  ) : null
+                )}
+              </div>
+
+              {/* 2×2 Interactive Status Breakdown Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {statusBars.map(({ label, count, pct, bar, dot, soft, iconColor, Icon }) => (
+                  <Link
+                    key={label}
+                    to={ADMIN_ROUTES.INVOICES.LIST}
+                    className={`group rounded-xl border p-3.5 flex flex-col gap-2.5 transition-all duration-fast hover:shadow-ss-xs ${soft}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                        <span className={`w-2 h-2 rounded-full ${dot}`} aria-hidden="true" />
+                        <Icon className={`w-3.5 h-3.5 ${iconColor}`} aria-hidden="true" />
                         {label}
                       </span>
-                      <span className="font-mono text-ink-secondary tabular-nums">
-                        <strong className="text-ink">{count}</strong> đơn ({pct}%)
+                      <span className="font-mono text-[11px] font-bold text-ink-secondary tabular-nums">
+                        {pct}%
                       </span>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-surface-subtle overflow-hidden">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xl font-mono font-extrabold text-ink tabular-nums leading-none">
+                        {count}
+                        <span className="ml-1 text-[11px] font-sans font-medium text-ink-muted">
+                          đơn
+                        </span>
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-white/80 overflow-hidden">
                       <div
-                        className={`h-full w-full rounded-full origin-left transition-transform duration-base ease-editorial ${color}`}
+                        className={`h-full rounded-full origin-left transition-transform duration-base ease-editorial ${bar}`}
                         style={{ transform: `scaleX(${pct / 100})` }}
                       />
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
 
               {quickShortcuts.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 mt-auto border-t border-line-subtle">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-4 mt-auto border-t border-line-subtle">
                   {quickShortcuts.map(({ label, to, Icon }) => (
                     <Link
                       key={to}
                       to={to}
-                      className="flex items-center gap-2 px-3 py-2.5 rounded-sm border border-line bg-canvas hover:border-brand hover:bg-surface text-xs font-semibold text-ink transition-colors"
+                      className="group flex items-center justify-center gap-2 px-3 py-2.5 rounded-[10px] border border-[#0B1324]/[0.08] bg-[#F8FAFC] hover:bg-[#0B1324] hover:border-[#0B1324] hover:text-white text-xs font-semibold text-ink transition-all duration-fast"
                     >
-                      <Icon className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                      <Icon
+                        className="w-3.5 h-3.5 text-[#C81E2B] group-hover:text-[#FB7185] shrink-0 transition-colors"
+                        aria-hidden="true"
+                      />
                       <span className="truncate">{label}</span>
                     </Link>
                   ))}
@@ -606,11 +693,11 @@ const AdminIndex = () => {
             <div
               className={`${
                 perms.orders ? "lg:col-span-5" : "lg:col-span-12"
-              } p-5 rounded-md border border-line bg-surface flex flex-col gap-4`}
+              } ss-bento-card p-5 sm:p-6 flex flex-col gap-4`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-display font-bold text-ink m-0">
+                  <h2 className="text-[15px] font-display font-bold text-ink m-0">
                     Cảnh báo tồn kho thấp
                   </h2>
                   <p className="text-xs text-ink-muted mt-0.5 m-0">
@@ -620,7 +707,7 @@ const AdminIndex = () => {
                 {perms.stockReceipts && (
                   <Link
                     to={ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS}
-                    className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] hover:bg-[#FEE2E2] text-xs font-semibold text-[#C81E2B] transition-colors shrink-0"
                   >
                     Nhập kho
                     <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -631,20 +718,27 @@ const AdminIndex = () => {
               {loading ? (
                 <div className="flex flex-col gap-3">
                   {[0, 1, 2].map((i) => (
-                    <Skeleton key={i} className="h-12 w-full" />
+                    <Skeleton key={i} className="h-14 w-full rounded-xl" />
                   ))}
                 </div>
               ) : lowStockItems.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center text-center py-8 text-xs text-ink-secondary">
-                  <CheckCircle2 className="w-7 h-7 text-[var(--ss-success)] mb-2" aria-hidden="true" />
-                  <p className="font-semibold text-ink m-0">Tất cả sản phẩm đều đủ hàng</p>
-                  <p className="text-ink-muted mt-1 m-0">Không có SKU nào dưới ngưỡng tồn kho cảnh báo.</p>
+                <div className="flex-1 flex flex-col items-center justify-center text-center py-10 px-4 rounded-xl bg-[#ECFDF5]/60 border border-[#A7F3D0]/60 text-xs text-ink-secondary">
+                  <span className="w-12 h-12 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] inline-flex items-center justify-center mb-3">
+                    <CheckCircle2 className="w-6 h-6 text-[#047857]" aria-hidden="true" />
+                  </span>
+                  <p className="font-bold text-ink text-sm m-0">Kho hàng đều ở mức an toàn</p>
+                  <p className="text-ink-muted mt-1 m-0">
+                    Không có sản phẩm nào dưới ngưỡng cảnh báo tồn kho.
+                  </p>
                 </div>
               ) : (
-                <ul className="divide-y divide-line-subtle m-0 p-0 list-none">
+                <ul className="flex flex-col gap-2.5 m-0 p-0 list-none">
                   {lowStockItems.map((item) => (
-                    <li key={item.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center gap-3">
-                      <div className="w-10 h-12 rounded-xs overflow-hidden bg-surface-subtle border border-line-subtle shrink-0">
+                    <li
+                      key={item.id}
+                      className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#0B1324]/[0.06] hover:border-[#0B1324]/15 hover:bg-white transition-all duration-fast flex items-center gap-3"
+                    >
+                      <div className="w-12 h-12 rounded-lg overflow-hidden bg-white border border-line-subtle shrink-0 shadow-[0_1px_2px_rgba(11,19,36,0.05)]">
                         <ProductImage
                           src={item.thumbnail}
                           alt={item.name}
@@ -652,7 +746,7 @@ const AdminIndex = () => {
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-ink truncate m-0">
+                        <p className="text-[13px] font-semibold text-ink truncate m-0">
                           {item.name}
                         </p>
                         <p className="text-[11px] text-ink-muted truncate m-0 mt-0.5">
@@ -660,12 +754,18 @@ const AdminIndex = () => {
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-xs text-[11px] font-mono font-bold shrink-0 ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold shrink-0 ${
                           item.stock === 0
-                            ? "bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] border border-[var(--ss-danger-border)]"
-                            : "bg-[var(--ss-warning-bg)] text-[var(--ss-warning)] border border-[var(--ss-warning-border)]"
+                            ? "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]"
+                            : "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]"
                         }`}
                       >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            item.stock === 0 ? "bg-[#DC2626]" : "bg-[#D97706]"
+                          }`}
+                          aria-hidden="true"
+                        />
                         {item.stock === 0 ? "Hết hàng" : `Còn ${item.stock}`}
                       </span>
                     </li>
@@ -677,65 +777,73 @@ const AdminIndex = () => {
         </div>
       )}
 
+      {/* Bottom Orders & Activity Timeline Row */}
       {showBottomRow && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
           {perms.orders && (
             <div
               className={`${
                 perms.history ? "xl:col-span-7" : "xl:col-span-12"
-              } p-5 rounded-md border border-line bg-surface`}
+              } ss-bento-card overflow-hidden flex flex-col`}
             >
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-sm font-display font-bold text-ink m-0">
-                  Đơn hàng gần đây
-                </h2>
+              <div className="flex items-center justify-between gap-2 px-5 py-4 sm:px-6 border-b border-line-subtle">
+                <div>
+                  <h2 className="text-[15px] font-display font-bold text-ink m-0">
+                    Đơn hàng gần đây
+                  </h2>
+                  <p className="text-[11px] text-ink-muted mt-0.5 m-0">
+                    Cập nhật các giao dịch mới nhất từ Storefront
+                  </p>
+                </div>
                 <Link
                   to={ADMIN_ROUTES.INVOICES.LIST}
-                  className="text-xs font-semibold text-ink-secondary hover:text-brand"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-ink-secondary hover:text-[#C81E2B] transition-colors shrink-0"
                 >
                   Xem tất cả →
                 </Link>
               </div>
               {recentOrders.length === 0 ? (
-                <p className="text-xs text-ink-muted py-6 text-center m-0">
+                <p className="text-xs text-ink-muted py-10 text-center m-0">
                   Chưa có đơn hàng nào được ghi nhận.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
                     <thead>
-                      <tr className="border-b border-line text-[11px] font-mono uppercase tracking-[0.06em] text-ink-muted">
-                        <th className="py-2.5 pr-3 font-semibold">Mã đơn</th>
-                        <th className="py-2.5 pr-3 font-semibold">Khách hàng</th>
-                        <th className="py-2.5 pr-3 font-semibold">Trạng thái</th>
-                        <th className="py-2.5 text-right font-semibold">Tổng tiền</th>
+                      <tr className="bg-[#F6F8FC] border-b border-[#E5EBF3] text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#475569]">
+                        <th className="py-3 pl-5 sm:pl-6 pr-3">Mã đơn</th>
+                        <th className="py-3 pr-3">Khách hàng</th>
+                        <th className="py-3 pr-3">Trạng thái</th>
+                        <th className="py-3 pr-5 sm:pr-6 text-right">Tổng tiền</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-line-subtle">
+                    <tbody className="divide-y divide-[#EFF3F8]">
                       {recentOrders.map((o) => (
                         <tr
                           key={o.invoiceId || o.id}
-                          className="hover:bg-canvas/70 transition-colors"
+                          className="hover:bg-[#F4F7FC] transition-colors"
                         >
-                          <td className="py-3 pr-3 font-mono font-bold text-ink whitespace-nowrap">
-                            {o.invoiceId || `#${o.id}`}
+                          <td className="py-3.5 pl-5 sm:pl-6 pr-3 whitespace-nowrap">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0B1324]/[0.05] font-mono text-xs font-bold text-ink">
+                              {o.invoiceId || `#${o.id}`}
+                            </span>
                           </td>
-                          <td className="py-3 pr-3">
-                            <div className="flex items-center gap-2 min-w-0">
+                          <td className="py-3.5 pr-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
                               <Avatar
                                 name={o.customerName || "K"}
                                 size="xs"
-                                className="bg-surface-subtle text-ink border border-line shrink-0"
+                                className="bg-[#EEF2F7] text-[#0B1324] font-bold border border-[#D8E0EB] shrink-0"
                               />
-                              <span className="text-ink-secondary truncate max-w-[150px]">
+                              <span className="text-ink font-medium truncate max-w-[160px]">
                                 {o.customerName || "Khách hàng"}
                               </span>
                             </div>
                           </td>
-                          <td className="py-3 pr-3">
+                          <td className="py-3.5 pr-3">
                             <StatusBadge status={o.status} size="xs" />
                           </td>
-                          <td className="py-3 text-right font-mono font-bold text-ink tabular-nums whitespace-nowrap">
+                          <td className="py-3.5 pr-5 sm:pr-6 text-right font-mono font-bold text-ink tabular-nums whitespace-nowrap">
                             {formatVND(o.totalAmount)}
                           </td>
                         </tr>
@@ -751,11 +859,11 @@ const AdminIndex = () => {
             <div
               className={`${
                 perms.orders ? "xl:col-span-5" : "xl:col-span-12"
-              } p-5 rounded-md border border-line bg-surface`}
+              } ss-bento-card p-5 sm:p-6 flex flex-col`}
             >
-              <div className="flex items-start justify-between gap-2 mb-4">
+              <div className="flex items-start justify-between gap-2 pb-4 border-b border-line-subtle">
                 <div>
-                  <h2 className="text-sm font-display font-bold text-ink m-0">
+                  <h2 className="text-[15px] font-display font-bold text-ink m-0">
                     {isAdmin ? "Hoạt động quản trị gần nhất" : "Lịch sử đăng nhập gần nhất"}
                   </h2>
                   <p className="text-[11px] text-ink-muted mt-0.5 m-0">
@@ -768,17 +876,17 @@ const AdminIndex = () => {
                 </div>
                 <Link
                   to={ADMIN_ROUTES.USERS.HISTORY}
-                  className="text-xs font-semibold text-ink-secondary hover:text-brand shrink-0"
+                  className="text-xs font-semibold text-ink-secondary hover:text-[#C81E2B] transition-colors shrink-0"
                 >
                   {isAdmin ? "Xem nhật ký →" : "Xem lịch sử →"}
                 </Link>
               </div>
               {activities.length === 0 ? (
-                <p className="text-xs text-ink-muted py-6 text-center m-0">
+                <p className="text-xs text-ink-muted py-10 text-center m-0">
                   Chưa có bản ghi nào trong phạm vi quyền của bạn.
                 </p>
               ) : (
-                <ul className="divide-y divide-line-subtle m-0 p-0 list-none">
+                <ul className="relative m-0 p-0 pt-3 list-none flex flex-col gap-1 before:content-[''] before:absolute before:left-[18px] before:top-6 before:bottom-6 before:w-px before:bg-[#E5EBF3]">
                   {activities.map((act, idx) => {
                     const summary = buildReadableActivitySummary(act);
                     const avatarSrc = act.userAvatar
@@ -788,38 +896,42 @@ const AdminIndex = () => {
                       <li
                         key={act.idHistory || idx}
                         onClick={() => setSelectedActivity(act)}
-                        className="py-2.5 px-2 -mx-2 rounded-sm first:pt-1.5 last:pb-1.5 flex items-start gap-2.5 cursor-pointer hover:bg-canvas/80 transition-colors"
+                        className="relative py-2.5 px-2.5 -mx-2.5 rounded-xl flex items-start gap-3 cursor-pointer hover:bg-[#F4F7FC] transition-colors"
                       >
-                        <Avatar
-                          src={avatarSrc}
-                          name={summary.actorName}
-                          size="xs"
-                          className="shrink-0 mt-0.5 border border-line"
-                        />
+                        <div className="relative z-10 shrink-0 rounded-full ring-2 ring-white bg-white mt-0.5">
+                          <Avatar
+                            src={avatarSrc}
+                            name={summary.actorName}
+                            size="xs"
+                            className="border border-[#D8E0EB]"
+                          />
+                        </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-xs font-semibold text-ink truncate m-0">
+                            <p className="text-[12.5px] font-bold text-ink truncate m-0">
                               {summary.headline}
                             </p>
-                            <span className="text-[10px] font-mono text-ink-muted shrink-0">
+                            <span className="text-[10.5px] font-mono text-ink-muted shrink-0 tabular-nums">
                               {formatRelativeTimeVi(act.historyDateTime)}
                             </span>
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                             <span
-                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${summary.roleMeta.pillClass}`}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${summary.roleMeta.pillClass}`}
                             >
                               {summary.roleMeta.label}
                             </span>
                             {act.status !== 1 && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]">
                                 Thất bại
                               </span>
                             )}
-                            <span className="text-[11px] text-ink-muted truncate">
-                              {summary.detailLine}
-                            </span>
                           </div>
+                          {summary.detailLine && (
+                            <p className="text-[11px] font-mono text-ink-muted truncate m-0 mt-1 px-2 py-0.5 rounded bg-[#F5F7FB] border border-[#0B1324]/[0.05]">
+                              {summary.detailLine}
+                            </p>
+                          )}
                         </div>
                       </li>
                     );

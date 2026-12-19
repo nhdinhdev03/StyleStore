@@ -24,8 +24,8 @@
     height: 36px;
 
     &:hover {
-      background-color: #40a9ff;
-      transform: scale(1.03);
+      background-color: var(--ss-primary-hover);
+      transform: none;
     }
 
     &:active {

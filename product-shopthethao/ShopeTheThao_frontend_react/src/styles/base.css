@@ -282,10 +282,11 @@ textarea {
   width: var(--ss-action-btn-size);
   height: var(--ss-action-btn-size);
   padding: 0;
-  border-radius: var(--ss-radius-sm);
-  border: 1px solid var(--ss-border-strong);
+  border-radius: 8px;
+  border: 1px solid rgba(11, 19, 36, 0.14);
   background-color: var(--ss-surface);
   color: var(--ss-text);
+  box-shadow: 0 1px 2px rgba(11, 19, 36, 0.04);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -294,6 +295,8 @@ textarea {
     background-color var(--ss-duration-fast) var(--ss-ease-standard),
     border-color var(--ss-duration-fast) var(--ss-ease-standard),
     color var(--ss-duration-fast) var(--ss-ease-standard),
+    box-shadow var(--ss-duration-fast) var(--ss-ease-standard),
+    transform var(--ss-duration-fast) var(--ss-ease-out),
     opacity var(--ss-duration-fast) var(--ss-ease-standard);
 }
 
@@ -307,11 +310,17 @@ textarea {
   cursor: not-allowed;
 }
 
+.ss-action-btn:not(:disabled):active {
+  transform: scale(0.95);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .ss-action-btn:not(:disabled):hover {
     background-color: var(--ss-surface-subtle);
     border-color: var(--ss-primary);
     color: var(--ss-primary);
+    box-shadow: 0 3px 8px -2px rgba(11, 19, 36, 0.12);
+    transform: translateY(-1px);
   }
 }
 

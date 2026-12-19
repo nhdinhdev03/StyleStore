@@ -341,7 +341,7 @@ $font-xxl: 24px;
 }
 
 .submit-button:hover {
-  background: #40a9ff;
+  background: var(--ss-primary-hover);
 }
 
 /* Specific Responsive Breakpoints */

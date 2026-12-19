@@ -263,17 +263,44 @@
   --ss-surface-subtle-rgb: 244 245 247;
 }
 
-/* Admin Console Scope: Flagship Retail Operations Slate-White */
+/* Admin Console Scope: Obsidian Command · Flagship Retail Operations 2026 */
 [data-theme="admin"] {
-  --bg-canvas: var(--p-slate-50);
-  --ss-bg: var(--p-slate-50);
-  --ss-bg-rgb: 244 246 250;
-  --ss-surface-subtle: var(--p-slate-100);
-  --ss-surface-subtle-rgb: 235 239 245;
-  --ss-font-display: var(--ss-font-sans);
-  --ss-sidebar-bg: var(--p-navy-950);
-  --ss-sidebar-surface: var(--p-navy-900);
-  --ss-sidebar-group: #90a0ba; /* 7.05:1 on #0b1324 — WCAG AA */
+  --bg-canvas: #f2f4f8;
+  --ss-bg: #f2f4f8;
+  --ss-bg-rgb: 242 244 248;
+  --ss-surface: #ffffff;
+  --ss-surface-subtle: #f5f7fb;
+  --ss-surface-subtle-rgb: 245 247 251;
+  --ss-border: rgba(11, 19, 36, 0.09);
+  --ss-border-subtle: rgba(11, 19, 36, 0.06);
+  --ss-border-strong: rgba(11, 19, 36, 0.14);
+  --ss-border-control: #8b97a8;
+  --ss-font-display: "Plus Jakarta Sans", "Be Vietnam Pro", -apple-system, sans-serif;
+  --ss-sidebar-bg: #0a1120;
+  --ss-sidebar-surface: #111c33;
+  --ss-sidebar-group: #8d9db8; /* >= 6.8:1 on #0a1120 — WCAG AA */
+  --ss-admin-card-shadow: 0 1px 2px rgba(11, 19, 36, 0.04), 0 8px 24px -12px rgba(11, 19, 36, 0.08);
+  --ss-admin-card-shadow-hover: 0 2px 6px rgba(11, 19, 36, 0.05), 0 14px 32px -12px rgba(11, 19, 36, 0.12);
+}
+
+/* Subtle ambient canvas depth scoped strictly to Admin workspace */
+[data-theme="admin"] .ss-admin-main {
+  background-color: #f2f4f8;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(200, 30, 43, 0.032) 0px, transparent 42%),
+    radial-gradient(at 100% 0%, rgba(29, 78, 216, 0.036) 0px, transparent 45%);
+}
+
+[data-theme="admin"] .ss-admin-sidebar-surface {
+  background: linear-gradient(180deg, #0b1324 0%, #0d172b 58%, #070d19 100%);
+}
+
+[data-theme="admin"] .ss-admin-hero {
+  background:
+    radial-gradient(circle at 92% -10%, rgba(225, 45, 57, 0.24) 0%, transparent 48%),
+    radial-gradient(circle at 12% 110%, rgba(59, 130, 246, 0.16) 0%, transparent 50%),
+    linear-gradient(135deg, #0b1324 0%, #131f3a 58%, #0e172a 100%);
+  box-shadow: 0 1px 2px rgba(11, 19, 36, 0.12), 0 16px 36px -18px rgba(11, 19, 36, 0.42);
 }
 
 /* Touch devices: expand interactive targets to >= 44px */

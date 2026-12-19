@@ -116,13 +116,11 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
   );
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-[var(--ss-sidebar-bg)]">
+    <div className="h-full flex flex-col overflow-hidden bg-transparent">
       {/* Brand Header */}
       <div
-        className={`h-16 px-4 flex items-center border-b border-white/10 shrink-0 ${
-          collapsed
-            ? "justify-center"
-            : `justify-between gap-2 ${onNavigate ? "pr-12" : ""}`
+        className={`shrink-0 border-b border-white/[0.07] ${
+          collapsed ? "h-16 px-3 flex items-center justify-center" : `px-4 pt-4 pb-3.5 ${onNavigate ? "pr-12" : ""}`
         }`}
       >
         <Link
@@ -139,71 +137,84 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
         </Link>
 
         {!collapsed && (
-          <span className="px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/15 text-[10px] font-medium text-white/85 whitespace-nowrap shrink-0">
-            {primaryRoleLabel}
-          </span>
+          <div className="mt-3 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.08]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white/85 truncate">
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.8)]"
+                aria-hidden="true"
+              />
+              <span className="truncate">{primaryRoleLabel}</span>
+            </span>
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/45 shrink-0">
+              v2.6
+            </span>
+          </div>
         )}
       </div>
 
       {/* Navigation Groups */}
       <nav
         aria-label="Menu quản trị"
-        className="flex-1 overflow-y-auto ss-dark-scrollbar py-4 px-2.5 flex flex-col gap-5"
+        className="flex-1 overflow-y-auto ss-dark-scrollbar py-4 px-3 flex flex-col gap-5"
       >
         {visibleNavGroups.map((group) => (
-          <div key={group.title} className="flex flex-col gap-1">
+          <div key={group.title} className="flex flex-col gap-0.5">
             {!collapsed && (
-              <p className="px-2.5 mb-1 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[var(--ss-sidebar-group)] m-0">
+              <p className="px-2.5 mb-1.5 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[var(--ss-sidebar-group)] m-0">
                 {group.title}
               </p>
             )}
             {group.items.map(({ label, to, Icon }) => {
-                const displayLabel =
-                  to === ADMIN_ROUTES.USERS.HISTORY && !isAdmin
-                    ? "Lịch sử đăng nhập"
-                    : label;
-                const isActive = activePath === to;
-                return (
-                  <Link
-                    key={to}
-                    to={to}
-                    onClick={onNavigate}
-                    title={collapsed ? displayLabel : undefined}
-                    aria-current={isActive ? "page" : undefined}
-                    className={[
-                      "relative flex items-center gap-3 min-h-[38px] px-2.5 rounded-sm text-xs sm:text-[13px] font-medium transition-all duration-fast",
-                      collapsed ? "justify-center" : "",
+              const displayLabel =
+                to === ADMIN_ROUTES.USERS.HISTORY && !isAdmin
+                  ? "Lịch sử đăng nhập"
+                  : label;
+              const isActive = activePath === to;
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  onClick={onNavigate}
+                  title={collapsed ? displayLabel : undefined}
+                  aria-current={isActive ? "page" : undefined}
+                  className={[
+                    "group relative flex items-center gap-2.5 min-h-[38px] px-2.5 rounded-[10px] text-[13px] transition-all duration-fast",
+                    collapsed ? "justify-center" : "",
+                    isActive
+                      ? "bg-white/[0.11] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_4px_12px_-6px_rgba(0,0,0,0.45)] before:content-[''] before:absolute before:left-0 before:inset-y-2 before:w-[3px] before:rounded-r-full before:bg-[var(--ss-accent-bright)] before:shadow-[0_0_10px_rgba(225,45,57,0.85)]"
+                      : "text-white/70 font-medium hover:text-white hover:bg-white/[0.06]",
+                  ].join(" ")}
+                >
+                  <Icon
+                    className={`w-[17px] h-[17px] shrink-0 transition-colors ${
                       isActive
-                        ? "bg-white/[0.12] text-white font-semibold before:content-[''] before:absolute before:left-0 before:inset-y-1.5 before:w-[3px] before:rounded-r-full before:bg-[var(--ss-accent-bright)]"
-                        : "text-white/75 hover:text-white hover:bg-white/[0.06]",
-                    ].join(" ")}
-                  >
-                    <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? "text-[var(--ss-accent-bright)]" : "text-white/65"
-                      }`}
-                      aria-hidden="true"
-                    />
-                    {!collapsed && <span className="truncate">{displayLabel}</span>}
-                  </Link>
-                );
-              })}
+                        ? "text-[var(--ss-accent-bright)]"
+                        : "text-white/55 group-hover:text-white/90"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {!collapsed && <span className="truncate">{displayLabel}</span>}
+                </Link>
+              );
+            })}
           </div>
         ))}
       </nav>
 
       {/* Footer Link back to Storefront */}
-      <div className="p-3 border-t border-white/10 shrink-0">
+      <div className="p-3 border-t border-white/[0.07] shrink-0">
         <Link
           to={ROUTES.HOME}
           onClick={onNavigate}
           title={collapsed ? "Xem cửa hàng" : undefined}
-          className={`flex items-center gap-2.5 min-h-[38px] px-2.5 rounded-sm text-xs font-semibold text-white/80 hover:text-white bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 transition-colors ${
-            collapsed ? "justify-center" : ""
+          className={`group flex items-center gap-2.5 min-h-[40px] px-3 rounded-[10px] text-xs font-semibold text-white/85 hover:text-white bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.09] hover:border-white/[0.18] transition-all duration-fast ${
+            collapsed ? "justify-center px-0" : "justify-between"
           }`}
         >
-          <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-          {!collapsed && <span>Mở giao diện Cửa hàng</span>}
+          <span className="inline-flex items-center gap-2.5 truncate">
+            <ExternalLink className="w-4 h-4 shrink-0 text-white/70 group-hover:text-white" aria-hidden="true" />
+            {!collapsed && <span className="truncate">Mở giao diện Cửa hàng</span>}
+          </span>
         </Link>
       </div>
     </div>

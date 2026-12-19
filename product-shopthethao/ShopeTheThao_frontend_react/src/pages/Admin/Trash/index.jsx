@@ -371,12 +371,12 @@ const AdminTrash = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="header-container !mb-0">
         <div>
-          <h1 className="text-xl font-display font-extrabold text-ink m-0">
+          <h1 className="page-title">
             Thùng rác hệ thống
           </h1>
-          <p className="text-xs text-ink-muted mt-1">
+          <p className="text-xs text-ink-muted mt-1 m-0">
             Xem lại và khôi phục các bản ghi đã xóa mềm về đúng trạng thái trước đó mà không làm mất lịch sử liên kết.
           </p>
         </div>

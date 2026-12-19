@@ -204,12 +204,12 @@ const Comments = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="header-container !mb-0">
         <div>
-          <h1 className="text-xl font-display font-extrabold text-ink m-0">
+          <h1 className="page-title">
             Quản lý bình luận sản phẩm
           </h1>
-          <p className="text-xs text-ink-muted mt-0.5 m-0">
+          <p className="text-xs text-ink-muted mt-1 m-0">
             Theo dõi, kiểm duyệt và phản hồi trực tiếp nhận xét của khách hàng trên trang chi tiết sản phẩm
           </p>
         </div>
@@ -238,6 +238,68 @@ const Comments = () => {
             Làm mới
           </Button>
         </div>
+      </div>
+
+      {/* Interactive Reply Status KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        {[
+          {
+            key: "ALL",
+            label: "Tổng bình luận gốc",
+            value: stats.total,
+            Icon: MessageSquare,
+            tone: "text-[#0B1324]",
+            iconTone: "bg-[#0B1324]/[0.06] text-[#0B1324]",
+            activeRing: "border-[#0B1324] bg-white shadow-[0_6px_18px_-10px_rgba(11,19,36,0.16)]",
+          },
+          {
+            key: "UNREPLIED",
+            label: "Chờ Shop phản hồi",
+            value: stats.unreplied,
+            Icon: Reply,
+            tone: "text-[#B45309]",
+            iconTone: "bg-[#FFFBEB] text-[#B45309] ring-1 ring-[#FDE68A]",
+            activeRing: "border-[#D97706] bg-[#FFFBEB]/50 shadow-[0_6px_18px_-10px_rgba(217,119,6,0.2)]",
+          },
+          {
+            key: "REPLIED",
+            label: "Đã phản hồi chính thức",
+            value: stats.replied,
+            Icon: ShieldCheck,
+            tone: "text-[#047857]",
+            iconTone: "bg-[#ECFDF5] text-[#047857] ring-1 ring-[#A7F3D0]",
+            activeRing: "border-[#059669] bg-[#ECFDF5]/50 shadow-[0_6px_18px_-10px_rgba(4,120,87,0.2)]",
+          },
+        ].map(({ key, label, value, Icon, tone, iconTone, activeRing }) => {
+          const isActive = replyFilter === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setReplyFilter(key);
+                resetPage();
+              }}
+              className={`text-left p-4 rounded-2xl border transition-all duration-fast cursor-pointer flex items-center justify-between gap-3 ${
+                isActive
+                  ? activeRing
+                  : "border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15"
+              }`}
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">
+                  {label}
+                </p>
+                <p className={`text-2xl font-mono font-extrabold tabular-nums mt-1.5 m-0 leading-none ${tone}`}>
+                  {value}
+                </p>
+              </div>
+              <span className={`w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0 ${iconTone}`}>
+                <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <DataTable

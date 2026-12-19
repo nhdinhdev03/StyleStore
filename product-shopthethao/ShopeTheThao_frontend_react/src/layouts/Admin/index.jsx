@@ -5,9 +5,15 @@ import viVN from "antd/locale/vi_VN";
 import { Menu, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import ADMIN_ANTD_THEME from "styles/antdTheme";
+import { ADMIN_ROUTES } from "constants/routeConstants";
 import Sidebar from "./Sidebar/Sidebar";
 import AdminHeader from "./Header";
 import BreadcrumbAdmin from "./BreadcrumbAdmin/BreadcrumbAdmin";
+
+const BENTO_CANVAS_ROUTES = new Set([
+  ADMIN_ROUTES.PORTAL,
+  ADMIN_ROUTES.ANALYTICS.CHARTS,
+]);
 
 const AdminLayout = ({ children }) => {
   const { pathname } = useLocation();
@@ -64,8 +70,8 @@ const AdminLayout = ({ children }) => {
         {!isMobile && (
           <aside
             aria-label="Thanh điều hướng quản trị"
-            className={`h-full shrink-0 bg-surface-dark text-ink-inverse border-r border-white/10 transition-[width] duration-base ease-editorial z-sticky ${
-              collapsed ? "w-[72px]" : "w-[308px]"
+            className={`h-full shrink-0 ss-admin-sidebar-surface text-ink-inverse border-r border-white/[0.06] transition-[width] duration-base ease-editorial z-sticky ${
+              collapsed ? "w-[74px]" : "w-[272px]"
             }`}
           >
             <Sidebar collapsed={collapsed} />
@@ -90,7 +96,7 @@ const AdminLayout = ({ children }) => {
                 animate={{ x: 0 }}
                 exit={{ x: "-100%" }}
                 transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="relative z-10 w-[308px] max-w-[88vw] h-dvh bg-surface-dark text-ink-inverse flex flex-col shadow-ss-lg"
+                className="relative z-10 w-[280px] max-w-[86vw] h-dvh ss-admin-sidebar-surface text-ink-inverse flex flex-col shadow-ss-lg"
               >
                 <button
                   type="button"
@@ -122,15 +128,24 @@ const AdminLayout = ({ children }) => {
 
           <main
             ref={mainRef}
-            className="ss-admin-main flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-7 ss-safe-bottom"
+            className="ss-admin-main flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-3.5 py-4 sm:px-6 sm:py-5 lg:px-7 lg:py-6 ss-safe-bottom"
           >
             <div className="max-w-[1600px] w-full mx-auto">
-              <div className="mb-3 sm:mb-4">
+              <div className="mb-3.5 sm:mb-4">
                 <BreadcrumbAdmin />
               </div>
-              <div className="bg-surface border border-line rounded-lg p-3 sm:p-5 lg:p-6 shadow-ss-xs">
-                {children}
-              </div>
+              {BENTO_CANVAS_ROUTES.has(pathname) ? (
+                <div key={pathname} className="ss-page-enter">
+                  {children}
+                </div>
+              ) : (
+                <div
+                  key={pathname}
+                  className="ss-page-enter ss-admin-workspace-card p-4 sm:p-5 lg:p-6"
+                >
+                  {children}
+                </div>
+              )}
             </div>
           </main>
         </div>
