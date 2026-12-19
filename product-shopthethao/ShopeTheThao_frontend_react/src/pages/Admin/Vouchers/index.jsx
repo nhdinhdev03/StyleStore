@@ -499,7 +499,7 @@ const AdminVouchers = () => {
 
   return (
     <div className="size-page">
-      <div className="content-wrapper flex flex-col gap-5">
+      <div className="content-wrapper flex flex-col gap-5 min-w-0">
         {/* Header */}
         <div className="header-container">
           <div>
@@ -594,14 +594,16 @@ const AdminVouchers = () => {
         </Row>
 
         {/* Table */}
-        <Table
-          rowKey="id"
-          columns={columns}
-          dataSource={paginatedData}
-          loading={loading}
-          pagination={false}
-          scroll={{ x: 1120 }}
-        />
+        <div className="table-container">
+          <Table
+            rowKey="id"
+            columns={columns}
+            dataSource={paginatedData}
+            loading={loading}
+            pagination={false}
+            scroll={{ x: 1080 }}
+          />
+        </div>
 
         {/* Unified Admin Pagination */}
         <AdminPaginationBar

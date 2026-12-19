@@ -203,7 +203,7 @@ const Comments = () => {
   if (error) return <ErrorState description={error} onRetry={fetchComments} />;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 min-w-0">
       <div className="header-container !mb-0">
         <div>
           <h1 className="page-title">
@@ -458,10 +458,11 @@ const Comments = () => {
                 {
                   key: "actions",
                   title: "Thao tác",
+                  fixed: "right",
                   align: "center",
-                  width: "150px",
+                  width: "136px",
                   render: (_, row) => (
-                    <div className="inline-flex items-center justify-center gap-2">
+                    <div className="inline-flex items-center justify-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => openReplyModal(row, null)}

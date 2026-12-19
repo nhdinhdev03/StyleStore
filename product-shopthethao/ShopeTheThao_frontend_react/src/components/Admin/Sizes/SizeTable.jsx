@@ -17,7 +17,7 @@ const SizeTable = ({
       dataIndex: "id",
       key: "id",
       sorter: (a, b) => a.id - b.id,
-      width: "15%",
+      width: 90,
     },
     {
       title: "Tên kích thước",
@@ -39,13 +39,13 @@ const SizeTable = ({
         <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
       ),
       onFilter: (value, record) => matchesVietnamese(value, record.name),
-      width: "30%",
+      width: 220,
     },
     {
       title: "Thứ tự hiển thị",
       dataIndex: "sortOrder",
       key: "sortOrder",
-      width: "30%",
+      width: 170,
       sorter: (a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0),
       render: (val) => (
         <span className="font-mono font-semibold tabular-nums">
@@ -56,8 +56,8 @@ const SizeTable = ({
     {
       ...ActionColumn(handleEditData, handleDelete),
       title: "Thao tác",
-      width: "25%",
-      fixed: 'right'
+      width: 112,
+      fixed: "right",
     }
   ];
 
@@ -68,7 +68,7 @@ const SizeTable = ({
         columns={columns}
         dataSource={sizeData.map((size) => ({ ...size, key: size.id }))}
         loading={loading}
-        scroll={{ x: 800 }}
+        scroll={{ x: 640 }}
         pagination={false}
         bordered
       />

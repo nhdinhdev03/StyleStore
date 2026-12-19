@@ -103,26 +103,24 @@ const Roles = () => {
       title: "ID",
       dataIndex: "id",
       key: "id",
-      width: "10%",
+      width: 78,
+      render: (id) => <span className="font-mono font-semibold text-ink">#{id}</span>,
     },
     {
       title: "Tên vai trò",
       dataIndex: "name",
       key: "name",
-      width: "35%",
+      width: 180,
+      render: (name) => <span className="font-semibold text-ink">{name}</span>,
     },
     {
       title: "Mô tả vai trò",
       dataIndex: "description",
       key: "description",
-      width: "35%",
+      width: 320,
     },
-    {
-      ...ActionColumn(handleEditData, deleteRole),
-      title: "Thao tác",
-      width: "20%",
-    },
-  ];
+    ActionColumn(handleEditData, deleteRole),
+  ].filter(Boolean);
 
   return (
     <div className="size-page">
@@ -222,15 +220,18 @@ const Roles = () => {
           </Form>
         </Modal>
 
-        <Table
-          pagination={false}
-          columns={columns}
-          loading={loading}
-          dataSource={filteredRoles.map((role) => ({
-            ...role,
-            key: role.id,
-          }))}
-        />
+        <div className="table-container">
+          <Table
+            pagination={false}
+            columns={columns}
+            loading={loading}
+            scroll={{ x: 700 }}
+            dataSource={filteredRoles.map((role) => ({
+              ...role,
+              key: role.id,
+            }))}
+          />
+        </div>
         
         <AdminPaginationBar
           totalPages={totalPages}

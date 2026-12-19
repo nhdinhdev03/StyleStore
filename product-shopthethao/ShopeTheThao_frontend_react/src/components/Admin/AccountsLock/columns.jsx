@@ -88,9 +88,9 @@ export const createColumns = (showUnlockModal) => [
     key: "actions",
     fixed: "right",
     align: "center",
-    width: 118,
+    width: 108,
     render: (_, record) => (
-      <Space size={8}>
+      <Space size={6}>
         <Popconfirm
           title="Mở khóa tài khoản?"
           description={`Bạn có chắc chắn muốn mở khóa tài khoản ${record.fullname || record.id}?`}

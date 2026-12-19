@@ -70,7 +70,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
                 aria-selected={isActive}
                 aria-label={`Xem ảnh ${idx + 1} của ${productName}`}
                 onClick={() => setActiveIndex(idx)}
-                className={`relative w-16 h-20 md:w-20 md:h-24 rounded-xl overflow-hidden border shrink-0 bg-surface-subtle p-0 transition-all duration-fast ${
+                className={`relative w-16 h-20 md:w-20 md:h-24 rounded-[10px] overflow-hidden border shrink-0 bg-surface-subtle p-0 transition-all duration-fast ${
                   isActive
                     ? "border-[#0B1324] ring-2 ring-[#0B1324]/20"
                     : "border-line opacity-70 hover:opacity-100 hover:border-line-strong"

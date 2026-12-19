@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import TrashShortcutButton from "components/Admin/common/TrashShortcutButton";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, ExternalLink, PackagePlus } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
+import { ADMIN_ROUTES } from "constants/routeConstants";
 import { DataTable, Button, StatusBadge, ErrorState } from "components/ui";
 import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
 import useClientPagination from "hooks/useClientPagination";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const ProductSizes = () => {
+  const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -108,13 +111,13 @@ const ProductSizes = () => {
   if (error) return <ErrorState description={error} onRetry={fetchInventory} />;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-col gap-5 min-w-0">
+      <div className="header-container !mb-0">
         <div>
-          <h1 className="text-xl font-display font-extrabold text-ink">
+          <h1 className="page-title">
             Tồn kho theo kích cỡ sản phẩm
           </h1>
-          <p className="text-xs text-ink-muted mt-0.5">
+          <p className="text-xs text-ink-muted mt-1 m-0">
             Theo dõi số lượng tồn kho và đơn giá từng biến thể kích cỡ
           </p>
         </div>
@@ -242,6 +245,35 @@ const ProductSizes = () => {
                     : "IN_STOCK"
                 }
               />
+            ),
+          },
+          {
+            key: "actions",
+            title: "Thao tác",
+            fixed: "right",
+            align: "center",
+            width: "108px",
+            render: (_, row) => (
+              <div className="inline-flex items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => navigate(ADMIN_ROUTES.CATALOG.PRODUCTS)}
+                  title="Đi tới Quản lý sản phẩm"
+                  aria-label={`Xem sản phẩm ${row.productName}`}
+                  className="ss-action-btn ss-action-btn--primary"
+                >
+                  <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS)}
+                  title="Tạo phiếu nhập kho"
+                  aria-label={`Nhập thêm kho cho ${row.productName}`}
+                  className="ss-action-btn ss-action-btn--edit"
+                >
+                  <PackagePlus size={15} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
             ),
           },
         ]}

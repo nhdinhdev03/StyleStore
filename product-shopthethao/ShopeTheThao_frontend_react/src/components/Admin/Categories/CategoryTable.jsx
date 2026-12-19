@@ -10,14 +10,14 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
       title: "ID",
       dataIndex: "id",
       key: "id",
-      width: "10%",
+      width: 76,
       sorter: (a, b) => a.id - b.id,
     },
     {
       title: "Tên danh mục",
       dataIndex: "name",
       key: "name",
-      width: "35%",
+      width: 240,
       sorter: (a, b) => a.name.localeCompare(b.name),
       filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
         <div style={{ padding: 8 }}>
@@ -48,7 +48,7 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
       title: "Mô tả danh mục",
       dataIndex: "description",
       key: "description",
-      width: "35%",
+      width: 290,
       filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
         <div style={{ padding: 8 }}>
           <Input
@@ -75,8 +75,8 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
     {
       ...ActionColumn(handleEditData, handleDelete),
       title: "Thao tác",
-      width: "20%",
-      fixed: 'right',
+      width: 112,
+      fixed: "right",
     },
   ];
 
@@ -86,7 +86,7 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
         pagination={false}
         columns={columns}
         loading={loading}
-        scroll={{ x: 800 }}
+        scroll={{ x: 740 }}
         dataSource={categories.map((categorie) => ({
           ...categorie,
           key: categorie.id,

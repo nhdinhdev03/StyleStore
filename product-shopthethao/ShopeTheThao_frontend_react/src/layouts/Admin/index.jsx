@@ -130,18 +130,18 @@ const AdminLayout = ({ children }) => {
             ref={mainRef}
             className="ss-admin-main flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-3.5 py-4 sm:px-6 sm:py-5 lg:px-7 lg:py-6 ss-safe-bottom"
           >
-            <div className="max-w-[1600px] w-full mx-auto">
+            <div className="max-w-[1600px] w-full min-w-0 mx-auto">
               <div className="mb-3.5 sm:mb-4">
                 <BreadcrumbAdmin />
               </div>
               {BENTO_CANVAS_ROUTES.has(pathname) ? (
-                <div key={pathname} className="ss-page-enter">
+                <div key={pathname} className="ss-page-enter min-w-0">
                   {children}
                 </div>
               ) : (
                 <div
                   key={pathname}
-                  className="ss-page-enter ss-admin-workspace-card p-4 sm:p-5 lg:p-6"
+                  className="ss-page-enter ss-admin-workspace-card min-w-0 p-4 sm:p-5 lg:p-6"
                 >
                   {children}
                 </div>

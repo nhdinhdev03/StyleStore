@@ -620,7 +620,7 @@ const Products = () => {
             pagination={false}
             columns={columns}
             loading={loading}
-            scroll={{ x: "max-content" }}
+            scroll={{ x: 1180 }}
             dataSource={products.map((product, index) => ({
               ...product,
               key: product.id ?? `product-${index}`,

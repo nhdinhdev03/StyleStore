@@ -49,63 +49,79 @@ const AdminPaginationBar = ({
       ? 0
       : Math.min(numericTotalItems, safeCurrentPage * safePageSize);
 
+  const summaryNode =
+    numericTotalItems !== null ? (
+      numericTotalItems === 0 ? (
+        <span>Không có {itemLabel} nào</span>
+      ) : (
+        <span>
+          Hiển thị{" "}
+          <strong className="text-ink font-semibold">
+            {rangeStart}–{rangeEnd}
+          </strong>{" "}
+          /{" "}
+          <strong className="text-ink font-semibold">
+            {numericTotalItems.toLocaleString("vi-VN")}
+          </strong>{" "}
+          {itemLabel}
+        </span>
+      )
+    ) : (
+      <span>
+        Trang <strong className="text-ink font-semibold">{safeCurrentPage}</strong> /{" "}
+        <strong className="text-ink font-semibold">{computedTotalPages}</strong>
+      </span>
+    );
+
+  const pageSizeNode =
+    typeof handleSizeChange === "function" ? (
+      <Select
+        value={safePageSize}
+        onChange={handleSizeChange}
+        aria-label="Số hàng mỗi trang"
+        className="w-[98px] sm:w-[110px] shrink-0"
+      >
+        {pageSizes.map((size) => (
+          <Select.Option key={size} value={size}>
+            {size} hàng
+          </Select.Option>
+        ))}
+      </Select>
+    ) : null;
+
   return (
     <div
-      className={`ss-admin-pagination flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 mt-4 border-t border-line-subtle ${className}`.trim()}
+      className={`ss-admin-pagination flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 mt-4 border-t border-line-subtle ${className}`.trim()}
     >
-      <div className="text-xs text-ink-muted tabular-nums order-2 sm:order-1">
-        {numericTotalItems !== null ? (
-          numericTotalItems === 0 ? (
-            <span>Không có {itemLabel} nào</span>
-          ) : (
-            <span>
-              Hiển thị{" "}
-              <strong className="text-ink font-semibold">
-                {rangeStart}–{rangeEnd}
-              </strong>{" "}
-              / <strong className="text-ink font-semibold">{numericTotalItems.toLocaleString("vi-VN")}</strong>{" "}
-              {itemLabel}
-            </span>
-          )
-        ) : (
-          <span>
-            Trang <strong className="text-ink font-semibold">{safeCurrentPage}</strong> /{" "}
-            <strong className="text-ink font-semibold">{computedTotalPages}</strong>
-          </span>
-        )}
+      {/* Mobile Row 1: Summary (left) + Page Size Selector (right) — ALWAYS identical whether 1 or 50 pages */}
+      <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+        <div className="text-xs text-ink-muted tabular-nums min-w-0 truncate">
+          {summaryNode}
+        </div>
+        {pageSizeNode && <div className="sm:hidden shrink-0">{pageSizeNode}</div>}
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-2.5 order-1 sm:order-2">
+      {/* Mobile Row 2 (centered) / Desktop Right: Page Buttons + Page Size Selector */}
+      <div className="flex items-center justify-center sm:justify-end gap-2.5 w-full sm:w-auto">
         <PaginationComponent
           totalPages={computedTotalPages}
           currentPage={safeCurrentPage}
           setCurrentPage={handlePageChange}
         />
 
-        {typeof handleSizeChange === "function" && (
-          <Select
-            value={safePageSize}
-            style={{ width: 112 }}
-            onChange={handleSizeChange}
-            aria-label="Số hàng mỗi trang"
-          >
-            {pageSizes.map((size) => (
-              <Select.Option key={size} value={size}>
-                {size} hàng
-              </Select.Option>
-            ))}
-          </Select>
-        )}
+        {pageSizeNode && <div className="hidden sm:block shrink-0">{pageSizeNode}</div>}
 
-        {showMobileLoadMore && safeCurrentPage < computedTotalPages && typeof handlePageChange === "function" && (
-          <Button
-            type="primary"
-            className="mobile-load-more"
-            onClick={() => handlePageChange(safeCurrentPage + 1)}
-          >
-            Xem thêm
-          </Button>
-        )}
+        {showMobileLoadMore &&
+          safeCurrentPage < computedTotalPages &&
+          typeof handlePageChange === "function" && (
+            <Button
+              type="primary"
+              className="mobile-load-more"
+              onClick={() => handlePageChange(safeCurrentPage + 1)}
+            >
+              Xem thêm
+            </Button>
+          )}
       </div>
     </div>
   );

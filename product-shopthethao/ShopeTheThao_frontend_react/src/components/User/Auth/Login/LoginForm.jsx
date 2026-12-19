@@ -614,7 +614,7 @@ const LoginForm = () => {
                           size="lg"
                           fullWidth
                           loading={loading}
-                          className="mt-0.5 rounded-xl shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
+                          className="mt-0.5 rounded-[12px] shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
                         >
                           {loading ? "Đang đăng nhập..." : "Đăng nhập"}
                         </Button>
@@ -651,7 +651,7 @@ const LoginForm = () => {
                           fullWidth
                           loading={otpLoading}
                           leftIcon={<Mail className="w-4 h-4" />}
-                          className="rounded-xl shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
+                          className="rounded-[12px] shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
                         >
                           {otpLoading
                             ? "Đang gửi mã OTP..."
@@ -713,7 +713,7 @@ const LoginForm = () => {
                           fullWidth
                           loading={otpLoading}
                           leftIcon={<ShieldCheck className="w-4 h-4" />}
-                          className="rounded-xl shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
+                          className="rounded-[12px] shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
                         >
                           {otpLoading
                             ? "Đang xác thực..."

@@ -31,7 +31,7 @@ export const DataTable = ({
   };
 
   return (
-    <div className={`bg-surface border border-[#0B1324]/[0.08] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(11,19,36,0.03)] ${className}`}>
+    <div className={`w-full min-w-0 max-w-full bg-surface border border-[#0B1324]/[0.08] rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(11,19,36,0.03)] ${className}`}>
       {(onSearchChange || filtersSlot || actionsSlot) && (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 bg-[#FAFBFD] border-b border-[#0B1324]/[0.07]">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
@@ -93,18 +93,23 @@ export const DataTable = ({
                         : "descending"
                       : "none"
                     : undefined;
+                  const isFixedRight = col.fixed === "right";
                   return (
                     <th
                       key={col.key}
                       scope="col"
                       aria-sort={ariaSort}
-                      style={{ width: col.width }}
-                      className={`px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-secondary whitespace-nowrap ${
+                      style={{ width: col.width, minWidth: col.width }}
+                      className={`px-3 sm:px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-secondary whitespace-nowrap ${
                         col.align === "right"
                           ? "text-right"
                           : col.align === "center"
                           ? "text-center"
                           : "text-left"
+                      } ${
+                        isFixedRight
+                          ? "sticky right-0 z-20 bg-[#F6F8FC] border-l border-[#E5EBF3] shadow-[-8px_0_12px_-10px_rgba(11,19,36,0.2)]"
+                          : ""
                       }`}
                     >
                       {col.sortable && onSortChange ? (
@@ -136,9 +141,10 @@ export const DataTable = ({
               {data.map((row, idx) => (
                 <tr
                   key={getKey(row, idx)}
-                  className="border-b border-[#EFF3F8] last:border-b-0 hover:bg-[#F4F7FC] transition-colors"
+                  className="group border-b border-[#EFF3F8] last:border-b-0 hover:bg-[#F4F7FC] transition-colors"
                 >
                   {columns.map((col) => {
+                    const isFixedRight = col.fixed === "right";
                     const rawVal = row?.[col.dataIndex];
                     const cellContent = col.render
                       ? col.render(rawVal, row, idx)
@@ -148,7 +154,7 @@ export const DataTable = ({
                     return (
                       <td
                         key={col.key}
-                        className={`px-4 py-3.5 text-sm text-ink align-middle ${
+                        className={`px-3 sm:px-4 py-3 sm:py-3.5 text-sm text-ink align-middle ${
                           col.numeric ? "tabular-nums" : ""
                         } ${
                           col.align === "right"
@@ -156,6 +162,10 @@ export const DataTable = ({
                             : col.align === "center"
                             ? "text-center"
                             : "text-left"
+                        } ${
+                          isFixedRight
+                            ? "sticky right-0 z-10 bg-white group-hover:bg-[#F4F7FC] border-l border-[#EFF3F8] shadow-[-8px_0_12px_-10px_rgba(11,19,36,0.18)]"
+                            : ""
                         }`}
                       >
                         {cellContent}

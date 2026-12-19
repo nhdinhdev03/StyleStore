@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Minus, Plus, ShoppingBag, Heart, ArrowUpRight, CheckCircle2, XCircle } from "lucide-react";
 import {
   useShop,
@@ -11,6 +11,7 @@ import { ROUTES } from "constants/routeConstants";
 import { Modal, Button, ProductImage } from "components/ui";
 
 const QuickView = ({ product, onClose }) => {
+  const navigate = useNavigate();
   const { addToCart, isInWishlist, toggleWishlist } = useShop();
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [quantity, setQuantity] = useState(1);
@@ -59,6 +60,22 @@ const QuickView = ({ product, onClose }) => {
     if (ok) onClose?.();
   };
 
+  const handleBuyNow = () => {
+    if (isOutOfStock) return;
+    const ok = addToCart(product, {
+      quantity,
+      variantId: selectedVariant?.variantId ?? selectedVariant?.productSizeId,
+      sizeId: selectedVariant?.sizeId,
+      colorId: selectedVariant?.colorId,
+      selectedSize: selectedVariant?.name,
+      silent: true,
+    });
+    if (ok) {
+      onClose?.();
+      navigate(ROUTES.USER.CHECKOUT);
+    }
+  };
+
   return (
     <Modal
       open={Boolean(product)}
@@ -68,7 +85,7 @@ const QuickView = ({ product, onClose }) => {
     >
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
         <div className="md:col-span-6">
-          <div className="aspect-[4/5] rounded-md overflow-hidden bg-surface-subtle border border-line-subtle">
+          <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-surface-subtle border border-line-subtle">
             <ProductImage
               src={activeImage}
               alt={product.name}
@@ -149,12 +166,12 @@ const QuickView = ({ product, onClose }) => {
                         setQuantity(1);
                       }}
                       className={[
-                        "inline-flex items-center justify-center gap-1.5 min-w-[46px] min-h-[40px] px-3 rounded-xs text-xs font-mono font-semibold border transition-colors",
+                        "inline-flex items-center justify-center gap-1.5 min-w-[46px] min-h-[40px] px-3 rounded-[10px] text-xs font-mono font-semibold border whitespace-nowrap transition-all cursor-pointer",
                         selected
-                          ? "bg-brand text-ink-inverse border-brand"
+                          ? "bg-[#0B1324] text-white border-[#0B1324] shadow-ss-xs"
                           : soldOut
                           ? "bg-surface-subtle text-ink-muted border-line-subtle line-through opacity-50 cursor-not-allowed"
-                          : "bg-surface text-ink border-line hover:border-brand",
+                          : "bg-white text-ink border-[#CBD5E1] hover:border-[#0B1324]",
                       ].join(" ")}
                     >
                       {v.colorHex && (
@@ -172,57 +189,76 @@ const QuickView = ({ product, onClose }) => {
             </div>
           )}
 
-          {/* Quantity & Actions */}
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <div className="inline-flex items-center border border-line rounded-sm bg-surface">
+          {/* Responsive Quantity & Actions */}
+          <div className="flex flex-col gap-2.5 pt-2">
+            <div className="flex items-center gap-2.5">
+              <div className="inline-flex items-center border border-[#CBD5E1] rounded-[10px] bg-white h-11 shrink-0 overflow-hidden">
+                <button
+                  type="button"
+                  disabled={quantity <= 1}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Giảm số lượng"
+                  className="w-10 h-full inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 cursor-pointer"
+                >
+                  <Minus className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <span className="w-9 text-center text-sm font-mono font-bold tabular-nums select-none">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  disabled={quantity >= Math.max(1, activeStock)}
+                  onClick={() =>
+                    setQuantity((q) => Math.min(Math.max(1, activeStock), q + 1))
+                  }
+                  aria-label="Tăng số lượng"
+                  className="w-10 h-full inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
               <button
                 type="button"
-                disabled={quantity <= 1}
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                aria-label="Giảm số lượng"
-                className="w-10 h-11 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0"
+                onClick={() => toggleWishlist(product)}
+                aria-label={liked ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
+                aria-pressed={liked}
+                className={`flex-1 sm:flex-none sm:w-11 h-11 px-3 sm:px-0 rounded-[10px] border inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  liked
+                    ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent"
+                    : "bg-white border-[#CBD5E1] text-ink hover:border-[#0B1324]"
+                }`}
               >
-                <Minus className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <span className="w-10 text-center text-sm font-mono font-bold tabular-nums">
-                {quantity}
-              </span>
-              <button
-                type="button"
-                disabled={quantity >= Math.max(1, activeStock)}
-                onClick={() =>
-                  setQuantity((q) => Math.min(Math.max(1, activeStock), q + 1))
-                }
-                aria-label="Tăng số lượng"
-                className="w-10 h-11 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0"
-              >
-                <Plus className="w-4 h-4" aria-hidden="true" />
+                <Heart className={`w-4 h-4 shrink-0 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
+                <span className="sm:hidden text-xs font-semibold whitespace-nowrap">
+                  {liked ? "Đã lưu" : "Yêu thích"}
+                </span>
               </button>
             </div>
 
-            <Button
-              variant="primary"
-              disabled={isOutOfStock}
-              onClick={handleAdd}
-              leftIcon={<ShoppingBag className="w-4 h-4" />}
-              className="flex-1"
-            >
-              {isOutOfStock ? "Hết hàng" : "Thêm vào giỏ"}
-            </Button>
-
-            <button
-              type="button"
-              onClick={() => toggleWishlist(product)}
-              aria-label={liked ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
-              aria-pressed={liked}
-              className={`w-11 h-11 rounded-sm border inline-flex items-center justify-center transition-colors ${
-                liked
-                  ? "bg-accent-soft border-[var(--p-brick-100)] text-accent"
-                  : "bg-surface border-line-control text-ink hover:border-brand"
-              }`}
-            >
-              <Heart className={`w-4 h-4 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <Button
+                variant="secondary"
+                size="md"
+                fullWidth
+                disabled={isOutOfStock}
+                onClick={handleAdd}
+                leftIcon={<ShoppingBag className="w-4 h-4" />}
+                className="border-[#0B1324] text-[#0B1324] hover:bg-[#0B1324] hover:text-white font-bold"
+              >
+                {isOutOfStock ? "Hết hàng" : "Thêm vào giỏ"}
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                fullWidth
+                disabled={isOutOfStock}
+                onClick={handleBuyNow}
+                className="font-bold"
+              >
+                Mua ngay
+              </Button>
+            </div>
           </div>
 
           <Link

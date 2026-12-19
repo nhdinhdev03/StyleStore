@@ -40,9 +40,10 @@ const SuppliersTable = ({
       title: 'Email',
       dataIndex: 'email',
       key: 'email',
+      width: 205,
       render: (email) => (
         <Tooltip title={email}>
-          <div className="email-cell whitespace-nowrap">{email}</div>
+          <div className="email-cell whitespace-nowrap truncate">{email}</div>
         </Tooltip>
       )
     },
@@ -50,13 +51,14 @@ const SuppliersTable = ({
       title: 'Số điện thoại',
       dataIndex: 'phoneNumber',
       key: 'phoneNumber',
-      width: 125,
+      width: 130,
       render: (phone) => <span className="font-mono whitespace-nowrap">{phone}</span>,
     },
     {
       title: 'Địa chỉ',
       dataIndex: 'address',
       key: 'address',
+      width: 240,
       ellipsis: true,
       render: (address) => (
         <Tooltip title={address}>
@@ -72,14 +74,16 @@ const SuppliersTable = ({
 
   return (
     <>
-      <Table
-        columns={columns}
-        dataSource={suppliers}
-        rowKey="id"
-        loading={loading}
-        pagination={false}
-        scroll={{ x: "max-content" }}
-      />
+      <div className="table-container">
+        <Table
+          columns={columns}
+          dataSource={suppliers}
+          rowKey="id"
+          loading={loading}
+          pagination={false}
+          scroll={{ x: 960 }}
+        />
+      </div>
       <AdminPaginationBar
         totalPages={totalPages}
         totalItems={totalItems}

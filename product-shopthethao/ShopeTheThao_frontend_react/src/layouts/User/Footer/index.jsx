@@ -45,14 +45,14 @@ const Footer = () => {
             <Link
               to={ROUTES.AUTH.LOGIN}
               state={{ activeTab: "register" }}
-              className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-xl bg-white text-[#0B1324] text-sm font-bold shadow-[0_8px_24px_-8px_rgba(255,255,255,0.3)] hover:bg-[#E12D39] hover:text-white transition-all duration-fast"
+              className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-[12px] bg-white text-[#0B1324] text-sm font-bold shadow-[0_8px_24px_-8px_rgba(255,255,255,0.3)] hover:bg-[#E12D39] hover:text-white transition-all duration-fast"
             >
               <span>Tham gia miễn phí</span>
               <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               to="/products"
-              className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-xl border border-white/20 bg-white/[0.05] text-white text-sm font-semibold hover:bg-white/15 transition-all duration-fast"
+              className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-[12px] border border-white/20 bg-white/[0.05] text-white text-sm font-semibold hover:bg-white/15 transition-all duration-fast"
             >
               <span>Mua sắm ngay</span>
             </Link>

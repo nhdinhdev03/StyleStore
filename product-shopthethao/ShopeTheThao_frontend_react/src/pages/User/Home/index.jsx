@@ -282,14 +282,14 @@ const HomeIndex = () => {
                     <div className="flex flex-wrap items-center gap-3 pt-2">
                       <Link
                         to={slide.primaryCta.to}
-                        className="group inline-flex items-center justify-center gap-2.5 min-h-[50px] px-7 rounded-xl bg-white text-[#0B1324] text-sm font-bold shadow-[0_12px_30px_-8px_rgba(255,255,255,0.35)] hover:bg-[#E12D39] hover:text-white transition-all duration-fast"
+                        className="group inline-flex items-center justify-center gap-2.5 min-h-[50px] px-7 rounded-[12px] bg-white text-[#0B1324] text-sm font-bold shadow-[0_12px_30px_-8px_rgba(255,255,255,0.35)] hover:bg-[#E12D39] hover:text-white transition-all duration-fast"
                       >
                         <span>{slide.primaryCta.label}</span>
                         <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                       </Link>
                       <Link
                         to={slide.secondaryCta.to}
-                        className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-[#070D19]/55 backdrop-blur-md text-white text-sm font-semibold border border-white/25 hover:bg-white/15 transition-all duration-fast"
+                        className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-[12px] bg-[#070D19]/55 backdrop-blur-md text-white text-sm font-semibold border border-white/25 hover:bg-white/15 transition-all duration-fast"
                       >
                         <span>{slide.secondaryCta.label}</span>
                       </Link>
@@ -542,7 +542,7 @@ const HomeIndex = () => {
             <div className="mt-10 flex justify-center">
               <Link
                 to="/products"
-                className="group inline-flex items-center gap-2 min-h-[48px] px-8 rounded-xl border border-[#0B1324] bg-white text-[#0B1324] text-xs sm:text-sm font-bold uppercase tracking-[0.06em] shadow-[0_4px_14px_-6px_rgba(11,19,36,0.16)] hover:bg-[#0B1324] hover:text-white transition-all"
+                className="group inline-flex items-center gap-2 min-h-[48px] px-8 rounded-[12px] border border-[#0B1324] bg-white text-[#0B1324] text-xs sm:text-sm font-bold uppercase tracking-[0.06em] shadow-[0_4px_14px_-6px_rgba(11,19,36,0.16)] hover:bg-[#0B1324] hover:text-white transition-all"
               >
                 <span>Xem tất cả {activeProducts.length} sản phẩm</span>
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -695,14 +695,14 @@ const HomeIndex = () => {
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
                 to="/products"
-                className="group inline-flex items-center gap-2 min-h-[48px] px-6 rounded-xl bg-white text-[#0B1324] text-sm font-bold hover:bg-[#E12D39] hover:text-white transition-all"
+                className="group inline-flex items-center gap-2 min-h-[48px] px-6 rounded-[12px] bg-white text-[#0B1324] text-sm font-bold hover:bg-[#E12D39] hover:text-white transition-all"
               >
                 <span>Khám phá cửa hàng</span>
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </Link>
               <Link
                 to="/about"
-                className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-xl border border-white/20 bg-white/[0.05] text-white text-sm font-semibold hover:bg-white/15 transition-all"
+                className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-[12px] border border-white/20 bg-white/[0.05] text-white text-sm font-semibold hover:bg-white/15 transition-all"
               >
                 <span>Câu chuyện thương hiệu</span>
               </Link>

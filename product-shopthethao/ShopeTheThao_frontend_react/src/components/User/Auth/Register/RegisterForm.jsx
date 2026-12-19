@@ -176,7 +176,7 @@ const RegisterForm = ({
               fullWidth
               loading={loading}
               leftIcon={<Mail className="w-4 h-4" />}
-              className="rounded-xl shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
+              className="rounded-[12px] shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
             >
               {loading ? "Đang gửi mã OTP..." : "Tiếp tục & Nhận mã OTP"}
             </Button>
@@ -274,7 +274,7 @@ const RegisterForm = ({
               fullWidth
               loading={loading}
               leftIcon={<ShieldCheck className="w-4 h-4" />}
-              className="rounded-xl shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
+              className="rounded-[12px] shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
             >
               {loading ? "Đang xác thực..." : "Hoàn tất & Vào trang chủ"}
             </Button>

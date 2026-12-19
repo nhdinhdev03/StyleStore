@@ -520,7 +520,7 @@ const Seefulldetails = () => {
                           setQuantity(1);
                         }}
                         className={[
-                          "inline-flex items-center justify-center gap-2 min-w-[54px] min-h-[44px] px-3.5 rounded-xl text-sm font-mono font-semibold border transition-all duration-fast cursor-pointer",
+                          "inline-flex items-center justify-center gap-2 min-w-[50px] min-h-[42px] sm:min-h-[44px] px-3.5 rounded-[10px] text-xs sm:text-sm font-mono font-semibold border whitespace-nowrap transition-all duration-fast cursor-pointer",
                           isSelected
                             ? "bg-[#0B1324] text-white border-[#0B1324] shadow-[0_6px_16px_-6px_rgba(11,19,36,0.45)]"
                             : soldOut
@@ -543,20 +543,21 @@ const Seefulldetails = () => {
               </div>
             )}
 
-            {/* Pill Quantity Stepper + ICONDENIM Outline Add / Solid Navy Buy Now */}
+            {/* Responsive Quantity + Add-to-Cart + Wishlist + Buy-Now (zero text wrapping across 320px–2560px) */}
             <div ref={actionsRef} className="flex flex-col gap-3 pt-1">
-              <div className="flex items-center gap-3">
-                <div className="inline-flex items-center border border-line-control rounded-full bg-surface">
+              <div className="flex flex-wrap md:flex-nowrap lg:flex-wrap xl:flex-nowrap items-center gap-2.5 sm:gap-3">
+                {/* Quantity Stepper */}
+                <div className="order-1 inline-flex items-center border border-[#CBD5E1] rounded-[12px] bg-white h-[48px] sm:h-[50px] shrink-0 overflow-hidden">
                   <button
                     type="button"
                     disabled={quantity <= 1}
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     aria-label="Giảm số lượng"
-                    className="w-11 h-12 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0 rounded-l-full cursor-pointer"
+                    className="w-10 sm:w-11 h-full inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 transition-colors cursor-pointer"
                   >
                     <Minus className="w-4 h-4" aria-hidden="true" />
                   </button>
-                  <span className="w-10 text-center text-sm font-mono font-bold tabular-nums">
+                  <span className="w-9 sm:w-10 text-center text-sm font-mono font-bold tabular-nums select-none">
                     {quantity}
                   </span>
                   <button
@@ -566,36 +567,41 @@ const Seefulldetails = () => {
                       setQuantity((q) => Math.min(Math.max(1, activeStock), q + 1))
                     }
                     aria-label="Tăng số lượng"
-                    className="w-11 h-12 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0 rounded-r-full cursor-pointer"
+                    className="w-10 sm:w-11 h-full inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 transition-colors cursor-pointer"
                   >
                     <Plus className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
 
+                {/* Wishlist Button: pairs cleanly with Stepper on Mobile & 1024px; icon-only right cap on Tablet & >=1280px */}
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(product)}
+                  aria-label={liked ? "Bỏ yêu thích sản phẩm" : "Lưu vào yêu thích"}
+                  aria-pressed={liked}
+                  className={`order-2 md:order-3 lg:order-2 xl:order-3 flex-1 md:flex-none lg:flex-1 xl:flex-none md:w-[50px] lg:w-auto xl:w-[50px] h-[48px] sm:h-[50px] px-3.5 md:px-0 lg:px-3.5 xl:px-0 rounded-[12px] border inline-flex items-center justify-center gap-2 shrink-0 transition-all cursor-pointer ${
+                    liked
+                      ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent shadow-ss-xs"
+                      : "bg-white border-[#CBD5E1] text-ink hover:border-[#0B1324]"
+                  }`}
+                >
+                  <Heart className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
+                  <span className="md:hidden lg:inline xl:hidden text-xs font-semibold whitespace-nowrap">
+                    {liked ? "Đã yêu thích" : "Yêu thích"}
+                  </span>
+                </button>
+
+                {/* Add to Cart Button: full-width 1-line CTA on Mobile/1024px, flex-1 1-line CTA on Tablet/>=1280px */}
                 <Button
                   variant="secondary"
                   size="lg"
                   disabled={isOutOfStock}
                   onClick={handleAddToCart}
                   leftIcon={<ShoppingBag className="w-4 h-4" />}
-                  className="flex-1 uppercase tracking-[0.04em] font-bold border-brand text-brand hover:bg-brand-soft"
+                  className="order-3 md:order-2 lg:order-3 xl:order-2 w-full md:w-auto lg:w-full xl:w-auto md:flex-1 lg:flex-none xl:flex-1 min-w-0 !px-4 uppercase tracking-[0.04em] font-bold border-[#0B1324] text-[#0B1324] hover:bg-[#0B1324] hover:text-white"
                 >
                   {isOutOfStock ? "Tạm hết hàng" : "Thêm vào giỏ"}
                 </Button>
-
-                <button
-                  type="button"
-                  onClick={() => toggleWishlist(product)}
-                  aria-label={liked ? "Bỏ yêu thích sản phẩm" : "Lưu vào yêu thích"}
-                  aria-pressed={liked}
-                  className={`w-12 h-[50px] rounded-xl border inline-flex items-center justify-center shrink-0 transition-all cursor-pointer ${
-                    liked
-                      ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent shadow-sm"
-                      : "bg-white border-[#CBD5E1] text-ink hover:border-brand"
-                  }`}
-                >
-                  <Heart className={`w-5 h-5 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
-                </button>
               </div>
 
               <Button
@@ -957,14 +963,14 @@ const Seefulldetails = () => {
 
       {/* Sticky Mobile Purchase Bar */}
       {showStickyBar && (
-        <div className="lg:hidden fixed inset-x-0 bottom-0 z-sticky bg-surface/95 backdrop-blur-md border-t border-line px-4 pt-3 ss-safe-bottom shadow-ss-lg">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs text-ink-muted truncate">
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0B1324]/[0.1] px-3.5 sm:px-5 pt-3 ss-safe-bottom shadow-[0_-10px_30px_-12px_rgba(11,19,36,0.18)]">
+          <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] text-ink-muted truncate m-0">
                 {product.name}
                 {selectedVariant?.name ? ` · ${selectedVariant.name}` : ""}
               </p>
-              <p className="text-base font-mono font-bold text-ink ss-price">
+              <p className="text-sm sm:text-base font-mono font-extrabold text-ink ss-price m-0">
                 {formatVND(activePrice)}
               </p>
             </div>
@@ -974,14 +980,17 @@ const Seefulldetails = () => {
                 size="sm"
                 disabled={isOutOfStock}
                 onClick={handleAddToCart}
+                leftIcon={<ShoppingBag className="w-3.5 h-3.5" />}
+                className="!px-3 border-[#0B1324] text-[#0B1324]"
               >
-                + Giỏ
+                <span>Thêm giỏ</span>
               </Button>
               <Button
-                variant="accent"
+                variant="primary"
                 size="sm"
                 disabled={isOutOfStock}
                 onClick={handleBuyNow}
+                className="!px-4 font-bold"
               >
                 Mua ngay
               </Button>

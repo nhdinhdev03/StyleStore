@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Badge, Dropdown, Spin, Empty, Tabs, Button } from "antd";
 import { toast as message } from "components/ui/Toast";
 import {
@@ -21,6 +22,7 @@ import {
   Monitor,
   Smartphone,
   ChevronRight,
+  X,
 } from "lucide-react";
 import userHistoryApi from "api/Admin/UserHistory/userHistoryApi";
 import { userHistorySSE } from "api/Admin/UserHistory/userHistorySSE";
@@ -98,6 +100,9 @@ const NotificationDropdown = () => {
   const viewerIdentityKey = `${viewerUserId || ""}:${effectiveRoles.join(",")}`;
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    typeof window !== "undefined" ? window.innerWidth < 640 : false
+  );
   const [loading, setLoading] = useState(false);
   const [authActivities, setAuthActivities] = useState([]);
   const [adminActivities, setAdminActivities] = useState([]);
@@ -119,6 +124,21 @@ const NotificationDropdown = () => {
   useEffect(() => {
     dropdownOpenRef.current = dropdownOpen;
   }, [dropdownOpen]);
+
+  useEffect(() => {
+    const onResize = () => setIsMobileViewport(window.innerWidth < 640);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileViewport || !dropdownOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setDropdownOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isMobileViewport, dropdownOpen]);
 
   useEffect(() => {
     authActivitiesRef.current = authActivities;
@@ -525,7 +545,30 @@ const NotificationDropdown = () => {
     : unreadAuthCount;
 
   const notificationDropdownContent = (
-    <div className="notification-dropdown">
+    <div className={`notification-dropdown ${isMobileViewport ? "notification-dropdown--mobile" : ""}`}>
+      {isMobileViewport && (
+        <div className="notif-mobile-topbar">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-lg bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0">
+              <Bell size={14} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            <span className="text-sm font-display font-bold text-[#0B1324] truncate">
+              Thông báo hoạt động
+            </span>
+            {totalUnread > 0 && (
+              <span className="notif-tab-badge">{totalUnread > 99 ? "99+" : totalUnread}</span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setDropdownOpen(false)}
+            aria-label="Đóng thông báo"
+            className="w-8 h-8 rounded-lg bg-[#F1F5F9] text-[#475569] hover:text-[#0B1324] hover:bg-[#E2E8F0] inline-flex items-center justify-center border-0 cursor-pointer shrink-0 transition-colors"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {isAdmin ? (
         <Tabs
           activeKey={activeTabKey}
@@ -598,41 +641,79 @@ const NotificationDropdown = () => {
     </div>
   );
 
+  const triggerButton = (
+    <button
+      type="button"
+      onClick={
+        isMobileViewport
+          ? () => {
+              const next = !dropdownOpen;
+              setDropdownOpen(next);
+              if (next) fetchNotifications();
+            }
+          : undefined
+      }
+      aria-expanded={dropdownOpen}
+      aria-label={
+        totalUnread > 0
+          ? `Thông báo (${totalUnread} chưa đọc)`
+          : "Thông báo"
+      }
+      className="notification-trigger bg-transparent border-0 p-1.5 rounded-full hover:bg-surface-subtle transition-colors"
+    >
+      <Badge
+        count={totalUnread}
+        size="small"
+        overflowCount={99}
+        className={totalUnread > 0 ? "notification-badge-animated" : ""}
+      >
+        <Bell size={19} className="text-ink-secondary hover:text-ink transition-colors" />
+      </Badge>
+    </button>
+  );
+
   return (
     <>
-      <Dropdown
-        trigger={["click"]}
-        open={dropdownOpen}
-        onOpenChange={(visible) => {
-          setDropdownOpen(visible);
-          if (visible) {
-            fetchNotifications();
-          }
-        }}
-        placement="bottomRight"
-        arrow={{ pointAtCenter: true }}
-        dropdownRender={() => notificationDropdownContent}
-        destroyPopupOnHide={false}
-      >
-        <button
-          type="button"
-          aria-label={
-            totalUnread > 0
-              ? `Thông báo (${totalUnread} chưa đọc)`
-              : "Thông báo"
-          }
-          className="notification-trigger bg-transparent border-0 p-1.5 rounded-full hover:bg-surface-subtle transition-colors"
+      {isMobileViewport ? (
+        <>
+          {triggerButton}
+          {dropdownOpen &&
+            typeof document !== "undefined" &&
+            createPortal(
+              <div
+                className="notif-mobile-portal"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Thông báo quản trị"
+              >
+                <div
+                  className="notif-mobile-backdrop"
+                  onClick={() => setDropdownOpen(false)}
+                  aria-hidden="true"
+                />
+                <div className="notif-mobile-sheet">{notificationDropdownContent}</div>
+              </div>,
+              document.body
+            )}
+        </>
+      ) : (
+        <Dropdown
+          trigger={["click"]}
+          open={dropdownOpen}
+          onOpenChange={(visible) => {
+            setDropdownOpen(visible);
+            if (visible) {
+              fetchNotifications();
+            }
+          }}
+          placement="bottomRight"
+          arrow={{ pointAtCenter: true }}
+          dropdownRender={() => notificationDropdownContent}
+          destroyPopupOnHide={false}
         >
-          <Badge
-            count={totalUnread}
-            size="small"
-            overflowCount={99}
-            className={totalUnread > 0 ? "notification-badge-animated" : ""}
-          >
-            <Bell size={19} className="text-ink-secondary hover:text-ink transition-colors" />
-          </Badge>
-        </button>
-      </Dropdown>
+          {triggerButton}
+        </Dropdown>
+      )}
 
       <NotificationDetailModal
         visible={detailModalVisible}

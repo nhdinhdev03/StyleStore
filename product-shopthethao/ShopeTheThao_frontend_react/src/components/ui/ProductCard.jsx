@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Heart, Eye, ShoppingBag, Check, Star, Plus } from "lucide-react";
+import { Heart, Eye, ShoppingBag, Check, Star } from "lucide-react";
 import {
   useShop,
   formatVND,
@@ -220,13 +220,13 @@ export const ProductCard = ({
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={handleToggleWishlist}
                 aria-label={liked ? `Bỏ yêu thích ${product.name}` : `Yêu thích ${product.name}`}
                 aria-pressed={liked}
-                className={`inline-flex items-center justify-center w-10 h-10 rounded-sm border transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center w-10 h-10 rounded-[10px] border transition-colors shrink-0 cursor-pointer ${
                   liked
                     ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent"
                     : "bg-surface border-line text-ink-secondary hover:border-brand hover:text-ink"
@@ -239,7 +239,7 @@ export const ProductCard = ({
                   type="button"
                   onClick={handleOpenQuickView}
                   aria-label={`Xem nhanh ${product.name}`}
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-sm border border-line bg-surface text-ink-secondary hover:border-brand hover:text-ink transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-[10px] border border-line bg-surface text-ink-secondary hover:border-brand hover:text-ink transition-colors shrink-0 cursor-pointer"
                 >
                   <Eye className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -248,7 +248,7 @@ export const ProductCard = ({
                 type="button"
                 disabled={isOutOfStock}
                 onClick={handleQuickAdd}
-                className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-[10px] text-xs font-semibold bg-brand text-ink-inverse border border-brand hover:bg-brand-hover disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-[10px] text-xs font-semibold whitespace-nowrap bg-[#0B1324] text-white border border-[#0B1324] hover:bg-brand-hover disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {justAdded ? (
                   <>
@@ -392,38 +392,6 @@ export const ProductCard = ({
             </button>
           )}
         </div>
-
-        {/* Mobile / Touch Persistent Quick-Add Corner Button (zero hover dependency) */}
-        <button
-          type="button"
-          disabled={isOutOfStock}
-          onClick={handleQuickAdd}
-          aria-label={
-            isOutOfStock
-              ? `${product.name} đã hết hàng`
-              : `Thêm nhanh ${product.name} vào giỏ`
-          }
-          className={[
-            "md:hidden absolute bottom-2.5 right-2.5 inline-flex items-center justify-center w-9 h-9 rounded-full border shadow-[0_4px_12px_rgba(11,19,36,0.14)] transition-all active:scale-95",
-            justAdded
-              ? "bg-[#047857] border-[#047857] text-white ss-added-pulse"
-              : isOutOfStock
-              ? "bg-white/85 border-line text-ink-muted cursor-not-allowed"
-              : "bg-[#0B1324] border-[#0B1324] text-white",
-          ].join(" ")}
-        >
-          {justAdded ? (
-            <Check className="w-4 h-4" aria-hidden="true" />
-          ) : (
-            <span className="relative inline-flex items-center justify-center">
-              <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-              <Plus
-                className="w-2.5 h-2.5 absolute -top-1 -right-1.5 stroke-[3]"
-                aria-hidden="true"
-              />
-            </span>
-          )}
-        </button>
       </div>
 
       {/* Clean Minimal Metadata Stack */}
@@ -467,7 +435,7 @@ export const ProductCard = ({
 
         {/* Real Variant Color Swatch Dots (click to swap preview photo) */}
         {colorSwatches.length > 0 && (
-          <div className="flex items-center gap-1.5 pt-1 mt-auto">
+          <div className="flex items-center gap-1.5 pt-1">
             {colorSwatches.slice(0, 5).map((sw) => {
               const isActive = String(activeColorId) === String(sw.colorId);
               return (
@@ -502,6 +470,40 @@ export const ProductCard = ({
             )}
           </div>
         )}
+
+        {/* Mobile / Touch Clear 1-Tap Add-to-Cart Button (never covers product photo, never wraps) */}
+        <div className="md:hidden pt-2 mt-auto">
+          <button
+            type="button"
+            disabled={isOutOfStock}
+            onClick={handleQuickAdd}
+            aria-label={
+              isOutOfStock
+                ? `${product.name} đã hết hàng`
+                : `Thêm ${product.name} vào giỏ hàng`
+            }
+            className={[
+              "w-full min-h-[38px] px-2.5 rounded-[10px] border text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer",
+              justAdded
+                ? "bg-[#047857] border-[#047857] text-white ss-added-pulse"
+                : isOutOfStock
+                ? "bg-surface-subtle border-line text-ink-muted cursor-not-allowed"
+                : "bg-[#0B1324] border-[#0B1324] text-white hover:bg-[#1B2A4A]",
+            ].join(" ")}
+          >
+            {justAdded ? (
+              <>
+                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Đã thêm</span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{isOutOfStock ? "Hết hàng" : "Thêm giỏ"}</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </article>
   );

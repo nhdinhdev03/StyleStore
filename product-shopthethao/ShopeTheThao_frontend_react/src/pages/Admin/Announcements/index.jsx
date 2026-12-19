@@ -649,7 +649,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 min-w-0">
       {/* Header */}
       <div className="header-container !mb-0">
         <div>
@@ -764,7 +764,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border border-line bg-surface overflow-hidden">
+      <div className="table-container">
         <Table
           rowKey="id"
           columns={columns}
@@ -777,17 +777,16 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
               "Chưa có thông báo sự kiện nào. Nhấn 'Tạo thông báo mới' để thiết kế thông báo Tết / dịp lễ hoặc import code HTML/CSS/JS.",
           }}
         />
-        <div className="px-4 pb-3">
-          <AdminPaginationBar
-            currentPage={currentPage}
-            totalPages={totalPages}
-            pageSize={pageSize}
-            totalItems={totalItems}
-            onPageChange={handlePageChange}
-            onPageSizeChange={handlePageSizeChange}
-          />
-        </div>
       </div>
+      <AdminPaginationBar
+        currentPage={currentPage}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        totalItems={totalItems}
+        onPageChange={handlePageChange}
+        onPageSizeChange={handlePageSizeChange}
+        itemLabel="thông báo"
+      />
 
       {/* Full-Size Live Preview Modal */}
       <Modal

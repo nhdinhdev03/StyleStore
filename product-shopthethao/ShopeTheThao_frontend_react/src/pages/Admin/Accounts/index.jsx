@@ -548,16 +548,18 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           </Col>
         </Row>
 
-        <Table
-          pagination={false}
-          columns={columns}
-          loading={loading}
-          dataSource={getFilteredUsers().map((user, index) => ({
-            ...user,
-            key: user.id || index,
-          }))}
-          scroll={{ x: "max-content" }}
-        />
+        <div className="table-container">
+          <Table
+            pagination={false}
+            columns={columns}
+            loading={loading}
+            dataSource={getFilteredUsers().map((user, index) => ({
+              ...user,
+              key: user.id || index,
+            }))}
+            scroll={{ x: 1220 }}
+          />
+        </div>
 
         <AdminPaginationBar
           totalPages={totalPages}

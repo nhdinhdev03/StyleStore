@@ -101,9 +101,25 @@ function Cart() {
     setConfirmTarget(null);
   };
 
+  const handleProceedCheckout = () => {
+    if (selectedCartItems.length === 0) return;
+    if (!isAuthenticated) {
+      sessionStorage.setItem("postLoginRedirect", ROUTES.USER.CHECKOUT);
+      toast.info(
+        "Vui lòng đăng nhập để thanh toán",
+        "Sau khi đăng nhập thành công, hệ thống sẽ tự động đưa bạn quay lại trang thanh toán."
+      );
+      navigate(ROUTES.AUTH.LOGIN, {
+        state: { from: ROUTES.USER.CHECKOUT },
+      });
+      return;
+    }
+    navigate(ROUTES.USER.CHECKOUT);
+  };
+
   return (
-    <div className="bg-canvas min-h-[70dvh] pb-16">
-      <div className="bg-surface border-b border-line">
+    <div className={`bg-canvas min-h-[70dvh] ${cartItems.length > 0 ? "pb-28 lg:pb-16" : "pb-16"}`}>
+      <div className="bg-gradient-to-b from-[#F8FAFC] to-white border-b border-line">
         <div className="ss-container py-6">
           <Breadcrumb
             items={[
@@ -154,9 +170,9 @@ function Cart() {
             {/* Left: Cart Items */}
             <div className="lg:col-span-8 flex flex-col gap-4">
               {/* Free shipping bar */}
-              <div className="p-4 rounded-md bg-surface border border-line">
-                <div className="flex items-center gap-2.5 text-sm font-medium text-ink">
-                  <Truck className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_6px_20px_-14px_rgba(11,19,36,0.12)]">
+                <div className="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm font-medium text-ink leading-relaxed">
+                  <Truck className="w-4 h-4 text-accent shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
                   {cartTotals.amountToFreeShipping > 0 ? (
                     <span>
                       Mua thêm{" "}
@@ -173,14 +189,16 @@ function Cart() {
                 </div>
                 <div className="w-full h-1.5 bg-surface-muted rounded-full mt-2.5 overflow-hidden">
                   <div
-                    className="h-full w-full bg-brand origin-left transition-transform duration-base ease-editorial"
+                    className={`h-full w-full origin-left transition-transform duration-base ease-editorial ${
+                      cartTotals.amountToFreeShipping === 0 ? "bg-[#047857]" : "bg-[#0B1324]"
+                    }`}
                     style={{ transform: `scaleX(${freeShipProgress / 100})` }}
                   />
                 </div>
               </div>
 
               {/* Select all bar */}
-              <div className="px-4 py-3 rounded-md bg-surface border border-line flex items-center justify-between gap-3">
+              <div className="px-4 py-3 rounded-2xl bg-white border border-[#0B1324]/[0.08] flex items-center justify-between gap-3">
                 <Checkbox
                   checked={allSelected}
                   onChange={(e) => toggleSelectAllCart(e.target.checked)}
@@ -192,18 +210,18 @@ function Cart() {
               </div>
 
               {/* Items List */}
-              <div className="bg-surface border border-line rounded-md divide-y divide-line-subtle">
+              <div className="bg-white border border-[#0B1324]/[0.08] rounded-2xl divide-y divide-line-subtle overflow-hidden shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)]">
                 {cartItems.map((item) => {
                   const isChecked = selectedCartKeys.includes(item.cartKey);
                   return (
                     <div
                       key={item.cartKey}
-                      className={`p-4 sm:p-5 flex flex-col sm:flex-row gap-4 transition-colors ${
-                        isChecked ? "bg-surface" : "bg-canvas/60 opacity-80"
+                      className={`p-4 sm:p-5 flex flex-col sm:flex-row gap-3.5 sm:gap-4 transition-colors ${
+                        isChecked ? "bg-white" : "bg-[#F8FAFC]/75 opacity-80"
                       }`}
                     >
-                      <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                        <div className="pt-1">
+                      <div className="flex items-start gap-3 sm:gap-3.5 flex-1 min-w-0">
+                        <div className="pt-1 shrink-0">
                           <Checkbox
                             checked={isChecked}
                             onChange={() => toggleSelectCartItem(item.cartKey)}
@@ -213,7 +231,7 @@ function Cart() {
 
                         <Link
                           to={ROUTES.SHOP.DETAILS(item.productId || item.id)}
-                          className="w-20 h-24 sm:w-24 sm:h-28 rounded-sm overflow-hidden bg-surface-subtle border border-line-subtle shrink-0"
+                          className="w-20 h-24 sm:w-24 sm:h-28 rounded-[10px] overflow-hidden bg-surface-subtle border border-line-subtle shrink-0"
                         >
                           <ProductImage
                             src={item.image}
@@ -223,7 +241,7 @@ function Cart() {
                         </Link>
 
                         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                          <p className="text-[11px] font-mono uppercase tracking-[0.06em] text-ink-muted">
+                          <p className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-ink-muted truncate m-0">
                             {item.brand || "StyleStore"} · {item.sku}
                           </p>
                           <Link
@@ -232,35 +250,35 @@ function Cart() {
                           >
                             {item.name}
                           </Link>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-                            <span className="px-2 py-0.5 rounded-xs bg-surface-subtle border border-line-subtle font-mono">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-ink-secondary">
+                            <span className="px-2 py-0.5 rounded-[6px] bg-surface-subtle border border-line-subtle font-mono text-[11px]">
                               Size {item.size}
                             </span>
                             {item.stock > 0 && (
-                              <span className="text-ink-muted">
+                              <span className="text-[11px] text-ink-muted">
                                 Kho còn {item.stock}
                               </span>
                             )}
                           </div>
-                          <div className="sm:hidden pt-1 text-sm font-mono font-bold text-ink tabular-nums">
-                            {formatVND(item.price)}
+                          <div className="sm:hidden pt-0.5 text-xs font-mono text-ink-muted tabular-nums">
+                            Đơn giá: {formatVND(item.price)}
                           </div>
                         </div>
                       </div>
 
-                      {/* Right controls */}
-                      <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 pl-8 sm:pl-0 shrink-0">
-                        <div className="hidden sm:block text-right">
-                          <div className="text-base font-mono font-bold text-ink tabular-nums">
+                      {/* Right / Mobile Bottom Action Row */}
+                      <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-line-subtle shrink-0">
+                        <div className="text-left sm:text-right">
+                          <div className="text-sm sm:text-base font-mono font-extrabold text-ink tabular-nums ss-price">
                             {formatVND(item.price * item.quantity)}
                           </div>
-                          <div className="text-xs font-mono text-ink-muted tabular-nums">
+                          <div className="hidden sm:block text-xs font-mono text-ink-muted tabular-nums">
                             {formatVND(item.price)} / sp
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2.5">
-                          <div className="inline-flex items-center border border-line rounded-sm bg-surface">
+                        <div className="flex items-center gap-2">
+                          <div className="inline-flex items-center border border-[#CBD5E1] rounded-[10px] bg-white overflow-hidden">
                             <button
                               type="button"
                               disabled={item.quantity <= 1}
@@ -268,11 +286,11 @@ function Cart() {
                                 updateCartQuantity(item.cartKey, item.quantity - 1)
                               }
                               aria-label="Giảm số lượng"
-                              className="w-9 h-9 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0"
+                              className="w-9 h-9 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 cursor-pointer"
                             >
                               <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
-                            <span className="w-9 text-center text-xs font-mono font-bold tabular-nums">
+                            <span className="w-8 text-center text-xs font-mono font-bold tabular-nums select-none">
                               {item.quantity}
                             </span>
                             <button
@@ -282,7 +300,7 @@ function Cart() {
                                 updateCartQuantity(item.cartKey, item.quantity + 1)
                               }
                               aria-label="Tăng số lượng"
-                              className="w-9 h-9 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0"
+                              className="w-9 h-9 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -292,7 +310,7 @@ function Cart() {
                             type="button"
                             onClick={() => setConfirmTarget(item.cartKey)}
                             aria-label={`Xóa ${item.name} khỏi giỏ hàng`}
-                            className="w-9 h-9 inline-flex items-center justify-center rounded-sm border border-line text-ink-muted hover:text-[var(--ss-danger)] hover:border-[var(--ss-danger-border)] hover:bg-[var(--ss-danger-bg)] bg-surface transition-colors"
+                            className="w-9 h-9 inline-flex items-center justify-center rounded-[10px] border border-[#CBD5E1] text-ink-muted hover:text-[var(--ss-danger)] hover:border-[var(--ss-danger-border)] hover:bg-[var(--ss-danger-bg)] bg-white transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
@@ -305,9 +323,9 @@ function Cart() {
             </div>
 
             {/* Right: Voucher & Order Summary */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-[112px] flex flex-col gap-4">
+            <aside className="lg:col-span-4 lg:sticky lg:top-[88px] flex flex-col gap-4">
               {/* Voucher Box */}
-              <div className="p-5 rounded-md bg-surface border border-line">
+              <div className="p-5 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)]">
                 <h2 className="text-sm font-display font-bold text-ink flex items-center gap-2 mb-3">
                   <Tag className="w-4 h-4 text-accent" aria-hidden="true" />
                   <span>Mã ưu đãi</span>
@@ -388,13 +406,14 @@ function Cart() {
                         }}
                         placeholder="Nhập mã voucher của bạn..."
                         aria-label="Mã giảm giá"
-                        className="flex-1 min-w-0 min-h-[42px] px-3 text-sm bg-canvas border border-line rounded-sm uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-brand focus:bg-surface"
+                        className="flex-1 min-w-0 min-h-[42px] px-3.5 text-sm bg-[#F8FAFC] border border-[#CBD5E1] rounded-[10px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-brand focus:bg-white transition-all"
                       />
                       <Button
                         type="submit"
                         variant="primary"
                         size="sm"
                         loading={applyingCoupon}
+                        className="shrink-0"
                       >
                         Áp dụng
                       </Button>
@@ -412,7 +431,7 @@ function Cart() {
               </div>
 
               {/* Totals Box */}
-              <div className="p-5 rounded-md bg-surface border border-line flex flex-col gap-4">
+              <div className="p-5 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_10px_28px_-16px_rgba(11,19,36,0.12)] flex flex-col gap-4">
                 <h2 className="text-base font-display font-bold text-ink">
                   Tóm tắt đơn hàng
                 </h2>
@@ -465,20 +484,7 @@ function Cart() {
                     size="lg"
                     fullWidth
                     disabled={selectedCartItems.length === 0}
-                    onClick={() => {
-                      if (!isAuthenticated) {
-                        sessionStorage.setItem("postLoginRedirect", ROUTES.USER.CHECKOUT);
-                        toast.info(
-                          "Vui lòng đăng nhập để thanh toán",
-                          "Sau khi đăng nhập thành công, hệ thống sẽ tự động đưa bạn quay lại trang thanh toán."
-                        );
-                        navigate(ROUTES.AUTH.LOGIN, {
-                          state: { from: ROUTES.USER.CHECKOUT },
-                        });
-                        return;
-                      }
-                      navigate(ROUTES.USER.CHECKOUT);
-                    }}
+                    onClick={handleProceedCheckout}
                     rightIcon={<ArrowRight className="w-4 h-4" />}
                   >
                     Tiến hành thanh toán
@@ -501,6 +507,32 @@ function Cart() {
           </div>
         )}
       </div>
+
+      {/* Sticky Mobile Checkout Bar */}
+      {cartItems.length > 0 && (
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0B1324]/[0.1] px-4 pt-3 ss-safe-bottom shadow-[0_-10px_30px_-12px_rgba(11,19,36,0.18)]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] text-ink-muted m-0">
+                Tổng thanh toán ({selectedCartItems.length} SP)
+              </p>
+              <p className="text-base font-mono font-extrabold text-accent ss-price m-0">
+                {formatVND(cartTotals.total)}
+              </p>
+            </div>
+            <Button
+              variant="accent"
+              size="md"
+              disabled={selectedCartItems.length === 0}
+              onClick={handleProceedCheckout}
+              rightIcon={<ArrowRight className="w-4 h-4" />}
+              className="shrink-0 font-bold"
+            >
+              Thanh toán
+            </Button>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(confirmTarget)}

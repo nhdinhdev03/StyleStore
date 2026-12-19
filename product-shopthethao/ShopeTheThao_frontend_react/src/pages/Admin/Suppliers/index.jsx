@@ -201,20 +201,18 @@ const Suppliers = () => {
           <SupplierForm form={form} />
         </Modal>
 
-        <div className="table-container">
-          <SuppliersTable
-            loading={loading}
-            suppliers={suppliers}
-            handleEditData={handleEditData}
-            handleDelete={handleDelete}
-            totalPages={totalPages}
-            totalItems={totalItems}
-            currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-            pageSize={pageSize}
-            handlePageSizeChange={handlePageSizeChange}
-          />
-        </div>
+        <SuppliersTable
+          loading={loading}
+          suppliers={suppliers}
+          handleEditData={handleEditData}
+          handleDelete={handleDelete}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          pageSize={pageSize}
+          handlePageSizeChange={handlePageSizeChange}
+        />
       </div>
     </div>
   );

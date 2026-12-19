@@ -558,7 +558,7 @@ const getActionButtons = (record, type) => {
     ],
   };
 
-  return <Space size={8}>{actionButtons[type]}</Space>;
+  return <Space size={6}>{actionButtons[type]}</Space>;
 };
 
 // Cột thao tác đồng nhất Design System
@@ -567,7 +567,7 @@ const getActionColumn = (type) => ({
   key: "actions",
   align: "center",
   fixed: "right",
-  width: type === 'pending' ? 156 : type === 'delivered' ? 88 : 116,
+  width: type === 'pending' ? 140 : type === 'delivered' ? 84 : 108,
   render: (_, record) => getActionButtons(record, type)
 });
 
@@ -680,15 +680,18 @@ const columnsCancelled = [
             </Col>
           </Row>
           
-          <Table
-            loading={loading}
-            columns={columnsPending}
-            dataSource={getFilteredPendingInvoices().map((item, index) => ({
-              ...item,
-              key: item.id || index,
-            }))}
-            pagination={false}
-          />
+          <div className="table-container">
+            <Table
+              loading={loading}
+              columns={columnsPending}
+              dataSource={getFilteredPendingInvoices().map((item, index) => ({
+                ...item,
+                key: item.id || index,
+              }))}
+              scroll={{ x: 880 }}
+              pagination={false}
+            />
+          </div>
           <AdminPaginationBar
             totalItems={pendingPagination.totalItems}
             currentPage={pendingPagination.currentPage}
@@ -718,15 +721,18 @@ const columnsCancelled = [
             </Col>
           </Row>
           
-          <Table
-            loading={loading}
-            columns={columnsShipping}
-            dataSource={getFilteredShippingInvoices().map((item, index) => ({
-              ...item,
-              key: item.id || index,
-            }))}
-            pagination={false}
-          />
+          <div className="table-container">
+            <Table
+              loading={loading}
+              columns={columnsShipping}
+              dataSource={getFilteredShippingInvoices().map((item, index) => ({
+                ...item,
+                key: item.id || index,
+              }))}
+              scroll={{ x: 880 }}
+              pagination={false}
+            />
+          </div>
           <AdminPaginationBar
             totalItems={shippingPagination.totalItems}
             currentPage={shippingPagination.currentPage}
@@ -756,15 +762,18 @@ const columnsCancelled = [
             </Col>
           </Row>
           
-          <Table
-            loading={loading}
-            columns={columnsDelivered}
-            dataSource={getFilteredDeliveredInvoices().map((item, index) => ({
-              ...item,
-              key: item.id || index,
-            }))}
-            pagination={false}
-          />
+          <div className="table-container">
+            <Table
+              loading={loading}
+              columns={columnsDelivered}
+              dataSource={getFilteredDeliveredInvoices().map((item, index) => ({
+                ...item,
+                key: item.id || index,
+              }))}
+              scroll={{ x: 880 }}
+              pagination={false}
+            />
+          </div>
           <AdminPaginationBar
             totalItems={deliveredPagination.totalItems}
             currentPage={deliveredPagination.currentPage}
@@ -794,15 +803,18 @@ const columnsCancelled = [
             </Col>
           </Row>
           
-          <Table
-            loading={loading}
-            columns={columnsCancelled}
-            dataSource={getFilteredCancelledInvoices().map((item, index) => ({
-              ...item,
-              key: item.id || index,
-            }))}
-            pagination={false}
-          />
+          <div className="table-container">
+            <Table
+              loading={loading}
+              columns={columnsCancelled}
+              dataSource={getFilteredCancelledInvoices().map((item, index) => ({
+                ...item,
+                key: item.id || index,
+              }))}
+              scroll={{ x: 880 }}
+              pagination={false}
+            />
+          </div>
           <AdminPaginationBar
             totalItems={cancelledPagination.totalItems}
             currentPage={cancelledPagination.currentPage}

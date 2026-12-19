@@ -8,7 +8,7 @@ const BrandsTable = ({ brands, loading, columns }) => {
         pagination={false}
         columns={columns}
         loading={loading}
-        scroll={{ x: "max-content" }}
+        scroll={{ x: 860 }}
         dataSource={brands.map((brand) => ({ ...brand, key: brand.id }))}
       />
     </div>

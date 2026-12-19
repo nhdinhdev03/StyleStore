@@ -37,6 +37,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
     title: "Tên sản phẩm",
     dataIndex: "name",
     key: "name",
+    width: 190,
     render: (text) => (
       <Tooltip title={text || "Không có tên"} placement="top">
         <span className="ellipsis-text font-semibold">
@@ -50,6 +51,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
   {
     title: "Tổng tồn kho",
     key: "quantity",
+    width: 115,
     align: "right",
     render: (_, record) => (
       <span className="font-mono font-bold tabular-nums">
@@ -61,6 +63,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
     title: "Danh mục · Thương hiệu",
     dataIndex: ["categorie", "name"],
     key: "categorie",
+    width: 165,
     render: (text, record) => (
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <Tooltip title={text || "Chưa phân loại"} placement="top">
@@ -81,6 +84,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
   {
     title: "Trạng thái",
     key: "status",
+    width: 115,
     render: (_, record) => {
       const stock = resolveTotalStock(record);
       const active = stock > 0 && record.status !== false;
@@ -95,6 +99,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
     title: "Ảnh sản phẩm",
     dataIndex: "images",
     key: "images",
+    width: 160,
     render: (_, record) => (
       <Space size="small">
         {record.images && record.images.length > 0 ? (
@@ -117,6 +122,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
   {
     title: "Giá hiển thị",
     key: "price",
+    width: 135,
     align: "right",
     render: (_, record) => (
       <span className="font-mono font-bold ss-price">
@@ -128,6 +134,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
     title: "Biến thể (Size · Màu · Tồn · Giá)",
     dataIndex: "sizes",
     key: "sizes",
+    width: 240,
     render: (sizes, record) =>
       Array.isArray(sizes) && sizes.length > 0 ? (
         <Space direction="vertical" size={4}>

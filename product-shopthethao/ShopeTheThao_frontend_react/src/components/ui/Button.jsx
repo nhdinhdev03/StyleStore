@@ -17,9 +17,9 @@ const VARIANT_CLASSES = {
 };
 
 const SIZE_CLASSES = {
-  sm: "min-h-[38px] px-4 text-xs gap-1.5 rounded-[10px]",
-  md: "min-h-[44px] px-5 text-sm gap-2 rounded-[10px]",
-  lg: "min-h-[50px] px-7 text-sm gap-2.5 rounded-xl",
+  sm: "min-h-[38px] px-3.5 text-xs gap-1.5 rounded-[10px]",
+  md: "min-h-[44px] px-4 sm:px-5 text-sm gap-2 rounded-[10px]",
+  lg: "min-h-[48px] sm:min-h-[50px] px-5 sm:px-6 text-sm gap-2 rounded-[12px]",
   icon: "min-h-[44px] min-w-[44px] p-0 rounded-[10px]",
   "icon-sm": "min-h-[38px] min-w-[38px] p-0 rounded-[10px]",
 };
@@ -49,7 +49,7 @@ export const Button = forwardRef(function Button(
       disabled={isDisabled}
       aria-busy={loading || undefined}
       className={[
-        "inline-flex items-center justify-center font-medium tracking-[-0.01em] select-none",
+        "inline-flex items-center justify-center font-semibold tracking-[-0.01em] whitespace-nowrap select-none",
         "transition-[background-color,border-color,color,transform,opacity] duration-fast ease-editorial",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2",
         "disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100",

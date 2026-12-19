@@ -222,9 +222,7 @@ const Brands = () => {
           </Col>
         </Row>
 
-        <div className="table-container">
-          <BrandsTable brands={brands} loading={loading} columns={columns} />
-        </div>
+        <BrandsTable brands={brands} loading={loading} columns={columns} />
 
         <BrandsModal
           open={open}

@@ -217,6 +217,7 @@ const AdminTrash = () => {
     {
       title: "Bản ghi đã xóa",
       key: "record",
+      width: 240,
       render: (_, record) => (
         <div className="min-w-0">
           <div className="font-semibold text-ink flex items-center gap-2 flex-wrap">
@@ -224,7 +225,7 @@ const AdminTrash = () => {
             <span className="text-xs font-mono text-ink-muted">#{record.id}</span>
           </div>
           {record.subtitle && (
-            <div className="text-xs text-ink-muted mt-0.5 truncate max-w-[420px]">
+            <div className="text-xs text-ink-muted mt-0.5 truncate max-w-[200px] sm:max-w-[340px]">
               {record.subtitle}
             </div>
           )}
@@ -266,13 +267,13 @@ const AdminTrash = () => {
       key: "actions",
       fixed: "right",
       align: "center",
-      width: isAdmin ? 120 : 80,
+      width: isAdmin ? 108 : 76,
       render: (_, record) => {
         const rowKey = `${record.module}-${record.id}`;
         const isBusy = busyKey === rowKey;
 
         return (
-          <Space size={8}>
+          <Space size={6}>
             <Popconfirm
               title="Khôi phục bản ghi?"
               description="Dữ liệu sẽ được khôi phục về đúng trạng thái trước khi xóa."
@@ -336,8 +337,8 @@ const AdminTrash = () => {
               count={count}
               size="small"
               style={{
-                backgroundColor: tab.key === activeModule ? "#141413" : "#d6d3cd",
-                color: tab.key === activeModule ? "#ffffff" : "#141413",
+                backgroundColor: tab.key === activeModule ? "#0B1324" : "#E2E8F0",
+                color: tab.key === activeModule ? "#ffffff" : "#475569",
               }}
             />
           )}
@@ -370,7 +371,7 @@ const AdminTrash = () => {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 min-w-0">
       <div className="header-container !mb-0">
         <div>
           <h1 className="page-title">
@@ -404,29 +405,31 @@ const AdminTrash = () => {
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
           allowClear
-          style={{ maxWidth: 420 }}
+          className="search-input w-full sm:max-w-[420px]"
         />
         <span className="text-xs text-ink-muted tabular-nums">
           Đang hiển thị <strong className="text-ink">{filteredItems.length}</strong> bản ghi đã xóa
         </span>
       </div>
 
-      <Table
-        rowKey={(record) => `${record.module}-${record.id}`}
-        columns={columns}
-        dataSource={paginatedData}
-        loading={loading}
-        scroll={{ x: "max-content" }}
-        pagination={false}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="Thùng rác trống — chưa có bản ghi nào bị xóa mềm."
-            />
-          ),
-        }}
-      />
+      <div className="table-container">
+        <Table
+          rowKey={(record) => `${record.module}-${record.id}`}
+          columns={columns}
+          dataSource={paginatedData}
+          loading={loading}
+          scroll={{ x: 980 }}
+          pagination={false}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="Thùng rác trống — chưa có bản ghi nào bị xóa mềm."
+              />
+            ),
+          }}
+        />
+      </div>
 
       <AdminPaginationBar
         totalPages={totalPages}

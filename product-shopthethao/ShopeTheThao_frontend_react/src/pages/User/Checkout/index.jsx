@@ -601,9 +601,9 @@ const Checkout = () => {
       });
 
     return (
-      <div className="bg-canvas min-h-[70dvh] py-12 sm:py-16">
+      <div className="bg-canvas min-h-[70dvh] py-10 sm:py-16">
         <div className="ss-container-narrow max-w-xl">
-          <div className="bg-surface border border-line rounded-lg p-6 sm:p-10 text-center shadow-ss-sm">
+          <div className="bg-white border border-[#0B1324]/[0.08] rounded-2xl p-6 sm:p-10 text-center shadow-[0_14px_40px_-18px_rgba(11,19,36,0.16)]">
             <div className="w-14 h-14 mx-auto rounded-full bg-[var(--ss-success-bg)] text-[var(--ss-success)] flex items-center justify-center mb-4">
               <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
             </div>
@@ -631,7 +631,7 @@ const Checkout = () => {
               </div>
               <div className="flex items-start justify-between gap-3">
                 <dt className="text-ink-secondary shrink-0">Giao tới</dt>
-                <dd className="font-medium text-ink m-0 text-right">
+                <dd className="font-medium text-ink m-0 text-right break-words min-w-0">
                   {confirmedAddress}
                 </dd>
               </div>
@@ -699,9 +699,9 @@ const Checkout = () => {
   const errorEntries = Object.entries(errors).filter(([, msg]) => Boolean(msg));
 
   return (
-    <div className="bg-canvas min-h-[75dvh] pb-16">
+    <div className="bg-canvas min-h-[75dvh] pb-28 lg:pb-16">
       {/* Header & Step Progress */}
-      <div className="bg-surface border-b border-line">
+      <div className="bg-gradient-to-b from-[#F8FAFC] to-white border-b border-line">
         <div className="ss-container py-6">
           <Breadcrumb
             items={[
@@ -780,14 +780,15 @@ const Checkout = () => {
         )}
 
         <form
+          id="checkout-form"
           onSubmit={handlePlaceOrder}
           noValidate
-          className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start"
         >
           {/* Left: Shipping & Payment Form */}
-          <div className="lg:col-span-7 flex flex-col gap-6">
+          <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6">
             {/* Shipping Info */}
-            <section className="p-5 sm:p-7 rounded-md bg-surface border border-line flex flex-col gap-5">
+            <section className="p-5 sm:p-7 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)] flex flex-col gap-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-display font-bold text-ink">
                   1. Thông tin giao hàng
@@ -948,7 +949,7 @@ const Checkout = () => {
             </section>
 
             {/* Shipping Method */}
-            <section className="p-5 sm:p-7 rounded-md bg-surface border border-line flex flex-col gap-4">
+            <section className="p-5 sm:p-7 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)] flex flex-col gap-4">
               <h2 className="text-lg font-display font-bold text-ink">
                 2. Phương thức vận chuyển
               </h2>
@@ -972,7 +973,7 @@ const Checkout = () => {
             </section>
 
             {/* Payment Method */}
-            <section className="p-5 sm:p-7 rounded-md bg-surface border border-line flex flex-col gap-4">
+            <section className="p-5 sm:p-7 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)] flex flex-col gap-4">
               <h2 className="text-lg font-display font-bold text-ink">
                 3. Phương thức thanh toán
               </h2>
@@ -986,7 +987,7 @@ const Checkout = () => {
           </div>
 
           {/* Right: Order Summary */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-[112px] p-5 sm:p-6 rounded-md bg-surface border border-line flex flex-col gap-5">
+          <aside className="lg:col-span-5 lg:sticky lg:top-[88px] p-5 sm:p-6 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_12px_32px_-16px_rgba(11,19,36,0.12)] flex flex-col gap-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-display font-bold text-ink">
                 Đơn hàng ({itemsToOrder.length} sản phẩm)
@@ -1006,7 +1007,7 @@ const Checkout = () => {
                   key={item.cartKey}
                   className="py-3 first:pt-0 flex items-center gap-3"
                 >
-                  <div className="relative w-14 h-16 rounded-xs overflow-hidden bg-surface-subtle border border-line-subtle shrink-0">
+                  <div className="relative w-14 h-16 rounded-[8px] overflow-hidden bg-surface-subtle border border-line-subtle shrink-0">
                     <ProductImage
                       src={item.image}
                       alt={item.name}
@@ -1109,7 +1110,7 @@ const Checkout = () => {
                       }}
                       placeholder="Nhập mã voucher của bạn..."
                       aria-label="Mã giảm giá"
-                      className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-canvas border border-line rounded-sm uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-brand focus:bg-surface"
+                      className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded-[10px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-brand focus:bg-white transition-all"
                     />
                     <Button
                       type="button"
@@ -1117,6 +1118,7 @@ const Checkout = () => {
                       size="sm"
                       loading={applyingCoupon}
                       onClick={() => handleApplyVoucher(couponInput)}
+                      className="shrink-0"
                     >
                       Áp dụng
                     </Button>
@@ -1190,6 +1192,30 @@ const Checkout = () => {
             </p>
           </aside>
         </form>
+      </div>
+
+      {/* Sticky Mobile Place-Order Bar */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0B1324]/[0.1] px-4 pt-3 ss-safe-bottom shadow-[0_-10px_30px_-12px_rgba(11,19,36,0.18)]">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] text-ink-muted m-0">
+              Tổng thanh toán ({itemsToOrder.length} SP)
+            </p>
+            <p className="text-base font-mono font-extrabold text-accent ss-price m-0">
+              {formatVND(cartTotals.total)}
+            </p>
+          </div>
+          <Button
+            type="submit"
+            form="checkout-form"
+            variant="accent"
+            size="md"
+            loading={submitting}
+            className="shrink-0 font-bold"
+          >
+            {submitting ? "Đang xử lý..." : "Đặt hàng ngay"}
+          </Button>
+        </div>
       </div>
     </div>
   );

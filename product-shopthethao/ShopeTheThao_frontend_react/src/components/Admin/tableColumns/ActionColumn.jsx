@@ -38,12 +38,12 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
     key: "actions",
     fixed: options.fixed ?? "right",
     align: "center",
-    width: Math.max(88, 44 + visibleCount * 42),
+    width: Math.max(84, 28 + visibleCount * 40),
     render: (_, record) => {
       const isActive = record?.status === 1;
       const isAdmin = isStrictAdmin(getStoredRoles());
       return (
-        <Space size={8}>
+        <Space size={6}>
           {showView && (
             <Tooltip title={viewTooltip}>
               <button

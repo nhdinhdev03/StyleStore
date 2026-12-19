@@ -13,21 +13,21 @@ const ProductAttributesTable = ({
       title: "ID",
       dataIndex: "id",
       key: "id",
-      width: "10%",
+      width: 80,
       sorter: (a, b) => a.id - b.id,
     },
     {
       title: "Tên thuộc tính sản phẩm",
       dataIndex: "name",
       key: "name",
-      width: "70%",
+      width: 360,
       sorter: (a, b) => (a.name || "").localeCompare(b.name || ""),
     },
     {
       ...ActionColumn(handleEditData, handleDelete),
       title: "Thao tác",
-      width: "20%",
-      fixed: 'right',
+      width: 112,
+      fixed: "right",
     },
   ];
 
@@ -37,7 +37,7 @@ const ProductAttributesTable = ({
         pagination={false}
         columns={columns}
         loading={loading}
-        scroll={{ x: "max-content" }}
+        scroll={{ x: 640 }}
         dataSource={productattributes.map((attr) => ({
           ...attr,
           key: attr.id,
