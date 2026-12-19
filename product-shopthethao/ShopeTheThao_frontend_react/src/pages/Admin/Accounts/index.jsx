@@ -37,8 +37,10 @@ import {
   AccountVerifiedTag,
 } from "components/Admin/Accounts/AccountStatusBadges";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const Accounts = () => {
+  const isMobile = useIsMobileViewport(640);
   const navigate = useNavigate();
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -439,6 +441,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
     {
       ...ActionColumn(handleEditData, handleDelete, {
         onToggleLock: handleToggleLock,
+        isMobile,
       }),
       fixed: "right",
     },

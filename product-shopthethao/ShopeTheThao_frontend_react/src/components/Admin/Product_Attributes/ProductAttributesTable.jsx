@@ -25,8 +25,6 @@ const ProductAttributesTable = ({
     },
     {
       ...ActionColumn(handleEditData, handleDelete),
-      title: "Thao tác",
-      width: 112,
       fixed: "right",
     },
   ];

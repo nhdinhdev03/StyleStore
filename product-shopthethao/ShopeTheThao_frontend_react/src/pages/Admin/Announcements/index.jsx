@@ -42,6 +42,7 @@ import uploadApi from "api/service/uploadApi";
 import AnnouncementStage, { hasBuiltInCloseControl } from "components/common/AnnouncementStage";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
 import {
   ANNOUNCEMENT_THEMES,
@@ -98,6 +99,7 @@ const looksLikeFullHtmlDoc = (text = "") =>
   /<!DOCTYPE|<html\b|<style\b|<script\b/i.test(String(text || ""));
 
 const AdminAnnouncements = () => {
+  const isMobile = useIsMobileViewport(640);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -645,6 +647,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
       onView: (record) => setPreviewItem(record),
       viewTooltip: "Xem trước kích thước thật",
       deleteDescription: "Thông báo sẽ bị xóa vĩnh viễn và ngừng hiển thị trên trang web.",
+      isMobile,
     }),
   ].filter(Boolean);
 

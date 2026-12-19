@@ -146,16 +146,12 @@ $font-xxl: 24px;
   
   .table-container {
     width: 100%;
-    overflow-x: auto;
     margin-bottom: 20px;
-    border-radius: 8px;
-    border-inline-start: 1px solid #f0f0f0;
-    border-top: 1px solid #f0f0f0;
-    overflow: auto hidden;
+    border-radius: 12px;
+    overflow: hidden;
     
     .ant-table-wrapper {
-      border-radius: 8px;
-      overflow: hidden;
+      width: 100%;
     }
     
     .ant-table-thead > tr > th {

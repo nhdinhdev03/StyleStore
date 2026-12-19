@@ -1,8 +1,8 @@
 import React from "react";
-import { Space, Tooltip, Popconfirm } from "antd";
 import { Eye, Pencil, Trash2, Lock, Unlock, UserCog } from "lucide-react";
-import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
+import { getIsMobileViewport } from "hooks/useIsMobileViewport";
+import ResponsiveRowActions from "components/Admin/common/ResponsiveRowActions";
 
 const ActionColumn = (handleEditData, handleDelete, options = {}) => {
   const {
@@ -13,6 +13,7 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
     canEdit = true,
     canDelete = true,
     deleteDescription,
+    isMobile: isMobileOption,
   } = options;
 
   const showView = typeof onView === "function";
@@ -33,120 +34,116 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
     return null;
   }
 
+  const isMobile =
+    typeof isMobileOption === "boolean"
+      ? isMobileOption
+      : getIsMobileViewport(640);
+
+  const computedWidth = isMobile
+    ? visibleCount >= 2
+      ? 92
+      : 68
+    : Math.max(84, 28 + visibleCount * 40);
+
   return {
     title: "Thao tác",
     key: "actions",
     fixed: options.fixed ?? "right",
     align: "center",
-    width: Math.max(84, 28 + visibleCount * 40),
+    width: computedWidth,
     render: (_, record) => {
       const isActive = record?.status === 1;
       const isAdmin = isStrictAdmin(getStoredRoles());
-      return (
-        <Space size={6}>
-          {showView && (
-            <Tooltip title={viewTooltip}>
-              <button
-                type="button"
-                className="ss-action-btn ss-action-btn--edit"
-                onClick={() => onView(record)}
-                aria-label={`${viewTooltip} #${record?.id ?? ""}`}
-              >
-                <Eye size={15} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </Tooltip>
-          )}
+      const actions = [];
 
-          {showEdit && (
-            <Tooltip title="Chỉnh sửa">
-              <button
-                type="button"
-                className="ss-action-btn ss-action-btn--primary"
-                onClick={() => handleEditData(record)}
-                aria-label={`Chỉnh sửa #${record?.id ?? ""}`}
-              >
-                <Pencil size={15} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </Tooltip>
-          )}
+      if (showView) {
+        actions.push({
+          key: "view",
+          label: viewTooltip,
+          ariaLabel: `${viewTooltip} #${record?.id ?? ""}`,
+          tone: "edit",
+          icon: <Eye size={15} strokeWidth={2} aria-hidden="true" />,
+          onClick: () => onView(record),
+        });
+      }
 
-          {showRoleChange && (
-            <Tooltip title="Đổi vai trò / chức vụ">
-              <button
-                type="button"
-                className="ss-action-btn ss-action-btn--info"
-                onClick={() => onChangeRole(record)}
-                aria-label={`Đổi vai trò ${record?.id ?? ""}`}
-              >
-                <UserCog size={15} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </Tooltip>
-          )}
+      if (showEdit) {
+        actions.push({
+          key: "edit",
+          label: "Chỉnh sửa",
+          ariaLabel: `Chỉnh sửa #${record?.id ?? ""}`,
+          tone: "primary",
+          icon: <Pencil size={15} strokeWidth={2} aria-hidden="true" />,
+          onClick: () => handleEditData(record),
+        });
+      }
 
-          {showLockToggle &&
-            (isActive ? (
-              <Tooltip title="Khóa tài khoản">
-                <button
-                  type="button"
-                  className="ss-action-btn ss-action-btn--warning"
-                  onClick={() => onToggleLock(record)}
-                  aria-label={`Khóa tài khoản ${record?.id ?? ""}`}
-                >
-                  <Lock size={15} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </Tooltip>
-            ) : (
-              <Popconfirm
-                title="Mở khóa tài khoản?"
-                description={`Khôi phục quyền đăng nhập cho tài khoản ${record?.fullname || record?.id || ""}?`}
-                okText="Mở khóa"
-                cancelText="Hủy"
-                onConfirm={() => onToggleLock(record)}
-              >
-                <Tooltip title="Mở khóa tài khoản">
-                  <button
-                    type="button"
-                    className="ss-action-btn ss-action-btn--edit"
-                    aria-label={`Mở khóa tài khoản ${record?.id ?? ""}`}
-                  >
-                    <Unlock size={15} strokeWidth={2} aria-hidden="true" />
-                  </button>
-                </Tooltip>
-              </Popconfirm>
-            ))}
+      if (showRoleChange) {
+        actions.push({
+          key: "role",
+          label: "Đổi vai trò / chức vụ",
+          ariaLabel: `Đổi vai trò ${record?.id ?? ""}`,
+          tone: "info",
+          icon: <UserCog size={15} strokeWidth={2} aria-hidden="true" />,
+          onClick: () => onChangeRole(record),
+        });
+      }
 
-          {showDelete && (
-            <Popconfirm
-              title={
-                <div className="flex items-center gap-2">
-                  <ExclamationCircleOutlined className="text-[var(--ss-danger)]" />
-                  <span>Xác nhận xóa</span>
-                </div>
-              }
-              description={
-                deleteDescription ||
-                (isAdmin
-                  ? "Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
-                  : "Bạn có chắc chắn muốn xóa mục này?")
-              }
-              okText={deleteDescription ? "Xóa" : isAdmin ? "Chuyển vào thùng rác" : "Xóa"}
-              cancelText="Hủy"
-              okButtonProps={{ danger: true }}
-              onConfirm={() => handleDelete(record.id)}
-            >
-              <Tooltip title="Xóa">
-                <button
-                  type="button"
-                  className="ss-action-btn ss-action-btn--danger"
-                  aria-label={`Xóa #${record?.id ?? ""}`}
-                >
-                  <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
-                </button>
-              </Tooltip>
-            </Popconfirm>
-          )}
-        </Space>
-      );
+      if (showLockToggle) {
+        if (isActive) {
+          actions.push({
+            key: "lock",
+            label: "Khóa tài khoản",
+            ariaLabel: `Khóa tài khoản ${record?.id ?? ""}`,
+            tone: "warning",
+            icon: <Lock size={15} strokeWidth={2} aria-hidden="true" />,
+            onClick: () => onToggleLock(record),
+          });
+        } else {
+          actions.push({
+            key: "unlock",
+            label: "Mở khóa tài khoản",
+            ariaLabel: `Mở khóa tài khoản ${record?.id ?? ""}`,
+            tone: "edit",
+            icon: <Unlock size={15} strokeWidth={2} aria-hidden="true" />,
+            onClick: () => onToggleLock(record),
+            confirm: {
+              title: "Mở khóa tài khoản?",
+              description: `Khôi phục quyền đăng nhập cho tài khoản ${record?.fullname || record?.id || ""}?`,
+              okText: "Mở khóa",
+              cancelText: "Hủy",
+            },
+          });
+        }
+      }
+
+      if (showDelete) {
+        actions.push({
+          key: "delete",
+          label: "Xóa",
+          ariaLabel: `Xóa #${record?.id ?? ""}`,
+          tone: "danger",
+          icon: <Trash2 size={15} strokeWidth={2} aria-hidden="true" />,
+          onClick: () => handleDelete(record.id),
+          confirm: {
+            title: "Xác nhận xóa",
+            description:
+              deleteDescription ||
+              (isAdmin
+                ? "Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
+                : "Bạn có chắc chắn muốn xóa mục này?"),
+            okText: deleteDescription
+              ? "Xóa"
+              : isAdmin
+              ? "Chuyển vào thùng rác"
+              : "Xóa",
+            cancelText: "Hủy",
+            danger: true,
+          },
+        });
+      }
+
+      return <ResponsiveRowActions actions={actions} />;
     },
   };
 };

@@ -26,6 +26,7 @@ import {
 } from "components/Admin";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const computeReceiptTotals = (receipt) => {
   const items = Array.isArray(receipt?.receiptProducts) ? receipt.receiptProducts : [];
@@ -44,6 +45,7 @@ const computeReceiptTotals = (receipt) => {
 };
 
 const Stock_Receipts = () => {
+  const isMobile = useIsMobileViewport(640);
   const printRef = useRef(null);
   const searchTimerRef = useRef(null);
   const { refreshCatalog } = useShop();
@@ -420,7 +422,11 @@ const Stock_Receipts = () => {
       title: "Thao tác",
       key: "actions",
       fixed: "right",
-      width: Math.max(84, 34 + actionBtnCount * 40),
+      width: isMobile
+        ? actionBtnCount >= 2
+          ? 92
+          : 68
+        : Math.max(84, 34 + actionBtnCount * 40),
       align: "center",
       render: (_, record) => (
         <TableActions

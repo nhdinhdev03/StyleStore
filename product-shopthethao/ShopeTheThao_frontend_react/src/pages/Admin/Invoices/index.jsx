@@ -39,11 +39,14 @@ import dayjs from "dayjs";
 import { invoicesApi } from "api/Admin";
 import cancelReasonApi from "api/Admin/cancelReason/CancelReasonApi";
 import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import ResponsiveRowActions from "components/Admin/common/ResponsiveRowActions";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import "./invoices.scss";
 const { Text } = Typography;
 
 
 const Invoices = () => {
+  const isMobile = useIsMobileViewport(640);
   const [searchParams] = useSearchParams();
   const openedOrderParamRef = useRef(null);
   const [pendingInvoices, setPendingInvoices] = useState([]);
@@ -489,76 +492,64 @@ const commonColumns = {
   },
 };
 
-// Unified square action buttons matching all other Admin tables (.ss-action-btn)
+// Unified responsive row actions (inline on desktop / <=2 actions, primary + menu on mobile)
 const getActionButtons = (record, type) => {
-  const viewDetailsButton = (
-    <Tooltip key="view" title="Xem chi tiết hóa đơn">
-      <button
-        type="button"
-        className="ss-action-btn"
-        onClick={() => DetailedInvoices(record.invoiceId)}
-        aria-label={`Xem chi tiết đơn hàng #${record.invoiceId}`}
-      >
-        <Eye size={15} strokeWidth={2} aria-hidden="true" />
-      </button>
-    </Tooltip>
-  );
+  const viewAction = {
+    key: "view",
+    label: "Xem chi tiết hóa đơn",
+    ariaLabel: `Xem chi tiết đơn hàng #${record.invoiceId}`,
+    tone: "default",
+    icon: <Eye size={15} strokeWidth={2} aria-hidden="true" />,
+    onClick: () => DetailedInvoices(record.invoiceId),
+  };
 
-  const actionButtons = {
+  const actionsByType = {
     pending: [
-      viewDetailsButton,
-      <Tooltip key="confirm" title="Xác nhận & chuyển giao hàng">
-        <button
-          type="button"
-          className="ss-action-btn ss-action-btn--edit"
-          onClick={() => handleStatusUpdate(record.invoiceId, "SHIPPING")}
-          aria-label={`Xác nhận đơn hàng #${record.invoiceId}`}
-        >
-          <Check size={15} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </Tooltip>,
-      <Tooltip key="cancel" title="Hủy đơn hàng">
-        <button
-          type="button"
-          className="ss-action-btn ss-action-btn--danger"
-          onClick={() => handleStatusUpdate(record.invoiceId, "CANCELLED")}
-          disabled={record.status === "CANCELLED"}
-          aria-label={`Hủy đơn hàng #${record.invoiceId}`}
-        >
-          <XCircle size={15} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </Tooltip>,
+      viewAction,
+      {
+        key: "confirm",
+        label: "Xác nhận & chuyển giao hàng",
+        ariaLabel: `Xác nhận đơn hàng #${record.invoiceId}`,
+        tone: "edit",
+        icon: <Check size={15} strokeWidth={2} aria-hidden="true" />,
+        onClick: () => handleStatusUpdate(record.invoiceId, "SHIPPING"),
+      },
+      {
+        key: "cancel",
+        label: "Hủy đơn hàng",
+        ariaLabel: `Hủy đơn hàng #${record.invoiceId}`,
+        tone: "danger",
+        disabled: record.status === "CANCELLED",
+        icon: <XCircle size={15} strokeWidth={2} aria-hidden="true" />,
+        onClick: () => handleStatusUpdate(record.invoiceId, "CANCELLED"),
+      },
     ],
     shipping: [
-      viewDetailsButton,
-      <Tooltip key="deliver" title="Xác nhận đã giao hàng">
-        <button
-          type="button"
-          className="ss-action-btn ss-action-btn--info"
-          onClick={() => handleStatusUpdate(record.invoiceId, "DELIVERED")}
-          aria-label={`Xác nhận đã giao đơn hàng #${record.invoiceId}`}
-        >
-          <Truck size={15} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </Tooltip>,
+      viewAction,
+      {
+        key: "deliver",
+        label: "Xác nhận đã giao hàng",
+        ariaLabel: `Xác nhận đã giao đơn hàng #${record.invoiceId}`,
+        tone: "info",
+        icon: <Truck size={15} strokeWidth={2} aria-hidden="true" />,
+        onClick: () => handleStatusUpdate(record.invoiceId, "DELIVERED"),
+      },
     ],
-    delivered: [viewDetailsButton],
+    delivered: [viewAction],
     cancelled: [
-      viewDetailsButton,
-      <Tooltip key="restore" title="Khôi phục về Chờ xử lý">
-        <button
-          type="button"
-          className="ss-action-btn ss-action-btn--accent"
-          onClick={() => updateInvoiceStatus(record.invoiceId, "PENDING")}
-          aria-label={`Khôi phục đơn hàng #${record.invoiceId}`}
-        >
-          <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
-        </button>
-      </Tooltip>,
+      viewAction,
+      {
+        key: "restore",
+        label: "Khôi phục về Chờ xử lý",
+        ariaLabel: `Khôi phục đơn hàng #${record.invoiceId}`,
+        tone: "accent",
+        icon: <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />,
+        onClick: () => updateInvoiceStatus(record.invoiceId, "PENDING"),
+      },
     ],
   };
 
-  return <Space size={6}>{actionButtons[type]}</Space>;
+  return <ResponsiveRowActions actions={actionsByType[type] || [viewAction]} />;
 };
 
 // Cột thao tác đồng nhất Design System
@@ -567,8 +558,16 @@ const getActionColumn = (type) => ({
   key: "actions",
   align: "center",
   fixed: "right",
-  width: type === 'pending' ? 140 : type === 'delivered' ? 84 : 108,
-  render: (_, record) => getActionButtons(record, type)
+  width: isMobile
+    ? type === "delivered"
+      ? 68
+      : 92
+    : type === "pending"
+    ? 140
+    : type === "delivered"
+    ? 84
+    : 108,
+  render: (_, record) => getActionButtons(record, type),
 });
 
 // Updated column definitions

@@ -16,6 +16,8 @@ import { message, Modal, Input, Select } from "antd";
 import axiosClient from "api/global/axiosClient";
 import { DataTable, Button, ConfirmDialog, ErrorState } from "components/ui";
 import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import ResponsiveRowActions from "components/Admin/common/ResponsiveRowActions";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import { ADMIN_ACTIONS } from "hooks/roles";
@@ -31,6 +33,7 @@ const QUICK_REPLIES = [
 ];
 
 const Comments = () => {
+  const isMobile = useIsMobileViewport(640);
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -460,47 +463,42 @@ const Comments = () => {
                   title: "Thao tác",
                   fixed: "right",
                   align: "center",
-                  width: "136px",
+                  width: isMobile ? "92px" : "136px",
                   render: (_, row) => (
-                    <div className="inline-flex items-center justify-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openReplyModal(row, null)}
-                        title="Phản hồi bình luận"
-                        aria-label={`Phản hồi bình luận #${row.id}`}
-                        className="ss-action-btn ss-action-btn--info"
-                      >
-                        <Reply size={15} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleVisibility(row)}
-                        title={row.isHidden ? "Hiển thị bình luận" : "Ẩn bình luận"}
-                        aria-label={
-                          row.isHidden
+                    <ResponsiveRowActions
+                      actions={[
+                        {
+                          key: "reply",
+                          label: "Phản hồi bình luận",
+                          ariaLabel: `Phản hồi bình luận #${row.id}`,
+                          tone: "info",
+                          icon: <Reply size={15} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => openReplyModal(row, null),
+                        },
+                        {
+                          key: "visibility",
+                          label: row.isHidden ? "Hiển thị bình luận" : "Ẩn bình luận",
+                          ariaLabel: row.isHidden
                             ? `Hiển thị bình luận #${row.id}`
-                            : `Ẩn bình luận #${row.id}`
-                        }
-                        className={`ss-action-btn ${
-                          row.isHidden ? "ss-action-btn--edit" : "ss-action-btn--warning"
-                        }`}
-                      >
-                        {row.isHidden ? (
-                          <Eye size={15} strokeWidth={2} aria-hidden="true" />
-                        ) : (
-                          <EyeOff size={15} strokeWidth={2} aria-hidden="true" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(row)}
-                        title="Xóa bình luận"
-                        aria-label={`Xóa bình luận #${row.id}`}
-                        className="ss-action-btn ss-action-btn--danger"
-                      >
-                        <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                    </div>
+                            : `Ẩn bình luận #${row.id}`,
+                          tone: row.isHidden ? "edit" : "warning",
+                          icon: row.isHidden ? (
+                            <Eye size={15} strokeWidth={2} aria-hidden="true" />
+                          ) : (
+                            <EyeOff size={15} strokeWidth={2} aria-hidden="true" />
+                          ),
+                          onClick: () => handleToggleVisibility(row),
+                        },
+                        {
+                          key: "delete",
+                          label: "Xóa bình luận",
+                          ariaLabel: `Xóa bình luận #${row.id}`,
+                          tone: "danger",
+                          icon: <Trash2 size={15} strokeWidth={2} aria-hidden="true" />,
+                          onClick: () => setDeleteTarget(row),
+                        },
+                      ]}
+                    />
                   ),
                 },
               ]

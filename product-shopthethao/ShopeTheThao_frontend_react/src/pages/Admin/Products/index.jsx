@@ -22,9 +22,11 @@ import "../index.scss";
 import { AdminPaginationBar, ProductColumns, ProductForm } from "components/Admin";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import "./Products.scss"; // Updated import for the CSS
 
 const Products = () => {
+  const isMobile = useIsMobileViewport(640);
   const [open, setOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [form] = Form.useForm();
@@ -494,6 +496,7 @@ const Products = () => {
   const columns = ProductColumns(handleEditData, handleDelete, {
     canEdit: canEditProduct,
     canDelete: canDeleteProduct,
+    isMobile,
   });
 
   // Handle search functionality
@@ -620,7 +623,7 @@ const Products = () => {
             pagination={false}
             columns={columns}
             loading={loading}
-            scroll={{ x: 1180 }}
+            scroll={{ x: 1300 }}
             dataSource={products.map((product, index) => ({
               ...product,
               key: product.id ?? `product-${index}`,

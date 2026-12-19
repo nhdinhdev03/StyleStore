@@ -163,12 +163,10 @@ $font-xxl: 24px;
 
   .table-container {
     margin-bottom: 24px;
-    overflow-x: auto;
+    overflow: hidden;
 
     .locked-accounts-table {
-      border: 1px solid #f0f0f0;
-      border-radius: 8px;
-      overflow: hidden;
+      width: 100%;
 
       .ant-table {
         font-size: $font-base;

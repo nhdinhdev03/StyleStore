@@ -657,18 +657,20 @@ const UserHistory = () => {
           </div>
         </div>
 
-        <Table
-          columns={columns}
-          dataSource={paginatedHistories}
-          loading={loading}
-          rowKey="idHistory"
-          onRow={(record) => ({
-            onClick: () => handleRowClick(record),
-            className: record.readStatus === 0 ? "unread-row" : "",
-          })}
-          scroll={{ x: 1240 }}
-          pagination={false}
-        />
+        <div className="table-container">
+          <Table
+            columns={columns}
+            dataSource={paginatedHistories}
+            loading={loading}
+            rowKey="idHistory"
+            onRow={(record) => ({
+              onClick: () => handleRowClick(record),
+              className: record.readStatus === 0 ? "unread-row" : "",
+            })}
+            scroll={{ x: 1240 }}
+            pagination={false}
+          />
+        </div>
 
         <AdminPaginationBar
           totalPages={totalPages}

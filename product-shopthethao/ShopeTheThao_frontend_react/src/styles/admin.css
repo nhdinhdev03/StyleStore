@@ -247,23 +247,31 @@
 /* Sticky right THAO TÁC column — opaque surface & crisp elevation separator on all screens */
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-right,
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > td.ant-table-cell-fix-right {
-  background-color: #f6f8fc;
+  position: sticky !important;
+  right: 0 !important;
+  z-index: 4 !important;
+  background-color: #f6f8fc !important;
+  white-space: nowrap;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell-fix-right {
-  background-color: #ffffff;
+  position: sticky !important;
+  right: 0 !important;
+  z-index: 3 !important;
+  background-color: #ffffff !important;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right {
-  background-color: #f4f7fc;
+  background-color: #f4f7fc !important;
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-cell-fix-right-first {
-  border-left: 1px solid rgba(11, 19, 36, 0.06);
+  border-left: 1px solid #e5ebf3 !important;
+  box-shadow: -8px 0 12px -10px rgba(11, 19, 36, 0.22);
 }
 
 [data-theme="admin"] .ss-admin-main .ant-table-cell-fix-right-first::after {
-  box-shadow: inset -10px 0 14px -10px rgba(11, 19, 36, 0.22);
+  box-shadow: inset -10px 0 14px -10px rgba(11, 19, 36, 0.18);
 }
 
 /* Mobile-optimized compact table padding & action buttons for clean narrow viewports */
@@ -273,11 +281,17 @@
     padding: 10px 10px;
   }
 
+  [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-right,
+  [data-theme="admin"] .ss-admin-main .ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell-fix-right {
+    padding: 8px 6px !important;
+  }
+
   [data-theme="admin"] .ss-admin-main .ss-action-btn {
     width: 32px;
     height: 32px;
     min-width: 32px;
     min-height: 32px;
+    border-radius: 8px;
   }
 }
 
@@ -358,11 +372,24 @@
   color: var(--ss-accent);
 }
 
+/* Mobile Overflow More Actions trigger button */
+.ss-action-btn--more {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0b1324;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .ss-action-btn--accent:hover {
     background-color: var(--ss-accent);
     border-color: var(--ss-accent);
     color: var(--ss-on-accent);
+  }
+
+  .ss-action-btn--more:hover {
+    background-color: #0b1324;
+    border-color: #0b1324;
+    color: #ffffff;
   }
 }
 

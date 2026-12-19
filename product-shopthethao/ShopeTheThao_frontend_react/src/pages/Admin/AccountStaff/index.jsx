@@ -41,8 +41,10 @@ import { ADMIN_ROUTES } from "constants/routeConstants";
 import { getRoleMeta, ADMIN_ACTIONS } from "hooks/roles";
 import { getStoredRoles, isStrictAdmin, canPerformAction } from "utils/roleManager";
 import ErrorBoundary from "antd/es/alert/ErrorBoundary";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const AccountStaff = () => {
+  const isMobile = useIsMobileViewport(640);
   const navigate = useNavigate();
   const [pagination, setPagination] = useState({
     totalItems: 0,
@@ -530,6 +532,7 @@ const AccountStaff = () => {
           isAdmin && canPerformAction(roles, ADMIN_ACTIONS.STAFF_CHANGE_ROLE)
             ? (record) => setRoleTarget(record)
             : undefined,
+        isMobile,
       });
       return actionCol ? [{ ...actionCol, fixed: "right" }] : [];
     })(),
@@ -702,14 +705,16 @@ const AccountStaff = () => {
             </Col>
           </Row>
 
-          <Table
-            rowKey="id"
-            loading={staffState.loading}
-            dataSource={getFilteredStaff()}
-            columns={columns}
-            pagination={false}
-            scroll={{ x: 1300 }}
-          />
+          <div className="table-container">
+            <Table
+              rowKey="id"
+              loading={staffState.loading}
+              dataSource={getFilteredStaff()}
+              columns={columns}
+              pagination={false}
+              scroll={{ x: 1300 }}
+            />
+          </div>
 
           <AdminPaginationBar
             totalPages={totalPages}

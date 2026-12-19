@@ -371,15 +371,17 @@ const Detailed_Invoices = () => {
           </Col>
         </Row>
 
-        <Table
-          columns={columns}
-          dataSource={getFilteredInvoiceDetails()}
-          rowKey="id"
-          loading={loading}
-          pagination={false}
-          scroll={{ x: 1200 }}
-          className="detailed-invoices-table"
-        />
+        <div className="table-container">
+          <Table
+            columns={columns}
+            dataSource={getFilteredInvoiceDetails()}
+            rowKey="id"
+            loading={loading}
+            pagination={false}
+            scroll={{ x: 1200 }}
+            className="detailed-invoices-table"
+          />
+        </div>
 
         <AdminPaginationBar
           totalPages={totalPages}

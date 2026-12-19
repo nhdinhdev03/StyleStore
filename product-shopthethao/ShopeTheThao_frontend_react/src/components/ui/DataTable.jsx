@@ -100,7 +100,9 @@ export const DataTable = ({
                       scope="col"
                       aria-sort={ariaSort}
                       style={{ width: col.width, minWidth: col.width }}
-                      className={`px-3 sm:px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-secondary whitespace-nowrap ${
+                      className={`${
+                        isFixedRight ? "px-2 sm:px-4" : "px-3 sm:px-4"
+                      } py-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-ink-secondary whitespace-nowrap ${
                         col.align === "right"
                           ? "text-right"
                           : col.align === "center"
@@ -154,7 +156,9 @@ export const DataTable = ({
                     return (
                       <td
                         key={col.key}
-                        className={`px-3 sm:px-4 py-3 sm:py-3.5 text-sm text-ink align-middle ${
+                        className={`${
+                          isFixedRight ? "px-2 sm:px-4" : "px-3 sm:px-4"
+                        } py-3 sm:py-3.5 text-sm text-ink align-middle ${
                           col.numeric ? "tabular-nums" : ""
                         } ${
                           col.align === "right"
