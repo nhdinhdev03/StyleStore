@@ -52,7 +52,7 @@ StyleStore/
     │       │   └── service/                           # Business services (OrderCheckoutService, UserHistoryService, UserHistorySSEService, ...)
     │       ├── main/resources/
     │       │   ├── application.properties             # Cấu hình Spring Boot, JPA, HikariCP, JWT, Mail, Turnstile
-    │       │   ├── db/                                # 2 file SQL hợp nhất: SQLDUAN.sql & DULIEU.sql
+    │       │   ├── db/                                # 3 file SQL: SQLDUAN.sql, DULIEU.sql & DIA_GIOI_VN.sql
     │       │   └── static/images/                     # Kho ảnh sản phẩm và tài nguyên tải lên
     │       └── test/java/com/shopethethao/            # Bộ kiểm thử JUnit (12 lớp test, 57 test case)
     │
@@ -133,20 +133,22 @@ Sao chép mẫu từ `product-shopthethao/ShopeTheThao_frontend_react/.env.examp
 
 ## 4. Cơ sở dữ liệu & Khởi tạo nhanh (SQL Server)
 
-Backend cấu hình `spring.jpa.hibernate.ddl-auto=none`. Toàn bộ schema và dữ liệu đã được **gộp gọn thành đúng 2 file UTF-8 (BOM)** trong `product-shopthethao/ShopeTheThao_backend_stringboot/src/main/resources/db/` (đã hợp nhất `migration_v4` → `v11`, bỏ các bảng không dùng như `Cart_Items`, `Comment_Likes`, `Wishlist`, `Payments`, `administrative_regions`, `administrative_units`):
+Backend cấu hình `spring.jpa.hibernate.ddl-auto=none`. Toàn bộ schema và dữ liệu được chia gọn thành **3 file UTF-8 (BOM)** trong `product-shopthethao/ShopeTheThao_backend_stringboot/src/main/resources/db/` (đã hợp nhất `migration_v4` → `v11`, bỏ các bảng không dùng như `Cart_Items`, `Comment_Likes`, `Wishlist`, `Payments`, `administrative_regions`, `administrative_units`):
 
-Chạy lần lượt **2 file** trên SQL Server (2016 SP1+, database `ProductShop`, collation `Vietnamese_CI_AS`):
+Chạy lần lượt **3 file** trên SQL Server (2016 SP1+, database `ProductShop`, collation `Vietnamese_CI_AS`):
 
 | Thứ tự | File SQL | Chức năng |
 | :---: | :--- | :--- |
 | 1 | `SQLDUAN.sql` | Tạo toàn bộ schema `ProductShop` (**32 bảng**, **2 table type**, **1 view** `vw_ProductList`, **3 stored procedure**, **3 trigger**, toàn bộ PK/UQ/FK/CHECK/Index). Có chốt an toàn tự dừng nếu bảng `dbo.Accounts` đã tồn tại. |
-| 2 | `DULIEU.sql` | Nạp dữ liệu khởi tạo **idempotent 100%** (chạy lại nhiều lần không lỗi/không trùng): 4 vai trò, tài khoản mẫu & Admin, sản phẩm/biến thể/ảnh, nhà cung cấp/phiếu nhập, đơn hàng mẫu, bình luận, voucher, thông báo dịp lễ (giữ nguyên full `HTML/CSS/JS`), và dữ liệu hành chính Việt Nam v5.2.0 (**34 Tỉnh/Thành + 3.321 Phường/Xã**). Loại trừ bảng phiên tạm thời (`RefreshToken`, `Verification`, `UserHistory`, `Feedback`). |
+| 2 | `DULIEU.sql` | Dữ liệu nghiệp vụ gọn nhẹ (**idempotent 100%**): 4 vai trò, tài khoản mẫu & Admin, sản phẩm/biến thể/ảnh, nhà cung cấp/phiếu nhập, đơn hàng mẫu, bình luận, voucher, thông báo dịp lễ (giữ nguyên full `HTML/CSS/JS`). Loại trừ bảng phiên tạm thời (`RefreshToken`, `Verification`, `UserHistory`, `Feedback`). |
+| 3 | `DIA_GIOI_VN.sql` | Dữ liệu địa giới hành chính Việt Nam 2 cấp v5.2.0 tách riêng (**idempotent 100%**): `vn_provinces_metadata` (`1` dòng) + **34 Tỉnh/Thành** + **3.321 Phường/Xã**. Độc lập với `DULIEU.sql`. |
 
 **Lệnh chạy mẫu trên máy mới bằng `sqlcmd` (Windows PowerShell 5.1)**:
 ```powershell
 $dbDir = "c:\Users\HOANG DINH\Desktop\StyleStore\product-shopthethao\ShopeTheThao_backend_stringboot\src\main\resources\db"
 sqlcmd -S "localhost,1433" -U "<DB_USER>" -P "<DB_PASSWORD>" -C -b -i "$dbDir\SQLDUAN.sql"
 sqlcmd -S "localhost,1433" -U "<DB_USER>" -P "<DB_PASSWORD>" -C -b -i "$dbDir\DULIEU.sql"
+sqlcmd -S "localhost,1433" -U "<DB_USER>" -P "<DB_PASSWORD>" -C -b -i "$dbDir\DIA_GIOI_VN.sql"
 ```
 > *Lưu ý bảo mật:* Không đẩy file `DULIEU.sql` chứa email/tài khoản cá nhân thật lên repository công khai.
 

@@ -48,7 +48,7 @@ Qua đối chiếu trực tiếp giữa **Database**, **Backend API** và **Fron
 | 2 | **Trang Admin quản lý Màu sắc (`Colors`)** | Backend đã có `ColorAPI.java`, bảng `dbo.Colors` và `ProductForm` đang tải `/colors/get/all`, **nhưng chưa có trang CRUD Màu sắc trong Admin** (khác với Kích cỡ, Thương hiệu, Danh mục). | Admin tự thêm màu mới (VD: *Xanh rêu*, *Be kem*, *Cam đất*) mà không cần sửa SQL tay. |
 | 3 | **Trang Admin quản lý Lý do hủy đơn & Lý do khóa tài khoản** | Backend đã có `CancelReasonAPI.java` và `LockReasonsAPI.java` (`dbo.cancel_reasons`, `dbo.lock_reasons`), nhưng chưa có màn hình Admin để thêm/sửa danh sách lý do mẫu. | Chuẩn hóa thống kê nguyên nhân hủy đơn / khóa tài khoản. |
 | 4 | **Làm rõ / Hoàn thiện phương thức thanh toán ở Checkout** | Trang `User/Checkout/index.jsx` vẫn hiển thị 2 lựa chọn mô phỏng `card_sandbox` và `qr_sandbox`. Ở `OrderCheckoutService.java`, nếu chọn khác `COD`, hệ thống tự đặt `payment_status = "PAID"` mà **không qua cổng thanh toán thật** (do bảng `Payments` đã gỡ). | **Nên chọn 1 trong 2 hướng:** (a) Ẩn 2 nút Sandbox nếu chỉ bán COD, hoặc (b) tích hợp cổng thật (VNPay / MoMo / PayOS VietQR) có webhook xác thực chữ ký. |
-| 5 | **Đồng bộ lại số liệu trong `README.md`** | *(Đã hoàn tất)* Đã cập nhật `README.md` sang cấu trúc 2 file SQL (`SQLDUAN.sql`, `DULIEU.sql`) và số trang Admin thực tế `22/22`. | Tài liệu dự án khớp 100% với code. |
+| 5 | **Đồng bộ lại số liệu trong `README.md`** | *(Đã hoàn tất)* Đã cập nhật `README.md` sang cấu trúc 3 file SQL (`SQLDUAN.sql`, `DULIEU.sql`, `DIA_GIOI_VN.sql`) và số trang Admin thực tế `22/22`. | Tài liệu dự án khớp 100% với code. |
 
 ### 2.2. Ưu tiên TRUNG BÌNH (Nâng tầm thương mại điện tử thực tế)
 
