@@ -15,6 +15,7 @@ const QuickView = ({ product, onClose }) => {
   const { addToCart, isInWishlist, toggleWishlist } = useShop();
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [quantity, setQuantity] = useState(1);
+  const [imageRatio, setImageRatio] = useState(3 / 4);
 
   useEffect(() => {
     if (!product) return;
@@ -84,13 +85,28 @@ const QuickView = ({ product, onClose }) => {
       size="lg"
     >
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-        <div className="md:col-span-6">
-          <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-surface-subtle border border-line-subtle">
+        <div className="md:col-span-6 flex items-start justify-center">
+          <div
+            className="rounded-2xl overflow-hidden bg-[#F3F5F8] border border-line-subtle"
+            style={{
+              aspectRatio: String(imageRatio),
+              width: `min(100%, calc(min(54dvh, 460px) * ${imageRatio}))`,
+            }}
+          >
             <ProductImage
+              key={activeImage}
               src={activeImage}
               alt={product.name}
               loading="eager"
-              className="w-full h-full object-cover"
+              onLoad={(e) => {
+                const { naturalWidth, naturalHeight } = e.currentTarget || {};
+                if (naturalWidth > 0 && naturalHeight > 0) {
+                  setImageRatio(
+                    Math.min(1.65, Math.max(0.62, naturalWidth / naturalHeight))
+                  );
+                }
+              }}
+              className="w-full h-full object-cover object-center"
             />
           </div>
         </div>

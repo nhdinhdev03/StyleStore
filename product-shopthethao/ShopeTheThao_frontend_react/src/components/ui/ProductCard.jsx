@@ -140,7 +140,7 @@ export const ProductCard = ({
             fallbackSrcs={product.images?.slice(1)}
             alt={product.name}
             loading={priority ? "eager" : "lazy"}
-            className="w-full h-full object-cover transition-transform duration-slow ease-editorial group-hover:scale-[1.06]"
+            className="w-full h-full object-cover object-top transition-transform duration-slow ease-editorial group-hover:scale-[1.06]"
           />
           {hasDiscount && (
             <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 text-[10.5px] font-mono font-bold bg-accent text-white rounded-full shadow-sm">
@@ -287,7 +287,7 @@ export const ProductCard = ({
             alt={product.name}
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : undefined}
-            className={`w-full h-full object-cover transition-transform duration-slow ease-editorial ${
+            className={`w-full h-full object-cover object-top transition-transform duration-slow ease-editorial ${
               selectedColorId !== null ? "ss-img-fade" : ""
             } ${
               isOutOfStock ? "opacity-60 grayscale-[35%]" : "group-hover:scale-[1.06]"
@@ -298,7 +298,7 @@ export const ProductCard = ({
               src={secondaryImg}
               alt=""
               aria-hidden="true"
-              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-slow ease-editorial ${
+              className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-slow ease-editorial ${
                 hovered ? "opacity-100" : "opacity-0"
               }`}
             />
