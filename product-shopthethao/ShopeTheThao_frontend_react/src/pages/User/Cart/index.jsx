@@ -29,6 +29,7 @@ function Cart() {
   const { user, isAuthenticated } = useAuth();
   const {
     cartItems,
+    cartCount,
     selectedCartKeys,
     selectedCartItems,
     appliedCoupon,
@@ -66,6 +67,11 @@ function Cart() {
 
   const allSelected =
     cartItems.length > 0 && selectedCartKeys.length === cartItems.length;
+
+  const selectedQuantity = selectedCartItems.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 1),
+    0
+  );
 
   const freeShipProgress = Math.min(
     100,
@@ -130,12 +136,15 @@ function Cart() {
           />
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink">
-                Giỏ hàng của bạn
+              <h1 className="text-xl sm:text-3xl font-display font-extrabold text-ink flex items-center gap-2.5 flex-wrap">
+                <span>Giỏ hàng của bạn</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#0B1324] text-white text-xs sm:text-sm font-mono font-bold tabular-nums">
+                  {cartCount} SP
+                </span>
               </h1>
-              <p className="text-sm text-ink-secondary mt-1 tabular-nums">
+              <p className="text-xs sm:text-sm text-ink-secondary mt-1 tabular-nums">
                 {cartItems.length > 0
-                  ? `${cartItems.length} sản phẩm trong giỏ · Đã chọn ${selectedCartItems.length} để thanh toán`
+                  ? `${cartCount} sản phẩm (${cartItems.length} mẫu) · Đã chọn ${selectedQuantity} sản phẩm để thanh toán`
                   : "Chưa có sản phẩm nào trong giỏ hàng"}
               </p>
             </div>
@@ -202,7 +211,7 @@ function Cart() {
                 <Checkbox
                   checked={allSelected}
                   onChange={(e) => toggleSelectAllCart(e.target.checked)}
-                  label={`Chọn tất cả (${cartItems.length} sản phẩm)`}
+                  label={`Chọn tất cả (${cartCount} sản phẩm)`}
                 />
                 <span className="text-xs text-ink-muted hidden sm:inline">
                   Tồn kho sẽ được xác thực lại tại bước đặt hàng
@@ -216,11 +225,11 @@ function Cart() {
                   return (
                     <div
                       key={item.cartKey}
-                      className={`p-4 sm:p-5 flex flex-col sm:flex-row gap-3.5 sm:gap-4 transition-colors ${
+                      className={`p-3.5 sm:p-5 flex flex-col sm:flex-row gap-3 sm:gap-4 transition-colors ${
                         isChecked ? "bg-white" : "bg-[#F8FAFC]/75 opacity-80"
                       }`}
                     >
-                      <div className="flex items-start gap-3 sm:gap-3.5 flex-1 min-w-0">
+                      <div className="flex items-start gap-2.5 sm:gap-3.5 flex-1 min-w-0">
                         <div className="pt-1 shrink-0">
                           <Checkbox
                             checked={isChecked}
@@ -231,7 +240,7 @@ function Cart() {
 
                         <Link
                           to={ROUTES.SHOP.DETAILS(item.productId || item.id)}
-                          className="w-20 h-24 sm:w-24 sm:h-28 rounded-[10px] overflow-hidden bg-surface-subtle border border-line-subtle shrink-0"
+                          className="w-[72px] h-[88px] sm:w-24 sm:h-28 rounded-[10px] overflow-hidden bg-surface-subtle border border-line-subtle shrink-0"
                         >
                           <ProductImage
                             src={item.image}
@@ -439,7 +448,7 @@ function Cart() {
                 <dl className="flex flex-col gap-2.5 text-sm">
                   <div className="flex items-center justify-between">
                     <dt className="text-ink-secondary">
-                      Tạm tính ({selectedCartItems.length} sản phẩm)
+                      Tạm tính ({selectedQuantity} sản phẩm)
                     </dt>
                     <dd className="font-mono font-semibold text-ink tabular-nums m-0">
                       {formatVND(cartTotals.subtotal)}
@@ -510,13 +519,13 @@ function Cart() {
 
       {/* Sticky Mobile Checkout Bar */}
       {cartItems.length > 0 && (
-        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0B1324]/[0.1] px-4 pt-3 ss-safe-bottom shadow-[0_-10px_30px_-12px_rgba(11,19,36,0.18)]">
-          <div className="flex items-center justify-between gap-3">
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0B1324]/[0.1] px-3.5 pt-2.5 ss-safe-bottom shadow-[0_-10px_30px_-12px_rgba(11,19,36,0.18)]">
+          <div className="flex items-center justify-between gap-2.5">
             <div className="min-w-0">
-              <p className="text-[11px] text-ink-muted m-0">
-                Tổng thanh toán ({selectedCartItems.length} SP)
+              <p className="text-[11px] text-ink-muted m-0 truncate">
+                Tổng thanh toán ({selectedQuantity} SP)
               </p>
-              <p className="text-base font-mono font-extrabold text-accent ss-price m-0">
+              <p className="text-base font-mono font-extrabold text-accent ss-price m-0 tabular-nums">
                 {formatVND(cartTotals.total)}
               </p>
             </div>
@@ -525,10 +534,10 @@ function Cart() {
               size="md"
               disabled={selectedCartItems.length === 0}
               onClick={handleProceedCheckout}
-              rightIcon={<ArrowRight className="w-4 h-4" />}
-              className="shrink-0 font-bold"
+              rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
+              className="shrink-0 font-bold whitespace-nowrap"
             >
-              Thanh toán
+              Thanh toán ({selectedQuantity})
             </Button>
           </div>
         </div>

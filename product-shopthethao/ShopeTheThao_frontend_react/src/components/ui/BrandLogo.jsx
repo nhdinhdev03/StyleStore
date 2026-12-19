@@ -17,14 +17,21 @@ export const BrandLogo = ({
   variant = "light",
   withText = true,
   subtitle = "",
+  compactMobile = false,
   className = "",
   imgClassName = "",
 }) => {
   const isDark = variant === "dark";
-  const boxSize = SIZE_CLASSES[size] || SIZE_CLASSES.md;
+  const boxSize = compactMobile
+    ? "w-8 h-8 sm:w-9 sm:h-9 rounded-sm"
+    : SIZE_CLASSES[size] || SIZE_CLASSES.md;
 
   return (
-    <span className={`inline-flex items-center gap-2.5 min-w-0 ${className}`.trim()}>
+    <span
+      className={`inline-flex items-center ${
+        compactMobile ? "gap-1.5 sm:gap-2.5" : "gap-2.5"
+      } min-w-0 ${className}`.trim()}
+    >
       <img
         src="/logo.png"
         alt="StyleStore"
@@ -39,7 +46,11 @@ export const BrandLogo = ({
         <span className="flex flex-col leading-none min-w-0">
           <span
             className={`font-display font-extrabold tracking-[-0.03em] whitespace-nowrap truncate ${
-              size === "sm" ? "text-sm" : "text-base sm:text-[18px]"
+              compactMobile
+                ? "text-[15px] sm:text-[18px]"
+                : size === "sm"
+                ? "text-sm"
+                : "text-base sm:text-[18px]"
             } ${isDark ? "text-white" : "text-ink"}`}
           >
             STYLE
@@ -49,9 +60,11 @@ export const BrandLogo = ({
           </span>
           {subtitle && (
             <span
-              className={`text-[9px] sm:text-[10px] font-mono uppercase tracking-[0.18em] mt-0.5 truncate ${
+              className={`${
+                compactMobile ? "hidden sm:block" : ""
+              } text-[9px] sm:text-[10px] font-mono uppercase tracking-[0.18em] mt-0.5 truncate ${
                 isDark ? "text-white/55" : "text-ink-muted"
-              }`}
+              }`.trim()}
             >
               {subtitle}
             </span>

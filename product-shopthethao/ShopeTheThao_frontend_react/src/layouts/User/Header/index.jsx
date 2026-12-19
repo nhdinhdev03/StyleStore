@@ -101,6 +101,18 @@ const Header = ({ onMobileMenuToggle }) => {
     navigate(ROUTES.HOME);
   };
 
+  const handleBrandLogoClick = () => {
+    setMobileNavOpen(false);
+    setSearchOverlayOpen(false);
+    setMegaMenuOpen(false);
+    setBrandMenuOpen(false);
+    if (location.pathname === ROUTES.HOME) {
+      window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+    } else {
+      window.scrollTo({ top: 0, left: 0 });
+    }
+  };
+
   const featuredCategories = useMemo(() => categories.slice(0, 8), [categories]);
 
   const featuredBrands = useMemo(() => {
@@ -170,25 +182,26 @@ const Header = ({ onMobileMenuToggle }) => {
       }`}
     >
       {/* Single-Row Flagship Header (64px Desktop / 58px Mobile) */}
-      <div className="ss-container h-[58px] sm:h-[64px] flex items-center justify-between gap-3">
+      <div className="ss-container !px-2.5 sm:!px-6 h-[58px] sm:h-[64px] flex items-center justify-between gap-1.5 sm:gap-3">
         {/* Left: Mobile Drawer Trigger + Brand Lockup */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
             aria-label="Mở menu điều hướng"
             aria-expanded={mobileNavOpen}
-            className="lg:hidden inline-flex items-center justify-center w-10 h-10 -ml-1.5 rounded-sm text-ink hover:bg-surface-subtle bg-transparent border-0 shrink-0"
+            className="lg:hidden inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 -ml-1 rounded-sm text-ink hover:bg-surface-subtle bg-transparent border-0 shrink-0 cursor-pointer"
           >
             <Menu className="w-5 h-5" aria-hidden="true" />
           </button>
 
           <Link
             to={ROUTES.HOME}
-            aria-label="StyleStore - Trang chủ"
-            className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-xs shrink-0"
+            onClick={handleBrandLogoClick}
+            aria-label="StyleStore - Về trang chủ"
+            className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-xs min-w-0"
           >
-            <BrandLogo size="md" variant="light" subtitle="Athletic Studio" />
+            <BrandLogo size="md" variant="light" subtitle="Athletic Studio" compactMobile />
           </Link>
         </div>
 
@@ -426,14 +439,14 @@ const Header = ({ onMobileMenuToggle }) => {
         </nav>
 
         {/* Right: Clean Monochrome Utility Cluster */}
-        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
           {/* Search Overlay Trigger */}
           <button
             type="button"
             onClick={() => setSearchOverlayOpen((v) => !v)}
             aria-label={searchOverlayOpen ? "Đóng tìm kiếm" : "Mở tìm kiếm sản phẩm"}
             aria-expanded={searchOverlayOpen}
-            className="inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle bg-transparent border-0 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle bg-transparent border-0 transition-colors cursor-pointer"
           >
             {searchOverlayOpen ? (
               <X className="w-5 h-5" aria-hidden="true" />
@@ -442,17 +455,17 @@ const Header = ({ onMobileMenuToggle }) => {
             )}
           </button>
 
-          {/* Wishlist */}
+          {/* Wishlist (shown directly on >= 640px; always available inside Account Menu & Mobile Drawer on small phones) */}
           <Link
             to={ROUTES.USER.WISHLIST}
             aria-label={`Danh sách yêu thích (${wishlistCount} sản phẩm)`}
-            className="hidden xs:inline-flex relative items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle transition-colors"
+            className="hidden sm:inline-flex relative items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle transition-colors"
           >
             <Heart className="w-5 h-5" aria-hidden="true" />
             {wishlistCount > 0 && (
               <span
                 aria-hidden="true"
-                className={`absolute top-1.5 right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-brand text-ink-inverse text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums ${
+                className={`absolute top-1.5 right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-brand text-ink-inverse text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums ring-2 ring-white ${
                   wishlistPop ? "ss-pop-badge" : ""
                 }`}
               >
@@ -465,14 +478,14 @@ const Header = ({ onMobileMenuToggle }) => {
           {isAuthenticated ? (
             <Dropdown
               align="right"
-              widthClass="w-64"
+              widthClass="w-64 max-w-[calc(100vw-24px)]"
               trigger={({ open, toggle }) => (
                 <button
                   type="button"
                   onClick={toggle}
                   aria-expanded={open}
                   aria-label="Menu tài khoản"
-                  className="inline-flex items-center gap-2 min-h-[40px] pl-1.5 pr-2.5 rounded-full border border-line hover:border-brand bg-surface text-ink transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center sm:justify-start gap-2 w-9 h-9 p-0 sm:w-auto sm:h-auto sm:min-h-[40px] sm:pl-1.5 sm:pr-2.5 rounded-full border border-line hover:border-brand bg-surface text-ink transition-colors cursor-pointer"
                 >
                   <Avatar
                     src={user?.image}
@@ -507,6 +520,46 @@ const Header = ({ onMobileMenuToggle }) => {
                     </div>
                   </div>
                   <div className="py-1.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close();
+                        if (location.pathname === ROUTES.USER.CART) return;
+                        setCartDrawerOpen(true);
+                      }}
+                      className="w-full flex items-center justify-between gap-2.5 px-4 py-2 text-sm font-medium text-ink hover:bg-surface-subtle bg-transparent border-0 text-left transition-colors cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2.5 min-w-0">
+                        <ShoppingBag className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                        <span className="truncate">Giỏ hàng của tôi</span>
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold tabular-nums shrink-0 ${
+                          cartCount > 0
+                            ? "bg-accent text-white"
+                            : "bg-surface-subtle text-ink-muted"
+                        }`}
+                      >
+                        {cartCount > 99 ? "99+" : cartCount} SP
+                      </span>
+                    </button>
+                    <Link
+                      to={ROUTES.USER.WISHLIST}
+                      onClick={close}
+                      role="menuitem"
+                      className="flex items-center justify-between gap-2.5 px-4 py-2 text-sm text-ink hover:bg-surface-subtle transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2.5 min-w-0">
+                        <Heart className="w-4 h-4 text-ink-secondary shrink-0" aria-hidden="true" />
+                        <span className="truncate">Sản phẩm yêu thích</span>
+                      </span>
+                      {wishlistCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-surface-subtle text-ink text-[11px] font-mono font-bold tabular-nums shrink-0">
+                          {wishlistCount > 99 ? "99+" : wishlistCount}
+                        </span>
+                      )}
+                    </Link>
                     <Link
                       to={ROUTES.USER.PROFILE}
                       onClick={close}
@@ -567,31 +620,31 @@ const Header = ({ onMobileMenuToggle }) => {
             <Link
               to={ROUTES.AUTH.LOGIN}
               aria-label="Đăng nhập"
-              className="inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-auto sm:min-h-[40px] sm:px-5 rounded-full text-xs font-bold bg-[#0B1324] text-white shadow-[0_4px_12px_-4px_rgba(11,19,36,0.45)] hover:bg-[#1B2A4A] transition-all whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:min-h-[40px] sm:px-5 rounded-full text-xs font-bold bg-[#0B1324] text-white shadow-[0_4px_12px_-4px_rgba(11,19,36,0.45)] hover:bg-[#1B2A4A] transition-all whitespace-nowrap"
             >
               <User className="w-4 h-4" aria-hidden="true" />
               <span className="hidden sm:inline">Đăng nhập</span>
             </Link>
           )}
 
-          {/* Cart Drawer Trigger */}
+          {/* Cart Drawer Trigger — always visible on every viewport including 320px/360px phones */}
           <button
             type="button"
             onClick={() => setCartDrawerOpen(true)}
             aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}
-            className="relative inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle active:scale-95 bg-transparent border-0 transition-all cursor-pointer"
+            className="relative inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle active:scale-95 bg-transparent border-0 transition-all cursor-pointer shrink-0"
           >
             <ShoppingBag className={`w-5 h-5 ${cartPop ? "ss-pop-badge" : ""}`} aria-hidden="true" />
-            {cartCount > 0 && (
-              <span
-                aria-hidden="true"
-                className={`absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-white text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums ${
-                  cartPop ? "ss-pop-badge" : ""
-                }`}
-              >
-                {cartCount > 99 ? "99+" : cartCount}
-              </span>
-            )}
+            <span
+              aria-hidden="true"
+              className={`absolute top-0.5 right-0 sm:top-1 sm:right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums ring-2 ring-white transition-colors ${
+                cartCount > 0
+                  ? "bg-accent text-white shadow-ss-xs"
+                  : "bg-[#E2E8F0] text-[#475569]"
+              } ${cartPop ? "ss-pop-badge" : ""}`}
+            >
+              {cartCount > 99 ? "99+" : cartCount}
+            </span>
           </button>
 
           <span className="sr-only" aria-live="polite">
@@ -702,7 +755,7 @@ const Header = ({ onMobileMenuToggle }) => {
               { label: "Hàng mới về", to: "/products?sort=newest", tag: "NEW" },
               { label: "Bán chạy", to: "/products?sort=bestseller" },
               { label: "OUTLET · Giá tốt", to: "/products?sort=price-asc", accent: true },
-              { label: "Giỏ hàng", to: ROUTES.USER.CART, badge: cartCount },
+              { label: "Giỏ hàng", to: ROUTES.USER.CART, badge: cartCount, alwaysShowBadge: true, highlightBadge: true },
               { label: "Danh sách yêu thích", to: ROUTES.USER.WISHLIST, badge: wishlistCount },
               { label: "Theo dõi đơn hàng", to: ROUTES.USER.ORDERS },
               { label: "Về StyleStore", to: "/about" },
@@ -711,7 +764,12 @@ const Header = ({ onMobileMenuToggle }) => {
               <Link
                 key={item.to}
                 to={item.to}
-                onClick={() => setMobileNavOpen(false)}
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  if (item.to === location.pathname) {
+                    window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+                  }
+                }}
                 className={`flex items-center justify-between min-h-[46px] px-1 text-sm font-semibold transition-colors ${
                   item.accent ? "text-accent" : "text-ink hover:text-accent"
                 }`}
@@ -725,9 +783,16 @@ const Header = ({ onMobileMenuToggle }) => {
                   )}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  {item.badge > 0 && (
-                    <span className="px-2 py-0.5 text-xs font-mono font-bold rounded-full bg-surface-subtle text-ink tabular-nums">
-                      {item.badge}
+                  {(item.badge > 0 || item.alwaysShowBadge) && (
+                    <span
+                      className={`px-2 py-0.5 text-xs font-mono font-bold rounded-full tabular-nums ${
+                        item.highlightBadge && item.badge > 0
+                          ? "bg-accent text-white"
+                          : "bg-surface-subtle text-ink-secondary"
+                      }`}
+                    >
+                      {item.badge > 99 ? "99+" : item.badge}
+                      {item.alwaysShowBadge ? " SP" : ""}
                     </span>
                   )}
                   <ChevronRight className="w-4 h-4 text-ink-muted" aria-hidden="true" />

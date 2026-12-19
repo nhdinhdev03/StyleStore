@@ -125,7 +125,12 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
       >
         <Link
           to={ADMIN_ROUTES.PORTAL}
-          onClick={onNavigate}
+          onClick={() => {
+            onNavigate?.();
+            document
+              .querySelector(".ss-admin-main")
+              ?.scrollTo({ top: 0, behavior: "smooth" });
+          }}
           className="inline-flex items-center group shrink-0"
         >
           <BrandLogo

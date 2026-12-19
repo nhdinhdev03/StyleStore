@@ -82,7 +82,7 @@ export const Drawer = ({
             transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
             className={`fixed z-10 bg-surface text-ink shadow-ss-lg flex flex-col outline-none ${positionClass}`}
           >
-            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-line shrink-0">
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-line shrink-0">
               <div className="min-w-0">
                 {title && (
                   <h2 className="text-base font-display font-bold text-ink truncate">
@@ -105,10 +105,10 @@ export const Drawer = ({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain ss-scrollbar px-5 py-4">{children}</div>
+            <div className="flex-1 overflow-y-auto overscroll-contain ss-scrollbar px-4 sm:px-5 py-3.5 sm:py-4">{children}</div>
 
             {footer && (
-              <div className="px-5 py-4 border-t border-line bg-surface shrink-0 ss-safe-bottom">
+              <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-t border-line bg-surface shrink-0 ss-safe-bottom">
                 {footer}
               </div>
             )}

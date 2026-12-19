@@ -40,13 +40,24 @@ const PAGE_TITLES = [
 ];
 
 function RouteLifecycleManager() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const prevPathnameRef = useRef(pathname);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const pathChanged = prevPathnameRef.current !== pathname;
+    prevPathnameRef.current = pathname;
+
+    if (pathChanged) {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    } else if (window.scrollY > 240) {
+      window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+    }
+
     const matched = PAGE_TITLES.find((entry) => entry.match(pathname));
     document.title = matched ? matched.title : "StyleStore | Thời Trang & Hiệu Suất Thể Thao";
-  }, [pathname]);
+  }, [pathname, search]);
 
   return null;
 }

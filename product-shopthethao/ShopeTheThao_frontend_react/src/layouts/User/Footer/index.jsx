@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Mail, Phone, MapPin, ArrowUpRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
 import { ROUTES } from "constants/routeConstants";
 import { BrandLogo } from "components/ui";
@@ -9,8 +9,17 @@ import { useShop } from "context/ShopContext";
 const PAYMENT_BADGES = ["COD", "VNPay QR", "Visa", "Mastercard", "MoMo"];
 
 const Footer = () => {
+  const location = useLocation();
   const { categories } = useShop();
   const topCategories = categories.slice(0, 6);
+
+  const handleFooterLogoClick = () => {
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: location.pathname === ROUTES.HOME ? "smooth" : "auto",
+    });
+  };
 
   return (
     <footer className="relative bg-[#070D19] text-ink-inverse mt-auto overflow-hidden">
@@ -65,7 +74,12 @@ const Footer = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
           {/* Column 1: Brand & Contact */}
           <div className="lg:col-span-4 flex flex-col gap-4">
-            <Link to={ROUTES.HOME} className="inline-flex items-center group w-fit">
+            <Link
+              to={ROUTES.HOME}
+              onClick={handleFooterLogoClick}
+              aria-label="StyleStore - Về trang chủ"
+              className="inline-flex items-center group w-fit"
+            >
               <BrandLogo size="md" variant="dark" />
             </Link>
             <p className="text-sm text-[var(--ss-text-inverse-muted)] leading-relaxed max-w-sm">

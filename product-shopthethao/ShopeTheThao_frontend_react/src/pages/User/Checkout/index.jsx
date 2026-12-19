@@ -159,6 +159,20 @@ const Checkout = () => {
   const dirtyFieldsRef = useRef(new Set());
   const redirectedRef = useRef(false);
 
+  // Always jump cleanly to the top when order confirmation screen renders
+  useEffect(() => {
+    if (!createdOrder) return;
+    window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+    const frame = requestAnimationFrame(() => {
+      if (window.scrollY > 4) {
+        window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+      }
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [createdOrder]);
+
   // Automatically re-validate applied voucher for the signed-in account (blocks already-used codes)
   useEffect(() => {
     if (!isAuthenticated || !user?.id || !appliedCoupon?.code) return;
@@ -492,7 +506,13 @@ const Checkout = () => {
     setSubmitError(null);
 
     if (!validateAll()) {
-      requestAnimationFrame(() => errorSummaryRef.current?.focus());
+      requestAnimationFrame(() => {
+        errorSummaryRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        errorSummaryRef.current?.focus?.({ preventScroll: true });
+      });
       return;
     }
 
@@ -562,6 +582,7 @@ const Checkout = () => {
         });
       }
       setCreatedOrder(response);
+      window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
       // Generate fresh idempotency key for any subsequent order
       idempotencyKeyRef.current = generateIdempotencyKey();
     } catch (err) {
@@ -601,19 +622,19 @@ const Checkout = () => {
       });
 
     return (
-      <div className="bg-canvas min-h-[70dvh] py-10 sm:py-16">
-        <div className="ss-container-narrow max-w-xl">
-          <div className="bg-white border border-[#0B1324]/[0.08] rounded-2xl p-6 sm:p-10 text-center shadow-[0_14px_40px_-18px_rgba(11,19,36,0.16)]">
-            <div className="w-14 h-14 mx-auto rounded-full bg-[var(--ss-success-bg)] text-[var(--ss-success)] flex items-center justify-center mb-4">
+      <div className="bg-canvas min-h-[70dvh] py-6 sm:py-12">
+        <div className="ss-container-narrow max-w-xl px-3.5 sm:px-6">
+          <div className="bg-white border border-[#0B1324]/[0.08] rounded-2xl p-5 sm:p-8 text-center shadow-[0_14px_40px_-18px_rgba(11,19,36,0.16)]">
+            <div className="w-14 h-14 mx-auto rounded-full bg-[var(--ss-success-bg)] text-[var(--ss-success)] flex items-center justify-center mb-3.5">
               <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
             </div>
-            <p className="text-xs font-mono uppercase tracking-[0.14em] text-[var(--ss-success)] font-semibold">
+            <p className="text-xs font-mono uppercase tracking-[0.14em] text-[var(--ss-success)] font-semibold m-0">
               Đặt hàng thành công
             </p>
-            <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink mt-1.5">
+            <h1 className="text-xl sm:text-3xl font-display font-extrabold text-ink mt-1.5 leading-tight">
               Cảm ơn bạn đã đặt hàng tại StyleStore
             </h1>
-            <p className="text-sm text-ink-secondary mt-2 leading-relaxed">
+            <p className="text-xs sm:text-sm text-ink-secondary mt-2 leading-relaxed">
               Đơn hàng của bạn đã được hệ thống ghi nhận và đang chờ xác nhận xuất kho.
               {formData.email && (
                 <>
