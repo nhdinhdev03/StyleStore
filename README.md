@@ -52,9 +52,9 @@ StyleStore/
     │       │   └── service/                           # Business services (OrderCheckoutService, UserHistoryService, UserHistorySSEService, ...)
     │       ├── main/resources/
     │       │   ├── application.properties             # Cấu hình Spring Boot, JPA, HikariCP, JWT, Mail, Turnstile
-    │       │   ├── db/                                # 6 file SQL schema, seed và migration (v4 -> v7)
+    │       │   ├── db/                                # 2 file SQL hợp nhất: SQLDUAN.sql & DULIEU.sql
     │       │   └── static/images/                     # Kho ảnh sản phẩm và tài nguyên tải lên
-    │       └── test/java/com/shopethethao/            # Bộ kiểm thử JUnit (10 lớp test, 44 test case)
+    │       └── test/java/com/shopethethao/            # Bộ kiểm thử JUnit (12 lớp test, 57 test case)
     │
     └── ShopeTheThao_frontend_react/                   # Frontend React + Vite
         ├── .env.example                               # Mẫu biến môi trường Frontend
@@ -70,7 +70,7 @@ StyleStore/
             ├── layouts/                               # UserLayout, AdminLayout (Header, Sidebar)
             ├── pages/
             │   ├── User/                              # 10 trang Storefront (Home, Products, Seefulldetails, Cart, Checkout, UserProfile, ...)
-            │   ├── Admin/                             # 20 trang quản trị (Home, Charts, Products, Invoices, Stock_Receipts, UserHistory, Trash, ...)
+            │   ├── Admin/                             # 22 trang quản trị (Home, Charts, Products, Invoices, Vouchers, Announcements, UserHistory, Trash, ...)
             │   └── NotFound/                          # Trang 404 & Unauthorized
             ├── router/                                # index.js (lazy-loaded code-split routes)
             ├── styles/                                # tokens.css & stylesheet toàn cục
@@ -131,31 +131,24 @@ Sao chép mẫu từ `product-shopthethao/ShopeTheThao_frontend_react/.env.examp
 
 ---
 
-## 4. Cơ sở dữ liệu & Thứ tự Migration (SQL Server)
+## 4. Cơ sở dữ liệu & Khởi tạo nhanh (SQL Server)
 
-Backend cấu hình `spring.jpa.hibernate.ddl-auto=none`, do đó toàn bộ schema và cập nhật cấu trúc bảng được quản lý qua các file SQL trong `product-shopthethao/ShopeTheThao_backend_stringboot/src/main/resources/db/`.
+Backend cấu hình `spring.jpa.hibernate.ddl-auto=none`. Toàn bộ schema và dữ liệu đã được **gộp gọn thành đúng 2 file UTF-8 (BOM)** trong `product-shopthethao/ShopeTheThao_backend_stringboot/src/main/resources/db/` (đã hợp nhất `migration_v4` → `v11`, bỏ các bảng không dùng như `Cart_Items`, `Comment_Likes`, `Wishlist`, `Payments`, `administrative_regions`, `administrative_units`):
 
-Chạy lần lượt theo đúng thứ tự sau trên SQL Server (2016 SP1+, database `ProductShop`):
+Chạy lần lượt **2 file** trên SQL Server (2016 SP1+, database `ProductShop`, collation `Vietnamese_CI_AS`):
 
 | Thứ tự | File SQL | Chức năng |
 | :---: | :--- | :--- |
-| 1 | `SQLDUAN.sql` | Tạo schema `ProductShop` mới (lưu thời gian UTC, thiết lập khóa ngoại an toàn, không xóa dây chuyền đơn hàng/kho) |
-| 2 | `DULIEU.sql` | Khởi tạo dữ liệu mẫu idempotent (`MERGE / IF NOT EXISTS`), bảo toàn tài khoản BCrypt sẵn có |
-| 3 | `migration_v4_productshop_optimizations.sql` | Mở rộng cột `status`/`reason` lên `VARCHAR(20)`, bổ sung index FK/query, tạo trigger `updated_at` (`Accounts`, `Products`, `Invoices`) |
-| 4 | `migration_v5_soft_delete.sql` | Hỗ trợ xóa mềm & Thùng rác (`deleted_at`, `deleted_by`, `previous_status` + filtered indexes) |
-| 5 | `migration_v6_google_oauth.sql` | Hỗ trợ Google OAuth 2.0 (`google_id`, `auth_provider`, `last_login` + filtered unique index) |
-| 6 | `migration_v7_vn_provinces_v5.sql` | Nạp dữ liệu hành chính Việt Nam v5.2.0 (Nghị quyết `388/NQ-UBTVQH16`: 2 cấp — 34 Tỉnh/Thành, 3.321 Phường/Xã) + cột `code`, `postal_code` cho `dbo.Account_Addresses` |
+| 1 | `SQLDUAN.sql` | Tạo toàn bộ schema `ProductShop` (**32 bảng**, **2 table type**, **1 view** `vw_ProductList`, **3 stored procedure**, **3 trigger**, toàn bộ PK/UQ/FK/CHECK/Index). Có chốt an toàn tự dừng nếu bảng `dbo.Accounts` đã tồn tại. |
+| 2 | `DULIEU.sql` | Nạp dữ liệu khởi tạo **idempotent 100%** (chạy lại nhiều lần không lỗi/không trùng): 4 vai trò, tài khoản mẫu & Admin, sản phẩm/biến thể/ảnh, nhà cung cấp/phiếu nhập, đơn hàng mẫu, bình luận, voucher, thông báo dịp lễ (giữ nguyên full `HTML/CSS/JS`), và dữ liệu hành chính Việt Nam v5.2.0 (**34 Tỉnh/Thành + 3.321 Phường/Xã**). Loại trừ bảng phiên tạm thời (`RefreshToken`, `Verification`, `UserHistory`, `Feedback`). |
 
-**Lệnh chạy mẫu bằng `sqlcmd` (Windows PowerShell 5.1)**:
+**Lệnh chạy mẫu trên máy mới bằng `sqlcmd` (Windows PowerShell 5.1)**:
 ```powershell
 $dbDir = "c:\Users\HOANG DINH\Desktop\StyleStore\product-shopthethao\ShopeTheThao_backend_stringboot\src\main\resources\db"
-sqlcmd -S "localhost,1433" -d ProductShop -U "<DB_USER>" -P "<DB_PASSWORD>" -C -i "$dbDir\SQLDUAN.sql"
-sqlcmd -S "localhost,1433" -d ProductShop -U "<DB_USER>" -P "<DB_PASSWORD>" -C -i "$dbDir\DULIEU.sql"
-sqlcmd -S "localhost,1433" -d ProductShop -U "<DB_USER>" -P "<DB_PASSWORD>" -C -i "$dbDir\migration_v4_productshop_optimizations.sql"
-sqlcmd -S "localhost,1433" -d ProductShop -U "<DB_USER>" -P "<DB_PASSWORD>" -C -i "$dbDir\migration_v5_soft_delete.sql"
-sqlcmd -S "localhost,1433" -d ProductShop -U "<DB_USER>" -P "<DB_PASSWORD>" -C -i "$dbDir\migration_v6_google_oauth.sql"
-sqlcmd -S "localhost,1433" -d ProductShop -U "<DB_USER>" -P "<DB_PASSWORD>" -C -i "$dbDir\migration_v7_vn_provinces_v5.sql"
+sqlcmd -S "localhost,1433" -U "<DB_USER>" -P "<DB_PASSWORD>" -C -b -i "$dbDir\SQLDUAN.sql"
+sqlcmd -S "localhost,1433" -U "<DB_USER>" -P "<DB_PASSWORD>" -C -b -i "$dbDir\DULIEU.sql"
 ```
+> *Lưu ý bảo mật:* Không đẩy file `DULIEU.sql` chứa email/tài khoản cá nhân thật lên repository công khai.
 
 ---
 
@@ -174,10 +167,10 @@ sqlcmd -S "localhost,1433" -d ProductShop -U "<DB_USER>" -P "<DB_PASSWORD>" -C -
 
 | Vai trò | Số route Admin | Quyền hiển thị & thao tác | Hạn chế & Bảo mật |
 | :--- | :---: | :--- | :--- |
-| **`ADMIN`** (Quản trị viên hệ thống) | **20 / 20** | Toàn quyền hệ thống: Dashboard, Biểu đồ, Danh mục/Sản phẩm/Kho, Đơn hàng & In A4, Khách hàng, Nhân viên (đổi vai trò & xóa), Phân quyền, Xác thực OTP, Nhật ký đầy đủ, Thùng rác | Không giới hạn |
-| **`MANAGER`** (Quản lý vận hành) | **17 / 20** | Biểu đồ doanh thu, toàn quyền Sản phẩm/Danh mục/Kho/Nhà cung cấp/Phiếu nhập, Đơn hàng & In A4, Khách hàng, Nhân viên (thêm/sửa/khóa), Tài khoản bị khóa, Kiểm duyệt bình luận, Lịch sử đăng nhập | Ẩn & chặn: **Phân quyền**, **Xác thực OTP**, **Thùng rác**; trang Nhân viên ẩn nút **Xóa** & **Đổi vai trò** |
-| **`STAFF`** (Nhân viên cửa hàng) | **8 / 20** | Dashboard (đơn hàng & cảnh báo tồn kho), Sản phẩm (chỉ xem), Tồn kho theo size, Phiếu nhập kho (chỉ tạo & in A4), Đơn hàng & In Chi tiết hóa đơn A4, Bình luận (chỉ xem), Lịch sử đăng nhập | Ẩn & chặn **12 trang quản trị**; không được sửa/xóa sản phẩm, phiếu nhập hay kiểm duyệt bình luận |
-| **`USER`** (Khách hàng) | **0 / 20** | Storefront: mua sắm, giỏ hàng, thanh toán, sổ địa chỉ 34 Tỉnh/Thành, lịch sử đơn, yêu thích, đánh giá | Chặn toàn bộ `/nhdinh/*` (hiển thị trang `UserNotFound`) |
+| **`ADMIN`** (Quản trị viên hệ thống) | **22 / 22** | Toàn quyền hệ thống: Dashboard, Biểu đồ, Danh mục/Sản phẩm/Kho, Đơn hàng & In A4, Voucher, Thông báo dịp lễ, Khách hàng, Nhân viên (đổi vai trò & xóa), Phân quyền, Xác thực OTP, Bình luận (kiểm duyệt & phản hồi), Nhật ký đầy đủ, Thùng rác | Không giới hạn |
+| **`MANAGER`** (Quản lý vận hành) | **18 / 22** | Biểu đồ doanh thu, toàn quyền Sản phẩm/Danh mục/Kho/Nhà cung cấp/Phiếu nhập, Đơn hàng & In A4, Thông báo dịp lễ, Khách hàng, Nhân viên (thêm/sửa/khóa), Tài khoản bị khóa, Kiểm duyệt & phản hồi bình luận, Lịch sử đăng nhập | Ẩn & chặn: **Voucher**, **Phân quyền**, **Xác thực OTP**, **Thùng rác**; trang Nhân viên ẩn nút **Xóa** & **Đổi vai trò** |
+| **`STAFF`** (Nhân viên cửa hàng) | **9 / 22** | Dashboard (đơn hàng & cảnh báo tồn kho), Sản phẩm (chỉ xem), Tồn kho theo size, Phiếu nhập kho (chỉ tạo & in A4), Đơn hàng & In Chi tiết hóa đơn A4, Thông báo dịp lễ, Bình luận (chỉ xem), Lịch sử đăng nhập | Ẩn & chặn **13 trang quản trị**; không được sửa/xóa sản phẩm, phiếu nhập hay kiểm duyệt/phản hồi bình luận |
+| **`USER`** (Khách hàng) | **0 / 22** | Storefront: mua sắm, giỏ hàng, thanh toán, sổ địa chỉ 34 Tỉnh/Thành, lịch sử đơn, yêu thích, đánh giá | Chặn toàn bộ `/nhdinh/*` (hiển thị trang `UserNotFound`) |
 
 > Nếu `MANAGER` hoặc `STAFF` nhập trực tiếp URL ngoài phạm vi quyền, `PrivateRoute.jsx` tự động chuyển hướng ngay về `/nhdinh` trước khi component mount hoặc gọi API.
 
@@ -208,7 +201,7 @@ sqlcmd -S "localhost,1433" -d ProductShop -U "<DB_USER>" -P "<DB_PASSWORD>" -C -
 - **Tổng quan & Phân tích**: `/nhdinh`, `/nhdinh/charts`, `/nhdinh/verification`
 - **Danh mục & Sản phẩm**: `/nhdinh/catalog/products`, `/nhdinh/catalog/categories`, `/nhdinh/catalog/product-attributes`, `/nhdinh/catalog/product-sizes`
 - **Kho hàng & Đối tác**: `/nhdinh/inventory/sizes`, `/nhdinh/inventory/brands`, `/nhdinh/inventory/suppliers`, `/nhdinh/inventory/stock-receipts`
-- **Đơn hàng & Hóa đơn**: `/nhdinh/invoices`, `/nhdinh/invoices/detailed`
+- **Đơn hàng & Khuyến mãi**: `/nhdinh/invoices`, `/nhdinh/invoices/detailed`, `/nhdinh/vouchers`, `/nhdinh/announcements`
 - **Người dùng & Hệ thống**: `/nhdinh/users/accounts`, `/nhdinh/users/staff`, `/nhdinh/users/accounts/lock`, `/nhdinh/users/roles`, `/nhdinh/users/comments`, `/nhdinh/users/history`, `/nhdinh/users/trash`
 
 ### 6.3. Component & Utility chuẩn hóa
@@ -276,8 +269,8 @@ npm run preview
 | Admin Portal (Quản trị) | `http://localhost:3000/nhdinh` |
 | Backend REST API | `http://localhost:8081/api` |
 
-- **Backend JUnit (`.\mvnw.cmd test`)**: **44 / 44 PASS** trên 10 lớp kiểm thử (`AuthSecurityRegressionTest`, `GoogleAuthTest`, `TurnstileServiceTest`, `AccountSummaryTest`, `AccountStaffRoleTest`, `VnLocationServiceTest`, `TrashAPITest`, `OrderCheckoutServiceTest`, `UserHistoryRoleAccessTest`, `VietnameseSearchUtilTest`).
-- **Frontend Production Build (`npm run build`)**: **PASS** (`5150 modules transformed`, `0` lỗi).
+- **Backend JUnit (`.\mvnw.cmd test`)**: **57 / 57 PASS** trên 12 lớp kiểm thử.
+- **Frontend Production Build (`npm run build`)**: **PASS** (`5158 modules transformed`, `0` lỗi).
 
 ---
 

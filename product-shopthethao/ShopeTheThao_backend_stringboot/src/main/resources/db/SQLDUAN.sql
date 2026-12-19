@@ -1,527 +1,698 @@
-﻿/* ============================================================
-   ProductShop - Schema tối ưu cho SQL Server 2016 SP1 trở lên
-   - Chạy trên database MỚI, không đụng tới database cũ.
-   - Thời gian lưu theo giờ UTC, đổi sang giờ VN ở tầng ứng dụng.
-   - Chỉ CASCADE cho dữ liệu "con" không có giá trị lịch sử.
-     Đơn hàng, thanh toán, kho: không bao giờ bị xóa dây chuyền.
-   ============================================================ */
+﻿/* ============================================================================
+   SQLDUAN.sql — Schema hợp nhất hoàn chỉnh cho StyleStore (ProductShop)
+   - Gộp toàn bộ schema từ SQLDUAN gốc + migration v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v11.
+   - Bao gồm: 32 bảng, 2 table type, 1 view, 3 stored procedure, 3 trigger.
+   - Tương thích: Microsoft SQL Server 2016 SP1+ (Collation: Vietnamese_CI_AS).
+   - Chạy file này TRƯỚC, sau đó chạy DULIEU.sql để nạp dữ liệu khởi tạo.
+   - An toàn: Nếu database đã có bảng dbo.Accounts, script tự dừng (không ghi đè).
+   ============================================================================ */
 SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON; -- bắt buộc cho filtered index & computed column index
+SET QUOTED_IDENTIFIER ON;
 GO
 
 IF DB_ID(N'ProductShop') IS NULL
 BEGIN
-    CREATE DATABASE ProductShop;
-    -- Đọc không chặn ghi (RCSI)
-    ALTER DATABASE ProductShop
-        SET READ_COMMITTED_SNAPSHOT ON
-        WITH ROLLBACK IMMEDIATE;
+    CREATE DATABASE [ProductShop] COLLATE Vietnamese_CI_AS;
+    ALTER DATABASE [ProductShop] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
 END
 GO
 
-USE ProductShop;
+USE [ProductShop];
 GO
 
--- Chốt an toàn: đã có bảng thì dừng, không chạy tiếp
 IF OBJECT_ID(N'dbo.Accounts', N'U') IS NOT NULL
 BEGIN
-    RAISERROR (N'Database đã có bảng Accounts. Dừng script.', 16, 1);
+    RAISERROR(N'Database ProductShop đã có bảng Accounts. Dừng script để bảo vệ dữ liệu hiện có.', 16, 1);
     SET NOEXEC ON;
 END
 GO
 
-/* ===================== 1. TÀI KHOẢN ===================== */
-CREATE TABLE dbo.Accounts (
-    id            NVARCHAR (100)  NOT NULL CONSTRAINT PK_Accounts PRIMARY KEY,
-    email         NVARCHAR (254)  NOT NULL CONSTRAINT UQ_Accounts_Email UNIQUE,
-    phone         VARCHAR (15)    NULL,
-    password_hash VARCHAR (255)   NOT NULL, -- BCrypt/Argon2, không lưu mật khẩu thô
-    fullname      NVARCHAR (100)  NULL,
-    image_url     NVARCHAR (1000) NULL,
-    birthday      DATE            NULL,
-    gender        CHAR (1)        NULL CONSTRAINT CK_Accounts_Gender CHECK (gender IN ('M', 'F', 'O')),
-    status        TINYINT         CONSTRAINT DF_Accounts_Status DEFAULT 1 NOT NULL CONSTRAINT CK_Accounts_Status CHECK (status IN (0, 1, 2)), -- 0 khóa, 1 hoạt động, 2 đã xóa
-    verified      BIT             DEFAULT 0 NOT NULL,
-    points        INT             DEFAULT 0 NOT NULL CONSTRAINT CK_Accounts_Points CHECK (points >= 0),
-    created_at    DATETIME2 (0)   DEFAULT SYSUTCDATETIME() NOT NULL,
-    updated_at    DATETIME2 (0)   DEFAULT SYSUTCDATETIME() NOT NULL
+/* ===================== 1. USER-DEFINED TABLE TYPES ===================== */
+CREATE TYPE [dbo].[OrderItemList] AS TABLE (
+    [variant_id] INT NOT NULL,
+    [quantity] INT NOT NULL
 );
-
--- UNIQUE thường chỉ cho phép 1 dòng NULL, nên dùng filtered index
-CREATE UNIQUE INDEX UX_Accounts_Phone
-    ON dbo.Accounts(phone) WHERE phone IS NOT NULL;
-
-CREATE INDEX IX_Accounts_Status_Created
-    ON dbo.Accounts(status, created_at DESC);
-
-CREATE TABLE dbo.Roles (
-    id          BIGINT         IDENTITY (1, 1) PRIMARY KEY,
-    name        NVARCHAR (50)  NOT NULL UNIQUE,
-    description NVARCHAR (255) NULL
-);
-
-CREATE TABLE dbo.Accounts_Roles (
-    account_id NVARCHAR (100) NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id) ON DELETE CASCADE,
-    role_id    BIGINT         NOT NULL FOREIGN KEY REFERENCES dbo.Roles (id),
-    PRIMARY KEY (account_id, role_id)
-);
-
-CREATE INDEX IX_AccountsRoles_Role
-    ON dbo.Accounts_Roles(role_id);
-
--- Sổ địa chỉ (địa giới 2 cấp: tỉnh/thành và phường/xã)
-CREATE TABLE dbo.Account_Addresses (
-    id             INT            IDENTITY (1, 1) PRIMARY KEY,
-    account_id     NVARCHAR (100) NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id) ON DELETE CASCADE,
-    recipient_name NVARCHAR (100) NOT NULL,
-    phone          VARCHAR (15)   NOT NULL,
-    province       NVARCHAR (100) NOT NULL,
-    ward           NVARCHAR (100) NOT NULL,
-    street         NVARCHAR (255) NOT NULL,
-    is_default     BIT            DEFAULT 0 NOT NULL
-);
-
-CREATE INDEX IX_Addresses_Account
-    ON dbo.Account_Addresses(account_id);
-
-CREATE UNIQUE INDEX UX_Addresses_Default
-    ON dbo.Account_Addresses(account_id) WHERE is_default = 1;
-
-CREATE TABLE dbo.lock_reasons (
-    id         INT            IDENTITY (1, 1) PRIMARY KEY,
-    account_id NVARCHAR (100) NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id),
-    reason     NVARCHAR (255) NOT NULL,
-    created_at DATETIME2 (0)  DEFAULT SYSUTCDATETIME() NOT NULL
-);
-
-CREATE INDEX IX_LockReasons_Account
-    ON dbo.lock_reasons(account_id, created_at DESC);
-
-CREATE TABLE dbo.Verification (
-    id            BIGINT         IDENTITY (1, 1) PRIMARY KEY,
-    account_id    NVARCHAR (100) NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id) ON DELETE CASCADE,
-    purpose       VARCHAR (20)   NOT NULL CHECK (purpose IN ('VERIFY_EMAIL', 'RESET_PASSWORD')),
-    code_hash     VARBINARY (32) NOT NULL, -- SHA-256
-    attempt_count TINYINT        DEFAULT 0 NOT NULL, -- chặn dò mã
-    created_at    DATETIME2 (0)  DEFAULT SYSUTCDATETIME() NOT NULL,
-    expires_at    DATETIME2 (0)  NOT NULL,
-    used_at       DATETIME2 (0)  NULL
-);
-
-CREATE INDEX IX_Verification_Account
-    ON dbo.Verification(account_id, purpose, created_at DESC);
-
-CREATE INDEX IX_Verification_CodeHash
-    ON dbo.Verification(code_hash, purpose) WHERE used_at IS NULL;
-
-CREATE TABLE dbo.RefreshToken (
-    id          BIGINT         IDENTITY (1, 1) PRIMARY KEY,
-    user_id     NVARCHAR (100) NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id) ON DELETE CASCADE,
-    token_hash  VARBINARY (32) NOT NULL UNIQUE, -- lộ database cũng không dùng được token
-    expiry_date DATETIME2 (0)  NOT NULL,
-    revoked_at  DATETIME2 (0)  NULL
-);
-
-CREATE INDEX IX_RefreshToken_User
-    ON dbo.RefreshToken(user_id);
-
-/* ===================== 2. SẢN PHẨM ===================== */
-CREATE TABLE dbo.Categories (
-    id          INT            IDENTITY (1, 1) PRIMARY KEY,
-    parent_id   INT            NULL FOREIGN KEY REFERENCES dbo.Categories (id), -- danh mục nhiều cấp
-    name        NVARCHAR (100) NOT NULL UNIQUE,
-    slug        VARCHAR (120)  NOT NULL UNIQUE,
-    description NVARCHAR (200) NULL,
-    is_active   BIT            DEFAULT 1 NOT NULL
-);
-
-CREATE INDEX IX_Categories_Parent
-    ON dbo.Categories(parent_id) WHERE parent_id IS NOT NULL;
-
-CREATE TABLE dbo.Brands (
-    id           INT            IDENTITY (1, 1) PRIMARY KEY,
-    name         NVARCHAR (200) NOT NULL UNIQUE,
-    phone_number VARCHAR (15)   NULL,
-    email        NVARCHAR (254) NULL,
-    address      NVARCHAR (500) NULL
-);
-
-CREATE TABLE dbo.Suppliers (
-    id           INT            IDENTITY (1, 1) PRIMARY KEY,
-    name         NVARCHAR (200) NOT NULL UNIQUE,
-    phone_number VARCHAR (15)   NOT NULL,
-    email        NVARCHAR (254) NULL,
-    address      NVARCHAR (500) NULL
-);
-
-CREATE TABLE dbo.Products (
-    id          INT            IDENTITY (1, 1) PRIMARY KEY,
-    category_id INT            NOT NULL FOREIGN KEY REFERENCES dbo.Categories (id),
-    brand_id    INT            NULL FOREIGN KEY REFERENCES dbo.Brands (id),
-    name        NVARCHAR (255) NOT NULL,
-    slug        VARCHAR (280)  NOT NULL UNIQUE, -- URL thân thiện SEO
-    description NVARCHAR (MAX) NULL,
-    status      VARCHAR (20)   DEFAULT 'DRAFT' NOT NULL CHECK (status IN ('DRAFT', 'ACTIVE', 'ARCHIVED')), -- ngừng bán = ARCHIVED, không xóa
-    created_at  DATETIME2 (0)  DEFAULT SYSUTCDATETIME() NOT NULL,
-    updated_at  DATETIME2 (0)  DEFAULT SYSUTCDATETIME() NOT NULL
-);
-
-CREATE INDEX IX_Products_Category
-    ON dbo.Products(category_id, created_at DESC)
-    INCLUDE(name, slug, brand_id) WHERE status = 'ACTIVE';
-
-CREATE INDEX IX_Products_Brand
-    ON dbo.Products(brand_id);
-
-CREATE TABLE dbo.Sizes (
-    id         INT           IDENTITY (1, 1) PRIMARY KEY,
-    name       NVARCHAR (50) NOT NULL UNIQUE,
-    sort_order INT           DEFAULT 0 NOT NULL
-);
-
-CREATE TABLE dbo.Colors (
-    id       INT           IDENTITY (1, 1) PRIMARY KEY,
-    name     NVARCHAR (50) NOT NULL UNIQUE,
-    hex_code CHAR (7)      NULL
-);
-
--- Biến thể (SKU): nơi DUY NHẤT lưu giá bán và tồn kho
-CREATE TABLE dbo.Product_Variants (
-    id               INT             IDENTITY (1, 1) PRIMARY KEY,
-    product_id       INT             NOT NULL FOREIGN KEY REFERENCES dbo.Products (id),
-    size_id          INT             NOT NULL FOREIGN KEY REFERENCES dbo.Sizes (id),
-    color_id         INT             NULL FOREIGN KEY REFERENCES dbo.Colors (id),
-    sku              VARCHAR (64)    NOT NULL UNIQUE,
-    price            DECIMAL (18, 2) NOT NULL CHECK (price >= 0),
-    compare_at_price DECIMAL (18, 2) NULL CHECK (compare_at_price >= 0), -- giá gạch ngang
-    stock_quantity   INT             DEFAULT 0 NOT NULL CHECK (stock_quantity >= 0),
-    is_active        BIT             DEFAULT 1 NOT NULL,
-    CONSTRAINT UQ_Variants UNIQUE (product_id, size_id, color_id)
-);
-
-CREATE INDEX IX_Variants_Listing
-    ON dbo.Product_Variants(product_id)
-    INCLUDE(price, compare_at_price, stock_quantity, size_id, color_id) WHERE is_active = 1;
-
-CREATE INDEX IX_Variants_Size
-    ON dbo.Product_Variants(size_id);
-
-CREATE TABLE dbo.Product_Images (
-    id         INT             IDENTITY (1, 1) PRIMARY KEY,
-    product_id INT             NOT NULL FOREIGN KEY REFERENCES dbo.Products (id) ON DELETE CASCADE,
-    color_id   INT             NULL FOREIGN KEY REFERENCES dbo.Colors (id),
-    image_url  NVARCHAR (1000) NOT NULL, -- ảnh đặt trên CDN/object storage
-    sort_order INT             DEFAULT 0 NOT NULL,
-    is_primary BIT             DEFAULT 0 NOT NULL
-);
-
-CREATE INDEX IX_ProductImages_Product
-    ON dbo.Product_Images(product_id, sort_order);
-
-CREATE UNIQUE INDEX UX_ProductImages_Primary
-    ON dbo.Product_Images(product_id) WHERE is_primary = 1;
-
-CREATE TABLE dbo.Product_Attributes (
-    id   INT            IDENTITY (1, 1) PRIMARY KEY,
-    name NVARCHAR (100) NOT NULL UNIQUE -- ví dụ: Chất liệu
-);
-
-CREATE TABLE dbo.Product_Attribute_Mappings (
-    product_id   INT            NOT NULL FOREIGN KEY REFERENCES dbo.Products (id) ON DELETE CASCADE,
-    attribute_id INT            NOT NULL FOREIGN KEY REFERENCES dbo.Product_Attributes (id),
-    value        NVARCHAR (255) NOT NULL, -- ví dụ: Cotton 100%
-    PRIMARY KEY (product_id, attribute_id)
-);
-
-CREATE INDEX IX_AttrMap_Attribute
-    ON dbo.Product_Attribute_Mappings(attribute_id, value);
-
-/* ===================== 3. GIỎ HÀNG, YÊU THÍCH, MÃ GIẢM GIÁ ===================== */
-CREATE TABLE dbo.Cart_Items (
-    account_id NVARCHAR (100) NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id) ON DELETE CASCADE,
-    variant_id INT            NOT NULL FOREIGN KEY REFERENCES dbo.Product_Variants (id),
-    quantity   INT            NOT NULL CHECK (quantity > 0),
-    updated_at DATETIME2 (0)  DEFAULT SYSUTCDATETIME() NOT NULL,
-    PRIMARY KEY (account_id, variant_id)
-);
-
-CREATE INDEX IX_CartItems_Variant
-    ON dbo.Cart_Items(variant_id);
-
-CREATE TABLE dbo.Wishlist (
-    account_id NVARCHAR (100) NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id) ON DELETE CASCADE,
-    product_id INT            NOT NULL FOREIGN KEY REFERENCES dbo.Products (id),
-    created_at DATETIME2 (0)  DEFAULT SYSUTCDATETIME() NOT NULL,
-    PRIMARY KEY (account_id, product_id)
-);
-
-CREATE INDEX IX_Wishlist_Product
-    ON dbo.Wishlist(product_id);
-
-CREATE TABLE dbo.Vouchers (
-    id               INT             IDENTITY (1, 1) PRIMARY KEY,
-    code             VARCHAR (30)    NOT NULL UNIQUE,
-    discount_type    VARCHAR (20)    NOT NULL CHECK (discount_type IN ('PERCENT', 'AMOUNT')),
-    discount_value   DECIMAL (18, 2) NOT NULL CHECK (discount_value > 0),
-    max_discount     DECIMAL (18, 2) NULL CHECK (max_discount >= 0),
-    min_order_amount DECIMAL (18, 2) DEFAULT 0 NOT NULL,
-    usage_limit      INT             NULL,
-    used_count       INT             DEFAULT 0 NOT NULL CHECK (used_count >= 0),
-    starts_at        DATETIME2 (0)   NOT NULL,
-    ends_at          DATETIME2 (0)   NOT NULL,
-    CONSTRAINT CK_Vouchers_Time CHECK (ends_at > starts_at),
-    CONSTRAINT CK_Vouchers_Percent CHECK (discount_type <> 'PERCENT'
-                                          OR discount_value <= 100)
-);
-
-CREATE INDEX IX_Vouchers_ActiveWindow
-    ON dbo.Vouchers(starts_at, ends_at)
-    INCLUDE(code, discount_type, discount_value, max_discount, min_order_amount, usage_limit, used_count);
-
-/* ===================== 4. ĐƠN HÀNG ===================== */
-CREATE TABLE dbo.cancel_reasons (
-    id     INT            IDENTITY (1, 1) PRIMARY KEY,
-    reason NVARCHAR (255) NOT NULL UNIQUE
-);
-
-CREATE TABLE dbo.Invoices (
-    id               INT              IDENTITY (1, 1) PRIMARY KEY,
-    user_id          NVARCHAR (100)   NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id),
-    idempotency_key  UNIQUEIDENTIFIER NOT NULL, -- bấm "Đặt hàng" 2 lần chỉ ra 1 đơn
-    status           VARCHAR (20)     DEFAULT 'PENDING' NOT NULL CHECK (status IN ('PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'RETURNED')),
-    -- Chụp lại địa chỉ lúc đặt: khách đổi địa chỉ không làm sai đơn cũ
-    recipient_name   NVARCHAR (100)   NOT NULL,
-    recipient_phone  VARCHAR (15)     NOT NULL,
-    shipping_address NVARCHAR (500)   NOT NULL,
-    note             NVARCHAR (200)   NULL,
-    voucher_id       INT              NULL FOREIGN KEY REFERENCES dbo.Vouchers (id),
-    subtotal         DECIMAL (18, 2)  NOT NULL CHECK (subtotal >= 0),
-    discount_amount  DECIMAL (18, 2)  DEFAULT 0 NOT NULL CHECK (discount_amount >= 0),
-    shipping_fee     DECIMAL (18, 2)  DEFAULT 0 NOT NULL CHECK (shipping_fee >= 0),
-    total_amount     AS               (subtotal - discount_amount + shipping_fee) PERSISTED,
-    cancel_reason_id INT              NULL FOREIGN KEY REFERENCES dbo.cancel_reasons (id),
-    order_date       DATETIME2 (0)    DEFAULT SYSUTCDATETIME() NOT NULL,
-    updated_at       DATETIME2 (0)    DEFAULT SYSUTCDATETIME() NOT NULL,
-    row_version      ROWVERSION      , -- chống 2 nhân viên sửa đè nhau
-    CONSTRAINT CK_Invoices_Discount CHECK (discount_amount <= subtotal),
-    CONSTRAINT UQ_Invoices_Idempotency UNIQUE (user_id, idempotency_key)
-);
-
-CREATE INDEX IX_Invoices_User
-    ON dbo.Invoices(user_id, order_date DESC)
-    INCLUDE(status, total_amount);
-
-CREATE INDEX IX_Invoices_Status
-    ON dbo.Invoices(status, order_date DESC);
-
-CREATE TABLE dbo.Detailed_Invoices (
-    id           INT             IDENTITY (1, 1) PRIMARY KEY,
-    invoice_id   INT             NOT NULL FOREIGN KEY REFERENCES dbo.Invoices (id),
-    variant_id   INT             NOT NULL FOREIGN KEY REFERENCES dbo.Product_Variants (id),
-    -- Chụp lại thông tin lúc mua
-    product_name NVARCHAR (255)  NOT NULL,
-    sku          VARCHAR (64)    NOT NULL,
-    size_name    NVARCHAR (50)   NOT NULL,
-    color_name   NVARCHAR (50)   NULL,
-    quantity     INT             NOT NULL CHECK (quantity > 0),
-    unit_price   DECIMAL (18, 2) NOT NULL CHECK (unit_price >= 0),
-    line_total   AS              (quantity * unit_price) PERSISTED,
-    CONSTRAINT UQ_Detail UNIQUE (invoice_id, variant_id)
-);
-
-CREATE INDEX IX_Detail_Variant
-    ON dbo.Detailed_Invoices(variant_id)
-    INCLUDE(quantity, unit_price);
-
-CREATE TABLE dbo.Payments (
-    id              BIGINT          IDENTITY (1, 1) PRIMARY KEY,
-    invoice_id      INT             NOT NULL FOREIGN KEY REFERENCES dbo.Invoices (id),
-    method          VARCHAR (20)    NOT NULL CHECK (method IN ('COD', 'BANK_TRANSFER', 'MOMO', 'VNPAY', 'ZALOPAY', 'CARD')),
-    amount          DECIMAL (18, 2) NOT NULL CHECK (amount >= 0),
-    status          VARCHAR (20)    DEFAULT 'PENDING' NOT NULL CHECK (status IN ('PENDING', 'PAID', 'FAILED', 'CANCELLED', 'REFUNDED')),
-    transaction_ref VARCHAR (100)   NULL, -- mã giao dịch từ cổng thanh toán
-    created_at      DATETIME2 (0)   DEFAULT SYSUTCDATETIME() NOT NULL,
-    paid_at         DATETIME2 (0)   NULL
-);
-
-CREATE INDEX IX_Payments_Invoice
-    ON dbo.Payments(invoice_id);
-
-CREATE UNIQUE INDEX UX_Payments_Ref
-    ON dbo.Payments(method, transaction_ref) WHERE transaction_ref IS NOT NULL;
-
-CREATE TABLE dbo.Invoice_Status_History (
-    id         BIGINT         IDENTITY (1, 1) PRIMARY KEY,
-    invoice_id INT            NOT NULL FOREIGN KEY REFERENCES dbo.Invoices (id),
-    status     VARCHAR (20)   NOT NULL CONSTRAINT CK_StatusHistory_Status CHECK (status IN ('PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'RETURNED')),
-    changed_by NVARCHAR (100) NULL FOREIGN KEY REFERENCES dbo.Accounts (id),
-    changed_at DATETIME2 (0)  DEFAULT SYSUTCDATETIME() NOT NULL
-);
-
-CREATE INDEX IX_StatusHistory_Invoice
-    ON dbo.Invoice_Status_History(invoice_id, changed_at);
-
-/* ===================== 5. KHO ===================== */
-CREATE TABLE dbo.Stock_Receipts (
-    id          INT            IDENTITY (1, 1) PRIMARY KEY,
-    supplier_id INT            NOT NULL FOREIGN KEY REFERENCES dbo.Suppliers (id),
-    created_by  NVARCHAR (100) NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id),
-    order_date  DATETIME2 (0)  DEFAULT SYSUTCDATETIME() NOT NULL,
-    note        NVARCHAR (200) NULL
-);
-
-CREATE INDEX IX_Receipts_Supplier
-    ON dbo.Stock_Receipts(supplier_id, order_date DESC);
-
-CREATE INDEX IX_Receipts_CreatedBy
-    ON dbo.Stock_Receipts(created_by);
-
-CREATE INDEX IX_Receipts_OrderDate
-    ON dbo.Stock_Receipts(order_date DESC);
-
-CREATE TABLE dbo.Receipt_Products (
-    receipt_id   INT             NOT NULL FOREIGN KEY REFERENCES dbo.Stock_Receipts (id),
-    variant_id   INT             NOT NULL FOREIGN KEY REFERENCES dbo.Product_Variants (id), -- nhập đúng size, đúng màu
-    quantity     INT             NOT NULL CHECK (quantity > 0),
-    price        DECIMAL (18, 2) NOT NULL CHECK (price >= 0), -- giá vốn
-    total_amount AS              (quantity * price) PERSISTED,
-    PRIMARY KEY (receipt_id, variant_id)
-);
-
-CREATE INDEX IX_ReceiptProducts_Variant
-    ON dbo.Receipt_Products(variant_id);
-
--- Sổ kho: mọi thay đổi tồn đều có dấu vết
-CREATE TABLE dbo.Inventory_Transactions (
-    id         BIGINT        IDENTITY (1, 1) PRIMARY KEY,
-    variant_id INT           NOT NULL FOREIGN KEY REFERENCES dbo.Product_Variants (id),
-    change_qty INT           NOT NULL CHECK (change_qty <> 0),
-    reason     VARCHAR (20)  NOT NULL CHECK (reason IN ('RECEIPT', 'SALE', 'CANCEL', 'RETURN', 'ADJUST')),
-    receipt_id INT           NULL FOREIGN KEY REFERENCES dbo.Stock_Receipts (id),
-    invoice_id INT           NULL FOREIGN KEY REFERENCES dbo.Invoices (id),
-    created_at DATETIME2 (0) DEFAULT SYSUTCDATETIME() NOT NULL
-);
-
-CREATE INDEX IX_InventoryTx_Variant
-    ON dbo.Inventory_Transactions(variant_id, created_at DESC);
-
-/* ===================== 6. TƯƠNG TÁC ===================== */
-CREATE TABLE dbo.Comments (
-    id                  INT             IDENTITY (1, 1) PRIMARY KEY,
-    product_id          INT             NOT NULL FOREIGN KEY REFERENCES dbo.Products (id),
-    user_id             NVARCHAR (100)  NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id),
-    parent_id           INT             NULL FOREIGN KEY REFERENCES dbo.Comments (id), -- trả lời
-    detailed_invoice_id INT             NULL FOREIGN KEY REFERENCES dbo.Detailed_Invoices (id), -- "Đã mua hàng"
-    rating              TINYINT         NULL CHECK (rating BETWEEN 1 AND 5),
-    content             NVARCHAR (2000) NOT NULL,
-    like_count          INT             DEFAULT 0 NOT NULL CHECK (like_count >= 0),
-    is_hidden           BIT             DEFAULT 0 NOT NULL,
-    created_at          DATETIME2 (0)   DEFAULT SYSUTCDATETIME() NOT NULL
-);
-
-CREATE INDEX IX_Comments_Product
-    ON dbo.Comments(product_id, created_at DESC)
-    INCLUDE(rating) WHERE is_hidden = 0;
-
-CREATE INDEX IX_Comments_User
-    ON dbo.Comments(user_id, created_at DESC);
-
-CREATE INDEX IX_Comments_Parent
-    ON dbo.Comments(parent_id) WHERE parent_id IS NOT NULL;
-
-CREATE UNIQUE INDEX UX_Comments_OneReview
-    ON dbo.Comments(detailed_invoice_id) WHERE detailed_invoice_id IS NOT NULL;
-
-CREATE TABLE dbo.Comment_Likes (
-    comment_id INT            NOT NULL FOREIGN KEY REFERENCES dbo.Comments (id) ON DELETE CASCADE,
-    account_id NVARCHAR (100) NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id),
-    PRIMARY KEY (comment_id, account_id) -- mỗi người like 1 lần
-);
-
-CREATE TABLE dbo.UserHistory (
-    id_history       BIGINT          IDENTITY (1, 1) PRIMARY KEY,
-    user_id          NVARCHAR (100)  NOT NULL FOREIGN KEY REFERENCES dbo.Accounts (id),
-    actionType       NVARCHAR (50)   NULL,
-    note             NVARCHAR (1000) NULL,
-    ipAddress        VARCHAR (45)    NULL,
-    deviceInfo       NVARCHAR (200)  NULL,
-    status           INT             DEFAULT 1 NOT NULL,
-    read_status      INT             DEFAULT 0 NOT NULL,
-    history_datetime DATETIME2 (0)   DEFAULT SYSUTCDATETIME() NOT NULL
-);
-
-CREATE INDEX IX_UserHistory_User
-    ON dbo.UserHistory(user_id, history_datetime DESC);
-
-CREATE INDEX IX_UserHistory_Unread
-    ON dbo.UserHistory(actionType, history_datetime DESC) WHERE read_status = 0;
-
-CREATE TABLE dbo.Feedback (
-    id         INT             IDENTITY (1, 1) PRIMARY KEY,
-    email      NVARCHAR (254)  NOT NULL,
-    message    NVARCHAR (4000) NOT NULL,
-    status     TINYINT         DEFAULT 0 NOT NULL CHECK (status IN (0, 1, 2)), -- chưa/đang/đã xử lý
-    created_at DATETIME2 (0)   DEFAULT SYSUTCDATETIME() NOT NULL
-);
-
-CREATE INDEX IX_Feedback_Status
-    ON dbo.Feedback(status, created_at DESC);
-
-CREATE INDEX IX_Feedback_Email
-    ON dbo.Feedback(email);
 GO
 
-/* ===================== 6.1 TRIGGER CẬP NHẬT updated_at ===================== */
-CREATE TRIGGER dbo.trg_Accounts_UpdatedAt
-ON dbo.Accounts
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    IF NOT UPDATE(updated_at)
-    BEGIN
-        UPDATE a
-        SET a.updated_at = SYSUTCDATETIME()
-        FROM dbo.Accounts a
-        INNER JOIN inserted i ON i.id = a.id;
-    END
-END
+CREATE TYPE [dbo].[ReceiptItemList] AS TABLE (
+    [variant_id] INT NOT NULL,
+    [quantity] INT NOT NULL,
+    [price] DECIMAL(18, 2) NOT NULL
+);
 GO
 
-CREATE TRIGGER dbo.trg_Products_UpdatedAt
-ON dbo.Products
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    IF NOT UPDATE(updated_at)
-    BEGIN
-        UPDATE p
-        SET p.updated_at = SYSUTCDATETIME()
-        FROM dbo.Products p
-        INNER JOIN inserted i ON i.id = p.id;
-    END
-END
+/* ===================== 2. TABLES (32 BẢNG HOẠT ĐỘNG) ===================== */
+CREATE TABLE [dbo].[Account_Addresses] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [account_id] NVARCHAR(100) NOT NULL,
+    [recipient_name] NVARCHAR(100) NOT NULL,
+    [phone] VARCHAR(15) NOT NULL,
+    [province] NVARCHAR(100) NOT NULL,
+    [ward] NVARCHAR(100) NOT NULL,
+    [street] NVARCHAR(255) NOT NULL,
+    [is_default] BIT NOT NULL CONSTRAINT [DF__Account_A__is_de__5BE2A6F2] DEFAULT ((0)),
+    [province_code] NVARCHAR(20) NULL,
+    [ward_code] NVARCHAR(20) NULL,
+    [postal_code] NVARCHAR(20) NULL
+);
 GO
 
-CREATE TRIGGER dbo.trg_Invoices_UpdatedAt
-ON dbo.Invoices
-AFTER UPDATE
-AS
-BEGIN
-    SET NOCOUNT ON;
-    IF NOT UPDATE(updated_at)
-    BEGIN
-        UPDATE inv
-        SET inv.updated_at = SYSUTCDATETIME()
-        FROM dbo.Invoices inv
-        INNER JOIN inserted i ON i.id = inv.id;
-    END
-END
+CREATE TABLE [dbo].[Accounts] (
+    [id] NVARCHAR(100) NOT NULL,
+    [email] NVARCHAR(254) NOT NULL,
+    [phone] VARCHAR(15) NULL,
+    [password_hash] VARCHAR(255) NOT NULL,
+    [fullname] NVARCHAR(100) NULL,
+    [image_url] NVARCHAR(1000) NULL,
+    [birthday] DATE NULL,
+    [gender] CHAR(1) NULL,
+    [status] TINYINT NOT NULL CONSTRAINT [DF_Accounts_Status] DEFAULT ((1)),
+    [verified] BIT NOT NULL CONSTRAINT [DF__Accounts__verifi__4D94879B] DEFAULT ((0)),
+    [points] INT NOT NULL CONSTRAINT [DF__Accounts__points__4E88ABD4] DEFAULT ((0)),
+    [created_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Accounts__create__5070F446] DEFAULT (sysutcdatetime()),
+    [updated_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Accounts__update__5165187F] DEFAULT (sysutcdatetime()),
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL,
+    [google_id] NVARCHAR(255) NULL,
+    [auth_provider] NVARCHAR(30) NOT NULL CONSTRAINT [DF_Accounts_AuthProvider] DEFAULT (N'LOCAL'),
+    [last_login] DATETIME2(7) NULL
+);
 GO
 
-/* ===================== 7. VIEW DANH SÁCH SẢN PHẨM ===================== */
-CREATE VIEW dbo.vw_ProductList
+CREATE TABLE [dbo].[Accounts_Roles] (
+    [account_id] NVARCHAR(100) NOT NULL,
+    [role_id] BIGINT NOT NULL
+);
+GO
+
+CREATE TABLE [dbo].[Brands] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [name] NVARCHAR(200) NOT NULL,
+    [phone_number] VARCHAR(15) NULL,
+    [email] NVARCHAR(254) NULL,
+    [address] NVARCHAR(500) NULL,
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL
+);
+GO
+
+CREATE TABLE [dbo].[cancel_reasons] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [reason] NVARCHAR(255) NOT NULL
+);
+GO
+
+CREATE TABLE [dbo].[Categories] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [parent_id] INT NULL,
+    [name] NVARCHAR(100) NOT NULL,
+    [slug] VARCHAR(120) NOT NULL,
+    [description] NVARCHAR(200) NULL,
+    [is_active] BIT NOT NULL CONSTRAINT [DF__Categorie__is_ac__6EF57B66] DEFAULT ((1)),
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL
+);
+GO
+
+CREATE TABLE [dbo].[Colors] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [name] NVARCHAR(50) NOT NULL,
+    [hex_code] CHAR(7) NULL
+);
+GO
+
+CREATE TABLE [dbo].[Comments] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [product_id] INT NOT NULL,
+    [user_id] NVARCHAR(100) NOT NULL,
+    [parent_id] INT NULL,
+    [detailed_invoice_id] INT NULL,
+    [rating] TINYINT NULL,
+    [content] NVARCHAR(2000) NOT NULL,
+    [like_count] INT NOT NULL CONSTRAINT [DF__Comments__like_c__70A8B9AE] DEFAULT ((0)),
+    [is_hidden] BIT NOT NULL CONSTRAINT [DF__Comments__is_hid__72910220] DEFAULT ((0)),
+    [created_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Comments__create__73852659] DEFAULT (sysutcdatetime()),
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL
+);
+GO
+
+CREATE TABLE [dbo].[Detailed_Invoices] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [invoice_id] INT NOT NULL,
+    [variant_id] INT NOT NULL,
+    [product_name] NVARCHAR(255) NOT NULL,
+    [sku] VARCHAR(64) NOT NULL,
+    [size_name] NVARCHAR(50) NOT NULL,
+    [color_name] NVARCHAR(50) NULL,
+    [quantity] INT NOT NULL,
+    [unit_price] DECIMAL(18, 2) NOT NULL,
+    [line_total] AS ([quantity]*[unit_price]) PERSISTED
+);
+GO
+
+CREATE TABLE [dbo].[Feedback] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [email] NVARCHAR(254) NOT NULL,
+    [message] NVARCHAR(4000) NOT NULL,
+    [status] TINYINT NOT NULL CONSTRAINT [DF__Feedback__status__7FEAFD3E] DEFAULT ((0)),
+    [created_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Feedback__create__01D345B0] DEFAULT (sysutcdatetime())
+);
+GO
+
+CREATE TABLE [dbo].[Inventory_Transactions] (
+    [id] BIGINT IDENTITY(1, 1) NOT NULL,
+    [variant_id] INT NOT NULL,
+    [change_qty] INT NOT NULL,
+    [reason] VARCHAR(20) NOT NULL,
+    [receipt_id] INT NULL,
+    [invoice_id] INT NULL,
+    [created_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Inventory__creat__690797E6] DEFAULT (sysutcdatetime())
+);
+GO
+
+CREATE TABLE [dbo].[Invoice_Status_History] (
+    [id] BIGINT IDENTITY(1, 1) NOT NULL,
+    [invoice_id] INT NOT NULL,
+    [status] VARCHAR(20) NOT NULL,
+    [changed_by] NVARCHAR(100) NULL,
+    [changed_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Invoice_S__chang__56E8E7AB] DEFAULT (sysutcdatetime())
+);
+GO
+
+CREATE TABLE [dbo].[Invoices] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [user_id] NVARCHAR(100) NOT NULL,
+    [idempotency_key] UNIQUEIDENTIFIER NOT NULL,
+    [status] VARCHAR(20) NOT NULL CONSTRAINT [DF__Invoices__status__3864608B] DEFAULT ('PENDING'),
+    [recipient_name] NVARCHAR(100) NOT NULL,
+    [recipient_phone] VARCHAR(15) NOT NULL,
+    [shipping_address] NVARCHAR(500) NOT NULL,
+    [note] NVARCHAR(200) NULL,
+    [voucher_id] INT NULL,
+    [subtotal] DECIMAL(18, 2) NOT NULL,
+    [discount_amount] DECIMAL(18, 2) NOT NULL CONSTRAINT [DF__Invoices__discou__3C34F16F] DEFAULT ((0)),
+    [shipping_fee] DECIMAL(18, 2) NOT NULL CONSTRAINT [DF__Invoices__shippi__3E1D39E1] DEFAULT ((0)),
+    [total_amount] AS (([subtotal]-[discount_amount])+[shipping_fee]) PERSISTED,
+    [cancel_reason_id] INT NULL,
+    [order_date] DATETIME2(0) NOT NULL CONSTRAINT [DF__Invoices__order___40F9A68C] DEFAULT (sysutcdatetime()),
+    [updated_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Invoices__update__41EDCAC5] DEFAULT (sysutcdatetime()),
+    [row_version] TIMESTAMP NOT NULL,
+    [payment_method] VARCHAR(30) NOT NULL CONSTRAINT [DF_Invoices_PaymentMethod] DEFAULT ('COD'),
+    [payment_status] VARCHAR(20) NOT NULL CONSTRAINT [DF_Invoices_PaymentStatus] DEFAULT ('UNPAID'),
+    [paid_at] DATETIME2(0) NULL
+);
+GO
+
+CREATE TABLE [dbo].[lock_reasons] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [account_id] NVARCHAR(100) NOT NULL,
+    [reason] NVARCHAR(255) NOT NULL,
+    [created_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__lock_reas__creat__5FB337D6] DEFAULT (sysutcdatetime())
+);
+GO
+
+CREATE TABLE [dbo].[Product_Attribute_Mappings] (
+    [product_id] INT NOT NULL,
+    [attribute_id] INT NOT NULL,
+    [value] NVARCHAR(255) NOT NULL
+);
+GO
+
+CREATE TABLE [dbo].[Product_Attributes] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [name] NVARCHAR(100) NOT NULL,
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL
+);
+GO
+
+CREATE TABLE [dbo].[Product_Images] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [product_id] INT NOT NULL,
+    [color_id] INT NULL,
+    [image_url] NVARCHAR(1000) NOT NULL,
+    [sort_order] INT NOT NULL CONSTRAINT [DF__Product_I__sort___14270015] DEFAULT ((0)),
+    [is_primary] BIT NOT NULL CONSTRAINT [DF__Product_I__is_pr__151B244E] DEFAULT ((0))
+);
+GO
+
+CREATE TABLE [dbo].[Product_Variants] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [product_id] INT NOT NULL,
+    [size_id] INT NOT NULL,
+    [color_id] INT NULL,
+    [sku] VARCHAR(64) NOT NULL,
+    [price] DECIMAL(18, 2) NOT NULL,
+    [stock_quantity] INT NOT NULL CONSTRAINT [DF__Product_V__stock__0D7A0286] DEFAULT ((0)),
+    [is_active] BIT NOT NULL CONSTRAINT [DF__Product_V__is_ac__0F624AF8] DEFAULT ((1)),
+    [compare_at_price] DECIMAL(18, 2) NULL,
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL
+);
+GO
+
+CREATE TABLE [dbo].[Products] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [category_id] INT NOT NULL,
+    [brand_id] INT NULL,
+    [name] NVARCHAR(255) NOT NULL,
+    [slug] VARCHAR(280) NOT NULL,
+    [description] NVARCHAR(MAX) NULL,
+    [status] VARCHAR(20) NOT NULL CONSTRAINT [DF__Products__status__7A672E12] DEFAULT ('DRAFT'),
+    [created_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Products__create__7C4F7684] DEFAULT (sysutcdatetime()),
+    [updated_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Products__update__7D439ABD] DEFAULT (sysutcdatetime()),
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL
+);
+GO
+
+CREATE TABLE [dbo].[provinces] (
+    [code] NVARCHAR(20) NOT NULL,
+    [name] NVARCHAR(255) NOT NULL,
+    [name_en] NVARCHAR(255) NULL,
+    [full_name] NVARCHAR(255) NOT NULL,
+    [full_name_en] NVARCHAR(255) NULL,
+    [code_name] NVARCHAR(255) NULL,
+    [postal_code_prefix] NVARCHAR(255) NULL,
+    [administrative_unit_id] INT NULL
+);
+GO
+
+CREATE TABLE [dbo].[Receipt_Products] (
+    [receipt_id] INT NOT NULL,
+    [variant_id] INT NOT NULL,
+    [quantity] INT NOT NULL,
+    [price] DECIMAL(18, 2) NOT NULL,
+    [total_amount] AS ([quantity]*[price]) PERSISTED
+);
+GO
+
+CREATE TABLE [dbo].[RefreshToken] (
+    [id] BIGINT IDENTITY(1, 1) NOT NULL,
+    [user_id] NVARCHAR(100) NOT NULL,
+    [token_hash] VARBINARY(32) NOT NULL,
+    [expiry_date] DATETIME2(0) NOT NULL,
+    [revoked_at] DATETIME2(0) NULL
+);
+GO
+
+CREATE TABLE [dbo].[Roles] (
+    [id] BIGINT IDENTITY(1, 1) NOT NULL,
+    [name] NVARCHAR(50) NOT NULL,
+    [description] NVARCHAR(255) NULL
+);
+GO
+
+CREATE TABLE [dbo].[Site_Announcements] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [name] NVARCHAR(120) NOT NULL,
+    [render_mode] VARCHAR(20) NOT NULL CONSTRAINT [DF_Site_Announcements_Mode] DEFAULT ('TEMPLATE'),
+    [theme_preset] VARCHAR(40) NOT NULL CONSTRAINT [DF_Site_Announcements_Theme] DEFAULT ('TET'),
+    [badge_text] NVARCHAR(100) NULL,
+    [title] NVARCHAR(200) NOT NULL CONSTRAINT [DF_Site_Announcements_Title] DEFAULT (N''),
+    [subtitle] NVARCHAR(260) NULL,
+    [message] NVARCHAR(MAX) NULL,
+    [image_url] NVARCHAR(500) NULL,
+    [cta_label] NVARCHAR(80) NULL,
+    [cta_url] NVARCHAR(300) NULL,
+    [effect_type] VARCHAR(30) NOT NULL CONSTRAINT [DF_Site_Announcements_Effect] DEFAULT ('BLOSSOM'),
+    [custom_html] NVARCHAR(MAX) NULL,
+    [custom_css] NVARCHAR(MAX) NULL,
+    [display_scope] VARCHAR(30) NOT NULL CONSTRAINT [DF_Site_Announcements_Scope] DEFAULT ('HOME_ONLY'),
+    [display_frequency] VARCHAR(30) NOT NULL CONSTRAINT [DF_Site_Announcements_Freq] DEFAULT ('ONCE_PER_SESSION'),
+    [is_active] BIT NOT NULL CONSTRAINT [DF_Site_Announcements_Active] DEFAULT ((0)),
+    [priority] INT NOT NULL CONSTRAINT [DF_Site_Announcements_Priority] DEFAULT ((10)),
+    [starts_at] DATETIME2(7) NULL,
+    [ends_at] DATETIME2(7) NULL,
+    [created_at] DATETIME2(7) NOT NULL CONSTRAINT [DF_Site_Announcements_CreatedAt] DEFAULT (sysdatetime()),
+    [updated_at] DATETIME2(7) NOT NULL CONSTRAINT [DF_Site_Announcements_UpdatedAt] DEFAULT (sysdatetime()),
+    [custom_js] NVARCHAR(MAX) NULL,
+    [popup_size] VARCHAR(20) NOT NULL CONSTRAINT [DF_Site_Announcements_Size] DEFAULT ('LARGE')
+);
+GO
+
+CREATE TABLE [dbo].[Sizes] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [name] NVARCHAR(50) NOT NULL,
+    [sort_order] INT NOT NULL CONSTRAINT [DF__Sizes__sort_orde__01142BA1] DEFAULT ((0)),
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL
+);
+GO
+
+CREATE TABLE [dbo].[Stock_Receipts] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [supplier_id] INT NOT NULL,
+    [created_by] NVARCHAR(100) NOT NULL,
+    [order_date] DATETIME2(0) NOT NULL CONSTRAINT [DF__Stock_Rec__order__5BAD9CC8] DEFAULT (sysutcdatetime()),
+    [note] NVARCHAR(200) NULL,
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL
+);
+GO
+
+CREATE TABLE [dbo].[Suppliers] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [name] NVARCHAR(200) NOT NULL,
+    [phone_number] VARCHAR(15) NOT NULL,
+    [email] NVARCHAR(254) NULL,
+    [address] NVARCHAR(500) NULL,
+    [deleted_at] DATETIME2(7) NULL,
+    [deleted_by] NVARCHAR(100) NULL,
+    [previous_status] NVARCHAR(30) NULL
+);
+GO
+
+CREATE TABLE [dbo].[UserHistory] (
+    [id_history] BIGINT IDENTITY(1, 1) NOT NULL,
+    [user_id] NVARCHAR(100) NOT NULL,
+    [actionType] NVARCHAR(50) NULL,
+    [note] NVARCHAR(1000) NULL,
+    [ipAddress] VARCHAR(45) NULL,
+    [deviceInfo] NVARCHAR(200) NULL,
+    [status] INT NOT NULL CONSTRAINT [DF__UserHisto__statu__7B264821] DEFAULT ((1)),
+    [read_status] INT NOT NULL CONSTRAINT [DF__UserHisto__read___7C1A6C5A] DEFAULT ((0)),
+    [history_datetime] DATETIME2(0) NOT NULL CONSTRAINT [DF__UserHisto__histo__7D0E9093] DEFAULT (sysutcdatetime())
+);
+GO
+
+CREATE TABLE [dbo].[Verification] (
+    [id] BIGINT IDENTITY(1, 1) NOT NULL,
+    [account_id] NVARCHAR(100) NOT NULL,
+    [purpose] VARCHAR(20) NOT NULL,
+    [code_hash] VARBINARY(32) NOT NULL,
+    [attempt_count] TINYINT NOT NULL CONSTRAINT [DF__Verificat__attem__6477ECF3] DEFAULT ((0)),
+    [created_at] DATETIME2(0) NOT NULL CONSTRAINT [DF__Verificat__creat__656C112C] DEFAULT (sysutcdatetime()),
+    [expires_at] DATETIME2(0) NOT NULL,
+    [used_at] DATETIME2(0) NULL
+);
+GO
+
+CREATE TABLE [dbo].[vn_provinces_metadata] (
+    [dataset_version] NVARCHAR(50) NOT NULL,
+    [latest_decree] NVARCHAR(100) NULL,
+    [generated_at] DATETIME2(7) NOT NULL
+);
+GO
+
+CREATE TABLE [dbo].[Vouchers] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [code] VARCHAR(30) NOT NULL,
+    [discount_type] VARCHAR(20) NOT NULL,
+    [discount_value] DECIMAL(18, 2) NOT NULL,
+    [max_discount] DECIMAL(18, 2) NULL,
+    [min_order_amount] DECIMAL(18, 2) NOT NULL CONSTRAINT [DF__Vouchers__min_or__2CF2ADDF] DEFAULT ((0)),
+    [usage_limit] INT NULL,
+    [used_count] INT NOT NULL CONSTRAINT [DF__Vouchers__used_c__2DE6D218] DEFAULT ((0)),
+    [starts_at] DATETIME2(0) NOT NULL,
+    [ends_at] DATETIME2(0) NOT NULL
+);
+GO
+
+CREATE TABLE [dbo].[wards] (
+    [code] NVARCHAR(20) NOT NULL,
+    [name] NVARCHAR(255) NOT NULL,
+    [name_en] NVARCHAR(255) NULL,
+    [full_name] NVARCHAR(255) NULL,
+    [full_name_en] NVARCHAR(255) NULL,
+    [code_name] NVARCHAR(255) NULL,
+    [postal_code] NVARCHAR(20) NULL,
+    [province_code] NVARCHAR(20) NULL,
+    [administrative_unit_id] INT NULL
+);
+GO
+
+/* ===================== 3. PRIMARY KEYS & UNIQUE CONSTRAINTS ===================== */
+ALTER TABLE [dbo].[Account_Addresses] ADD CONSTRAINT [PK__Account___3213E83FC4841643] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Accounts] ADD CONSTRAINT [UQ_Accounts_Email] UNIQUE NONCLUSTERED ([email]);
+ALTER TABLE [dbo].[Accounts] ADD CONSTRAINT [PK_Accounts] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Accounts_Roles] ADD CONSTRAINT [PK__Accounts__91C2B491FA211939] PRIMARY KEY CLUSTERED ([account_id], [role_id]);
+ALTER TABLE [dbo].[Brands] ADD CONSTRAINT [UQ__Brands__72E12F1B0AE70D5E] UNIQUE NONCLUSTERED ([name]);
+ALTER TABLE [dbo].[Brands] ADD CONSTRAINT [PK__Brands__3213E83F62D919E3] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[cancel_reasons] ADD CONSTRAINT [UQ__cancel_r__934D43547AEDFC59] UNIQUE NONCLUSTERED ([reason]);
+ALTER TABLE [dbo].[cancel_reasons] ADD CONSTRAINT [PK__cancel_r__3213E83F8A7AFDB5] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Categories] ADD CONSTRAINT [UQ__Categori__32DD1E4CA2877027] UNIQUE NONCLUSTERED ([slug]);
+ALTER TABLE [dbo].[Categories] ADD CONSTRAINT [UQ__Categori__72E12F1BFE362B91] UNIQUE NONCLUSTERED ([name]);
+ALTER TABLE [dbo].[Categories] ADD CONSTRAINT [PK__Categori__3213E83FBF64C457] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Colors] ADD CONSTRAINT [UQ__Colors__72E12F1B86930A72] UNIQUE NONCLUSTERED ([name]);
+ALTER TABLE [dbo].[Colors] ADD CONSTRAINT [PK__Colors__3213E83F787A23DC] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Comments] ADD CONSTRAINT [PK__Comments__3213E83FD7FAE660] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Detailed_Invoices] ADD CONSTRAINT [UQ_Detail] UNIQUE NONCLUSTERED ([invoice_id], [variant_id]);
+ALTER TABLE [dbo].[Detailed_Invoices] ADD CONSTRAINT [PK__Detailed__3213E83F2790DBC1] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Feedback] ADD CONSTRAINT [PK__Feedback__3213E83F5C69DEC6] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Inventory_Transactions] ADD CONSTRAINT [PK__Inventor__3213E83F9DF66C08] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Invoice_Status_History] ADD CONSTRAINT [PK__Invoice___3213E83F9485BFC0] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Invoices] ADD CONSTRAINT [UQ_Invoices_Idempotency] UNIQUE NONCLUSTERED ([user_id], [idempotency_key]);
+ALTER TABLE [dbo].[Invoices] ADD CONSTRAINT [PK__Invoices__3213E83FEACCF4C8] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[lock_reasons] ADD CONSTRAINT [PK__lock_rea__3213E83F1F774D89] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Product_Attribute_Mappings] ADD CONSTRAINT [PK__Product___EE0B716EA0B3E3CE] PRIMARY KEY CLUSTERED ([product_id], [attribute_id]);
+ALTER TABLE [dbo].[Product_Attributes] ADD CONSTRAINT [UQ__Product___72E12F1B02360147] UNIQUE NONCLUSTERED ([name]);
+ALTER TABLE [dbo].[Product_Attributes] ADD CONSTRAINT [PK__Product___3213E83F5CCB626A] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Product_Images] ADD CONSTRAINT [PK__Product___3213E83F9E9D5D11] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Product_Variants] ADD CONSTRAINT [UQ__Product___DDDF4BE7E6A8C34D] UNIQUE NONCLUSTERED ([sku]);
+ALTER TABLE [dbo].[Product_Variants] ADD CONSTRAINT [UQ_Variants] UNIQUE NONCLUSTERED ([product_id], [size_id], [color_id]);
+ALTER TABLE [dbo].[Product_Variants] ADD CONSTRAINT [PK__Product___3213E83F11FE8522] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Products] ADD CONSTRAINT [UQ__Products__32DD1E4C80DC5B54] UNIQUE NONCLUSTERED ([slug]);
+ALTER TABLE [dbo].[Products] ADD CONSTRAINT [PK__Products__3213E83FB34C770C] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[provinces] ADD CONSTRAINT [provinces_pkey] PRIMARY KEY CLUSTERED ([code]);
+ALTER TABLE [dbo].[Receipt_Products] ADD CONSTRAINT [PK__Receipt___FF59EA94B990E8B5] PRIMARY KEY CLUSTERED ([receipt_id], [variant_id]);
+ALTER TABLE [dbo].[RefreshToken] ADD CONSTRAINT [UQ__RefreshT__9F6BDB130E76B305] UNIQUE NONCLUSTERED ([token_hash]);
+ALTER TABLE [dbo].[RefreshToken] ADD CONSTRAINT [PK__RefreshT__3213E83FE8ADE7AD] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Roles] ADD CONSTRAINT [UQ__Roles__72E12F1B8D3629CD] UNIQUE NONCLUSTERED ([name]);
+ALTER TABLE [dbo].[Roles] ADD CONSTRAINT [PK__Roles__3213E83F9A597027] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Site_Announcements] ADD CONSTRAINT [PK__Site_Ann__3213E83F9368441F] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Sizes] ADD CONSTRAINT [UQ__Sizes__72E12F1B0FEE5D49] UNIQUE NONCLUSTERED ([name]);
+ALTER TABLE [dbo].[Sizes] ADD CONSTRAINT [PK__Sizes__3213E83F28765B64] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Stock_Receipts] ADD CONSTRAINT [PK__Stock_Re__3213E83FE6E1D7CF] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Suppliers] ADD CONSTRAINT [UQ__Supplier__72E12F1B82023297] UNIQUE NONCLUSTERED ([name]);
+ALTER TABLE [dbo].[Suppliers] ADD CONSTRAINT [PK__Supplier__3213E83F7947C38B] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[UserHistory] ADD CONSTRAINT [PK__UserHist__0B4F24D396B38283] PRIMARY KEY CLUSTERED ([id_history]);
+ALTER TABLE [dbo].[Verification] ADD CONSTRAINT [PK__Verifica__3213E83FA22C177E] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Vouchers] ADD CONSTRAINT [UQ__Vouchers__357D4CF951D90F77] UNIQUE NONCLUSTERED ([code]);
+ALTER TABLE [dbo].[Vouchers] ADD CONSTRAINT [PK__Vouchers__3213E83FEE616C6D] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[wards] ADD CONSTRAINT [wards_pkey] PRIMARY KEY CLUSTERED ([code]);
+GO
+
+/* ===================== 4. CHECK CONSTRAINTS ===================== */
+ALTER TABLE [dbo].[Accounts] WITH CHECK ADD CONSTRAINT [CK_Accounts_Gender] CHECK ([gender]='O' OR [gender]='F' OR [gender]='M');
+ALTER TABLE [dbo].[Accounts] CHECK CONSTRAINT [CK_Accounts_Gender];
+ALTER TABLE [dbo].[Accounts] WITH CHECK ADD CONSTRAINT [CK_Accounts_Points] CHECK ([points]>=(0));
+ALTER TABLE [dbo].[Accounts] CHECK CONSTRAINT [CK_Accounts_Points];
+ALTER TABLE [dbo].[Accounts] WITH CHECK ADD CONSTRAINT [CK_Accounts_Status] CHECK ([status]=(2) OR [status]=(1) OR [status]=(0));
+ALTER TABLE [dbo].[Accounts] CHECK CONSTRAINT [CK_Accounts_Status];
+ALTER TABLE [dbo].[Comments] WITH CHECK ADD CONSTRAINT [CK__Comments__like_c__719CDDE7] CHECK ([like_count]>=(0));
+ALTER TABLE [dbo].[Comments] CHECK CONSTRAINT [CK__Comments__like_c__719CDDE7];
+ALTER TABLE [dbo].[Comments] WITH CHECK ADD CONSTRAINT [CK__Comments__rating__6FB49575] CHECK ([rating]>=(1) AND [rating]<=(5));
+ALTER TABLE [dbo].[Comments] CHECK CONSTRAINT [CK__Comments__rating__6FB49575];
+ALTER TABLE [dbo].[Detailed_Invoices] WITH CHECK ADD CONSTRAINT [CK__Detailed___quant__489AC854] CHECK ([quantity]>(0));
+ALTER TABLE [dbo].[Detailed_Invoices] CHECK CONSTRAINT [CK__Detailed___quant__489AC854];
+ALTER TABLE [dbo].[Detailed_Invoices] WITH CHECK ADD CONSTRAINT [CK__Detailed___unit___498EEC8D] CHECK ([unit_price]>=(0));
+ALTER TABLE [dbo].[Detailed_Invoices] CHECK CONSTRAINT [CK__Detailed___unit___498EEC8D];
+ALTER TABLE [dbo].[Feedback] WITH CHECK ADD CONSTRAINT [CK__Feedback__status__00DF2177] CHECK ([status]=(2) OR [status]=(1) OR [status]=(0));
+ALTER TABLE [dbo].[Feedback] CHECK CONSTRAINT [CK__Feedback__status__00DF2177];
+ALTER TABLE [dbo].[Inventory_Transactions] WITH CHECK ADD CONSTRAINT [CK__Inventory__chang__65370702] CHECK ([change_qty]<>(0));
+ALTER TABLE [dbo].[Inventory_Transactions] CHECK CONSTRAINT [CK__Inventory__chang__65370702];
+ALTER TABLE [dbo].[Inventory_Transactions] WITH CHECK ADD CONSTRAINT [CK__Inventory__reaso__662B2B3B] CHECK ([reason]='ADJUST' OR [reason]='RETURN' OR [reason]='CANCEL' OR [reason]='SALE' OR [reason]='RECEIPT');
+ALTER TABLE [dbo].[Inventory_Transactions] CHECK CONSTRAINT [CK__Inventory__reaso__662B2B3B];
+ALTER TABLE [dbo].[Invoice_Status_History] WITH CHECK ADD CONSTRAINT [CK_StatusHistory_Status] CHECK ([status]='RETURNED' OR [status]='CANCELLED' OR [status]='DELIVERED' OR [status]='SHIPPING' OR [status]='CONFIRMED' OR [status]='PENDING');
+ALTER TABLE [dbo].[Invoice_Status_History] CHECK CONSTRAINT [CK_StatusHistory_Status];
+ALTER TABLE [dbo].[Invoices] WITH CHECK ADD CONSTRAINT [CK__Invoices__discou__3D2915A8] CHECK ([discount_amount]>=(0));
+ALTER TABLE [dbo].[Invoices] CHECK CONSTRAINT [CK__Invoices__discou__3D2915A8];
+ALTER TABLE [dbo].[Invoices] WITH CHECK ADD CONSTRAINT [CK__Invoices__shippi__3F115E1A] CHECK ([shipping_fee]>=(0));
+ALTER TABLE [dbo].[Invoices] CHECK CONSTRAINT [CK__Invoices__shippi__3F115E1A];
+ALTER TABLE [dbo].[Invoices] WITH CHECK ADD CONSTRAINT [CK__Invoices__status__395884C4] CHECK ([status]='RETURNED' OR [status]='CANCELLED' OR [status]='DELIVERED' OR [status]='SHIPPING' OR [status]='CONFIRMED' OR [status]='PENDING');
+ALTER TABLE [dbo].[Invoices] CHECK CONSTRAINT [CK__Invoices__status__395884C4];
+ALTER TABLE [dbo].[Invoices] WITH CHECK ADD CONSTRAINT [CK__Invoices__subtot__3B40CD36] CHECK ([subtotal]>=(0));
+ALTER TABLE [dbo].[Invoices] CHECK CONSTRAINT [CK__Invoices__subtot__3B40CD36];
+ALTER TABLE [dbo].[Invoices] WITH CHECK ADD CONSTRAINT [CK_Invoices_Discount] CHECK ([discount_amount]<=[subtotal]);
+ALTER TABLE [dbo].[Invoices] CHECK CONSTRAINT [CK_Invoices_Discount];
+ALTER TABLE [dbo].[Invoices] WITH CHECK ADD CONSTRAINT [CK_Invoices_PaymentStatus] CHECK ([payment_status]='REFUNDED' OR [payment_status]='EXPIRED' OR [payment_status]='FAILED' OR [payment_status]='PAID' OR [payment_status]='PENDING' OR [payment_status]='UNPAID');
+ALTER TABLE [dbo].[Invoices] CHECK CONSTRAINT [CK_Invoices_PaymentStatus];
+ALTER TABLE [dbo].[Product_Variants] WITH CHECK ADD CONSTRAINT [CK__Product_V__price__0B91BA14] CHECK ([price]>=(0));
+ALTER TABLE [dbo].[Product_Variants] CHECK CONSTRAINT [CK__Product_V__price__0B91BA14];
+ALTER TABLE [dbo].[Product_Variants] WITH CHECK ADD CONSTRAINT [CK__Product_V__stock__0E6E26BF] CHECK ([stock_quantity]>=(0));
+ALTER TABLE [dbo].[Product_Variants] CHECK CONSTRAINT [CK__Product_V__stock__0E6E26BF];
+ALTER TABLE [dbo].[Product_Variants] WITH CHECK ADD CONSTRAINT [CK_Product_Variants_CompareAtPrice] CHECK ([compare_at_price] IS NULL OR [compare_at_price]>=(0));
+ALTER TABLE [dbo].[Product_Variants] CHECK CONSTRAINT [CK_Product_Variants_CompareAtPrice];
+ALTER TABLE [dbo].[Products] WITH CHECK ADD CONSTRAINT [CK__Products__status__7B5B524B] CHECK ([status]='ARCHIVED' OR [status]='ACTIVE' OR [status]='DRAFT');
+ALTER TABLE [dbo].[Products] CHECK CONSTRAINT [CK__Products__status__7B5B524B];
+ALTER TABLE [dbo].[Receipt_Products] WITH CHECK ADD CONSTRAINT [CK__Receipt_P__price__6166761E] CHECK ([price]>=(0));
+ALTER TABLE [dbo].[Receipt_Products] CHECK CONSTRAINT [CK__Receipt_P__price__6166761E];
+ALTER TABLE [dbo].[Receipt_Products] WITH CHECK ADD CONSTRAINT [CK__Receipt_P__quant__607251E5] CHECK ([quantity]>(0));
+ALTER TABLE [dbo].[Receipt_Products] CHECK CONSTRAINT [CK__Receipt_P__quant__607251E5];
+ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Freq] CHECK ([display_frequency]='EVERY_VISIT' OR [display_frequency]='ONCE_PER_DAY' OR [display_frequency]='ONCE_PER_SESSION');
+ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_Freq];
+ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Mode] CHECK ([render_mode]='CUSTOM_CODE' OR [render_mode]='TEMPLATE');
+ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_Mode];
+ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Scope] CHECK ([display_scope]='ALL_STOREFRONT' OR [display_scope]='HOME_ONLY');
+ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_Scope];
+ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Size] CHECK ([popup_size]='FULLSCREEN' OR [popup_size]='XLARGE' OR [popup_size]='LARGE' OR [popup_size]='MEDIUM');
+ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_Size];
+ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Time] CHECK ([starts_at] IS NULL OR [ends_at] IS NULL OR [ends_at]>[starts_at]);
+ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_Time];
+ALTER TABLE [dbo].[Verification] WITH CHECK ADD CONSTRAINT [CK__Verificat__purpo__6383C8BA] CHECK ([purpose]='RESET_PASSWORD' OR [purpose]='VERIFY_EMAIL');
+ALTER TABLE [dbo].[Verification] CHECK CONSTRAINT [CK__Verificat__purpo__6383C8BA];
+ALTER TABLE [dbo].[Vouchers] WITH CHECK ADD CONSTRAINT [CK__Vouchers__discou__2A164134] CHECK ([discount_type]='AMOUNT' OR [discount_type]='PERCENT');
+ALTER TABLE [dbo].[Vouchers] CHECK CONSTRAINT [CK__Vouchers__discou__2A164134];
+ALTER TABLE [dbo].[Vouchers] WITH CHECK ADD CONSTRAINT [CK__Vouchers__discou__2B0A656D] CHECK ([discount_value]>(0));
+ALTER TABLE [dbo].[Vouchers] CHECK CONSTRAINT [CK__Vouchers__discou__2B0A656D];
+ALTER TABLE [dbo].[Vouchers] WITH CHECK ADD CONSTRAINT [CK__Vouchers__max_di__2BFE89A6] CHECK ([max_discount]>=(0));
+ALTER TABLE [dbo].[Vouchers] CHECK CONSTRAINT [CK__Vouchers__max_di__2BFE89A6];
+ALTER TABLE [dbo].[Vouchers] WITH CHECK ADD CONSTRAINT [CK__Vouchers__used_c__2EDAF651] CHECK ([used_count]>=(0));
+ALTER TABLE [dbo].[Vouchers] CHECK CONSTRAINT [CK__Vouchers__used_c__2EDAF651];
+ALTER TABLE [dbo].[Vouchers] WITH CHECK ADD CONSTRAINT [CK_Vouchers_Percent] CHECK ([discount_type]<>'PERCENT' OR [discount_value]<=(100));
+ALTER TABLE [dbo].[Vouchers] CHECK CONSTRAINT [CK_Vouchers_Percent];
+ALTER TABLE [dbo].[Vouchers] WITH CHECK ADD CONSTRAINT [CK_Vouchers_Time] CHECK ([ends_at]>[starts_at]);
+ALTER TABLE [dbo].[Vouchers] CHECK CONSTRAINT [CK_Vouchers_Time];
+GO
+
+/* ===================== 5. FOREIGN KEYS ===================== */
+ALTER TABLE [dbo].[Account_Addresses] WITH CHECK ADD CONSTRAINT [FK__Account_A__accou__5AEE82B9] FOREIGN KEY ([account_id]) REFERENCES [dbo].[Accounts] ([id]) ON DELETE CASCADE;
+ALTER TABLE [dbo].[Account_Addresses] CHECK CONSTRAINT [FK__Account_A__accou__5AEE82B9];
+ALTER TABLE [dbo].[Accounts_Roles] WITH CHECK ADD CONSTRAINT [FK__Accounts___accou__571DF1D5] FOREIGN KEY ([account_id]) REFERENCES [dbo].[Accounts] ([id]) ON DELETE CASCADE;
+ALTER TABLE [dbo].[Accounts_Roles] CHECK CONSTRAINT [FK__Accounts___accou__571DF1D5];
+ALTER TABLE [dbo].[Accounts_Roles] WITH CHECK ADD CONSTRAINT [FK__Accounts___role___5812160E] FOREIGN KEY ([role_id]) REFERENCES [dbo].[Roles] ([id]);
+ALTER TABLE [dbo].[Accounts_Roles] CHECK CONSTRAINT [FK__Accounts___role___5812160E];
+ALTER TABLE [dbo].[Categories] WITH CHECK ADD CONSTRAINT [FK__Categorie__paren__6E01572D] FOREIGN KEY ([parent_id]) REFERENCES [dbo].[Categories] ([id]);
+ALTER TABLE [dbo].[Categories] CHECK CONSTRAINT [FK__Categorie__paren__6E01572D];
+ALTER TABLE [dbo].[Comments] WITH CHECK ADD CONSTRAINT [FK__Comments__detail__6EC0713C] FOREIGN KEY ([detailed_invoice_id]) REFERENCES [dbo].[Detailed_Invoices] ([id]);
+ALTER TABLE [dbo].[Comments] CHECK CONSTRAINT [FK__Comments__detail__6EC0713C];
+ALTER TABLE [dbo].[Comments] WITH CHECK ADD CONSTRAINT [FK__Comments__parent__6DCC4D03] FOREIGN KEY ([parent_id]) REFERENCES [dbo].[Comments] ([id]);
+ALTER TABLE [dbo].[Comments] CHECK CONSTRAINT [FK__Comments__parent__6DCC4D03];
+ALTER TABLE [dbo].[Comments] WITH CHECK ADD CONSTRAINT [FK__Comments__produc__6BE40491] FOREIGN KEY ([product_id]) REFERENCES [dbo].[Products] ([id]);
+ALTER TABLE [dbo].[Comments] CHECK CONSTRAINT [FK__Comments__produc__6BE40491];
+ALTER TABLE [dbo].[Comments] WITH CHECK ADD CONSTRAINT [FK__Comments__user_i__6CD828CA] FOREIGN KEY ([user_id]) REFERENCES [dbo].[Accounts] ([id]);
+ALTER TABLE [dbo].[Comments] CHECK CONSTRAINT [FK__Comments__user_i__6CD828CA];
+ALTER TABLE [dbo].[Detailed_Invoices] WITH CHECK ADD CONSTRAINT [FK__Detailed___invoi__46B27FE2] FOREIGN KEY ([invoice_id]) REFERENCES [dbo].[Invoices] ([id]);
+ALTER TABLE [dbo].[Detailed_Invoices] CHECK CONSTRAINT [FK__Detailed___invoi__46B27FE2];
+ALTER TABLE [dbo].[Detailed_Invoices] WITH CHECK ADD CONSTRAINT [FK__Detailed___varia__47A6A41B] FOREIGN KEY ([variant_id]) REFERENCES [dbo].[Product_Variants] ([id]);
+ALTER TABLE [dbo].[Detailed_Invoices] CHECK CONSTRAINT [FK__Detailed___varia__47A6A41B];
+ALTER TABLE [dbo].[Inventory_Transactions] WITH CHECK ADD CONSTRAINT [FK__Inventory__invoi__681373AD] FOREIGN KEY ([invoice_id]) REFERENCES [dbo].[Invoices] ([id]);
+ALTER TABLE [dbo].[Inventory_Transactions] CHECK CONSTRAINT [FK__Inventory__invoi__681373AD];
+ALTER TABLE [dbo].[Inventory_Transactions] WITH CHECK ADD CONSTRAINT [FK__Inventory__recei__671F4F74] FOREIGN KEY ([receipt_id]) REFERENCES [dbo].[Stock_Receipts] ([id]);
+ALTER TABLE [dbo].[Inventory_Transactions] CHECK CONSTRAINT [FK__Inventory__recei__671F4F74];
+ALTER TABLE [dbo].[Inventory_Transactions] WITH CHECK ADD CONSTRAINT [FK__Inventory__varia__6442E2C9] FOREIGN KEY ([variant_id]) REFERENCES [dbo].[Product_Variants] ([id]);
+ALTER TABLE [dbo].[Inventory_Transactions] CHECK CONSTRAINT [FK__Inventory__varia__6442E2C9];
+ALTER TABLE [dbo].[Invoice_Status_History] WITH CHECK ADD CONSTRAINT [FK__Invoice_S__chang__55F4C372] FOREIGN KEY ([changed_by]) REFERENCES [dbo].[Accounts] ([id]);
+ALTER TABLE [dbo].[Invoice_Status_History] CHECK CONSTRAINT [FK__Invoice_S__chang__55F4C372];
+ALTER TABLE [dbo].[Invoice_Status_History] WITH CHECK ADD CONSTRAINT [FK__Invoice_S__invoi__540C7B00] FOREIGN KEY ([invoice_id]) REFERENCES [dbo].[Invoices] ([id]);
+ALTER TABLE [dbo].[Invoice_Status_History] CHECK CONSTRAINT [FK__Invoice_S__invoi__540C7B00];
+ALTER TABLE [dbo].[Invoices] WITH CHECK ADD CONSTRAINT [FK__Invoices__cancel__40058253] FOREIGN KEY ([cancel_reason_id]) REFERENCES [dbo].[cancel_reasons] ([id]);
+ALTER TABLE [dbo].[Invoices] CHECK CONSTRAINT [FK__Invoices__cancel__40058253];
+ALTER TABLE [dbo].[Invoices] WITH CHECK ADD CONSTRAINT [FK__Invoices__user_i__37703C52] FOREIGN KEY ([user_id]) REFERENCES [dbo].[Accounts] ([id]);
+ALTER TABLE [dbo].[Invoices] CHECK CONSTRAINT [FK__Invoices__user_i__37703C52];
+ALTER TABLE [dbo].[Invoices] WITH CHECK ADD CONSTRAINT [FK__Invoices__vouche__3A4CA8FD] FOREIGN KEY ([voucher_id]) REFERENCES [dbo].[Vouchers] ([id]);
+ALTER TABLE [dbo].[Invoices] CHECK CONSTRAINT [FK__Invoices__vouche__3A4CA8FD];
+ALTER TABLE [dbo].[lock_reasons] WITH CHECK ADD CONSTRAINT [FK__lock_reas__accou__5EBF139D] FOREIGN KEY ([account_id]) REFERENCES [dbo].[Accounts] ([id]);
+ALTER TABLE [dbo].[lock_reasons] CHECK CONSTRAINT [FK__lock_reas__accou__5EBF139D];
+ALTER TABLE [dbo].[Product_Attribute_Mappings] WITH CHECK ADD CONSTRAINT [FK__Product_A__attri__1BC821DD] FOREIGN KEY ([attribute_id]) REFERENCES [dbo].[Product_Attributes] ([id]);
+ALTER TABLE [dbo].[Product_Attribute_Mappings] CHECK CONSTRAINT [FK__Product_A__attri__1BC821DD];
+ALTER TABLE [dbo].[Product_Attribute_Mappings] WITH CHECK ADD CONSTRAINT [FK__Product_A__produ__1AD3FDA4] FOREIGN KEY ([product_id]) REFERENCES [dbo].[Products] ([id]) ON DELETE CASCADE;
+ALTER TABLE [dbo].[Product_Attribute_Mappings] CHECK CONSTRAINT [FK__Product_A__produ__1AD3FDA4];
+ALTER TABLE [dbo].[Product_Images] WITH CHECK ADD CONSTRAINT [FK__Product_I__color__1332DBDC] FOREIGN KEY ([color_id]) REFERENCES [dbo].[Colors] ([id]);
+ALTER TABLE [dbo].[Product_Images] CHECK CONSTRAINT [FK__Product_I__color__1332DBDC];
+ALTER TABLE [dbo].[Product_Images] WITH CHECK ADD CONSTRAINT [FK__Product_I__produ__123EB7A3] FOREIGN KEY ([product_id]) REFERENCES [dbo].[Products] ([id]) ON DELETE CASCADE;
+ALTER TABLE [dbo].[Product_Images] CHECK CONSTRAINT [FK__Product_I__produ__123EB7A3];
+ALTER TABLE [dbo].[Product_Variants] WITH CHECK ADD CONSTRAINT [FK__Product_V__color__0A9D95DB] FOREIGN KEY ([color_id]) REFERENCES [dbo].[Colors] ([id]);
+ALTER TABLE [dbo].[Product_Variants] CHECK CONSTRAINT [FK__Product_V__color__0A9D95DB];
+ALTER TABLE [dbo].[Product_Variants] WITH CHECK ADD CONSTRAINT [FK__Product_V__produ__08B54D69] FOREIGN KEY ([product_id]) REFERENCES [dbo].[Products] ([id]);
+ALTER TABLE [dbo].[Product_Variants] CHECK CONSTRAINT [FK__Product_V__produ__08B54D69];
+ALTER TABLE [dbo].[Product_Variants] WITH CHECK ADD CONSTRAINT [FK__Product_V__size___09A971A2] FOREIGN KEY ([size_id]) REFERENCES [dbo].[Sizes] ([id]);
+ALTER TABLE [dbo].[Product_Variants] CHECK CONSTRAINT [FK__Product_V__size___09A971A2];
+ALTER TABLE [dbo].[Products] WITH CHECK ADD CONSTRAINT [FK__Products__brand___797309D9] FOREIGN KEY ([brand_id]) REFERENCES [dbo].[Brands] ([id]);
+ALTER TABLE [dbo].[Products] CHECK CONSTRAINT [FK__Products__brand___797309D9];
+ALTER TABLE [dbo].[Products] WITH CHECK ADD CONSTRAINT [FK__Products__catego__787EE5A0] FOREIGN KEY ([category_id]) REFERENCES [dbo].[Categories] ([id]);
+ALTER TABLE [dbo].[Products] CHECK CONSTRAINT [FK__Products__catego__787EE5A0];
+ALTER TABLE [dbo].[Receipt_Products] WITH CHECK ADD CONSTRAINT [FK__Receipt_P__recei__5E8A0973] FOREIGN KEY ([receipt_id]) REFERENCES [dbo].[Stock_Receipts] ([id]);
+ALTER TABLE [dbo].[Receipt_Products] CHECK CONSTRAINT [FK__Receipt_P__recei__5E8A0973];
+ALTER TABLE [dbo].[Receipt_Products] WITH CHECK ADD CONSTRAINT [FK__Receipt_P__varia__5F7E2DAC] FOREIGN KEY ([variant_id]) REFERENCES [dbo].[Product_Variants] ([id]);
+ALTER TABLE [dbo].[Receipt_Products] CHECK CONSTRAINT [FK__Receipt_P__varia__5F7E2DAC];
+ALTER TABLE [dbo].[RefreshToken] WITH CHECK ADD CONSTRAINT [FK__RefreshTo__user___693CA210] FOREIGN KEY ([user_id]) REFERENCES [dbo].[Accounts] ([id]) ON DELETE CASCADE;
+ALTER TABLE [dbo].[RefreshToken] CHECK CONSTRAINT [FK__RefreshTo__user___693CA210];
+ALTER TABLE [dbo].[Stock_Receipts] WITH CHECK ADD CONSTRAINT [FK__Stock_Rec__creat__5AB9788F] FOREIGN KEY ([created_by]) REFERENCES [dbo].[Accounts] ([id]);
+ALTER TABLE [dbo].[Stock_Receipts] CHECK CONSTRAINT [FK__Stock_Rec__creat__5AB9788F];
+ALTER TABLE [dbo].[Stock_Receipts] WITH CHECK ADD CONSTRAINT [FK__Stock_Rec__suppl__59C55456] FOREIGN KEY ([supplier_id]) REFERENCES [dbo].[Suppliers] ([id]);
+ALTER TABLE [dbo].[Stock_Receipts] CHECK CONSTRAINT [FK__Stock_Rec__suppl__59C55456];
+ALTER TABLE [dbo].[UserHistory] WITH CHECK ADD CONSTRAINT [FK__UserHisto__user___7A3223E8] FOREIGN KEY ([user_id]) REFERENCES [dbo].[Accounts] ([id]);
+ALTER TABLE [dbo].[UserHistory] CHECK CONSTRAINT [FK__UserHisto__user___7A3223E8];
+ALTER TABLE [dbo].[Verification] WITH CHECK ADD CONSTRAINT [FK__Verificat__accou__628FA481] FOREIGN KEY ([account_id]) REFERENCES [dbo].[Accounts] ([id]) ON DELETE CASCADE;
+ALTER TABLE [dbo].[Verification] CHECK CONSTRAINT [FK__Verificat__accou__628FA481];
+ALTER TABLE [dbo].[wards] WITH CHECK ADD CONSTRAINT [wards_province_code_fkey] FOREIGN KEY ([province_code]) REFERENCES [dbo].[provinces] ([code]);
+ALTER TABLE [dbo].[wards] CHECK CONSTRAINT [wards_province_code_fkey];
+GO
+
+/* ===================== 6. INDEXES ===================== */
+CREATE NONCLUSTERED INDEX [IX_Addresses_Account] ON [dbo].[Account_Addresses] ([account_id]);
+CREATE UNIQUE NONCLUSTERED INDEX [UX_Addresses_Default] ON [dbo].[Account_Addresses] ([account_id]) WHERE ([is_default]=(1));
+CREATE NONCLUSTERED INDEX [IX_Accounts_DeletedAt] ON [dbo].[Accounts] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Accounts_Status_Created] ON [dbo].[Accounts] ([status], [created_at] DESC);
+CREATE UNIQUE NONCLUSTERED INDEX [UQ_Accounts_GoogleId] ON [dbo].[Accounts] ([google_id]) WHERE ([google_id] IS NOT NULL);
+CREATE UNIQUE NONCLUSTERED INDEX [UX_Accounts_Phone] ON [dbo].[Accounts] ([phone]) WHERE ([phone] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_AccountsRoles_Role] ON [dbo].[Accounts_Roles] ([role_id]);
+CREATE NONCLUSTERED INDEX [IX_Brands_DeletedAt] ON [dbo].[Brands] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Categories_DeletedAt] ON [dbo].[Categories] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Categories_Parent] ON [dbo].[Categories] ([parent_id]) WHERE ([parent_id] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Comments_DeletedAt] ON [dbo].[Comments] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Comments_Parent] ON [dbo].[Comments] ([parent_id]) WHERE ([parent_id] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Comments_Product] ON [dbo].[Comments] ([product_id], [created_at] DESC) INCLUDE ([rating]) WHERE ([is_hidden]=(0));
+CREATE NONCLUSTERED INDEX [IX_Comments_User] ON [dbo].[Comments] ([user_id], [created_at] DESC);
+CREATE UNIQUE NONCLUSTERED INDEX [UX_Comments_OneReview] ON [dbo].[Comments] ([detailed_invoice_id]) WHERE ([detailed_invoice_id] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Detail_Variant] ON [dbo].[Detailed_Invoices] ([variant_id]) INCLUDE ([quantity], [unit_price]);
+CREATE NONCLUSTERED INDEX [IX_Feedback_Email] ON [dbo].[Feedback] ([email]);
+CREATE NONCLUSTERED INDEX [IX_Feedback_Status] ON [dbo].[Feedback] ([status], [created_at] DESC);
+CREATE NONCLUSTERED INDEX [IX_InventoryTx_Variant] ON [dbo].[Inventory_Transactions] ([variant_id], [created_at] DESC);
+CREATE NONCLUSTERED INDEX [IX_StatusHistory_Invoice] ON [dbo].[Invoice_Status_History] ([invoice_id], [changed_at]);
+CREATE NONCLUSTERED INDEX [IX_Invoices_Status] ON [dbo].[Invoices] ([status], [order_date] DESC);
+CREATE NONCLUSTERED INDEX [IX_Invoices_User] ON [dbo].[Invoices] ([user_id], [order_date] DESC) INCLUDE ([status], [total_amount]);
+CREATE NONCLUSTERED INDEX [IX_LockReasons_Account] ON [dbo].[lock_reasons] ([account_id], [created_at] DESC);
+CREATE NONCLUSTERED INDEX [IX_AttrMap_Attribute] ON [dbo].[Product_Attribute_Mappings] ([attribute_id], [value]);
+CREATE NONCLUSTERED INDEX [IX_Product_Attributes_DeletedAt] ON [dbo].[Product_Attributes] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_ProductImages_Product] ON [dbo].[Product_Images] ([product_id], [sort_order]);
+CREATE UNIQUE NONCLUSTERED INDEX [UX_ProductImages_Primary] ON [dbo].[Product_Images] ([product_id]) WHERE ([is_primary]=(1));
+CREATE NONCLUSTERED INDEX [IX_Product_Variants_DeletedAt] ON [dbo].[Product_Variants] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Variants_Listing] ON [dbo].[Product_Variants] ([product_id]) INCLUDE ([price], [compare_at_price], [stock_quantity], [size_id], [color_id]) WHERE ([is_active]=(1));
+CREATE NONCLUSTERED INDEX [IX_Variants_Size] ON [dbo].[Product_Variants] ([size_id]);
+CREATE NONCLUSTERED INDEX [IX_Products_Brand] ON [dbo].[Products] ([brand_id]);
+CREATE NONCLUSTERED INDEX [IX_Products_Category] ON [dbo].[Products] ([category_id], [created_at] DESC) INCLUDE ([name], [slug], [brand_id]) WHERE ([status]='ACTIVE');
+CREATE NONCLUSTERED INDEX [IX_Products_DeletedAt] ON [dbo].[Products] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [idx_provinces_code_name] ON [dbo].[provinces] ([code_name]);
+CREATE NONCLUSTERED INDEX [idx_provinces_unit] ON [dbo].[provinces] ([administrative_unit_id]);
+CREATE NONCLUSTERED INDEX [IX_ReceiptProducts_Variant] ON [dbo].[Receipt_Products] ([variant_id]);
+CREATE NONCLUSTERED INDEX [IX_RefreshToken_User] ON [dbo].[RefreshToken] ([user_id]);
+CREATE NONCLUSTERED INDEX [IX_Site_Announcements_Active] ON [dbo].[Site_Announcements] ([is_active], [priority] DESC, [id] DESC);
+CREATE NONCLUSTERED INDEX [IX_Sizes_DeletedAt] ON [dbo].[Sizes] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Receipts_CreatedBy] ON [dbo].[Stock_Receipts] ([created_by]);
+CREATE NONCLUSTERED INDEX [IX_Receipts_OrderDate] ON [dbo].[Stock_Receipts] ([order_date] DESC);
+CREATE NONCLUSTERED INDEX [IX_Receipts_Supplier] ON [dbo].[Stock_Receipts] ([supplier_id], [order_date] DESC);
+CREATE NONCLUSTERED INDEX [IX_Stock_Receipts_DeletedAt] ON [dbo].[Stock_Receipts] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_Suppliers_DeletedAt] ON [dbo].[Suppliers] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
+CREATE NONCLUSTERED INDEX [IX_UserHistory_Unread] ON [dbo].[UserHistory] ([actionType], [history_datetime] DESC) WHERE ([read_status]=(0));
+CREATE NONCLUSTERED INDEX [IX_UserHistory_User] ON [dbo].[UserHistory] ([user_id], [history_datetime] DESC);
+CREATE NONCLUSTERED INDEX [IX_Verification_Account] ON [dbo].[Verification] ([account_id], [purpose], [created_at] DESC);
+CREATE NONCLUSTERED INDEX [IX_Verification_CodeHash] ON [dbo].[Verification] ([code_hash], [purpose]) WHERE ([used_at] IS NULL);
+CREATE NONCLUSTERED INDEX [IX_Vouchers_ActiveWindow] ON [dbo].[Vouchers] ([starts_at], [ends_at]) INCLUDE ([code], [discount_type], [discount_value], [max_discount], [min_order_amount], [usage_limit], [used_count]);
+CREATE NONCLUSTERED INDEX [idx_wards_postal_code] ON [dbo].[wards] ([postal_code]);
+CREATE NONCLUSTERED INDEX [idx_wards_province] ON [dbo].[wards] ([province_code]);
+CREATE NONCLUSTERED INDEX [idx_wards_province_code_name] ON [dbo].[wards] ([province_code], [code_name]);
+CREATE NONCLUSTERED INDEX [idx_wards_unit] ON [dbo].[wards] ([administrative_unit_id]);
+GO
+
+/* ===================== 7. VIEWS, STORED PROCEDURES & TRIGGERS ===================== */
+-- VIEW : [dbo].[vw_ProductList]
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE   VIEW dbo.vw_ProductList
 AS
 SELECT p.id,
        p.name,
@@ -531,7 +702,6 @@ SELECT p.id,
        p.created_at,
        v.min_price,
        v.max_price,
-       v.min_compare_at_price,
        v.total_stock,
        img.image_url,
        r.avg_rating,
@@ -539,7 +709,6 @@ SELECT p.id,
 FROM   dbo.Products AS p
        CROSS APPLY (SELECT MIN(price) AS min_price,
                            MAX(price) AS max_price,
-                           MIN(compare_at_price) AS min_compare_at_price,
                            SUM(stock_quantity) AS total_stock
                     FROM   dbo.Product_Variants
                     WHERE  product_id = p.id
@@ -557,24 +726,79 @@ WHERE  p.status = 'ACTIVE'
        AND v.min_price IS NOT NULL;
 GO
 
-/* ===================== 8. THỦ TỤC NGHIỆP VỤ ===================== */
-CREATE TYPE dbo.OrderItemList AS TABLE (
-    variant_id INT NOT NULL PRIMARY KEY,
-    quantity   INT NOT NULL CHECK (quantity > 0));
+-- SQL_STORED_PROCEDURE : [dbo].[usp_CancelOrder]
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+-- 4. Sync usp_CancelOrder with current schema (no dbo.Payments)
+CREATE   PROCEDURE dbo.usp_CancelOrder
+    @invoice_id       INT,
+    @actor_id         NVARCHAR (100),
+    @cancel_reason_id INT,
+    @is_staff         BIT = 0
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @ownTran BIT = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
+    IF @ownTran = 1
+        BEGIN TRANSACTION;
+
+    BEGIN TRY
+        UPDATE dbo.Invoices
+        SET    status           = 'CANCELLED',
+               cancel_reason_id = @cancel_reason_id,
+               payment_status   = CASE WHEN payment_status IN ('UNPAID', 'PENDING') THEN 'FAILED' ELSE payment_status END,
+               updated_at       = SYSUTCDATETIME()
+        WHERE  id = @invoice_id
+               AND (status IN ('PENDING', 'CONFIRMED')
+                    OR (@is_staff = 1 AND status = 'SHIPPING'));
+
+        IF @@ROWCOUNT = 0
+            THROW 50010, N'Đơn không tồn tại hoặc không còn được hủy.', 1;
+
+        UPDATE v
+        SET    v.stock_quantity = v.stock_quantity + d.quantity
+        FROM   dbo.Product_Variants AS v
+               INNER JOIN dbo.Detailed_Invoices AS d ON d.variant_id = v.id
+        WHERE  d.invoice_id = @invoice_id;
+
+        INSERT INTO dbo.Inventory_Transactions (variant_id, change_qty, reason, invoice_id)
+        SELECT variant_id, quantity, 'CANCEL', @invoice_id
+        FROM   dbo.Detailed_Invoices
+        WHERE  invoice_id = @invoice_id;
+
+        UPDATE vc
+        SET    vc.used_count = vc.used_count - 1
+        FROM   dbo.Vouchers AS vc
+               INNER JOIN dbo.Invoices AS i ON i.voucher_id = vc.id
+        WHERE  i.id = @invoice_id
+               AND vc.used_count > 0;
+
+        INSERT INTO dbo.Invoice_Status_History (invoice_id, status, changed_by)
+        VALUES (@invoice_id, 'CANCELLED', @actor_id);
+
+        IF @ownTran = 1
+            COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @ownTran = 1 AND @@TRANCOUNT > 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
 GO
 
-CREATE TYPE dbo.ReceiptItemList AS TABLE (
-    variant_id INT             NOT NULL PRIMARY KEY,
-    quantity   INT             NOT NULL CHECK (quantity > 0),
-    price      DECIMAL (18, 2) NOT NULL CHECK (price >= 0));
+-- SQL_STORED_PROCEDURE : [dbo].[usp_PlaceOrder]
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
 GO
-
--- Đặt hàng: một transaction, không bán quá tồn kho.
--- Giá lấy từ database, KHÔNG nhận từ trình duyệt. Hỗ trợ cả địa chỉ lưu sẵn (@address_id) hoặc nhập trực tiếp.
-CREATE PROCEDURE dbo.usp_PlaceOrder
+-- 5. Sync usp_PlaceOrder with current schema (no dbo.Payments / dbo.Cart_Items)
+CREATE   PROCEDURE dbo.usp_PlaceOrder
     @account_id       NVARCHAR (100),
     @address_id       INT = NULL,
-    @payment_method   VARCHAR (20),
+    @payment_method   VARCHAR (30),
     @idempotency_key  UNIQUEIDENTIFIER,
     @items            dbo.OrderItemList READONLY,
     @voucher_code     VARCHAR (30) = NULL,
@@ -635,7 +859,6 @@ BEGIN
         BEGIN TRANSACTION;
 
     BEGIN TRY
-        -- Trừ kho nguyên tử với khóa dòng chống oversell & deadlock
         UPDATE v
         SET    v.stock_quantity = v.stock_quantity - i.quantity
         OUTPUT inserted.id, i.quantity, inserted.price INTO @lines
@@ -679,6 +902,8 @@ BEGIN
                 SET @discount = @subtotal;
         END
 
+        DECLARE @normalized_method VARCHAR(30) = UPPER(LTRIM(RTRIM(ISNULL(@payment_method, 'COD'))));
+
         INSERT INTO dbo.Invoices (
             user_id,
             idempotency_key,
@@ -689,7 +914,10 @@ BEGIN
             voucher_id,
             subtotal,
             discount_amount,
-            shipping_fee
+            shipping_fee,
+            payment_method,
+            payment_status,
+            paid_at
         )
         VALUES (
             @account_id,
@@ -701,7 +929,10 @@ BEGIN
             @voucher_id,
             @subtotal,
             @discount,
-            @shipping_fee
+            @shipping_fee,
+            @normalized_method,
+            CASE WHEN @normalized_method = 'COD' THEN 'UNPAID' ELSE 'PAID' END,
+            CASE WHEN @normalized_method = 'COD' THEN NULL ELSE SYSUTCDATETIME() END
         );
 
         SET @invoice_id = SCOPE_IDENTITY();
@@ -730,9 +961,6 @@ BEGIN
                INNER JOIN dbo.Sizes AS s ON s.id = v.size_id
                LEFT OUTER JOIN dbo.Colors AS c ON c.id = v.color_id;
 
-        INSERT INTO dbo.Payments (invoice_id, method, amount)
-        VALUES (@invoice_id, @payment_method, @subtotal - @discount + @shipping_fee);
-
         INSERT INTO dbo.Inventory_Transactions (variant_id, change_qty, reason, invoice_id)
         SELECT variant_id, -quantity, 'SALE', @invoice_id
         FROM   @lines;
@@ -740,11 +968,6 @@ BEGIN
         INSERT INTO dbo.Invoice_Status_History (invoice_id, status, changed_by)
         VALUES (@invoice_id, 'PENDING', @account_id);
 
-        DELETE c
-        FROM   dbo.Cart_Items AS c
-               INNER JOIN @lines AS l ON l.variant_id = c.variant_id
-        WHERE  c.account_id = @account_id;
-
         IF @ownTran = 1
             COMMIT TRANSACTION;
     END TRY
@@ -756,71 +979,10 @@ BEGIN
 END
 GO
 
--- Hủy đơn: trả lại kho và lượt voucher. Backend kiểm tra quyền của @actor_id.
-CREATE PROCEDURE dbo.usp_CancelOrder
-    @invoice_id       INT,
-    @actor_id         NVARCHAR (100),
-    @cancel_reason_id INT,
-    @is_staff         BIT = 0
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-
-    DECLARE @ownTran BIT = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
-    IF @ownTran = 1
-        BEGIN TRANSACTION;
-
-    BEGIN TRY
-        UPDATE dbo.Invoices
-        SET    status           = 'CANCELLED',
-               cancel_reason_id = @cancel_reason_id,
-               updated_at       = SYSUTCDATETIME()
-        WHERE  id = @invoice_id
-               AND (status IN ('PENDING', 'CONFIRMED')
-                    OR (@is_staff = 1 AND status = 'SHIPPING'));
-
-        IF @@ROWCOUNT = 0
-            THROW 50010, N'Đơn không tồn tại hoặc không còn được hủy.', 1;
-
-        UPDATE v
-        SET    v.stock_quantity = v.stock_quantity + d.quantity
-        FROM   dbo.Product_Variants AS v
-               INNER JOIN dbo.Detailed_Invoices AS d ON d.variant_id = v.id
-        WHERE  d.invoice_id = @invoice_id;
-
-        INSERT INTO dbo.Inventory_Transactions (variant_id, change_qty, reason, invoice_id)
-        SELECT variant_id, quantity, 'CANCEL', @invoice_id
-        FROM   dbo.Detailed_Invoices
-        WHERE  invoice_id = @invoice_id;
-
-        UPDATE vc
-        SET    vc.used_count = vc.used_count - 1
-        FROM   dbo.Vouchers AS vc
-               INNER JOIN dbo.Invoices AS i ON i.voucher_id = vc.id
-        WHERE  i.id = @invoice_id
-               AND vc.used_count > 0;
-
-        -- Đơn đã PAID giữ nguyên để kế toán hoàn tiền rồi chuyển REFUNDED
-        UPDATE dbo.Payments
-        SET    status = 'CANCELLED'
-        WHERE  invoice_id = @invoice_id
-               AND status = 'PENDING';
-
-        INSERT INTO dbo.Invoice_Status_History (invoice_id, status, changed_by)
-        VALUES (@invoice_id, 'CANCELLED', @actor_id);
-
-        IF @ownTran = 1
-            COMMIT TRANSACTION;
-    END TRY
-    BEGIN CATCH
-        IF @ownTran = 1 AND @@TRANCOUNT > 0
-            ROLLBACK TRANSACTION;
-        THROW;
-    END CATCH
-END
+-- SQL_STORED_PROCEDURE : [dbo].[usp_ReceiveStock]
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
 GO
-
 -- Nhập kho: tạo phiếu, cộng tồn, ghi sổ
 CREATE PROCEDURE dbo.usp_ReceiveStock
     @supplier_id INT,
@@ -870,43 +1032,68 @@ BEGIN
 END
 GO
 
-/* ===================== 9. DỮ LIỆU KHỞI TẠO ===================== */
-INSERT INTO dbo.Roles (name, description)
-VALUES (N'ADMIN',    N'Quản trị viên hệ thống'),
-       (N'MANAGER',  N'Quản lý vận hành'),
-       (N'STAFF',    N'Nhân viên cửa hàng'),
-       (N'USER',     N'Tài khoản người dùng'),
-       (N'CUSTOMER', N'Khách hàng mua sắm'),
-       (N'SELLER',   N'Nhân viên bán hàng'),
-       (N'SUPPLIER', N'Đối tác nhà cung cấp');
-
-INSERT INTO dbo.Sizes (name, sort_order)
-VALUES (N'S', 1),
-       (N'M', 2),
-       (N'L', 3),
-       (N'XL', 4),
-       (N'XXL', 5),
-       (N'38', 6),
-       (N'39', 7),
-       (N'40', 8),
-       (N'41', 9),
-       (N'42', 10),
-       (N'Freesize', 11);
-
-INSERT INTO dbo.Colors (name, hex_code)
-VALUES (N'Đen', '#111111'),
-       (N'Trắng', '#FFFFFF'),
-       (N'Xám', '#808080'),
-       (N'Đỏ Thể Thao', '#C83E2B'),
-       (N'Xanh Navy', '#1E293B');
-
-INSERT INTO dbo.cancel_reasons (reason)
-VALUES (N'Đổi ý, không muốn mua nữa'),
-       (N'Đặt nhầm sản phẩm hoặc size'),
-       (N'Muốn đổi địa chỉ giao hàng'),
-       (N'Thời gian giao hàng chậm hơn dự kiến'),
-       (N'Tìm thấy chương trình ưu đãi khác'),
-       (N'Shop tạm hết hàng');
+-- SQL_TRIGGER : [dbo].[trg_Accounts_UpdatedAt]
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+/* ===================== 6.1 TRIGGER CẬP NHẬT updated_at ===================== */
+CREATE TRIGGER dbo.trg_Accounts_UpdatedAt
+ON dbo.Accounts
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT UPDATE(updated_at)
+    BEGIN
+        UPDATE a
+        SET a.updated_at = SYSUTCDATETIME()
+        FROM dbo.Accounts a
+        INNER JOIN inserted i ON i.id = a.id;
+    END
+END
 GO
 
+-- SQL_TRIGGER : [dbo].[trg_Invoices_UpdatedAt]
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE TRIGGER dbo.trg_Invoices_UpdatedAt
+ON dbo.Invoices
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT UPDATE(updated_at)
+    BEGIN
+        UPDATE inv
+        SET inv.updated_at = SYSUTCDATETIME()
+        FROM dbo.Invoices inv
+        INNER JOIN inserted i ON i.id = inv.id;
+    END
+END
+GO
+
+-- SQL_TRIGGER : [dbo].[trg_Products_UpdatedAt]
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE TRIGGER dbo.trg_Products_UpdatedAt
+ON dbo.Products
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT UPDATE(updated_at)
+    BEGIN
+        UPDATE p
+        SET p.updated_at = SYSUTCDATETIME()
+        FROM dbo.Products p
+        INNER JOIN inserted i ON i.id = p.id;
+    END
+END
+GO
+
+PRINT N'Hoàn tất khởi tạo schema ProductShop (SQLDUAN.sql). Tiếp theo hãy chạy DULIEU.sql.';
+GO
 SET NOEXEC OFF;
+GO
