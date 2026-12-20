@@ -979,37 +979,22 @@ const Header = ({ onMobileMenuToggle }) => {
                       </div>
                     </div>
                     <div className="p-1.5 flex flex-col gap-0.5">
-                      <button
-                        type="button"
+                      <Link
+                        to={ROUTES.USER.PROFILE}
+                        onClick={close}
                         role="menuitem"
-                        onClick={() => {
-                          close();
-                          if (location.pathname === ROUTES.USER.CART) return;
-                          setCartDrawerOpen(true);
-                        }}
-                        className={`w-full flex items-center justify-between gap-2.5 px-3 min-h-[40px] rounded-[2px] text-[13.5px] font-medium bg-transparent border-0 text-left transition-colors cursor-pointer ${
-                          location.pathname === ROUTES.USER.CART
+                        className={`flex items-center gap-2.5 px-3 min-h-[40px] rounded-[2px] text-[13.5px] transition-colors ${
+                          location.pathname === ROUTES.USER.PROFILE
                             ? "bg-[#F5F5F5] text-[#0A0A0A] font-semibold"
-                            : "text-[#0A0A0A] hover:bg-[#F5F5F5]"
+                            : "text-[#0A0A0A] font-medium hover:bg-[#F5F5F5]"
                         }`}
                       >
-                        <span className="inline-flex items-center gap-2.5 min-w-0">
-                          <ShoppingBag
-                            className="w-4 h-4 text-[#525252] shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">Giỏ hàng của tôi</span>
-                        </span>
-                        <span
-                          className={`px-1.5 py-0.5 text-[11px] font-mono font-bold tabular-nums rounded-[2px] shrink-0 ${
-                            cartCount > 0
-                              ? "bg-[#0A0A0A] text-white"
-                              : "bg-[#F5F5F5] border border-[#E5E5E5] text-[#71717A]"
-                          }`}
-                        >
-                          {cartCount > 99 ? "99+" : cartCount} SP
-                        </span>
-                      </button>
+                        <UserCircle
+                          className="w-4 h-4 text-[#525252] shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">Hồ sơ & Sổ địa chỉ</span>
+                      </Link>
                       <Link
                         to={ROUTES.USER.WISHLIST}
                         onClick={close}
@@ -1032,22 +1017,6 @@ const Header = ({ onMobileMenuToggle }) => {
                             {wishlistCount > 99 ? "99+" : wishlistCount}
                           </span>
                         )}
-                      </Link>
-                      <Link
-                        to={ROUTES.USER.PROFILE}
-                        onClick={close}
-                        role="menuitem"
-                        className={`flex items-center gap-2.5 px-3 min-h-[40px] rounded-[2px] text-[13.5px] transition-colors ${
-                          location.pathname === ROUTES.USER.PROFILE
-                            ? "bg-[#F5F5F5] text-[#0A0A0A] font-semibold"
-                            : "text-[#0A0A0A] font-medium hover:bg-[#F5F5F5]"
-                        }`}
-                      >
-                        <UserCircle
-                          className="w-4 h-4 text-[#525252] shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">Hồ sơ & Sổ địa chỉ</span>
                       </Link>
                       <Link
                         to={ROUTES.USER.ORDERS}
