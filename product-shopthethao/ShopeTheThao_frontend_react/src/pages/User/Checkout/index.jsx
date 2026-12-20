@@ -724,7 +724,7 @@ const Checkout = () => {
   return (
     <div className="bg-white min-h-[75dvh] pb-28 lg:pb-16">
       {/* Header & Step Progress */}
-      <div className="bg-white border-b border-[#E5E5E5]">
+      <div className="bg-[#0A0A0A] text-white border-b border-white/10">
         <div className="ss-container py-6 sm:py-8">
           <Breadcrumb
             items={[
@@ -732,18 +732,45 @@ const Checkout = () => {
               { label: "Giỏ hàng", to: ROUTES.USER.CART },
               { label: "Thanh toán" },
             ]}
-            className="pt-0 pb-3"
+            className="pt-0 pb-3 [&_a]:!text-white/60 [&_a:hover]:!text-white [&_span]:!text-white [&_svg]:!text-white/40"
           />
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-[#0A0A0A] leading-none m-0">
-              Thanh Toán An Toàn
-            </h1>
-            <ol className="flex items-center gap-2 text-[12.5px] font-mono uppercase tracking-[0.06em]">
-              <li className="text-[#71717A]">1. Giỏ hàng</li>
-              <li aria-hidden="true" className="text-[#D4D4D4]">/</li>
-              <li className="font-bold text-[#0A0A0A]">2. Giao hàng & Thanh toán</li>
-              <li aria-hidden="true" className="text-[#D4D4D4]">/</li>
-              <li className="text-[#71717A]">3. Hoàn tất</li>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-white leading-none m-0">
+                Thanh Toán An Toàn
+              </h1>
+              <p className="text-[13px] text-white/70 mt-2 m-0">
+                Kiểm tra thông tin giao hàng và hoàn tất đặt hàng nhanh chóng
+              </p>
+            </div>
+
+            <ol className="grid grid-cols-3 border border-white/15 bg-white/[0.04] divide-x divide-white/10 rounded-[2px] w-full lg:w-auto lg:min-w-[380px]">
+              <li>
+                <Link
+                  to={ROUTES.USER.CART}
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2.5 text-[11.5px] sm:text-xs font-semibold text-white/85 hover:bg-white/[0.06] transition-colors whitespace-nowrap no-underline"
+                >
+                  <span className="w-5 h-5 rounded-full bg-white text-[#0A0A0A] inline-flex items-center justify-center text-[11px] font-extrabold shrink-0">
+                    ✓
+                  </span>
+                  <span>Giỏ hàng</span>
+                </Link>
+              </li>
+              <li
+                aria-current="step"
+                className="flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2.5 text-[11.5px] sm:text-xs font-bold text-white bg-white/[0.08] whitespace-nowrap"
+              >
+                <span className="w-5 h-5 rounded-full bg-[#C8102E] text-white inline-flex items-center justify-center text-[11px] font-mono font-bold shrink-0">
+                  2
+                </span>
+                <span>Thanh toán</span>
+              </li>
+              <li className="flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2.5 text-[11.5px] sm:text-xs font-medium text-white/55 whitespace-nowrap">
+                <span className="w-5 h-5 rounded-full border border-white/30 text-white/60 inline-flex items-center justify-center text-[11px] font-mono font-bold shrink-0">
+                  3
+                </span>
+                <span>Hoàn tất</span>
+              </li>
             </ol>
           </div>
         </div>
