@@ -10,6 +10,12 @@ import {
 import { ROUTES } from "constants/routeConstants";
 import { Modal, Button, ProductImage } from "components/ui";
 
+const getShortSizeLabel = (variant) => {
+  const raw = String(variant?.sizeName || variant?.name || "").trim();
+  if (!raw) return "";
+  return raw.split(/\s*[·•]\s*/)[0]?.trim() || raw;
+};
+
 const QuickView = ({ product, onClose }) => {
   const navigate = useNavigate();
   const { addToCart, isInWishlist, toggleWishlist } = useShop();
@@ -34,6 +40,25 @@ const QuickView = ({ product, onClose }) => {
   if (!product) return null;
 
   const variants = product.sizeVariants || [];
+  const colorMap = new Map();
+  variants.forEach((v) => {
+    if (v.colorId !== null && v.colorId !== undefined) {
+      const k = String(v.colorId);
+      if (!colorMap.has(k)) {
+        colorMap.set(k, {
+          colorId: v.colorId,
+          colorName: v.colorName || "Tiêu chuẩn",
+          colorHex: v.colorHex || "#1f2937",
+        });
+      }
+    }
+  });
+  const distinctColors = Array.from(colorMap.values());
+  const displayedVariants =
+    distinctColors.length > 1 && selectedVariant?.colorId !== null && selectedVariant?.colorId !== undefined
+      ? variants.filter((v) => String(v.colorId) === String(selectedVariant.colorId))
+      : variants;
+  const hasLongLabels = displayedVariants.some((v) => getShortSizeLabel(v).length > 5);
   const activeStock = selectedVariant
     ? Number(selectedVariant.quantity ?? 0)
     : Number(product.stock ?? product.quantity ?? 0);
@@ -152,7 +177,64 @@ const QuickView = ({ product, onClose }) => {
             </p>
           )}
 
-          {variants.length > 0 && (
+          {distinctColors.length > 1 && (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-bold uppercase tracking-[0.05em] text-ink-secondary">
+                  Màu sắc
+                </span>
+                {selectedVariant?.colorName && (
+                  <span className="text-xs font-semibold text-ink">
+                    {selectedVariant.colorName}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {distinctColors.map((col) => {
+                  const isActive = String(selectedVariant?.colorId) === String(col.colorId);
+                  return (
+                    <button
+                      key={col.colorId}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => {
+                        const curSize = getShortSizeLabel(selectedVariant);
+                        const match =
+                          variants.find(
+                            (v) =>
+                              String(v.colorId) === String(col.colorId) &&
+                              getShortSizeLabel(v) === curSize &&
+                              v.quantity > 0
+                          ) ||
+                          variants.find(
+                            (v) => String(v.colorId) === String(col.colorId) && v.quantity > 0
+                          ) ||
+                          variants.find((v) => String(v.colorId) === String(col.colorId));
+                        if (match) {
+                          setSelectedVariant(match);
+                          setQuantity(1);
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 min-h-[34px] rounded-[3px] border text-xs font-semibold transition-colors cursor-pointer ${
+                        isActive
+                          ? "border-[#0A0A0A] bg-[#F5F5F5] text-[#0A0A0A] ring-1 ring-[#0A0A0A]"
+                          : "border-[#D4D4D4] bg-white text-[#525252] hover:border-[#0A0A0A]"
+                      }`}
+                    >
+                      <span
+                        className="w-3.5 h-3.5 rounded-[2px] border border-black/20 shrink-0"
+                        style={{ backgroundColor: col.colorHex }}
+                        aria-hidden="true"
+                      />
+                      <span>{col.colorName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {displayedVariants.length > 0 && (
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold uppercase tracking-[0.05em] text-ink-secondary">
@@ -160,46 +242,49 @@ const QuickView = ({ product, onClose }) => {
                 </span>
                 {selectedVariant && (
                   <span className="text-xs font-mono text-ink-muted">
-                    Đang chọn: <strong className="text-ink">{selectedVariant.name}</strong>
+                    Đang chọn:{" "}
+                    <strong className="text-ink">{getShortSizeLabel(selectedVariant)}</strong>
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {variants.map((v) => {
+              <div
+                className="grid gap-1.5"
+                style={{
+                  gridTemplateColumns: hasLongLabels
+                    ? "repeat(auto-fit, minmax(84px, 1fr))"
+                    : "repeat(auto-fit, minmax(48px, 1fr))",
+                }}
+              >
+                {displayedVariants.map((v) => {
                   const selected =
-                    (selectedVariant?.productSizeId &&
-                      selectedVariant.productSizeId === v.productSizeId) ||
-                    selectedVariant?.name === v.name;
+                    selectedVariant?.variantId && v.variantId
+                      ? selectedVariant.variantId === v.variantId
+                      : selectedVariant?.productSizeId && v.productSizeId
+                        ? selectedVariant.productSizeId === v.productSizeId
+                        : selectedVariant?.name === v.name;
                   const soldOut = v.quantity <= 0;
                   return (
                     <button
-                      key={v.productSizeId || v.name}
+                      key={v.variantId || v.productSizeId || v.name}
                       type="button"
                       disabled={soldOut}
                       aria-pressed={selected}
+                      title={v.name}
                       onClick={() => {
                         setSelectedVariant(v);
                         setQuantity(1);
                       }}
                       className={[
-                        "inline-flex items-center justify-center gap-1.5 min-w-[52px] min-h-[42px] px-3.5 rounded-[2px] text-[13px] font-mono font-bold border whitespace-nowrap transition-colors cursor-pointer",
+                        "w-full min-w-0 inline-flex items-center justify-center min-h-[40px] px-2 rounded-[3px] font-mono font-bold border whitespace-nowrap truncate transition-colors cursor-pointer",
+                        hasLongLabels ? "text-[12px]" : "text-[13px]",
                         selected
                           ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
                           : soldOut
-                          ? "bg-[#F5F5F5] text-[#A1A1AA] border-[#E5E5E5] line-through cursor-not-allowed"
-                          : "bg-white text-[#0A0A0A] border-[#D4D4D4] hover:border-[#0A0A0A]",
+                            ? "bg-[#F5F5F5] text-[#A1A1AA] border-[#E5E5E5] line-through cursor-not-allowed"
+                            : "bg-white text-[#0A0A0A] border-[#D4D4D4] hover:border-[#0A0A0A]",
                       ].join(" ")}
                     >
-                      {v.colorHex && (
-                        <span
-                          className={`w-2.5 h-2.5 rounded-[1px] border shrink-0 ${
-                            selected ? "border-white/60" : "border-black/25"
-                          }`}
-                          style={{ backgroundColor: v.colorHex }}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span>{v.name}</span>
+                      <span>{getShortSizeLabel(v)}</span>
                     </button>
                   );
                 })}

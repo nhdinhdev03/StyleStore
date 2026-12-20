@@ -532,11 +532,12 @@ const Seefulldetails = () => {
                         key={col.colorId}
                         type="button"
                         onClick={() => {
+                          const currentSize = getShortSizeLabel(selectedVariant);
                           const match =
                             variants.find(
                               (v) =>
                                 String(v.colorId) === String(col.colorId) &&
-                                v.name === selectedVariant?.name &&
+                                getShortSizeLabel(v) === currentSize &&
                                 v.quantity > 0
                             ) ||
                             variants.find(
@@ -623,9 +624,11 @@ const Seefulldetails = () => {
                 >
                   {displayedVariants.map((variant) => {
                     const isSelected =
-                      (selectedVariant?.productSizeId &&
-                        selectedVariant.productSizeId === variant.productSizeId) ||
-                      selectedVariant?.name === variant.name;
+                      selectedVariant?.variantId && variant.variantId
+                        ? selectedVariant.variantId === variant.variantId
+                        : selectedVariant?.productSizeId && variant.productSizeId
+                          ? selectedVariant.productSizeId === variant.productSizeId
+                          : selectedVariant?.name === variant.name;
                     const soldOut = variant.quantity <= 0;
                     const shortLabel = getShortSizeLabel(variant);
                     return (

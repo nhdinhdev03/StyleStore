@@ -348,8 +348,8 @@ export const ProductCard = ({
 
         {/* Bottom-Left Crisp Sharp Status Tag (lifts cleanly above Quick-Add bar on hover) */}
         <div
-          className={`absolute left-2.5 flex flex-col items-start gap-1 pointer-events-none transition-all duration-200 ${
-            hovered && !isOutOfStock ? "md:bottom-[76px] bottom-2.5" : "bottom-2.5"
+          className={`absolute left-2.5 flex flex-col items-start gap-1 pointer-events-none transition-all duration-200 bottom-2.5 ${
+            hovered && !isOutOfStock ? "md:opacity-0" : "opacity-100"
           }`}
         >
           {isOutOfStock ? (
@@ -394,34 +394,53 @@ export const ProductCard = ({
                     </button>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {quickAddSizes.map((variant) => {
-                    const soldOut = Number(variant.quantity) <= 0;
-                    const vKey = String(variant.productSizeId || variant.name);
-                    const wasAdded = justAddedKey === vKey;
-                    const displayLabel =
-                      colorSwatches.length > 0 && variant.name?.includes("·")
-                        ? variant.name.split("·")[0].trim()
-                        : variant.name;
-                    return (
-                      <button
-                        key={vKey}
-                        type="button"
-                        disabled={soldOut}
-                        onClick={(e) => handleQuickAdd(e, variant)}
-                        className={`min-h-[30px] min-w-[40px] px-2.5 py-1 text-[12px] font-mono font-bold border rounded-[2px] transition-colors whitespace-nowrap flex-1 max-w-full cursor-pointer ${
-                          wasAdded
-                            ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
-                            : soldOut
-                            ? "bg-[#F5F5F5] border-[#EAEAEA] text-[#A3A3A3] line-through cursor-not-allowed"
-                            : "bg-white border-[#D4D4D4] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:border-[#0A0A0A] hover:text-white"
-                        }`}
-                      >
-                        {wasAdded ? "✓" : displayLabel}
-                      </button>
-                    );
-                  })}
-                </div>
+                {(() => {
+                  const getQuickLabel = (variant) => {
+                    if (variant.sizeName) return String(variant.sizeName).trim();
+                    if (variant.name?.includes("·")) return variant.name.split("·")[0].trim();
+                    return String(variant.name || "").trim();
+                  };
+                  const hasLongLabels = quickAddSizes.some(
+                    (variant) => getQuickLabel(variant).length > 5
+                  );
+                  return (
+                    <div
+                      className="grid gap-1.5"
+                      style={{
+                        gridTemplateColumns: hasLongLabels
+                          ? "repeat(auto-fit, minmax(72px, 1fr))"
+                          : "repeat(auto-fit, minmax(40px, 1fr))",
+                      }}
+                    >
+                      {quickAddSizes.map((variant) => {
+                        const soldOut = Number(variant.quantity) <= 0;
+                        const vKey = String(variant.variantId || variant.productSizeId || variant.name);
+                        const wasAdded = justAddedKey === vKey || justAddedKey === String(variant.productSizeId || variant.name);
+                        const displayLabel = getQuickLabel(variant);
+                        return (
+                          <button
+                            key={vKey}
+                            type="button"
+                            disabled={soldOut}
+                            title={variant.name}
+                            onClick={(e) => handleQuickAdd(e, variant)}
+                            className={`w-full min-w-0 min-h-[30px] px-1.5 py-1 font-mono font-bold border rounded-[3px] transition-colors whitespace-nowrap truncate cursor-pointer ${
+                              hasLongLabels ? "text-[11px] tracking-[-0.02em]" : "text-[12px]"
+                            } ${
+                              wasAdded
+                                ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
+                                : soldOut
+                                  ? "bg-[#F5F5F5] border-[#EAEAEA] text-[#A3A3A3] line-through cursor-not-allowed"
+                                  : "bg-white border-[#D4D4D4] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:border-[#0A0A0A] hover:text-white"
+                            }`}
+                          >
+                            {wasAdded ? "✓" : displayLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </>
             ) : (
               <div className="flex items-center gap-1.5">
