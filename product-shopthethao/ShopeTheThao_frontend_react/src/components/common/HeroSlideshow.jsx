@@ -251,7 +251,7 @@ const HeroSlideshow = ({
       : "inline-flex items-center justify-center gap-2 rounded-[2px] bg-white/80 text-[#0A0A0A] font-bold uppercase tracking-[0.08em] border border-[#0A0A0A]/40 hover:bg-[#0A0A0A] hover:text-white hover:border-[#0A0A0A] transition-colors duration-fast no-underline";
     const sizeClasses = previewMode
       ? "min-h-[38px] px-4 text-[12.5px]"
-      : "min-h-[46px] sm:min-h-[50px] px-6 sm:px-8 text-[13.5px] sm:text-[14px]";
+      : "min-h-[44px] sm:min-h-[48px] px-4 sm:px-7 text-[12.5px] sm:text-[13.5px] whitespace-nowrap";
 
     const content = (
       <>
@@ -450,9 +450,9 @@ const HeroSlideshow = ({
           className={`relative z-10 w-full ${
             previewMode
               ? effectiveCompact
-                ? "px-5 pt-16 pb-14"
-                : "px-8 sm:px-12 pt-16 pb-14"
-              : "ss-container pt-28 pb-16 sm:pb-16 lg:pb-20"
+                ? "px-5 pt-16 pb-20"
+                : "px-8 sm:px-12 pt-16 pb-20"
+              : "ss-container pt-28 pb-24 sm:pb-24 lg:pb-24"
           }`}
         >
           <div
@@ -507,7 +507,7 @@ const HeroSlideshow = ({
                   )}
 
                   <h1
-                    className={`ss-athletic-heading font-extrabold leading-[0.95] m-0 ${
+                    className={`ss-athletic-heading font-extrabold leading-[0.95] m-0 max-w-full break-words [overflow-wrap:anywhere] ${
                       isLightTheme ? "text-white" : "text-[#0A0A0A]"
                     }`}
                     style={{
@@ -515,7 +515,7 @@ const HeroSlideshow = ({
                         ? effectiveMobile
                           ? "2rem"
                           : "2.65rem"
-                        : "clamp(2.5rem, 6vw, 5.15rem)",
+                        : "clamp(2.25rem, 6vw, 5.15rem)",
                     }}
                   >
                     {slide.headline || "Tiêu đề banner"}
@@ -609,9 +609,9 @@ const HeroSlideshow = ({
 
         {/* Bottom-Right Minimal Hairline Counter, Progress Segments & Pause Toggle */}
         {slideCount > 1 && (
-          <div className="absolute bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 lg:right-10 z-20 flex items-center gap-3 px-3 py-1.5 rounded-[2px] bg-[#0A0A0A]/55 backdrop-blur-md border border-white/15">
-            <span className="text-[11.5px] font-mono font-bold text-white/90 tabular-nums tracking-[0.06em]">
-              {formatCounter(safeIndex + 1)} / {formatCounter(slideCount)}
+          <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 lg:right-10 z-20 flex items-center gap-2.5 sm:gap-3 px-3 py-1.5 rounded-[2px] bg-[#0A0A0A]/65 backdrop-blur-md border border-white/15 whitespace-nowrap">
+            <span className="text-[11px] sm:text-[11.5px] font-mono font-bold text-white/95 tabular-nums tracking-[0.06em] whitespace-nowrap shrink-0">
+              {formatCounter(safeIndex + 1)}/{formatCounter(slideCount)}
             </span>
             <div className="flex items-center gap-1.5">
               {safeSlides.map((s, idx) => {
