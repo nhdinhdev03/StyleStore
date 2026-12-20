@@ -860,9 +860,26 @@ const Seefulldetails = () => {
                         Kích cỡ phân phối
                       </th>
                       <td className="py-3 font-mono text-ink">
-                        {variants.length > 0
-                          ? variants.map((v) => `${v.name} (còn ${v.quantity})`).join(", ")
-                          : "Tiêu chuẩn"}
+                        {variants.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {Array.from(
+                              new Set(
+                                variants
+                                  .map((v) => getShortSizeLabel(v))
+                                  .filter(Boolean)
+                              )
+                            ).map((sizeLabel) => (
+                              <span
+                                key={sizeLabel}
+                                className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#F5F5F5] border border-[#E5E5E5] text-xs font-mono font-semibold text-ink"
+                              >
+                                {sizeLabel}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          "Tiêu chuẩn"
+                        )}
                       </td>
                     </tr>
                     <tr>
