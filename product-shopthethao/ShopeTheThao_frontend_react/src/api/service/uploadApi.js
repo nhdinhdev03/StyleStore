@@ -21,6 +21,17 @@ const uploadApi = {
     return dataUpload?.data?.fieldName || null;
   },
 
+  fromUrl: async (imageUrl) => {
+    const dataUpload = await axiosClient.post(`${url}/from-url`, {
+      url: String(imageUrl || "").trim(),
+    });
+    if (dataUpload?.data?.error) {
+      message.error(dataUpload.data.error);
+      return null;
+    }
+    return dataUpload?.data?.fieldName || null;
+  },
+
   put: async (imgName, originFileObj) => {
     const formData = new FormData();
     formData.append("file_to_upload", originFileObj);

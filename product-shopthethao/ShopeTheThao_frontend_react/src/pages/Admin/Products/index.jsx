@@ -242,9 +242,16 @@ const Products = () => {
           })
         );
       } else {
-        // Xử lý ảnh khi thêm mới sản phẩm
+        // Xử lý ảnh khi thêm mới sản phẩm (hỗ trợ cả file Upload lẫn ảnh đã tải sẵn từ URL ngoài)
         uploadedImages = await Promise.all(
           imagesFileList.map(async (file) => {
+            if (file.imageUrl && !file.originFileObj) {
+              return {
+                imageUrl: file.imageUrl,
+                colorId: file.colorId ?? null,
+                isExisting: true,
+              };
+            }
             if (file.originFileObj) {
               const uploadedUrl = await uploadApi.post(file.originFileObj);
               return {
@@ -446,6 +453,23 @@ const Products = () => {
     setIsFormChanged(true);
   };
 
+  const handleAddImageFromUrl = (savedFileName) => {
+    if (!savedFileName) return;
+    const nextItem = {
+      uid: `url-${Date.now()}-${savedFileName}`,
+      name: savedFileName,
+      status: "done",
+      url: uploadApi.get(savedFileName),
+      imageUrl: savedFileName,
+      colorId: null,
+      isPrimary: FileList.length === 0,
+    };
+    const nextFiles = [...FileList, nextItem];
+    setFileList(nextFiles);
+    form.setFieldsValue({ images: { fileList: nextFiles } });
+    setIsFormChanged(true);
+  };
+
   const handleSetPrimaryImage = (targetIndex) => {
     if (targetIndex <= 0 || targetIndex >= FileList.length) return;
     const nextFiles = [...FileList];
@@ -583,6 +607,7 @@ const Products = () => {
             totalQuantity={totalQuantity}
             FileList={FileList}
             handleUploadChange={handleUploadChange}
+            handleAddImageFromUrl={handleAddImageFromUrl}
             handleSetPrimaryImage={handleSetPrimaryImage}
             handleImageColorChange={handleImageColorChange}
             handlePreviewImage={handlePreviewImage}

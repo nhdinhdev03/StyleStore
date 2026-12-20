@@ -278,8 +278,15 @@ const Header = ({ onMobileMenuToggle }) => {
     return null;
   }, [location.pathname, location.search]);
 
+  const openMenuKey = megaMenuOpen
+    ? "products"
+    : brandMenuOpen
+      ? "brands"
+      : null;
+
   const getNavItemClass = (key, { accent = false, isButton = false } = {}) => {
-    const isActive = activeNavKey === key;
+    // Only show 1 active underline at a time: while a dropdown menu is open, highlight that menu trigger exclusively
+    const isActive = openMenuKey ? openMenuKey === key : activeNavKey === key;
     const baseText = isOverlayDark
       ? isActive
         ? "text-white"
@@ -308,7 +315,9 @@ const Header = ({ onMobileMenuToggle }) => {
       baseText,
       isActive
         ? "after:scale-x-100"
-        : "after:scale-x-0 hover:after:scale-x-100",
+        : openMenuKey
+          ? "after:scale-x-0"
+          : "after:scale-x-0 hover:after:scale-x-100",
     ]
       .filter(Boolean)
       .join(" ");
@@ -328,17 +337,18 @@ const Header = ({ onMobileMenuToggle }) => {
           : "sticky top-0 z-header"
       }
     >
-      {/* 1. Single Calm Rotating Announcement Strip (Gymshark refined) */}
+      {/* 1. Single Calm Rotating Announcement Strip (full-width aligned controls, zero overlap) */}
       {tickerOpen && (
         <div className="bg-[#0A0A0A] text-white h-[34px] border-b border-white/10 relative z-20">
-          <div className="ss-container h-full flex items-center justify-center relative px-16">
+          <div className="w-full h-full px-3 sm:px-6 grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <span className="hidden sm:block" aria-hidden="true" />
             <Link
               to={announcement.to}
-              className="text-[12.5px] sm:text-[13px] font-medium tracking-[0.02em] text-white/95 hover:text-white/75 truncate transition-colors no-underline"
+              className="text-[12px] sm:text-[13px] font-medium tracking-[0.02em] text-white/95 hover:text-white/75 truncate text-left sm:text-center transition-colors no-underline min-w-0"
             >
               {announcement.text}
             </Link>
-            <div className="absolute right-2 sm:right-6 flex items-center gap-1">
+            <div className="flex items-center gap-1 justify-self-end shrink-0">
               <button
                 type="button"
                 onClick={() => setTickerPaused((p) => !p)}
@@ -366,26 +376,18 @@ const Header = ({ onMobileMenuToggle }) => {
         </div>
       )}
 
-      {/* 2. Balanced 3-Zone Header (Transparent over dark Hero → Instant Crisp Solid White on scroll) */}
+      {/* 2. Balanced 3-Zone Header (Transparent over dark Hero → Crisp Solid White without hiding ticker or jumping) */}
       <header
         className={`w-full transition-[background-color,border-color,color] duration-200 ${
           location.pathname === ROUTES.HOME && heroTheme === "dark"
-            ? scrolled || megaMenuOpen || brandMenuOpen || searchOverlayOpen
+            ? scrolled
               ? "fixed top-0 inset-x-0 z-header bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
-              : "absolute top-[34px] inset-x-0 z-header bg-gradient-to-b from-black/55 via-black/25 to-transparent text-white border-b border-transparent"
+              : megaMenuOpen || brandMenuOpen || searchOverlayOpen
+                ? `absolute ${tickerOpen ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-white border-b border-[#E5E5E5] text-[#0A0A0A]`
+                : `absolute ${tickerOpen ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-gradient-to-b from-black/55 via-black/25 to-transparent text-white border-b border-transparent`
             : scrolled
               ? "relative bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
               : "relative bg-white border-b border-[#EFEFEF] text-[#0A0A0A]"
-        } ${
-          !tickerOpen &&
-          location.pathname === ROUTES.HOME &&
-          heroTheme === "dark" &&
-          !scrolled &&
-          !megaMenuOpen &&
-          !brandMenuOpen &&
-          !searchOverlayOpen
-            ? "!top-0"
-            : ""
         }`}
       >
         <div className="ss-container !px-2.5 sm:!px-6 h-[56px] lg:h-[64px] grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-4 lg:gap-6">
@@ -446,7 +448,7 @@ const Header = ({ onMobileMenuToggle }) => {
                 </button>
 
                 {megaMenuOpen && (
-                  <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-white text-ink border-t border-b border-[#E5E5E5] shadow-[0_24px_48px_-20px_rgba(0,0,0,0.16)]">
+                  <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-white text-ink border-b border-[#E5E5E5] shadow-[0_24px_48px_-20px_rgba(0,0,0,0.16)]">
                     <div className="ss-container py-8">
                       <div className="grid grid-cols-12 gap-8">
                         <div className="col-span-8 grid grid-cols-3 gap-8">
@@ -601,7 +603,7 @@ const Header = ({ onMobileMenuToggle }) => {
                 </button>
                 {brandMenuOpen && (
                   <div className="ss-dropdown-enter absolute left-0 top-full pt-0 z-dropdown">
-                    <div className="w-56 bg-white text-ink border border-[#E5E5E5] shadow-[0_18px_36px_-16px_rgba(0,0,0,0.16)] py-1.5">
+                    <div className="w-56 bg-white text-ink border-x border-b border-[#E5E5E5] shadow-[0_18px_36px_-16px_rgba(0,0,0,0.16)] py-1.5">
                       <ul className="flex flex-col m-0 p-0 list-none">
                         {featuredBrands.map((brandName) => (
                           <li key={brandName}>

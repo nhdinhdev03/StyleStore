@@ -1,7 +1,8 @@
-import React from "react";
-import { Form, Input, InputNumber, Select, Row, Col, Upload, Button } from "antd";
-import { StarFilled, StarOutlined } from "@ant-design/icons";
+import React, { useState } from "react";
+import { Form, Input, InputNumber, Select, Row, Col, Upload, Button, message } from "antd";
+import { LinkOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
 import SizeFields from "./FormFields/SizeFields";
+import uploadApi from "api/service/uploadApi";
 
 import { vndFormatter, vndParser } from "utils/formatters";
 
@@ -14,6 +15,7 @@ const ProductForm = ({
   totalQuantity, 
   FileList, 
   handleUploadChange,
+  handleAddImageFromUrl,
   handleSetPrimaryImage,
   handleImageColorChange,
   handlePreviewImage,
@@ -21,6 +23,37 @@ const ProductForm = ({
   handleSizeQuantityChange,
   handleFormValuesChange 
 }) => {
+  const [externalUrl, setExternalUrl] = useState("");
+  const [fetchingUrl, setFetchingUrl] = useState(false);
+
+  const onFetchExternalImage = async () => {
+    const trimmed = externalUrl.trim();
+    if (!trimmed) {
+      message.warning("Vui lòng dán đường dẫn ảnh (http:// hoặc https://).");
+      return;
+    }
+    if (Array.isArray(FileList) && FileList.length >= 10) {
+      message.warning("Đã đạt tối đa 10 ảnh cho mỗi sản phẩm.");
+      return;
+    }
+    setFetchingUrl(true);
+    try {
+      const savedFileName = await uploadApi.fromUrl(trimmed);
+      if (savedFileName) {
+        handleAddImageFromUrl?.(savedFileName);
+        setExternalUrl("");
+        message.success("Đã tải ảnh về kho nội bộ (đồng bộ cho mọi máy)!");
+      }
+    } catch (err) {
+      const serverMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        "Không thể tải ảnh từ URL này. Vui lòng lưu ảnh về máy rồi bấm + Upload.";
+      message.error(serverMsg);
+    } finally {
+      setFetchingUrl(false);
+    }
+  };
   return (
     <Form 
       form={form} 
@@ -149,6 +182,30 @@ const ProductForm = ({
               {FileList.length < 10 && "+ Upload"}
             </Upload>
           </Form.Item>
+
+          {handleAddImageFromUrl && FileList.length < 10 && (
+            <div className="flex flex-col sm:flex-row gap-2 -mt-2 mb-4">
+              <Input
+                value={externalUrl}
+                onChange={(e) => setExternalUrl(e.target.value)}
+                onPressEnter={(e) => {
+                  e.preventDefault();
+                  onFetchExternalImage();
+                }}
+                prefix={<LinkOutlined className="text-[#94A3B8]" />}
+                placeholder="Hoặc dán link ảnh từ web ngoài (tự tải & lưu nội bộ tránh lỗi link chết)..."
+                disabled={fetchingUrl}
+                allowClear
+              />
+              <Button
+                onClick={onFetchExternalImage}
+                loading={fetchingUrl}
+                className="shrink-0"
+              >
+                Tải ảnh về
+              </Button>
+            </div>
+          )}
 
           {Array.isArray(FileList) && FileList.length > 0 && (
             <div
