@@ -176,7 +176,9 @@ const AccountStaffRoleModal = ({
               optionFilterProp="searchText"
               disabled={loading}
             >
-              {(availableRoles || []).map((role) => {
+              {(availableRoles || [])
+                .filter((role) => String(role?.name || "").toUpperCase() !== "ADMIN")
+                .map((role) => {
                 const meta = getRoleMeta(role.name);
                 const desc = role.description || meta.description;
                 return (

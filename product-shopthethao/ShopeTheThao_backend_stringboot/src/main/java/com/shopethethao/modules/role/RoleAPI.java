@@ -49,7 +49,7 @@ public class RoleAPI {
 
     @GetMapping("/get/all")
     public ResponseEntity<List<Role>> findAll() {
-        List<Role> roles = roleDAO.findAllByOrderByIdDesc();
+        List<Role> roles = roleDAO.findByNameNotOrderByIdDesc(ERole.ADMIN);
         return ResponseEntity.ok(roles);
     }
 
@@ -63,7 +63,7 @@ public class RoleAPI {
 
             Sort sort = Sort.by(Sort.Order.desc("id"));
             Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
-            Page<Role> page = roleDAO.findAll(pageable);
+            Page<Role> page = roleDAO.findByNameNot(ERole.ADMIN, pageable);
 
             ResponseDTO<Role> responseDTO = new ResponseDTO<>();
             responseDTO.setData(page.getContent());
@@ -94,6 +94,11 @@ public class RoleAPI {
     public ResponseEntity<?> post(@RequestBody Role role, HttpServletRequest request) {
         try {
             validateRole(role);
+
+            if (role.getName() == ERole.ADMIN) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Quyền tối cao ADMIN được bảo vệ và không thể tạo qua trang quản trị.");
+            }
 
             if (roleDAO.existsByName(role.getName())) {
                 throw new RoleValidationException("Vai trò đã tồn tại!");
@@ -135,6 +140,11 @@ public class RoleAPI {
 
             Role existingRole = roleDAO.findById(id)
                     .orElseThrow(() -> new RoleValidationException("Vai trò không tồn tại!"));
+
+            if (existingRole.getName() == ERole.ADMIN || role.getName() == ERole.ADMIN) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Quyền tối cao ADMIN được bảo vệ và không thể chỉnh sửa.");
+            }
 
             Optional<Role> duplicateRoleOpt = roleDAO.findByName(role.getName());
             if (duplicateRoleOpt.isPresent() && !duplicateRoleOpt.get().getId().equals(id)) {
@@ -184,6 +194,10 @@ public class RoleAPI {
             Optional<Role> existingRole = roleDAO.findById(id);
             if (existingRole.isPresent()) {
                 Role roleToDelete = existingRole.get();
+                if (roleToDelete.getName() == ERole.ADMIN) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body("Quyền tối cao ADMIN được bảo vệ và không thể xóa.");
+                }
                 String userId = getCurrentUserId();
                 String logMessage = String.format("""
                         Xóa vai trò - Chi tiết:

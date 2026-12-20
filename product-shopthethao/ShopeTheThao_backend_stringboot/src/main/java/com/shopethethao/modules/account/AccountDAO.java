@@ -60,6 +60,82 @@ public interface AccountDAO extends JpaRepository<Account, String> {
     long countDistinctByRoleNamesAndStatus(@Param("roleNames") Collection<ERole> roleNames,
             @Param("status") int status);
 
+    @Query("""
+            SELECT DISTINCT a FROM Account a JOIN a.roles r
+            WHERE r.name IN :roleNames
+            AND a.status = :status
+            AND a.deletedAt IS NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM Account a2 JOIN a2.roles r2
+                WHERE a2.id = a.id AND r2.name = :excludedRole
+            )
+            """)
+    Page<Account> findDistinctByRoleNamesAndStatusExcludingRole(
+            @Param("roleNames") Collection<ERole> roleNames,
+            @Param("status") int status,
+            @Param("excludedRole") ERole excludedRole,
+            Pageable pageable);
+
+    @Query("""
+            SELECT COUNT(DISTINCT a.id) FROM Account a JOIN a.roles r
+            WHERE r.name IN :roleNames
+            AND a.status = :status
+            AND a.deletedAt IS NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM Account a2 JOIN a2.roles r2
+                WHERE a2.id = a.id AND r2.name = :excludedRole
+            )
+            """)
+    long countDistinctByRoleNamesAndStatusExcludingRole(
+            @Param("roleNames") Collection<ERole> roleNames,
+            @Param("status") int status,
+            @Param("excludedRole") ERole excludedRole);
+
+    @Query("""
+            SELECT DISTINCT a FROM Account a JOIN a.roles r
+            WHERE r = :role
+            AND a.status = :status
+            AND a.deletedAt IS NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM Account a2 JOIN a2.roles r2
+                WHERE a2.id = a.id AND r2.name = :excludedRole
+            )
+            """)
+    Page<Account> findByRolesAndStatusExcludingRole(
+            @Param("role") Role role,
+            @Param("status") int status,
+            @Param("excludedRole") ERole excludedRole,
+            Pageable pageable);
+
+    @Query("""
+            SELECT COUNT(DISTINCT a.id) FROM Account a JOIN a.roles r
+            WHERE r = :role
+            AND a.status = :status
+            AND a.deletedAt IS NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM Account a2 JOIN a2.roles r2
+                WHERE a2.id = a.id AND r2.name = :excludedRole
+            )
+            """)
+    long countByRolesAndStatusExcludingRole(
+            @Param("role") Role role,
+            @Param("status") int status,
+            @Param("excludedRole") ERole excludedRole);
+
+    @Query("""
+            SELECT a FROM Account a
+            WHERE a.status = :status
+            AND a.deletedAt IS NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM Account a2 JOIN a2.roles r2
+                WHERE a2.id = a.id AND r2.name = :excludedRole
+            )
+            """)
+    Page<Account> findByStatusExcludingRole(
+            @Param("status") int status,
+            @Param("excludedRole") ERole excludedRole,
+            Pageable pageable);
+
     long countByStatus(Integer status);
 
     long countByDeletedAtIsNull();

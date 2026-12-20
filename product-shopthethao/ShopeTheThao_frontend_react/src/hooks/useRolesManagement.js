@@ -43,7 +43,11 @@ export const useRolesManagement = () => {
       setWorkSomeThing(!workSomeThing);
       return true;
     } catch (error) {
-      message.error("Lỗi khi thêm vai trò!");
+      message.error(
+        typeof error?.response?.data === "string"
+          ? error.response.data
+          : error?.response?.data?.message || "Lỗi khi thêm vai trò!"
+      );
       return false;
     }
   };
@@ -55,7 +59,11 @@ export const useRolesManagement = () => {
       setWorkSomeThing(!workSomeThing);
       return true;
     } catch (error) {
-      message.error("Lỗi khi cập nhật vai trò!");
+      message.error(
+        typeof error?.response?.data === "string"
+          ? error.response.data
+          : error?.response?.data?.message || "Lỗi khi cập nhật vai trò!"
+      );
       return false;
     }
   };
@@ -67,7 +75,11 @@ export const useRolesManagement = () => {
       setWorkSomeThing(!workSomeThing);
       return true;
     } catch (error) {
-      message.error("Không thể xóa vai trò!");
+      message.error(
+        typeof error?.response?.data === "string"
+          ? error.response.data
+          : error?.response?.data?.message || "Không thể xóa vai trò!"
+      );
       return false;
     }
   };

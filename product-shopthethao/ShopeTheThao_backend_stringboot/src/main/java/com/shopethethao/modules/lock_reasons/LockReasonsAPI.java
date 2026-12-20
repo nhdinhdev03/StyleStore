@@ -29,6 +29,7 @@ import com.shopethethao.auth.payload.response.MessageResponse;
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
+import com.shopethethao.modules.role.ERole;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.VietnameseSearchUtil;
@@ -65,7 +66,9 @@ public class LockReasonsAPI {
             Page<Account> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
                 String kw = search.get().trim();
-                List<Account> allLocked = accountDao.findByStatus(0, PageRequest.of(0, 5000, sort)).getContent();
+                List<Account> allLocked = accountDao
+                        .findByStatusExcludingRole(0, ERole.ADMIN, PageRequest.of(0, 5000, sort))
+                        .getContent();
                 List<Account> filtered = allLocked.stream()
                         .filter(acc -> VietnameseSearchUtil.matchesAny(
                                 kw,
@@ -77,7 +80,7 @@ public class LockReasonsAPI {
                         .toList();
                 page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
-                page = accountDao.findByStatus(0, pageable);
+                page = accountDao.findByStatusExcludingRole(0, ERole.ADMIN, pageable);
             }
 
             // Get all lock reasons
@@ -129,13 +132,17 @@ public class LockReasonsAPI {
                         .body(new MessageResponse("Bạn không thể tự khóa tài khoản đang đăng nhập."));
             }
 
-            Optional<Account> accountOpt = accountDao.findById(accountId);
+            Optional<Account> accountOpt = accountDao.findByIdWithRoles(accountId);
             if (accountOpt.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(new MessageResponse("Tài khoản không tồn tại."));
             }
 
             Account account = accountOpt.get();
+            if (isAdminAccount(account)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Tài khoản quản trị tối cao (ADMIN) được bảo vệ và không thể bị khóa."));
+            }
             account.setStatus(0);
             accountDao.save(account);
 
@@ -170,13 +177,17 @@ public class LockReasonsAPI {
     @PutMapping("/unlock/{accountId}")
     public ResponseEntity<?> unlockAccount(@PathVariable String accountId, HttpServletRequest request) {
         try {
-            Optional<Account> accountOpt = accountDao.findById(accountId);
+            Optional<Account> accountOpt = accountDao.findByIdWithRoles(accountId);
             if (accountOpt.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(new MessageResponse("Tài khoản không tồn tại"));
             }
 
             Account account = accountOpt.get();
+            if (isAdminAccount(account)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Tài khoản quản trị tối cao (ADMIN) được bảo vệ."));
+            }
             account.setStatus(1); // Set to active
             accountDao.save(account);
 
@@ -201,6 +212,12 @@ public class LockReasonsAPI {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new MessageResponse("Lỗi khi mở khóa tài khoản: " + e.getMessage()));
         }
+    }
+
+    private boolean isAdminAccount(Account account) {
+        return account != null
+                && account.getRoles() != null
+                && account.getRoles().stream().anyMatch(r -> r.getName() == ERole.ADMIN);
     }
 
     private String getCurrentUserId() {

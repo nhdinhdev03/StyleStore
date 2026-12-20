@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.shopethethao.modules.role.ERole;
+
 @RestController
 @RequestMapping("/api/accountRole")
 public class AccountRoleAPI {
@@ -17,7 +19,9 @@ public class AccountRoleAPI {
 
     @GetMapping("/get/all")
     public ResponseEntity<List<AccountRole>> findAll() {
-        List<AccountRole> accountRoles = accountRoleDao.findAll();
+        List<AccountRole> accountRoles = accountRoleDao.findAll().stream()
+                .filter(ar -> ar.getRole() == null || ar.getRole().getName() != ERole.ADMIN)
+                .toList();
         return ResponseEntity.ok(accountRoles);
     }
 

@@ -214,15 +214,17 @@ public class AccountAPI {
         }
     }
 
-    // Lấy tất cả tài khoản
+    // Lấy tất cả tài khoản (ẩn tài khoản tối cao ADMIN)
     @GetMapping("/get/all")
     public ResponseEntity<List<Account>> findAll() {
-        List<Account> accounts = accountDao.findByDeletedAtIsNull();
+        List<Account> accounts = accountDao.findByDeletedAtIsNull().stream()
+                .filter(acc -> !isAdminAccount(acc))
+                .toList();
 
         return ResponseEntity.ok(accounts);
     }
 
-    // Lấy danh sách tài khoản có phân trang
+    // Lấy danh sách tài khoản có phân trang (ẩn tài khoản tối cao ADMIN)
     @GetMapping
     public ResponseEntity<?> getAllUsers(
             @RequestParam("page") Optional<Integer> pageNo,
@@ -232,11 +234,19 @@ public class AccountAPI {
             int page = pageNo.orElse(1);
             int pageSize = limit.orElse(10);
             ERole roleEnum = ERole.fromString(roleName);
+            if (roleEnum == ERole.ADMIN) {
+                PAGEAUTHDTO<Account> empty = new PAGEAUTHDTO<>();
+                empty.setData(List.of());
+                empty.setTotalItems(0L);
+                empty.setTotalPages(0);
+                empty.setCurrentPage(1);
+                return ResponseEntity.ok(empty);
+            }
             Role role = roleDAO.findByName(roleEnum)
                     .orElseThrow(() -> new RuntimeException("Error: Role " + roleName + " không tìm thấy"));
 
-            // Count total items first
-            long totalItems = accountDao.countByRolesAndStatus(role, 1);
+            // Count total items first (excluding supreme ADMIN accounts)
+            long totalItems = accountDao.countByRolesAndStatusExcludingRole(role, 1, ERole.ADMIN);
 
             // Calculate total pages
             int totalPages = (int) Math.ceil((double) totalItems / pageSize);
@@ -251,7 +261,8 @@ public class AccountAPI {
                     Sort.Order.desc("id"));
 
             Pageable pageable = PageRequest.of(page - 1, pageSize, sort);
-            Page<Account> accountPage = accountDao.findByRolesAndStatus(role, 1, pageable);
+            Page<Account> accountPage = accountDao.findByRolesAndStatusExcludingRole(
+                    role, 1, ERole.ADMIN, pageable);
             List<Account> accounts = accountPage.getContent();
 
             PAGEAUTHDTO<Account> responseDTO = new PAGEAUTHDTO<>();
@@ -316,6 +327,10 @@ public class AccountAPI {
                     }
                 }
             }
+            if (roles.stream().anyMatch(r -> r.getName() == ERole.ADMIN)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Quyền tối cao ADMIN được bảo vệ và không thể cấp qua trang quản trị."));
+            }
             account.setRoles(roles);
             account.setImage(accountsUser.getImage());
             account = accountDao.save(account);
@@ -373,13 +388,17 @@ public class AccountAPI {
     public ResponseEntity<?> updateAccount(@PathVariable("id") String id, @RequestBody Account updatedAccount,
             HttpServletRequest request) {
         try {
-            Optional<Account> existingAccountOpt = accountDao.findById(id);
+            Optional<Account> existingAccountOpt = accountDao.findByIdWithRoles(id);
             if (existingAccountOpt.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(new MessageResponse("Người dùng không tồn tại"));
             }
 
             Account account = existingAccountOpt.get();
+            if (isAdminAccount(account)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Tài khoản quản trị tối cao (ADMIN) được bảo vệ và không thể chỉnh sửa."));
+            }
             // Track all changes
             List<String> changes = new ArrayList<>();
 
@@ -464,13 +483,17 @@ public class AccountAPI {
     @DeleteMapping("/{id}")
     public ResponseEntity<String> deleteAccountById(@PathVariable String id, HttpServletRequest request) {
         try {
-            Optional<Account> account = accountDao.findById(id);
+            Optional<Account> account = accountDao.findByIdWithRoles(id);
             if (account.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body("Tài khoản không tồn tại.");
             }
 
             Account existingAccount = account.get();
+            if (isAdminAccount(existingAccount)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Tài khoản quản trị tối cao (ADMIN) được bảo vệ và không thể xóa.");
+            }
             String currentUserId = getCurrentUserId();
             if (currentUserId != null && currentUserId.equals(id)) {
                 return ResponseEntity.badRequest().body("Bạn không thể tự xóa tài khoản đang đăng nhập.");
@@ -505,6 +528,12 @@ public class AccountAPI {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Lỗi hệ thống, vui lòng thử lại sau.");
         }
+    }
+
+    private boolean isAdminAccount(Account account) {
+        return account != null
+                && account.getRoles() != null
+                && account.getRoles().stream().anyMatch(r -> r.getName() == ERole.ADMIN);
     }
 
     private String getCurrentUserId() {

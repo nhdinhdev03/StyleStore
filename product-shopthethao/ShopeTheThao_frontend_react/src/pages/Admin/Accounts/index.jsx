@@ -327,9 +327,15 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   };
 
   const getFilteredUsers = () => {
-    if (!searchText) return user;
+    const visibleUsers = (user || []).filter(
+      (account) =>
+        !(account?.roles || []).some(
+          (r) => String(r?.name || "").toUpperCase() === "ADMIN"
+        )
+    );
+    if (!searchText) return visibleUsers;
 
-    return user.filter((account) =>
+    return visibleUsers.filter((account) =>
       matchesVietnamese(
         searchText,
         account.fullname,

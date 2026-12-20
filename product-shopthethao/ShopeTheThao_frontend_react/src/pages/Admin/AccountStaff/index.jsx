@@ -548,9 +548,15 @@ const AccountStaff = () => {
   };
 
   const getFilteredStaff = () => {
-    if (!searchText) return staffState.accountsStaff;
+    const visibleStaff = (staffState.accountsStaff || []).filter(
+      (staff) =>
+        !(staff?.roles || []).some(
+          (r) => String(r?.name || "").toUpperCase() === "ADMIN"
+        )
+    );
+    if (!searchText) return visibleStaff;
 
-    return staffState.accountsStaff.filter((staff) =>
+    return visibleStaff.filter((staff) =>
       matchesVietnamese(
         searchText,
         staff.fullname,
@@ -586,7 +592,7 @@ const AccountStaff = () => {
             handleResetForm={handleCancel}
             handleModalOk={handleModalOk}
             availableRoles={availableRoles}
-            canAssignAdmin={isAdmin}
+            canAssignAdmin={false}
           />
 
           <AccountStaffRoleModal
@@ -676,7 +682,7 @@ const AccountStaff = () => {
                 {availableRoles
                   .filter(
                     (r) =>
-                      !["USER", "CUSTOMER", "GUEST", "VIP"].includes(
+                      !["ADMIN", "USER", "CUSTOMER", "GUEST", "VIP"].includes(
                         String(r.name || "").toUpperCase()
                       )
                   )

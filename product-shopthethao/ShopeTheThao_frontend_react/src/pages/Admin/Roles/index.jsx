@@ -95,9 +95,12 @@ const Roles = () => {
   };
 
   const getFilteredRoles = () => {
-    if (!searchText) return roles;
+    const visibleRoles = (roles || []).filter(
+      (role) => String(role?.name || "").toUpperCase() !== "ADMIN"
+    );
+    if (!searchText) return visibleRoles;
 
-    return roles.filter((role) =>
+    return visibleRoles.filter((role) =>
       matchesVietnamese(searchText, role.name, role.description, role.id)
     );
   };
@@ -165,8 +168,8 @@ const Roles = () => {
               rules={[
                 { required: true, message: "Vui lòng chọn Vai trò!" },
                 {
-                  pattern: /^(ADMIN|USER|MANAGER|SUPPLIER|STAFF)$/,
-                  message: "Vai trò không hợp lệ!"
+                  pattern: /^(USER|MANAGER|SUPPLIER|STAFF|SELLER|SUPPORT|MARKETING)$/,
+                  message: "Vai trò không hợp lệ hoặc được bảo vệ!"
                 }
               ]}
             >
