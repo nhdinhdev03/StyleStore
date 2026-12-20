@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
@@ -21,13 +22,23 @@ import jakarta.annotation.PreDestroy;
 public class TokenManager {
     private static final Logger logger = LoggerFactory.getLogger(TokenManager.class);
     private final ConcurrentHashMap<String, TokenInfo> tokenStore = new ConcurrentHashMap<>();
-    private static final String TOKEN_STORAGE_FILE = "token_store.dat";
-    
+
+    @Value("${app.token-store.file:}")
+    private String configuredStoragePath;
+
+    private File resolveStorageFile() {
+        if (configuredStoragePath != null && !configuredStoragePath.isBlank()) {
+            return new File(configuredStoragePath.trim());
+        }
+        String tempDir = System.getProperty("java.io.tmpdir");
+        return new File(new File(tempDir, "stylestore"), "token_store.dat");
+    }
+
     @PostConstruct
     @SuppressWarnings("unchecked")
     public void init() {
         try {
-            File file = new File(TOKEN_STORAGE_FILE);
+            File file = resolveStorageFile();
             if (file.exists()) {
                 try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(file))) {
                     Map<String, TokenInfo> loadedTokens = (Map<String, TokenInfo>) ois.readObject();
@@ -42,12 +53,20 @@ public class TokenManager {
             logger.error("Failed to load tokens from persistent storage", e);
         }
     }
-    
+
     @PreDestroy
     public void shutdown() {
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(TOKEN_STORAGE_FILE))) {
-            oos.writeObject(new HashMap<>(tokenStore));
-            logger.info("Saved {} tokens to persistent storage", tokenStore.size());
+        try {
+            File file = resolveStorageFile();
+            File parent = file.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                logger.warn("Could not create token storage directory: {}", parent.getAbsolutePath());
+                return;
+            }
+            try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(file))) {
+                oos.writeObject(new HashMap<>(tokenStore));
+                logger.info("Saved {} tokens to persistent storage", tokenStore.size());
+            }
         } catch (Exception e) {
             logger.error("Failed to save tokens to persistent storage", e);
         }

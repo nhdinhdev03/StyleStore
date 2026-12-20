@@ -1,0 +1,13 @@
+# Runtime generated files (never commit)
+token_store.dat
+*.dat
+
+# Local environment secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# OS junk
+.DS_Store
+Thumbs.db
