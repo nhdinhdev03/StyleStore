@@ -13,10 +13,21 @@ public interface SiteAnnouncementDAO extends JpaRepository<SiteAnnouncement, Int
 
     @Query("SELECT a FROM SiteAnnouncement a "
             + "WHERE a.isActive = true "
+            + "AND (a.displayType = 'POPUP' OR a.displayType IS NULL) "
             + "AND (a.startsAt IS NULL OR a.startsAt <= :now) "
             + "AND (a.endsAt IS NULL OR a.endsAt > :now) "
             + "ORDER BY a.priority DESC, a.id DESC")
     List<SiteAnnouncement> findActiveAnnouncements(@Param("now") LocalDateTime now);
+
+    @Query("SELECT a FROM SiteAnnouncement a "
+            + "WHERE a.isActive = true "
+            + "AND a.displayType = :displayType "
+            + "AND (a.startsAt IS NULL OR a.startsAt <= :now) "
+            + "AND (a.endsAt IS NULL OR a.endsAt > :now) "
+            + "ORDER BY a.priority DESC, a.id DESC")
+    List<SiteAnnouncement> findActiveByDisplayType(
+            @Param("displayType") String displayType,
+            @Param("now") LocalDateTime now);
 
     List<SiteAnnouncement> findAllByOrderByIsActiveDescPriorityDescIdDesc();
 }

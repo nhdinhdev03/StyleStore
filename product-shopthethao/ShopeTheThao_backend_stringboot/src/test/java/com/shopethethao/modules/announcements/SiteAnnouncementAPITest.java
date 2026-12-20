@@ -148,4 +148,58 @@ class SiteAnnouncementAPITest {
         assertFalse(saved.getCustomCss().toLowerCase().contains("<!doctype"));
         assertTrue(saved.getCustomJs().contains("SEASONAL_CLOSE"));
     }
+
+    @Test
+    void createTopBar_validatesContentClampsSpeedAndSanitizesColors() {
+        SiteAnnouncement invalid = new SiteAnnouncement();
+        invalid.setName("Top Bar Missing Text");
+        invalid.setDisplayType("TOP_BAR");
+        invalid.setTitle("   ");
+        assertEquals(HttpStatus.BAD_REQUEST, api.create(invalid).getStatusCode());
+
+        SiteAnnouncement valid = new SiteAnnouncement();
+        valid.setName("Flash Sale Top Bar");
+        valid.setDisplayType("TOP_BAR");
+        valid.setBadgeText("HOT SALE");
+        valid.setTitle("Giam den 40% giay chay bo cuoi tuan");
+        valid.setCtaLabel("San deal");
+        valid.setCtaUrl("/products?sort=price-asc");
+        valid.setTickerBgColor("#991b1b");
+        valid.setTickerTextColor("javascript:alert(1)");
+        valid.setTickerAccentColor("#fde047");
+        valid.setTickerAnimation("marquee");
+        valid.setTickerSpeedMs(500);
+        valid.setIsActive(true);
+        when(announcementDAO.save(any(SiteAnnouncement.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ResponseEntity<?> res = api.create(valid);
+        assertEquals(HttpStatus.CREATED, res.getStatusCode());
+        SiteAnnouncement saved = (SiteAnnouncement) res.getBody();
+        assertNotNull(saved);
+        assertEquals("TOP_BAR", saved.getDisplayType());
+        assertEquals("TEMPLATE", saved.getRenderMode());
+        assertEquals("#991B1B", saved.getTickerBgColor());
+        assertNull(saved.getTickerTextColor());
+        assertEquals("#FDE047", saved.getTickerAccentColor());
+        assertEquals("MARQUEE", saved.getTickerAnimation());
+        assertEquals(2000, saved.getTickerSpeedMs());
+    }
+
+    @Test
+    void getActiveTopBars_returnsOrderedList() {
+        SiteAnnouncement a1 = new SiteAnnouncement();
+        a1.setId(1);
+        a1.setDisplayType("TOP_BAR");
+        a1.setTitle("Freeship 500K");
+        SiteAnnouncement a2 = new SiteAnnouncement();
+        a2.setId(2);
+        a2.setDisplayType("TOP_BAR");
+        a2.setTitle("Doi size 30 ngay");
+        when(announcementDAO.findActiveByDisplayType(eq("TOP_BAR"), any(LocalDateTime.class)))
+                .thenReturn(List.of(a1, a2));
+
+        ResponseEntity<List<SiteAnnouncement>> res = api.getActiveTopBars();
+        assertEquals(HttpStatus.OK, res.getStatusCode());
+        assertEquals(2, res.getBody().size());
+    }
 }

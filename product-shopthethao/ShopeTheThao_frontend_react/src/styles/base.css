@@ -198,6 +198,59 @@ textarea {
   }
 }
 
+/* Top Announcement Bar Animations */
+@keyframes ss-ticker-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ss-ticker-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ss-ticker-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ss-ticker-fade {
+  animation: ss-ticker-fade-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ss-ticker-slide {
+  animation: ss-ticker-slide-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ss-ticker-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: ss-ticker-marquee var(--ss-marquee-duration, 18s) linear infinite;
+}
+
+.ss-ticker-marquee-viewport:hover .ss-ticker-marquee-track,
+.ss-ticker-marquee-track.is-paused {
+  animation-play-state: paused;
+}
+
 .ss-skeleton {
   background: linear-gradient(
     90deg,

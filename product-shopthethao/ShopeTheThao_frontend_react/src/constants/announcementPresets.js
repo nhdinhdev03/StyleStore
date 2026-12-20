@@ -3,6 +3,150 @@
  * Custom HTML + CSS + JS executes inside an opaque-origin sandboxed iframe (zero access to parent DOM, cookies, or JWT).
  */
 
+export const DISPLAY_TYPE_OPTIONS = [
+  { value: "POPUP", label: "Popup dịp lễ / toàn màn hình" },
+  { value: "TOP_BAR", label: "Thanh thông báo đầu trang (Header)" },
+];
+
+export const TICKER_ANIMATION_OPTIONS = [
+  { value: "FADE", label: "Mờ dần mượt (Fade)" },
+  { value: "SLIDE", label: "Trượt ngang (Slide)" },
+  { value: "MARQUEE", label: "Chạy chữ liên tục (Marquee)" },
+];
+
+export const TOP_BAR_THEMES = [
+  { key: "OBSIDIAN", label: "Đen Obsidian", bg: "#0A0A0A", text: "#FFFFFF", accent: "#FACC15" },
+  { key: "EMERALD", label: "Xanh Emerald", bg: "#064E3B", text: "#FFFFFF", accent: "#6EE7B7" },
+  { key: "NAVY", label: "Xanh Navy", bg: "#0F172A", text: "#FFFFFF", accent: "#38BDF8" },
+  { key: "CRIMSON", label: "Đỏ Flash Sale", bg: "#991B1B", text: "#FFFFFF", accent: "#FDE047" },
+  { key: "TET_GOLD", label: "Đỏ Tết & Vàng", bg: "#7F1D1D", text: "#FFFBEB", accent: "#F5D076" },
+  { key: "INDIGO", label: "Tím Indigo", bg: "#1E1B4B", text: "#FFFFFF", accent: "#C4B5FD" },
+  { key: "CHARCOAL", label: "Xám Than", bg: "#18181B", text: "#F4F4F5", accent: "#FB7185" },
+  { key: "MINIMAL", label: "Trắng Tối Giản", bg: "#F8FAFC", text: "#0A0A0A", accent: "#DC2626" },
+];
+
+export const TOP_BAR_PRESETS = [
+  {
+    key: "FREESHIP",
+    label: "Freeship 500K",
+    values: {
+      name: "Thanh thông báo: Miễn phí vận chuyển 500K",
+      badgeText: "FREESHIP",
+      title: "Miễn phí vận chuyển toàn quốc cho đơn hàng từ 500.000₫",
+      ctaLabel: "Mua ngay",
+      ctaUrl: "/products",
+      tickerBgColor: "#0A0A0A",
+      tickerTextColor: "#FFFFFF",
+      tickerAccentColor: "#FACC15",
+      tickerAnimation: "FADE",
+      tickerSpeedMs: 4500,
+      displayScope: "ALL_STOREFRONT",
+    },
+  },
+  {
+    key: "RETURNS",
+    label: "Đổi size 30 ngày",
+    values: {
+      name: "Thanh thông báo: Đổi size tận nhà 30 ngày",
+      badgeText: "CAM KẾT",
+      title: "Đổi size tận nhà miễn phí trong 30 ngày · Cam kết chính hãng 100%",
+      ctaLabel: "Xem chính sách",
+      ctaUrl: "/policy/returns",
+      tickerBgColor: "#064E3B",
+      tickerTextColor: "#FFFFFF",
+      tickerAccentColor: "#6EE7B7",
+      tickerAnimation: "SLIDE",
+      tickerSpeedMs: 4800,
+      displayScope: "ALL_STOREFRONT",
+    },
+  },
+  {
+    key: "FLASH_SALE",
+    label: "Flash Sale 40%",
+    values: {
+      name: "Thanh thông báo: Flash Sale Cuối Tuần",
+      badgeText: "HOT SALE",
+      title: "Ưu đãi lên đến 40% các mẫu giày chạy bộ & áo tập luyện chọn lọc",
+      ctaLabel: "Săn deal",
+      ctaUrl: "/products?sort=price-asc",
+      tickerBgColor: "#991B1B",
+      tickerTextColor: "#FFFFFF",
+      tickerAccentColor: "#FDE047",
+      tickerAnimation: "MARQUEE",
+      tickerSpeedMs: 6500,
+      displayScope: "ALL_STOREFRONT",
+    },
+  },
+  {
+    key: "NEW_DROP",
+    label: "Hàng mới 2026",
+    values: {
+      name: "Thanh thông báo: Hàng mới mùa giải 2026",
+      badgeText: "MỚI",
+      title: "Hàng mới về mùa giải 2026 — Khám phá bộ sưu tập thể thao ngay",
+      ctaLabel: "Khám phá",
+      ctaUrl: "/products?sort=newest",
+      tickerBgColor: "#0F172A",
+      tickerTextColor: "#FFFFFF",
+      tickerAccentColor: "#38BDF8",
+      tickerAnimation: "SLIDE",
+      tickerSpeedMs: 4800,
+      displayScope: "ALL_STOREFRONT",
+    },
+  },
+  {
+    key: "TET_TOPBAR",
+    label: "Chào Tết",
+    values: {
+      name: "Thanh thông báo: Chúc Mừng Năm Mới",
+      badgeText: "XUÂN 2027",
+      title: "StyleStore chúc Quý Khách Năm Mới An Khang Thịnh Vượng — Giao hàng xuyên Tết",
+      ctaLabel: "Xem BST Xuân",
+      ctaUrl: "/products?sort=newest",
+      tickerBgColor: "#7F1D1D",
+      tickerTextColor: "#FFFBEB",
+      tickerAccentColor: "#F5D076",
+      tickerAnimation: "MARQUEE",
+      tickerSpeedMs: 7000,
+      displayScope: "ALL_STOREFRONT",
+    },
+  },
+  {
+    key: "NOEL_TOPBAR",
+    label: "Giáng Sinh",
+    values: {
+      name: "Thanh thông báo: Mùa Giáng Sinh",
+      badgeText: "NOEL",
+      title: "Mừng Giáng Sinh an lành — Quà tặng thể thao ấm áp, giao nhanh toàn quốc",
+      ctaLabel: "Chọn quà",
+      ctaUrl: "/products",
+      tickerBgColor: "#0F3D2E",
+      tickerTextColor: "#FFFFFF",
+      tickerAccentColor: "#FECDD3",
+      tickerAnimation: "FADE",
+      tickerSpeedMs: 5000,
+      displayScope: "ALL_STOREFRONT",
+    },
+  },
+  {
+    key: "SUPPORT",
+    label: "Hotline CSKH",
+    values: {
+      name: "Thanh thông báo: Hỗ trợ tư vấn size",
+      badgeText: "HỖ TRỢ",
+      title: "Hotline tư vấn chọn size & đơn hàng 1900 6868 (08:00 – 21:00 mỗi ngày)",
+      ctaLabel: "Liên hệ",
+      ctaUrl: "/about",
+      tickerBgColor: "#18181B",
+      tickerTextColor: "#F4F4F5",
+      tickerAccentColor: "#FB7185",
+      tickerAnimation: "FADE",
+      tickerSpeedMs: 5000,
+      displayScope: "HOME_ONLY",
+    },
+  },
+];
+
 export const POPUP_SIZE_OPTIONS = [
   { value: "FULLSCREEN", label: "Toàn màn hình tự do (Không khung sẵn — Hợp Import Code)", widthClass: "max-w-[94vw] w-[94vw]", modalWidth: "94vw", defaultHeight: 740 },
   { value: "XLARGE", label: "Khung rất lớn (1040px)", widthClass: "max-w-[1040px]", modalWidth: 1040, defaultHeight: 680 },

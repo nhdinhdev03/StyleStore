@@ -8,6 +8,7 @@ import {
   Menu,
   X,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   LogOut,
   Package,
@@ -34,19 +35,48 @@ import {
   BrandLogo,
 } from "components/ui";
 import { isAdminOrStaff } from "utils/roleManager";
+import announcementsApi from "api/Admin/Announcements/announcementsApi";
+import { getContrastText } from "components/common/AnnouncementTopBarPreview";
 
-const ANNOUNCEMENTS = [
+const FALLBACK_TOP_BAR_ANNOUNCEMENTS = [
   {
-    text: "Miễn phí vận chuyển toàn quốc cho đơn hàng từ 500.000₫",
-    to: "/products",
+    id: "fallback-freeship",
+    badgeText: "FREESHIP",
+    title: "Miễn phí vận chuyển toàn quốc cho đơn hàng từ 500.000₫",
+    ctaLabel: "Mua ngay",
+    ctaUrl: "/products",
+    tickerBgColor: "#0A0A0A",
+    tickerTextColor: "#FFFFFF",
+    tickerAccentColor: "#FACC15",
+    tickerAnimation: "FADE",
+    tickerSpeedMs: 4500,
+    displayScope: "ALL_STOREFRONT",
   },
   {
-    text: "Đổi size tận nhà miễn phí trong 30 ngày · Cam kết chính hãng 100%",
-    to: "/policy/returns",
+    id: "fallback-returns",
+    badgeText: "CAM KẾT",
+    title: "Đổi size tận nhà miễn phí trong 30 ngày · Cam kết chính hãng 100%",
+    ctaLabel: "Xem chính sách",
+    ctaUrl: "/policy/returns",
+    tickerBgColor: "#064E3B",
+    tickerTextColor: "#FFFFFF",
+    tickerAccentColor: "#6EE7B7",
+    tickerAnimation: "SLIDE",
+    tickerSpeedMs: 4800,
+    displayScope: "ALL_STOREFRONT",
   },
   {
-    text: "Hàng mới về mùa giải 2026 — Khám phá bộ sưu tập ngay",
-    to: "/products?sort=newest",
+    id: "fallback-new",
+    badgeText: "MỚI",
+    title: "Hàng mới về mùa giải 2026 — Khám phá bộ sưu tập ngay",
+    ctaLabel: "Khám phá",
+    ctaUrl: "/products?sort=newest",
+    tickerBgColor: "#0F172A",
+    tickerTextColor: "#FFFFFF",
+    tickerAccentColor: "#38BDF8",
+    tickerAnimation: "SLIDE",
+    tickerSpeedMs: 4800,
+    displayScope: "ALL_STOREFRONT",
   },
 ];
 
@@ -87,9 +117,11 @@ const Header = ({ onMobileMenuToggle }) => {
 
   const [scrolled, setScrolled] = useState(false);
   const [heroTheme, setHeroTheme] = useState("none"); // "dark" | "light" | "none"
+  const [topBarItems, setTopBarItems] = useState(FALLBACK_TOP_BAR_ANNOUNCEMENTS);
   const [tickerOpen, setTickerOpen] = useState(true);
   const [tickerIdx, setTickerIdx] = useState(0);
   const [tickerPaused, setTickerPaused] = useState(false);
+  const [tickerHovered, setTickerHovered] = useState(false);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
@@ -122,14 +154,64 @@ const Header = ({ onMobileMenuToggle }) => {
     return () => observer.disconnect();
   }, [location.pathname]);
 
-  // Rotate single calm top announcement strip
+  // Fetch customizable top-bar announcements from DB (fallback gracefully if API unreachable)
   useEffect(() => {
-    if (!tickerOpen || tickerPaused) return undefined;
-    const timer = setInterval(() => {
-      setTickerIdx((prev) => (prev + 1) % ANNOUNCEMENTS.length);
-    }, 4500);
-    return () => clearInterval(timer);
-  }, [tickerOpen, tickerPaused]);
+    let activeController = null;
+    const loadTopBars = async () => {
+      if (activeController) activeController.abort();
+      const controller = new AbortController();
+      activeController = controller;
+      try {
+        const list = await announcementsApi.getActiveTopBars({
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted && Array.isArray(list)) {
+          setTopBarItems(list);
+          setTickerIdx(0);
+        }
+      } catch {
+        // Keep current/fallback announcements silently if aborted or backend not yet updated
+      }
+    };
+
+    loadTopBars();
+    const onUpdated = () => loadTopBars();
+    window.addEventListener("announcements-updated", onUpdated);
+    window.addEventListener("focus", onUpdated);
+    return () => {
+      window.removeEventListener("announcements-updated", onUpdated);
+      window.removeEventListener("focus", onUpdated);
+      if (activeController) activeController.abort();
+    };
+  }, []);
+
+  const visibleTopBars = useMemo(() => {
+    const isHome = location.pathname === ROUTES.HOME;
+    return (topBarItems || []).filter((item) => {
+      const scope = String(item?.displayScope || "ALL_STOREFRONT").toUpperCase();
+      return scope === "ALL_STOREFRONT" || isHome;
+    });
+  }, [topBarItems, location.pathname]);
+
+  const safeTickerIdx =
+    visibleTopBars.length > 0 ? tickerIdx % visibleTopBars.length : 0;
+  const activeTicker = visibleTopBars[safeTickerIdx] || null;
+  const showTickerBar = tickerOpen && Boolean(activeTicker);
+
+  // Rotate top announcement bar respecting item speed & pause/hover state
+  useEffect(() => {
+    if (!showTickerBar || tickerPaused || tickerHovered || visibleTopBars.length <= 1) {
+      return undefined;
+    }
+    const delayMs = Math.max(
+      2000,
+      Math.min(15000, Number(activeTicker?.tickerSpeedMs) || 4500),
+    );
+    const timer = setTimeout(() => {
+      setTickerIdx((prev) => (prev + 1) % visibleTopBars.length);
+    }, delayMs);
+    return () => clearTimeout(timer);
+  }, [showTickerBar, tickerPaused, tickerHovered, visibleTopBars.length, safeTickerIdx, activeTicker?.tickerSpeedMs]);
 
   useEffect(() => {
     if (cartCount > prevCartCountRef.current) {
@@ -327,7 +409,86 @@ const Header = ({ onMobileMenuToggle }) => {
     ? "text-white hover:bg-white/15"
     : "text-ink hover:bg-surface-subtle";
 
-  const announcement = ANNOUNCEMENTS[tickerIdx];
+  const handleStepTicker = (dir) => {
+    if (visibleTopBars.length <= 1) return;
+    setTickerIdx(
+      (prev) => (prev + dir + visibleTopBars.length) % visibleTopBars.length,
+    );
+  };
+
+  const tickerBg = activeTicker?.tickerBgColor || "#0A0A0A";
+  const tickerText = activeTicker?.tickerTextColor || "#FFFFFF";
+  const tickerAccent = activeTicker?.tickerAccentColor || "#FACC15";
+  const tickerBadgeInk = getContrastText(tickerAccent);
+  const tickerAnim = String(activeTicker?.tickerAnimation || "FADE").toUpperCase();
+  const isTickerMarquee = tickerAnim === "MARQUEE";
+  const tickerMessage = activeTicker?.title || activeTicker?.text || "";
+  const tickerTarget = activeTicker?.ctaUrl || activeTicker?.to || "";
+  const isExternalTickerUrl = /^https?:\/\//i.test(tickerTarget);
+  const marqueeSeconds = Math.max(
+    12,
+    Math.min(30, Math.round(tickerMessage.length * 0.28 + 6)),
+  );
+
+  const renderTickerContent = ({ allowTruncate = true } = {}) => {
+    const inner = (
+      <span
+        className={`inline-flex items-center gap-1.5 sm:gap-2 ${
+          allowTruncate ? "max-w-full" : "whitespace-nowrap"
+        }`}
+      >
+        {activeTicker?.badgeText && (
+          <span
+            className="px-1.5 py-[1px] rounded-[3px] text-[10px] font-extrabold uppercase tracking-[0.06em] leading-[1.35] shrink-0"
+            style={{ backgroundColor: tickerAccent, color: tickerBadgeInk }}
+          >
+            {activeTicker.badgeText}
+          </span>
+        )}
+        <span
+          className={`text-[12px] sm:text-[13px] font-medium tracking-[0.015em] ${
+            allowTruncate ? "truncate" : ""
+          }`}
+        >
+          {tickerMessage}
+        </span>
+        {activeTicker?.ctaLabel && (
+          <span
+            className={`${
+              allowTruncate ? "hidden sm:inline" : "inline"
+            } text-[12px] font-bold underline underline-offset-2 shrink-0`}
+            style={{ color: tickerAccent }}
+          >
+            {activeTicker.ctaLabel} →
+          </span>
+        )}
+      </span>
+    );
+
+    if (!tickerTarget) {
+      return inner;
+    }
+    if (isExternalTickerUrl) {
+      return (
+        <a
+          href={tickerTarget}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center max-w-full no-underline text-inherit hover:opacity-85 transition-opacity"
+        >
+          {inner}
+        </a>
+      );
+    }
+    return (
+      <Link
+        to={tickerTarget}
+        className="inline-flex items-center max-w-full no-underline text-inherit hover:opacity-85 transition-opacity"
+      >
+        {inner}
+      </Link>
+    );
+  };
 
   return (
     <div
@@ -337,25 +498,90 @@ const Header = ({ onMobileMenuToggle }) => {
           : "sticky top-0 z-header"
       }
     >
-      {/* 1. Single Calm Rotating Announcement Strip (full-width aligned controls, zero overlap) */}
-      {tickerOpen && (
-        <div className="bg-[#0A0A0A] text-white h-[34px] border-b border-white/10 relative z-20">
-          <div className="w-full h-full px-3 sm:px-6 grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <span className="hidden sm:block" aria-hidden="true" />
-            <Link
-              to={announcement.to}
-              className="text-[12px] sm:text-[13px] font-medium tracking-[0.02em] text-white/95 hover:text-white/75 truncate text-left sm:text-center transition-colors no-underline min-w-0"
-            >
-              {announcement.text}
-            </Link>
-            <div className="flex items-center gap-1 justify-self-end shrink-0">
+      {/* 1. Customizable Rotating / Marquee Announcement Strip */}
+      {showTickerBar && (
+        <div
+          className="h-[34px] border-b border-black/15 relative z-20 transition-colors duration-300"
+          style={{ backgroundColor: tickerBg, color: tickerText }}
+          onMouseEnter={() => setTickerHovered(true)}
+          onMouseLeave={() => setTickerHovered(false)}
+        >
+          <div className="w-full h-full px-2.5 sm:px-5 grid grid-cols-[1fr_auto] sm:grid-cols-[auto_1fr_auto] items-center gap-2">
+            {/* Prev / Next arrows on tablet+ */}
+            <div className="hidden sm:flex items-center gap-0.5 shrink-0 opacity-75">
+              {visibleTopBars.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleStepTicker(-1)}
+                    aria-label="Thông báo trước"
+                    className="w-6 h-6 inline-flex items-center justify-center rounded-full text-current hover:bg-white/15 bg-transparent border-0 cursor-pointer transition-colors"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStepTicker(1)}
+                    aria-label="Thông báo tiếp theo"
+                    className="w-6 h-6 inline-flex items-center justify-center rounded-full text-current hover:bg-white/15 bg-transparent border-0 cursor-pointer transition-colors"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </>
+              ) : (
+                <span className="w-12" aria-hidden="true" />
+              )}
+            </div>
+
+            {/* Message area */}
+            <div className="min-w-0 overflow-hidden flex items-center sm:justify-center">
+              {isTickerMarquee ? (
+                <div className="ss-ticker-marquee-viewport w-full overflow-hidden">
+                  <div
+                    className={`ss-ticker-marquee-track ${
+                      tickerPaused ? "is-paused" : ""
+                    }`}
+                    style={{ "--ss-marquee-duration": `${marqueeSeconds}s` }}
+                  >
+                    <span className="pr-12 inline-flex items-center">
+                      {renderTickerContent({ allowTruncate: false })}
+                    </span>
+                    <span
+                      className="pr-12 inline-flex items-center"
+                      aria-hidden="true"
+                    >
+                      {renderTickerContent({ allowTruncate: false })}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  key={`${activeTicker.id || safeTickerIdx}-${tickerAnim}`}
+                  className={`min-w-0 max-w-full flex items-center ${
+                    tickerAnim === "SLIDE"
+                      ? "ss-ticker-slide"
+                      : "ss-ticker-fade"
+                  }`}
+                >
+                  {renderTickerContent({ allowTruncate: true })}
+                </div>
+              )}
+            </div>
+
+            {/* Right Controls */}
+            <div className="flex items-center gap-0.5 sm:gap-1 justify-self-end shrink-0 opacity-85">
+              {visibleTopBars.length > 1 && (
+                <span className="hidden md:inline-block text-[10.5px] font-mono tabular-nums mr-1 opacity-75">
+                  {safeTickerIdx + 1}/{visibleTopBars.length}
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => setTickerPaused((p) => !p)}
                 aria-label={
                   tickerPaused ? "Tiếp tục thông báo" : "Tạm dừng thông báo"
                 }
-                className="w-6 h-6 inline-flex items-center justify-center rounded-full text-white/70 hover:text-white bg-transparent border-0 cursor-pointer"
+                className="w-6 h-6 inline-flex items-center justify-center rounded-full text-current hover:bg-white/15 bg-transparent border-0 cursor-pointer transition-colors"
               >
                 {tickerPaused ? (
                   <Play className="w-3 h-3" aria-hidden="true" />
@@ -367,7 +593,7 @@ const Header = ({ onMobileMenuToggle }) => {
                 type="button"
                 onClick={() => setTickerOpen(false)}
                 aria-label="Đóng thanh thông báo"
-                className="w-6 h-6 inline-flex items-center justify-center rounded-full text-white/70 hover:text-white bg-transparent border-0 cursor-pointer"
+                className="w-6 h-6 inline-flex items-center justify-center rounded-full text-current hover:bg-white/15 bg-transparent border-0 cursor-pointer transition-colors"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -383,8 +609,8 @@ const Header = ({ onMobileMenuToggle }) => {
             ? scrolled
               ? "fixed top-0 inset-x-0 z-header bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
               : megaMenuOpen || brandMenuOpen || searchOverlayOpen
-                ? `absolute ${tickerOpen ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-white border-b border-[#E5E5E5] text-[#0A0A0A]`
-                : `absolute ${tickerOpen ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-gradient-to-b from-black/55 via-black/25 to-transparent text-white border-b border-transparent`
+                ? `absolute ${showTickerBar ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-white border-b border-[#E5E5E5] text-[#0A0A0A]`
+                : `absolute ${showTickerBar ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-gradient-to-b from-black/55 via-black/25 to-transparent text-white border-b border-transparent`
             : scrolled
               ? "relative bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
               : "relative bg-white border-b border-[#EFEFEF] text-[#0A0A0A]"

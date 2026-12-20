@@ -31,6 +31,9 @@ public class SiteAnnouncement {
     @Column(name = "name", nullable = false, length = 120)
     private String name;
 
+    @Column(name = "display_type", nullable = false, length = 20)
+    private String displayType = "POPUP";
+
     @Column(name = "render_mode", nullable = false, length = 20)
     private String renderMode = "TEMPLATE";
 
@@ -73,6 +76,21 @@ public class SiteAnnouncement {
     @Column(name = "popup_size", nullable = false, length = 20)
     private String popupSize = "LARGE";
 
+    @Column(name = "ticker_bg_color", length = 30)
+    private String tickerBgColor;
+
+    @Column(name = "ticker_text_color", length = 30)
+    private String tickerTextColor;
+
+    @Column(name = "ticker_accent_color", length = 30)
+    private String tickerAccentColor;
+
+    @Column(name = "ticker_animation", nullable = false, length = 20)
+    private String tickerAnimation = "FADE";
+
+    @Column(name = "ticker_speed_ms", nullable = false)
+    private Integer tickerSpeedMs = 4500;
+
     @Column(name = "display_scope", nullable = false, length = 30)
     private String displayScope = "HOME_ONLY";
 
@@ -102,11 +120,14 @@ public class SiteAnnouncement {
         LocalDateTime now = LocalDateTime.now(VN_ZONE);
         if (createdAt == null) createdAt = now;
         updatedAt = now;
+        if (displayType == null) displayType = "POPUP";
         if (renderMode == null) renderMode = "TEMPLATE";
         if (themePreset == null) themePreset = "TET";
         if (title == null) title = "";
         if (effectType == null) effectType = "NONE";
         if (popupSize == null) popupSize = "LARGE";
+        if (tickerAnimation == null) tickerAnimation = "FADE";
+        if (tickerSpeedMs == null) tickerSpeedMs = 4500;
         if (displayScope == null) displayScope = "HOME_ONLY";
         if (displayFrequency == null) displayFrequency = "ONCE_PER_SESSION";
         if (isActive == null) isActive = false;

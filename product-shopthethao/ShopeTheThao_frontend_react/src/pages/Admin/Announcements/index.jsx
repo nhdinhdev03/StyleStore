@@ -29,17 +29,18 @@ import {
   Eye,
   Calendar,
   CheckCircle2,
-  Clock,
-  PowerOff,
   Image as ImageIcon,
   FileCode2,
   Maximize2,
   Trash2,
+  PanelTop,
+  Palette,
 } from "lucide-react";
 import dayjs from "dayjs";
 import announcementsApi from "api/Admin/Announcements/announcementsApi";
 import uploadApi from "api/service/uploadApi";
 import AnnouncementStage, { hasBuiltInCloseControl } from "components/common/AnnouncementStage";
+import AnnouncementTopBarPreview from "components/common/AnnouncementTopBarPreview";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import {
   AdminMobileList,
@@ -55,6 +56,9 @@ import {
   DISPLAY_SCOPE_OPTIONS,
   DISPLAY_FREQUENCY_OPTIONS,
   POPUP_SIZE_OPTIONS,
+  TICKER_ANIMATION_OPTIONS,
+  TOP_BAR_THEMES,
+  TOP_BAR_PRESETS,
   getPopupSizeConfig,
   TEMPLATE_HOLIDAY_PRESETS,
   CUSTOM_CODE_PRESETS,
@@ -100,6 +104,15 @@ const SIZE_SHORT_LABELS = {
   FULLSCREEN: "Toàn màn hình",
 };
 
+const TICKER_ANIM_LABELS = {
+  FADE: "Fade",
+  SLIDE: "Slide",
+  MARQUEE: "Chạy chữ",
+};
+
+const isTopBarItem = (item) =>
+  String(item?.displayType || "POPUP").toUpperCase() === "TOP_BAR";
+
 const looksLikeFullHtmlDoc = (text = "") =>
   /<!DOCTYPE|<html\b|<style\b|<script\b/i.test(String(text || ""));
 
@@ -119,6 +132,7 @@ const AdminAnnouncements = () => {
 
   const [searchText, setSearchText] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [typeFilter, setTypeFilter] = useState("ALL");
   const [modeFilter, setModeFilter] = useState("ALL");
 
   const htmlFileInputRef = useRef(null);
@@ -126,6 +140,7 @@ const AdminAnnouncements = () => {
 
   const [form] = Form.useForm();
   const watchedValues = Form.useWatch([], form);
+  const watchedDisplayType = Form.useWatch("displayType", form) || "POPUP";
   const watchedMode = Form.useWatch("renderMode", form) || "TEMPLATE";
 
   const fetchAnnouncements = useCallback(async () => {
@@ -146,20 +161,27 @@ const AdminAnnouncements = () => {
 
   const stats = useMemo(() => {
     let live = 0;
-    let scheduled = 0;
-    let inactive = 0;
+    let topBars = 0;
+    let popups = 0;
     items.forEach((item) => {
       const st = getAnnouncementStatus(item).key;
       if (st === "LIVE") live += 1;
-      else if (st === "SCHEDULED") scheduled += 1;
-      else inactive += 1;
+      if (isTopBarItem(item)) topBars += 1;
+      else popups += 1;
     });
-    return { total: items.length, live, scheduled, inactive };
+    return { total: items.length, live, topBars, popups };
   }, [items]);
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
-      if (modeFilter !== "ALL" && String(item.renderMode || "").toUpperCase() !== modeFilter) {
+      const itemType = isTopBarItem(item) ? "TOP_BAR" : "POPUP";
+      if (typeFilter !== "ALL" && itemType !== typeFilter) {
+        return false;
+      }
+      if (
+        modeFilter !== "ALL" &&
+        (isTopBarItem(item) || String(item.renderMode || "").toUpperCase() !== modeFilter)
+      ) {
         return false;
       }
       if (statusFilter !== "ALL" && getAnnouncementStatus(item).key !== statusFilter) {
@@ -176,7 +198,7 @@ const AdminAnnouncements = () => {
       }
       return true;
     });
-  }, [items, modeFilter, statusFilter, searchText]);
+  }, [items, typeFilter, modeFilter, statusFilter, searchText]);
 
   const {
     paginatedData,
@@ -188,29 +210,37 @@ const AdminAnnouncements = () => {
     handlePageSizeChange,
   } = useClientPagination(filteredItems, 10);
 
-  const openCreateModal = () => {
+  const openCreateModal = (initialType) => {
+    const defaultType =
+      initialType || (typeFilter === "POPUP" ? "POPUP" : typeFilter === "TOP_BAR" ? "TOP_BAR" : "TOP_BAR");
     setEditingItem(null);
     setActiveCodeTab("html");
     form.resetFields();
     form.setFieldsValue({
       name: "",
+      displayType: defaultType,
       renderMode: "TEMPLATE",
       popupSize: "LARGE",
       themePreset: "TET",
       effectType: "BLOSSOM",
-      badgeText: "STYLESTORE · CHÀO MỪNG DỊP LỄ",
+      badgeText: defaultType === "TOP_BAR" ? "MỚI" : "STYLESTORE · CHÀO MỪNG DỊP LỄ",
       title: "",
       subtitle: "",
       message: "",
       imageUrl: "",
-      ctaLabel: "Khám phá ngay",
+      ctaLabel: defaultType === "TOP_BAR" ? "Xem ngay" : "Khám phá ngay",
       ctaUrl: "/products",
       customHtml: "",
       customCss: "",
       customJs: "",
-      displayScope: "HOME_ONLY",
-      displayFrequency: "ONCE_PER_SESSION",
-      priority: 10,
+      tickerBgColor: "#0A0A0A",
+      tickerTextColor: "#FFFFFF",
+      tickerAccentColor: "#FACC15",
+      tickerAnimation: "FADE",
+      tickerSpeedSec: 4.5,
+      displayScope: defaultType === "TOP_BAR" ? "ALL_STOREFRONT" : "HOME_ONLY",
+      displayFrequency: defaultType === "TOP_BAR" ? "EVERY_VISIT" : "ONCE_PER_SESSION",
+      priority: 50,
       isActive: true,
       dateRange: null,
     });
@@ -218,10 +248,12 @@ const AdminAnnouncements = () => {
   };
 
   const openEditModal = (record) => {
+    const topBar = isTopBarItem(record);
     setEditingItem(record);
     setActiveCodeTab("html");
     form.setFieldsValue({
       name: record.name,
+      displayType: topBar ? "TOP_BAR" : "POPUP",
       renderMode: record.renderMode || "TEMPLATE",
       popupSize: record.popupSize || "LARGE",
       themePreset: record.themePreset || "TET",
@@ -236,8 +268,13 @@ const AdminAnnouncements = () => {
       customHtml: record.customHtml || "",
       customCss: record.customCss || "",
       customJs: record.customJs || "",
-      displayScope: record.displayScope || "HOME_ONLY",
-      displayFrequency: record.displayFrequency || "ONCE_PER_SESSION",
+      tickerBgColor: record.tickerBgColor || "#0A0A0A",
+      tickerTextColor: record.tickerTextColor || "#FFFFFF",
+      tickerAccentColor: record.tickerAccentColor || "#FACC15",
+      tickerAnimation: record.tickerAnimation || "FADE",
+      tickerSpeedSec: Number(record.tickerSpeedMs ? (record.tickerSpeedMs / 1000).toFixed(1) : 4.5),
+      displayScope: record.displayScope || (topBar ? "ALL_STOREFRONT" : "HOME_ONLY"),
+      displayFrequency: record.displayFrequency || (topBar ? "EVERY_VISIT" : "ONCE_PER_SESSION"),
       priority: Number(record.priority ?? 10),
       isActive: Boolean(record.isActive),
       dateRange:
@@ -246,6 +283,23 @@ const AdminAnnouncements = () => {
           : null,
     });
     setModalOpen(true);
+  };
+
+  const applyTopBarPreset = (preset) => {
+    form.setFieldsValue({
+      displayType: "TOP_BAR",
+      ...preset.values,
+      tickerSpeedSec: Number(((preset.values.tickerSpeedMs || 4500) / 1000).toFixed(1)),
+    });
+    message.success(`Đã nạp mẫu thanh thông báo "${preset.label}".`);
+  };
+
+  const applyTopBarTheme = (theme) => {
+    form.setFieldsValue({
+      tickerBgColor: theme.bg,
+      tickerTextColor: theme.text,
+      tickerAccentColor: theme.accent,
+    });
   };
 
   const applyTemplatePreset = (preset) => {
@@ -459,12 +513,16 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
     try {
       const values = await form.validateFields();
       const [start, end] = values.dateRange || [];
+      const isTopBar = values.displayType === "TOP_BAR";
 
-      let finalCustomHtml = values.renderMode === "CUSTOM_CODE" ? values.customHtml || "" : null;
-      let finalCustomCss = values.renderMode === "CUSTOM_CODE" ? values.customCss || "" : null;
-      let finalCustomJs = values.renderMode === "CUSTOM_CODE" ? values.customJs || "" : null;
+      let finalCustomHtml =
+        !isTopBar && values.renderMode === "CUSTOM_CODE" ? values.customHtml || "" : null;
+      let finalCustomCss =
+        !isTopBar && values.renderMode === "CUSTOM_CODE" ? values.customCss || "" : null;
+      let finalCustomJs =
+        !isTopBar && values.renderMode === "CUSTOM_CODE" ? values.customJs || "" : null;
 
-      if (values.renderMode === "CUSTOM_CODE") {
+      if (!isTopBar && values.renderMode === "CUSTOM_CODE") {
         if (looksLikeFullHtmlDoc(finalCustomJs)) {
           const rescuedJsDoc = parseImportedHtmlDocument(
             String(finalCustomJs || "").replace(/<\\\/script/gi, "</script")
@@ -491,22 +549,30 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
 
       const payload = {
         name: values.name?.trim(),
-        renderMode: values.renderMode || "TEMPLATE",
+        displayType: isTopBar ? "TOP_BAR" : "POPUP",
+        renderMode: isTopBar ? "TEMPLATE" : values.renderMode || "TEMPLATE",
         popupSize: values.popupSize || "LARGE",
         themePreset: values.themePreset || "TET",
-        effectType: values.effectType || "NONE",
+        effectType: isTopBar ? "NONE" : values.effectType || "NONE",
         badgeText: values.badgeText?.trim() || null,
         title: values.title?.trim() || values.name?.trim() || "",
-        subtitle: values.subtitle?.trim() || null,
-        message: values.message || null,
-        imageUrl: values.imageUrl?.trim() || null,
+        subtitle: isTopBar ? null : values.subtitle?.trim() || null,
+        message: isTopBar ? null : values.message || null,
+        imageUrl: isTopBar ? null : values.imageUrl?.trim() || null,
         ctaLabel: values.ctaLabel?.trim() || null,
         ctaUrl: values.ctaUrl?.trim() || null,
         customHtml: finalCustomHtml,
         customCss: finalCustomCss,
         customJs: finalCustomJs,
-        displayScope: values.displayScope || "HOME_ONLY",
-        displayFrequency: values.displayFrequency || "ONCE_PER_SESSION",
+        tickerBgColor: isTopBar ? values.tickerBgColor?.trim() || "#0A0A0A" : null,
+        tickerTextColor: isTopBar ? values.tickerTextColor?.trim() || "#FFFFFF" : null,
+        tickerAccentColor: isTopBar ? values.tickerAccentColor?.trim() || "#FACC15" : null,
+        tickerAnimation: isTopBar ? values.tickerAnimation || "FADE" : "FADE",
+        tickerSpeedMs: isTopBar
+          ? Math.max(2000, Math.min(15000, Math.round(Number(values.tickerSpeedSec ?? 4.5) * 1000)))
+          : 4500,
+        displayScope: values.displayScope || (isTopBar ? "ALL_STOREFRONT" : "HOME_ONLY"),
+        displayFrequency: isTopBar ? "EVERY_VISIT" : values.displayFrequency || "ONCE_PER_SESSION",
         priority: Number(values.priority ?? 10),
         isActive: Boolean(values.isActive),
         startsAt: start ? start.format("YYYY-MM-DDTHH:mm:ss") : null,
@@ -535,12 +601,13 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
   const livePreviewModel = useMemo(
     () => ({
       name: watchedValues?.name || "Xem trước thông báo",
+      displayType: watchedValues?.displayType || "POPUP",
       renderMode: watchedValues?.renderMode || "TEMPLATE",
       popupSize: watchedValues?.popupSize || "LARGE",
       themePreset: watchedValues?.themePreset || "TET",
       effectType: watchedValues?.effectType || "BLOSSOM",
       badgeText: watchedValues?.badgeText || "",
-      title: watchedValues?.title || "Tiêu đề thông báo dịp lễ",
+      title: watchedValues?.title || "Tiêu đề thông báo",
       subtitle: watchedValues?.subtitle || "",
       message: watchedValues?.message || "",
       imageUrl: watchedValues?.imageUrl || "",
@@ -549,6 +616,11 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
       customHtml: watchedValues?.customHtml || "",
       customCss: watchedValues?.customCss || "",
       customJs: watchedValues?.customJs || "",
+      tickerBgColor: watchedValues?.tickerBgColor || "#0A0A0A",
+      tickerTextColor: watchedValues?.tickerTextColor || "#FFFFFF",
+      tickerAccentColor: watchedValues?.tickerAccentColor || "#FACC15",
+      tickerAnimation: watchedValues?.tickerAnimation || "FADE",
+      tickerSpeedMs: Math.round(Number(watchedValues?.tickerSpeedSec ?? 4.5) * 1000),
     }),
     [watchedValues]
   );
@@ -567,30 +639,59 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
       title: "Chiến dịch / Thông báo",
       dataIndex: "name",
       key: "name",
-      width: 300,
-      render: (name, record) => (
-        <div className="min-w-0">
-          <div className="font-semibold text-ink text-sm leading-snug">{name}</div>
-          {record.renderMode === "TEMPLATE" && record.title && (
-            <div className="text-xs text-ink-secondary truncate mt-0.5">{record.title}</div>
-          )}
-          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-            {record.renderMode === "CUSTOM_CODE" ? (
-              <Tag color="purple" className="!m-0 !text-[11px]">
-                {record.customJs?.trim() ? "HTML · CSS · JS" : "HTML · CSS"}
-              </Tag>
-            ) : (
-              <Tag color="gold" className="!m-0 !text-[11px]">
-                Mẫu: {ANNOUNCEMENT_THEMES[record.themePreset]?.label?.split(" (")[0] || record.themePreset}
-              </Tag>
+      width: 320,
+      render: (name, record) => {
+        const topBar = isTopBarItem(record);
+        return (
+          <div className="min-w-0">
+            <div className="font-semibold text-ink text-sm leading-snug flex items-center gap-2">
+              {topBar && (
+                <span
+                  className="w-3 h-3 rounded-full shrink-0 border border-black/15"
+                  style={{ backgroundColor: record.tickerBgColor || "#0A0A0A" }}
+                  title={`Màu thanh: ${record.tickerBgColor || "#0A0A0A"}`}
+                />
+              )}
+              <span className="truncate">{name}</span>
+            </div>
+            {(topBar || record.renderMode === "TEMPLATE") && record.title && (
+              <div className="text-xs text-ink-secondary truncate mt-0.5">{record.title}</div>
             )}
-            <Tag color="geekblue" className="!m-0 !text-[11px]">
-              Khung: {SIZE_SHORT_LABELS[record.popupSize || "LARGE"] || "Lớn"}
-            </Tag>
-            <Tag className="!m-0 !text-[11px]">Ưu tiên #{record.priority ?? 10}</Tag>
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+              {topBar ? (
+                <>
+                  <Tag color="cyan" className="!m-0 !text-[11px]">
+                    Thanh đầu trang
+                  </Tag>
+                  <Tag className="!m-0 !text-[11px]">
+                    {TICKER_ANIM_LABELS[record.tickerAnimation] || "Fade"} ·{" "}
+                    {((record.tickerSpeedMs || 4500) / 1000).toFixed(1)}s
+                  </Tag>
+                </>
+              ) : record.renderMode === "CUSTOM_CODE" ? (
+                <>
+                  <Tag color="purple" className="!m-0 !text-[11px]">
+                    {record.customJs?.trim() ? "Popup · HTML/CSS/JS" : "Popup · HTML/CSS"}
+                  </Tag>
+                  <Tag color="geekblue" className="!m-0 !text-[11px]">
+                    Khung: {SIZE_SHORT_LABELS[record.popupSize || "LARGE"] || "Lớn"}
+                  </Tag>
+                </>
+              ) : (
+                <>
+                  <Tag color="gold" className="!m-0 !text-[11px]">
+                    Popup · {ANNOUNCEMENT_THEMES[record.themePreset]?.label?.split(" (")[0] || record.themePreset}
+                  </Tag>
+                  <Tag color="geekblue" className="!m-0 !text-[11px]">
+                    Khung: {SIZE_SHORT_LABELS[record.popupSize || "LARGE"] || "Lớn"}
+                  </Tag>
+                </>
+              )}
+              <Tag className="!m-0 !text-[11px]">Ưu tiên #{record.priority ?? 10}</Tag>
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       title: "Phạm vi & Tần suất",
@@ -602,7 +703,9 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
             {SCOPE_LABELS[record.displayScope] || record.displayScope}
           </span>
           <span className="text-ink-muted">
-            {FREQ_LABELS[record.displayFrequency] || record.displayFrequency}
+            {isTopBarItem(record)
+              ? "Luân phiên trên Header"
+              : FREQ_LABELS[record.displayFrequency] || record.displayFrequency}
           </span>
         </div>
       ),
@@ -665,10 +768,10 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           <span className="w-9 h-9 rounded-xl bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(11,19,36,0.28)]">
             <Megaphone className="w-[18px] h-[18px]" />
           </span>
-          <span>Thông báo toàn trang &amp; Chào mừng Dịp lễ</span>
+          <span>Thông báo đầu trang &amp; Popup Dịp lễ</span>
         </h1>
         <p className="text-xs text-ink-muted mt-1.5 m-0">
-          Tùy chỉnh popup trang trí Tết, lễ hội hoặc import trọn bộ code HTML + CSS + JavaScript (pháo hoa, lì xì, tuyết rơi, hiệu ứng tương tác) với khung hiển thị lớn.
+          Quản lý đa dạng thanh thông báo chạy trên Header (màu sắc, nhãn, link, hiệu ứng Fade/Slide/Marquee) và popup chào mừng dịp lễ hoặc import code HTML · CSS · JS.
         </p>
       </div>
 
@@ -676,7 +779,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Tổng chiến dịch</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Tổng thông báo</p>
             <p className="text-2xl font-mono font-extrabold text-[#0B1324] mt-1.5 m-0 tabular-nums leading-none">
               {stats.total}
             </p>
@@ -700,25 +803,25 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
 
         <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Đã lên lịch lễ</p>
-            <p className="text-2xl font-mono font-extrabold text-[#1D4ED8] mt-1.5 m-0 tabular-nums leading-none">
-              {stats.scheduled}
+            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Thanh đầu trang</p>
+            <p className="text-2xl font-mono font-extrabold text-[#0E7490] mt-1.5 m-0 tabular-nums leading-none">
+              {stats.topBars}
             </p>
           </div>
-          <span className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE] flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5" />
+          <span className="w-10 h-10 rounded-xl bg-[#ECFEFF] text-[#0E7490] ring-1 ring-[#A5F3FC] flex items-center justify-center shrink-0">
+            <PanelTop className="w-5 h-5" />
           </span>
         </div>
 
         <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Đang tắt / Hết hạn</p>
-            <p className="text-2xl font-mono font-extrabold text-ink-secondary mt-1.5 m-0 tabular-nums leading-none">
-              {stats.inactive}
+            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Popup dịp lễ</p>
+            <p className="text-2xl font-mono font-extrabold text-[#1D4ED8] mt-1.5 m-0 tabular-nums leading-none">
+              {stats.popups}
             </p>
           </div>
-          <span className="w-10 h-10 rounded-xl bg-white border border-[#0B1324]/[0.08] text-ink-muted flex items-center justify-center shrink-0">
-            <PowerOff className="w-5 h-5" />
+          <span className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE] flex items-center justify-center shrink-0">
+            <Sparkles className="w-5 h-5" />
           </span>
         </div>
       </div>
@@ -728,9 +831,19 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         className="!mb-0"
         searchValue={searchText}
         onSearchChange={setSearchText}
-        searchPlaceholder="Tìm theo tên chiến dịch, tiêu đề, lời chúc..."
+        searchPlaceholder="Tìm theo tên chiến dịch, tiêu đề, nhãn..."
         extra={
           <>
+            <Select
+              value={typeFilter}
+              onChange={setTypeFilter}
+              className="w-[175px] !h-[42px]"
+              options={[
+                { value: "ALL", label: "Tất cả vị trí" },
+                { value: "TOP_BAR", label: "Thanh đầu trang" },
+                { value: "POPUP", label: "Popup dịp lễ" },
+              ]}
+            />
             <Select
               value={statusFilter}
               onChange={setStatusFilter}
@@ -765,7 +878,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         }
         actionLabel="Tạo thông báo mới"
         actionIcon={<Plus className="w-4 h-4" />}
-        onAction={openCreateModal}
+        onAction={() => openCreateModal()}
       />
 
       {/* Mobile List vs Desktop Table */}
@@ -777,8 +890,17 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           hint="Chạm vào thông báo để xem trước, bật/tắt, chỉnh sửa hoặc xóa."
           onItemClick={setMobileDetailItem}
           renderLeading={(record) => (
-            <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-              {record.renderMode === "CUSTOM_CODE" ? (
+            <div
+              className="w-10 h-10 rounded-lg border border-[#E2E8F0] flex items-center justify-center shrink-0"
+              style={
+                isTopBarItem(record)
+                  ? { backgroundColor: record.tickerBgColor || "#0A0A0A", color: record.tickerTextColor || "#FFFFFF" }
+                  : { backgroundColor: "#F1F5F9" }
+              }
+            >
+              {isTopBarItem(record) ? (
+                <PanelTop className="w-4 h-4" aria-hidden="true" />
+              ) : record.renderMode === "CUSTOM_CODE" ? (
                 <Code2 className="w-4 h-4 text-[#7C3AED]" aria-hidden="true" />
               ) : (
                 <Megaphone className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
@@ -787,18 +909,27 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           )}
           renderTitle={(record) => record.name}
           renderSubtitle={(record) =>
-            `${SCOPE_LABELS[record.displayScope] || record.displayScope} · ${FREQ_LABELS[record.displayFrequency] || record.displayFrequency}`
+            isTopBarItem(record)
+              ? record.title
+              : `${SCOPE_LABELS[record.displayScope] || record.displayScope} · ${FREQ_LABELS[record.displayFrequency] || record.displayFrequency}`
           }
           renderMeta={(record) => {
             const st = getAnnouncementStatus(record);
+            const topBar = isTopBarItem(record);
             return (
               <>
                 <Tag color={st.color} className="!m-0 !text-[10.5px]">
                   {st.label}
                 </Tag>
-                <Tag color={record.renderMode === "CUSTOM_CODE" ? "purple" : "gold"} className="!m-0 !text-[10.5px]">
-                  {record.renderMode === "CUSTOM_CODE" ? "HTML/CSS/JS" : "Mẫu sẵn"}
-                </Tag>
+                {topBar ? (
+                  <Tag color="cyan" className="!m-0 !text-[10.5px]">
+                    Thanh đầu trang
+                  </Tag>
+                ) : (
+                  <Tag color={record.renderMode === "CUSTOM_CODE" ? "purple" : "gold"} className="!m-0 !text-[10.5px]">
+                    {record.renderMode === "CUSTOM_CODE" ? "HTML/CSS/JS" : "Popup"}
+                  </Tag>
+                )}
               </>
             );
           }}
@@ -833,43 +964,74 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         }
         title={mobileDetailItem?.name}
         subtitle={
-          mobileDetailItem?.renderMode === "TEMPLATE" ? mobileDetailItem?.title : "Chế độ Import HTML/CSS/JS"
+          mobileDetailItem
+            ? isTopBarItem(mobileDetailItem)
+              ? mobileDetailItem.title
+              : mobileDetailItem.renderMode === "TEMPLATE"
+                ? mobileDetailItem.title
+                : "Chế độ Import HTML/CSS/JS"
+            : ""
         }
-        fields={[
-          {
-            label: "Phạm vi hiển thị",
-            value: mobileDetailItem
-              ? SCOPE_LABELS[mobileDetailItem.displayScope] || mobileDetailItem.displayScope
-              : "—",
-          },
-          {
-            label: "Tần suất",
-            value: mobileDetailItem
-              ? FREQ_LABELS[mobileDetailItem.displayFrequency] || mobileDetailItem.displayFrequency
-              : "—",
-          },
-          {
-            label: "Kích thước khung",
-            value: mobileDetailItem
-              ? SIZE_SHORT_LABELS[mobileDetailItem.popupSize || "LARGE"] || "Lớn"
-              : "—",
-          },
-          {
-            label: "Ưu tiên",
-            value: mobileDetailItem ? `#${mobileDetailItem.priority ?? 10}` : "—",
-            mono: true,
-          },
-          {
-            label: "Lịch hiển thị",
-            value:
-              mobileDetailItem && (mobileDetailItem.startsAt || mobileDetailItem.endsAt)
-                ? `${mobileDetailItem.startsAt ? dayjs(mobileDetailItem.startsAt).format("DD/MM/YYYY HH:mm") : "Ngay lập tức"} → ${
-                    mobileDetailItem.endsAt ? dayjs(mobileDetailItem.endsAt).format("DD/MM/YYYY HH:mm") : "Không giới hạn"
-                  }`
-                : "Luôn hiệu lực khi bật",
-            fullWidth: true,
-          },
-        ]}
+        fields={
+          mobileDetailItem && isTopBarItem(mobileDetailItem)
+            ? [
+                { label: "Vị trí", value: "Thanh thông báo đầu trang" },
+                {
+                  label: "Hiệu ứng & tốc độ",
+                  value: `${TICKER_ANIM_LABELS[mobileDetailItem.tickerAnimation] || "Fade"} · ${((mobileDetailItem.tickerSpeedMs || 4500) / 1000).toFixed(1)}s`,
+                },
+                {
+                  label: "Phạm vi hiển thị",
+                  value: SCOPE_LABELS[mobileDetailItem.displayScope] || mobileDetailItem.displayScope,
+                },
+                { label: "Ưu tiên", value: `#${mobileDetailItem.priority ?? 10}`, mono: true },
+                {
+                  label: "Lịch hiển thị",
+                  value:
+                    mobileDetailItem.startsAt || mobileDetailItem.endsAt
+                      ? `${mobileDetailItem.startsAt ? dayjs(mobileDetailItem.startsAt).format("DD/MM/YYYY HH:mm") : "Ngay lập tức"} → ${
+                          mobileDetailItem.endsAt ? dayjs(mobileDetailItem.endsAt).format("DD/MM/YYYY HH:mm") : "Không giới hạn"
+                        }`
+                      : "Luôn hiệu lực khi bật",
+                  fullWidth: true,
+                },
+              ]
+            : [
+                {
+                  label: "Phạm vi hiển thị",
+                  value: mobileDetailItem
+                    ? SCOPE_LABELS[mobileDetailItem.displayScope] || mobileDetailItem.displayScope
+                    : "—",
+                },
+                {
+                  label: "Tần suất",
+                  value: mobileDetailItem
+                    ? FREQ_LABELS[mobileDetailItem.displayFrequency] || mobileDetailItem.displayFrequency
+                    : "—",
+                },
+                {
+                  label: "Kích thước khung",
+                  value: mobileDetailItem
+                    ? SIZE_SHORT_LABELS[mobileDetailItem.popupSize || "LARGE"] || "Lớn"
+                    : "—",
+                },
+                {
+                  label: "Ưu tiên",
+                  value: mobileDetailItem ? `#${mobileDetailItem.priority ?? 10}` : "—",
+                  mono: true,
+                },
+                {
+                  label: "Lịch hiển thị",
+                  value:
+                    mobileDetailItem && (mobileDetailItem.startsAt || mobileDetailItem.endsAt)
+                      ? `${mobileDetailItem.startsAt ? dayjs(mobileDetailItem.startsAt).format("DD/MM/YYYY HH:mm") : "Ngay lập tức"} → ${
+                          mobileDetailItem.endsAt ? dayjs(mobileDetailItem.endsAt).format("DD/MM/YYYY HH:mm") : "Không giới hạn"
+                        }`
+                      : "Luôn hiệu lực khi bật",
+                  fullWidth: true,
+                },
+              ]
+        }
         extraActions={
           mobileDetailItem ? (
             <Button
@@ -922,43 +1084,55 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         onCancel={() => setPreviewItem(null)}
         footer={null}
         closable={
-          !(
-            previewItem?.renderMode === "CUSTOM_CODE" &&
-            hasBuiltInCloseControl(previewItem?.customHtml, previewItem?.customJs)
-          )
+          isTopBarItem(previewItem)
+            ? true
+            : !(
+                previewItem?.renderMode === "CUSTOM_CODE" &&
+                hasBuiltInCloseControl(previewItem?.customHtml, previewItem?.customJs)
+              )
         }
-        width={previewModalSize.modalWidth}
+        width={isTopBarItem(previewItem) ? 860 : previewModalSize.modalWidth}
         centered
         destroyOnClose
-        styles={{
-          content: {
-            padding: 0,
-            background: "transparent",
-            boxShadow: "none",
-          },
-          body: {
-            padding: 0,
-            overflow: "hidden",
-            borderRadius: 16,
-            height:
-              previewItem?.renderMode === "CUSTOM_CODE" &&
-              previewItem?.popupSize === "FULLSCREEN"
-                ? "84vh"
-                : "auto",
-          },
-        }}
+        title={isTopBarItem(previewItem) ? `Xem trước thanh thông báo: ${previewItem?.name || ""}` : null}
+        styles={
+          isTopBarItem(previewItem)
+            ? undefined
+            : {
+                content: {
+                  padding: 0,
+                  background: "transparent",
+                  boxShadow: "none",
+                },
+                body: {
+                  padding: 0,
+                  overflow: "hidden",
+                  borderRadius: 16,
+                  height:
+                    previewItem?.renderMode === "CUSTOM_CODE" &&
+                    previewItem?.popupSize === "FULLSCREEN"
+                      ? "84vh"
+                      : "auto",
+                },
+              }
+        }
       >
-        {previewItem && (
-          <AnnouncementStage
-            announcement={previewItem}
-            fullViewport={
-              previewItem.renderMode === "CUSTOM_CODE" &&
-              previewItem.popupSize === "FULLSCREEN"
-            }
-            onRequestClose={() => setPreviewItem(null)}
-            iframeHeight={previewModalSize.defaultHeight}
-          />
-        )}
+        {previewItem &&
+          (isTopBarItem(previewItem) ? (
+            <div className="pt-2">
+              <AnnouncementTopBarPreview item={previewItem} />
+            </div>
+          ) : (
+            <AnnouncementStage
+              announcement={previewItem}
+              fullViewport={
+                previewItem.renderMode === "CUSTOM_CODE" &&
+                previewItem.popupSize === "FULLSCREEN"
+              }
+              onRequestClose={() => setPreviewItem(null)}
+              iframeHeight={previewModalSize.defaultHeight}
+            />
+          ))}
       </Modal>
 
       {/* Create / Edit Split-View Studio Modal */}
@@ -988,6 +1162,215 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
             {/* Left Column: Controls & Code Studio */}
             <Col xs={24} lg={13}>
               <div className="flex flex-col gap-3 max-h-[72vh] overflow-y-auto pr-1">
+                {/* Position Selector: TOP_BAR vs POPUP */}
+                <Form.Item
+                  name="displayType"
+                  label="Vị trí hiển thị trên website"
+                  className="!mb-1"
+                >
+                  <Radio.Group optionType="button" buttonStyle="solid" className="w-full">
+                    <Radio.Button value="TOP_BAR" className="w-1/2 text-center">
+                      <span className="inline-flex items-center gap-1.5">
+                        <PanelTop className="w-3.5 h-3.5" />
+                        Thanh đầu trang (Header)
+                      </span>
+                    </Radio.Button>
+                    <Radio.Button value="POPUP" className="w-1/2 text-center">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Popup Dịp lễ / Toàn trang
+                      </span>
+                    </Radio.Button>
+                  </Radio.Group>
+                </Form.Item>
+
+                {watchedDisplayType === "TOP_BAR" ? (
+                  <>
+                    {/* Quick Top-Bar Presets */}
+                    <div className="p-3 rounded-lg bg-surface-subtle border border-line">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary mb-2 m-0">
+                        Nạp nhanh mẫu thanh thông báo
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {TOP_BAR_PRESETS.map((preset) => (
+                          <button
+                            key={preset.key}
+                            type="button"
+                            onClick={() => applyTopBarPreset(preset)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-surface hover:bg-brand hover:text-white text-ink border border-line transition-colors cursor-pointer"
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                              style={{ backgroundColor: preset.values.tickerBgColor }}
+                            />
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <Row gutter={12}>
+                      <Col xs={24} sm={14}>
+                        <Form.Item
+                          name="name"
+                          label="Tên chiến dịch quản trị"
+                          rules={[{ required: true, message: "Vui lòng nhập tên quản trị." }]}
+                          className="!mb-1"
+                        >
+                          <Input placeholder="VD: Thanh Freeship 500K" maxLength={120} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={10}>
+                        <Form.Item name="badgeText" label="Nhãn nhỏ (Badge)" className="!mb-1">
+                          <Input placeholder="VD: FREESHIP, HOT, MỚI" maxLength={100} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+
+                    <Form.Item
+                      name="title"
+                      label="Nội dung hiển thị trên thanh thông báo"
+                      rules={[{ required: true, message: "Vui lòng nhập nội dung hiển thị." }]}
+                      className="!mb-1"
+                    >
+                      <Input
+                        placeholder="VD: Miễn phí vận chuyển toàn quốc cho đơn hàng từ 500.000₫"
+                        maxLength={200}
+                        showCount
+                      />
+                    </Form.Item>
+
+                    <Row gutter={12}>
+                      <Col xs={24} sm={10}>
+                        <Form.Item name="ctaLabel" label="Chữ nút / liên kết ngắn" className="!mb-1">
+                          <Input placeholder="VD: Mua ngay, Xem ngay" maxLength={80} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={14}>
+                        <Form.Item name="ctaUrl" label="Đường dẫn khi bấm" className="!mb-1">
+                          <Input placeholder="VD: /products hoặc https://..." maxLength={300} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+
+                    {/* Theme Swatches & Custom Colors */}
+                    <div className="p-3 rounded-lg bg-surface-subtle border border-line flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
+                          <Palette className="w-3.5 h-3.5" />
+                          Bảng màu nhanh
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {TOP_BAR_THEMES.map((theme) => (
+                          <button
+                            key={theme.key}
+                            type="button"
+                            onClick={() => applyTopBarTheme(theme)}
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11.5px] font-medium bg-surface hover:border-ink border border-line transition-colors cursor-pointer"
+                          >
+                            <span
+                              className="w-3.5 h-3.5 rounded-sm border border-black/15 shrink-0 inline-flex items-center justify-center"
+                              style={{ backgroundColor: theme.bg }}
+                            >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{ backgroundColor: theme.accent }}
+                              />
+                            </span>
+                            {theme.label}
+                          </button>
+                        ))}
+                      </div>
+                      <Row gutter={10}>
+                        <Col xs={24} sm={8}>
+                          <Form.Item name="tickerBgColor" label="Màu nền" className="!mb-0">
+                            <Input
+                              prefix={
+                                <input
+                                  type="color"
+                                  value={
+                                    /^#([0-9a-fA-F]{6})$/.test(watchedValues?.tickerBgColor || "")
+                                      ? watchedValues.tickerBgColor
+                                      : "#0A0A0A"
+                                  }
+                                  onChange={(e) =>
+                                    form.setFieldsValue({ tickerBgColor: e.target.value.toUpperCase() })
+                                  }
+                                  className="w-5 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                                />
+                              }
+                              placeholder="#0A0A0A"
+                              className="font-mono text-xs"
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={8}>
+                          <Form.Item name="tickerTextColor" label="Màu chữ" className="!mb-0">
+                            <Input
+                              prefix={
+                                <input
+                                  type="color"
+                                  value={
+                                    /^#([0-9a-fA-F]{6})$/.test(watchedValues?.tickerTextColor || "")
+                                      ? watchedValues.tickerTextColor
+                                      : "#FFFFFF"
+                                  }
+                                  onChange={(e) =>
+                                    form.setFieldsValue({ tickerTextColor: e.target.value.toUpperCase() })
+                                  }
+                                  className="w-5 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                                />
+                              }
+                              placeholder="#FFFFFF"
+                              className="font-mono text-xs"
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col xs={24} sm={8}>
+                          <Form.Item name="tickerAccentColor" label="Màu nhấn" className="!mb-0">
+                            <Input
+                              prefix={
+                                <input
+                                  type="color"
+                                  value={
+                                    /^#([0-9a-fA-F]{6})$/.test(watchedValues?.tickerAccentColor || "")
+                                      ? watchedValues.tickerAccentColor
+                                      : "#FACC15"
+                                  }
+                                  onChange={(e) =>
+                                    form.setFieldsValue({ tickerAccentColor: e.target.value.toUpperCase() })
+                                  }
+                                  className="w-5 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                                />
+                              }
+                              placeholder="#FACC15"
+                              className="font-mono text-xs"
+                            />
+                          </Form.Item>
+                        </Col>
+                      </Row>
+                    </div>
+
+                    <Row gutter={12}>
+                      <Col xs={24} sm={14}>
+                        <Form.Item name="tickerAnimation" label="Hiệu ứng chuyển động" className="!mb-1">
+                          <Select options={TICKER_ANIMATION_OPTIONS} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={10}>
+                        <Form.Item
+                          name="tickerSpeedSec"
+                          label="Thời gian chuyển (giây)"
+                          className="!mb-1"
+                        >
+                          <InputNumber min={2} max={15} step={0.5} className="w-full" />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  </>
+                ) : (
+                  <>
                 {/* Mode Selector */}
                 <Form.Item
                   name="renderMode"
@@ -1271,20 +1654,24 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                     ]}
                   />
                 )}
+                  </>
+                )}
 
                 {/* Display Schedule & Rules */}
                 <div className="pt-2 mt-1 border-t border-line">
                   <Row gutter={12}>
-                    <Col xs={24} sm={12}>
+                    <Col xs={24} sm={watchedDisplayType === "TOP_BAR" ? 24 : 12}>
                       <Form.Item name="displayScope" label="Phạm vi hiển thị" className="!mb-1">
                         <Select options={DISPLAY_SCOPE_OPTIONS} />
                       </Form.Item>
                     </Col>
-                    <Col xs={24} sm={12}>
-                      <Form.Item name="displayFrequency" label="Tần suất xuất hiện" className="!mb-1">
-                        <Select options={DISPLAY_FREQUENCY_OPTIONS} />
-                      </Form.Item>
-                    </Col>
+                    {watchedDisplayType !== "TOP_BAR" && (
+                      <Col xs={24} sm={12}>
+                        <Form.Item name="displayFrequency" label="Tần suất xuất hiện" className="!mb-1">
+                          <Select options={DISPLAY_FREQUENCY_OPTIONS} />
+                        </Form.Item>
+                      </Col>
+                    )}
                   </Row>
 
                   <Row gutter={12}>
@@ -1328,7 +1715,9 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-ink-secondary">
                     <Eye className="w-3.5 h-3.5 text-accent" />
-                    Xem trước trực tiếp (Chạy cả JS)
+                    {watchedDisplayType === "TOP_BAR"
+                      ? "Xem trước trên Header (Desktop & Mobile)"
+                      : "Xem trước trực tiếp (Chạy cả JS)"}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <Button
@@ -1343,13 +1732,17 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                     </Tag>
                   </div>
                 </div>
-                <div className="rounded-2xl overflow-hidden border border-line shadow-lg bg-surface-dark">
-                  <AnnouncementStage
-                    announcement={livePreviewModel}
-                    compact
-                    iframeHeight={500}
-                  />
-                </div>
+                {watchedDisplayType === "TOP_BAR" ? (
+                  <AnnouncementTopBarPreview item={livePreviewModel} />
+                ) : (
+                  <div className="rounded-2xl overflow-hidden border border-line shadow-lg bg-surface-dark">
+                    <AnnouncementStage
+                      announcement={livePreviewModel}
+                      compact
+                      iframeHeight={500}
+                    />
+                  </div>
+                )}
               </div>
             </Col>
           </Row>

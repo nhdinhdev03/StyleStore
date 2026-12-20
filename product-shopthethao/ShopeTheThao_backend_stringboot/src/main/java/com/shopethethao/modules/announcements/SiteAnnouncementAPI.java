@@ -30,13 +30,16 @@ public class SiteAnnouncementAPI {
 
     public static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
+    private static final Set<String> VALID_DISPLAY_TYPES = Set.of("POPUP", "TOP_BAR");
     private static final Set<String> VALID_MODES = Set.of("TEMPLATE", "CUSTOM_CODE");
     private static final Set<String> VALID_POPUP_SIZES = Set.of("MEDIUM", "LARGE", "XLARGE", "FULLSCREEN");
+    private static final Set<String> VALID_TICKER_ANIMATIONS = Set.of("FADE", "SLIDE", "MARQUEE");
     private static final Set<String> VALID_SCOPES = Set.of("HOME_ONLY", "ALL_STOREFRONT");
     private static final Set<String> VALID_FREQUENCIES = Set.of("ONCE_PER_SESSION", "ONCE_PER_DAY", "EVERY_VISIT");
     private static final Set<String> VALID_EFFECTS = Set.of("NONE", "BLOSSOM", "SNOW", "CONFETTI", "STARS");
     private static final Set<String> VALID_THEMES = Set.of(
             "TET", "NATIONAL_DAY", "CHRISTMAS", "MID_AUTUMN", "BLACK_FRIDAY", "MINIMAL");
+    private static final Pattern HEX_COLOR_PATTERN = Pattern.compile("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$");
 
     // Strip dangerous embedded frame/plugin tags; interactive HTML+CSS+JS runs inside an opaque-origin sandbox iframe (no allow-same-origin)
     private static final Pattern DANGEROUS_EMBED_TAG = Pattern.compile(
@@ -86,6 +89,12 @@ public class SiteAnnouncementAPI {
         return ResponseEntity.ok(activeList.get(0));
     }
 
+    @GetMapping("/top-bar/active")
+    public ResponseEntity<List<SiteAnnouncement>> getActiveTopBars() {
+        List<SiteAnnouncement> activeList = announcementDAO.findActiveByDisplayType("TOP_BAR", nowVn());
+        return ResponseEntity.ok(activeList != null ? activeList : List.of());
+    }
+
     @GetMapping("/get/all")
     public ResponseEntity<List<SiteAnnouncement>> getAll() {
         return ResponseEntity.ok(announcementDAO.findAllByOrderByIsActiveDescPriorityDescIdDesc());
@@ -114,6 +123,7 @@ public class SiteAnnouncementAPI {
         }
 
         existing.setName(incoming.getName());
+        existing.setDisplayType(incoming.getDisplayType());
         existing.setRenderMode(incoming.getRenderMode());
         existing.setThemePreset(incoming.getThemePreset());
         existing.setBadgeText(incoming.getBadgeText());
@@ -128,6 +138,11 @@ public class SiteAnnouncementAPI {
         existing.setCustomCss(incoming.getCustomCss());
         existing.setCustomJs(incoming.getCustomJs());
         existing.setPopupSize(incoming.getPopupSize());
+        existing.setTickerBgColor(incoming.getTickerBgColor());
+        existing.setTickerTextColor(incoming.getTickerTextColor());
+        existing.setTickerAccentColor(incoming.getTickerAccentColor());
+        existing.setTickerAnimation(incoming.getTickerAnimation());
+        existing.setTickerSpeedMs(incoming.getTickerSpeedMs());
         existing.setDisplayScope(incoming.getDisplayScope());
         existing.setDisplayFrequency(incoming.getDisplayFrequency());
         existing.setIsActive(incoming.getIsActive());
@@ -173,13 +188,47 @@ public class SiteAnnouncementAPI {
         }
         payload.setName(name);
 
-        String mode = payload.getRenderMode() != null
-                ? payload.getRenderMode().trim().toUpperCase(Locale.ROOT)
-                : "TEMPLATE";
+        String displayType = payload.getDisplayType() != null
+                ? payload.getDisplayType().trim().toUpperCase(Locale.ROOT)
+                : "POPUP";
+        if (!VALID_DISPLAY_TYPES.contains(displayType)) {
+            return "Vị trí hiển thị phải là POPUP hoặc TOP_BAR.";
+        }
+        payload.setDisplayType(displayType);
+
+        boolean isTopBar = "TOP_BAR".equals(displayType);
+
+        String mode = isTopBar
+                ? "TEMPLATE"
+                : (payload.getRenderMode() != null
+                        ? payload.getRenderMode().trim().toUpperCase(Locale.ROOT)
+                        : "TEMPLATE");
         if (!VALID_MODES.contains(mode)) {
             return "Chế độ thiết kế phải là TEMPLATE hoặc CUSTOM_CODE.";
         }
         payload.setRenderMode(mode);
+
+        String tickerAnim = payload.getTickerAnimation() != null
+                ? payload.getTickerAnimation().trim().toUpperCase(Locale.ROOT)
+                : "FADE";
+        if (!VALID_TICKER_ANIMATIONS.contains(tickerAnim)) {
+            tickerAnim = "FADE";
+        }
+        payload.setTickerAnimation(tickerAnim);
+
+        Integer speed = payload.getTickerSpeedMs();
+        if (speed == null) {
+            speed = 4500;
+        } else if (speed < 2000) {
+            speed = 2000;
+        } else if (speed > 15000) {
+            speed = 15000;
+        }
+        payload.setTickerSpeedMs(speed);
+
+        payload.setTickerBgColor(sanitizeHexColor(payload.getTickerBgColor()));
+        payload.setTickerTextColor(sanitizeHexColor(payload.getTickerTextColor()));
+        payload.setTickerAccentColor(sanitizeHexColor(payload.getTickerAccentColor()));
 
         String theme = payload.getThemePreset() != null
                 ? payload.getThemePreset().trim().toUpperCase(Locale.ROOT)
@@ -207,7 +256,7 @@ public class SiteAnnouncementAPI {
 
         String scope = payload.getDisplayScope() != null
                 ? payload.getDisplayScope().trim().toUpperCase(Locale.ROOT)
-                : "HOME_ONLY";
+                : (isTopBar ? "ALL_STOREFRONT" : "HOME_ONLY");
         if (!VALID_SCOPES.contains(scope)) {
             return "Phạm vi hiển thị không hợp lệ.";
         }
@@ -215,7 +264,7 @@ public class SiteAnnouncementAPI {
 
         String freq = payload.getDisplayFrequency() != null
                 ? payload.getDisplayFrequency().trim().toUpperCase(Locale.ROOT)
-                : "ONCE_PER_SESSION";
+                : (isTopBar ? "EVERY_VISIT" : "ONCE_PER_SESSION");
         if (!VALID_FREQUENCIES.contains(freq)) {
             return "Tần suất hiển thị không hợp lệ.";
         }
@@ -227,7 +276,18 @@ public class SiteAnnouncementAPI {
         }
 
         String title = payload.getTitle() != null ? payload.getTitle().trim() : "";
-        if ("TEMPLATE".equals(mode)) {
+        if (isTopBar) {
+            if (title.isEmpty()) {
+                return "Vui lòng nhập nội dung hiển thị trên thanh thông báo.";
+            }
+            if (title.length() > 200) {
+                return "Nội dung thanh thông báo không được vượt quá 200 ký tự.";
+            }
+            payload.setTitle(title);
+            payload.setCustomHtml(null);
+            payload.setCustomCss(null);
+            payload.setCustomJs(null);
+        } else if ("TEMPLATE".equals(mode)) {
             if (title.isEmpty()) {
                 return "Vui lòng nhập tiêu đề hiển thị cho mẫu thông báo.";
             }
@@ -426,6 +486,17 @@ public class SiteAnnouncementAPI {
         }
         String cleaned = CSS_EXPRESSION.matcher(rawCss).replaceAll("/* blocked */");
         return cleaned.replace("</style", "<\\/style").trim();
+    }
+
+    public static String sanitizeHexColor(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        return HEX_COLOR_PATTERN.matcher(trimmed).matches() ? trimmed.toUpperCase(Locale.ROOT) : null;
     }
 
     public static String sanitizeCustomJs(String rawJs) {

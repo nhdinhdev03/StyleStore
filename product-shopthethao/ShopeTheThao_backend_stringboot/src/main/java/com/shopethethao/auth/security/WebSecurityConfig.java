@@ -117,6 +117,7 @@ public class WebSecurityConfig {
                         "/api/locations", "/api/locations/**",
                         "/api/vouchers/validate",
                         "/api/announcements/active",
+                        "/api/announcements/top-bar/active",
                         "/api/hero-slides/active",
                         "/api/comment/product/**", "/api/comment/get/all",
                         "/api/cancel-reason/**",

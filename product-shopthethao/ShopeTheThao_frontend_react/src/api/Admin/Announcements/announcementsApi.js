@@ -11,6 +11,11 @@ const announcementsApi = {
     return res.status === 200 ? res.data : null;
   },
 
+  getActiveTopBars: async (config = {}) => {
+    const res = await axiosClient.get("/announcements/top-bar/active", config);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
   create: async (payload) => {
     const res = await axiosClient.post("/announcements", payload);
     return res.data;
