@@ -339,9 +339,9 @@ const Header = ({ onMobileMenuToggle }) => {
             : ""
         }`}
       >
-        <div className="ss-container !px-2.5 sm:!px-6 h-[56px] lg:h-[64px] grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-4 lg:gap-6">
-          {/* NAV ZONE (Mobile Hamburger + Search on left / Desktop Nav strictly dead-center) */}
-          <div className="flex items-center lg:justify-center gap-1 lg:gap-6 min-w-0 lg:order-2">
+        <div className="ss-container !px-3 sm:!px-6 h-[56px] lg:h-[64px] grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+          {/* LEFT ZONE: Mobile Hamburger + Search / Desktop Nav Links */}
+          <div className="flex items-center gap-1 lg:gap-6 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
