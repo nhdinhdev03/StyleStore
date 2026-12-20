@@ -7,7 +7,12 @@ import {
   X,
   Search as SearchIcon,
 } from "lucide-react";
-import { useShop, getDiscountedPrice, formatVND } from "context/ShopContext";
+import {
+  useShop,
+  getDiscountedPrice,
+  formatVND,
+  compareByStockFirst,
+} from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import {
@@ -276,27 +281,42 @@ const Products = () => {
 
     switch (sortOption) {
       case "price-asc":
-        list.sort((a, b) => getDiscountedPrice(a) - getDiscountedPrice(b));
+        list.sort(
+          (a, b) =>
+            compareByStockFirst(a, b) ||
+            getDiscountedPrice(a) - getDiscountedPrice(b)
+        );
         break;
       case "price-desc":
-        list.sort((a, b) => getDiscountedPrice(b) - getDiscountedPrice(a));
+        list.sort(
+          (a, b) =>
+            compareByStockFirst(a, b) ||
+            getDiscountedPrice(b) - getDiscountedPrice(a)
+        );
         break;
       case "name-asc":
-        list.sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
+        list.sort(
+          (a, b) =>
+            compareByStockFirst(a, b) ||
+            (a.name || "").localeCompare(b.name || "", "vi")
+        );
         break;
       case "newest":
-        list.sort((a, b) => Number(b.id) - Number(a.id));
+        list.sort(
+          (a, b) => compareByStockFirst(a, b) || Number(b.id) - Number(a.id)
+        );
         break;
       case "bestseller":
         list.sort(
           (a, b) =>
+            compareByStockFirst(a, b) ||
             (Number(b.reviews) || 0) - (Number(a.reviews) || 0) ||
             (Number(b.rating) || 0) - (Number(a.rating) || 0) ||
-            (b.inStock ? 1 : 0) - (a.inStock ? 1 : 0) ||
             Number(a.id) - Number(b.id)
         );
         break;
       default:
+        list.sort((a, b) => compareByStockFirst(a, b));
         break;
     }
 

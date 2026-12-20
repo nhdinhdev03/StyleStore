@@ -62,6 +62,17 @@ const safeParse = (key, fallback) => {
   }
 };
 
+export const isProductAvailable = (product) =>
+  Boolean(
+    product &&
+      product.status !== false &&
+      product.inStock !== false &&
+      Number(product.stock ?? product.quantity ?? 0) > 0
+  );
+
+export const compareByStockFirst = (a, b) =>
+  (isProductAvailable(b) ? 1 : 0) - (isProductAvailable(a) ? 1 : 0);
+
 export const getDiscountedPrice = (product) => {
   if (!product) return 0;
   return Number(product.price) || 0;

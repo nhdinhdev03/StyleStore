@@ -26,6 +26,7 @@ import {
   formatVND,
   getDiscountedPrice,
   getImagesForColor,
+  compareByStockFirst,
 } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES, isValidProductId } from "constants/routeConstants";
@@ -200,19 +201,23 @@ const Seefulldetails = () => {
 
   const relatedProducts = useMemo(() => {
     if (!product || !products.length) return [];
-    const sameCat = products.filter(
-      (p) =>
-        String(p.id) !== String(product.id) &&
-        p.category === product.category &&
-        p.status !== false
-    );
+    const sameCat = products
+      .filter(
+        (p) =>
+          String(p.id) !== String(product.id) &&
+          p.category === product.category &&
+          p.status !== false
+      )
+      .sort(compareByStockFirst);
     if (sameCat.length >= 4) return sameCat.slice(0, 4);
-    const others = products.filter(
-      (p) =>
-        String(p.id) !== String(product.id) &&
-        p.category !== product.category &&
-        p.status !== false
-    );
+    const others = products
+      .filter(
+        (p) =>
+          String(p.id) !== String(product.id) &&
+          p.category !== product.category &&
+          p.status !== false
+      )
+      .sort(compareByStockFirst);
     return [...sameCat, ...others].slice(0, 4);
   }, [product, products]);
 

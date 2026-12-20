@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Headphones,
 } from "lucide-react";
-import { useShop } from "context/ShopContext";
+import { useShop, compareByStockFirst, isProductAvailable } from "context/ShopContext";
 import heroSlidesApi from "api/Admin/HeroSlides/heroSlidesApi";
 import { DEFAULT_HERO_SLIDES } from "constants/heroSlidePresets";
 import HeroSlideshow from "components/common/HeroSlideshow";
@@ -215,7 +215,7 @@ const HomeIndex = () => {
   const newestProducts = useMemo(
     () =>
       [...activeProducts]
-        .sort((a, b) => Number(b.id) - Number(a.id))
+        .sort((a, b) => compareByStockFirst(a, b) || Number(b.id) - Number(a.id))
         .slice(0, 10),
     [activeProducts]
   );
@@ -230,7 +230,9 @@ const HomeIndex = () => {
     if (categories.length > 0) {
       const populated = categories
         .map((cat) => {
-          const sample = activeProducts.find((p) => p.category === cat.name);
+          const sample =
+            activeProducts.find((p) => p.category === cat.name && isProductAvailable(p)) ||
+            activeProducts.find((p) => p.category === cat.name);
           return {
             id: cat.id,
             name: cat.name,
@@ -251,7 +253,10 @@ const HomeIndex = () => {
         name,
         description: "",
         count,
-        image: activeProducts.find((p) => p.category === name)?.thumbnail || null,
+        image:
+          activeProducts.find((p) => p.category === name && isProductAvailable(p))?.thumbnail ||
+          activeProducts.find((p) => p.category === name)?.thumbnail ||
+          null,
       }));
   }, [categories, activeProducts]);
 
@@ -261,14 +266,17 @@ const HomeIndex = () => {
   }, [activeProducts]);
 
   const showcaseProducts = useMemo(() => {
-    if (selectedCategoryTab === "ALL") return activeProducts.slice(0, 8);
+    if (selectedCategoryTab === "ALL") {
+      return [...activeProducts].sort(compareByStockFirst).slice(0, 8);
+    }
     if (selectedCategoryTab === "NEWEST") {
       return [...activeProducts]
-        .sort((a, b) => Number(b.id) - Number(a.id))
+        .sort((a, b) => compareByStockFirst(a, b) || Number(b.id) - Number(a.id))
         .slice(0, 8);
     }
     return activeProducts
       .filter((p) => p.category === selectedCategoryTab)
+      .sort(compareByStockFirst)
       .slice(0, 8);
   }, [activeProducts, selectedCategoryTab]);
 

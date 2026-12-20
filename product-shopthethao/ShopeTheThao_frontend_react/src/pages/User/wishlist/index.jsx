@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Heart, Trash2, Search, ArrowRight, X } from "lucide-react";
-import { useShop, getDiscountedPrice } from "context/ShopContext";
+import { useShop, getDiscountedPrice, compareByStockFirst } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import {
@@ -31,11 +31,25 @@ function Wishlist() {
     }
 
     if (sortBy === "price-asc") {
-      list.sort((a, b) => getDiscountedPrice(a) - getDiscountedPrice(b));
+      list.sort(
+        (a, b) =>
+          compareByStockFirst(a, b) ||
+          getDiscountedPrice(a) - getDiscountedPrice(b)
+      );
     } else if (sortBy === "price-desc") {
-      list.sort((a, b) => getDiscountedPrice(b) - getDiscountedPrice(a));
+      list.sort(
+        (a, b) =>
+          compareByStockFirst(a, b) ||
+          getDiscountedPrice(b) - getDiscountedPrice(a)
+      );
     } else if (sortBy === "name-asc") {
-      list.sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
+      list.sort(
+        (a, b) =>
+          compareByStockFirst(a, b) ||
+          (a.name || "").localeCompare(b.name || "", "vi")
+      );
+    } else {
+      list.sort(compareByStockFirst);
     }
 
     return list;

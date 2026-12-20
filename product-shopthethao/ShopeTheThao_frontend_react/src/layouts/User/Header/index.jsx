@@ -21,7 +21,12 @@ import {
   Play,
   TrendingUp,
 } from "lucide-react";
-import { useShop, formatVND, getDiscountedPrice } from "context/ShopContext";
+import {
+  useShop,
+  formatVND,
+  getDiscountedPrice,
+  compareByStockFirst,
+} from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES, ADMIN_ROUTES } from "constants/routeConstants";
 import { matchesVietnamese } from "utils/vietnameseSearch";
@@ -310,7 +315,9 @@ const Header = ({ onMobileMenuToggle }) => {
   );
 
   const searchPreviewProducts = useMemo(() => {
-    const active = products.filter((p) => p.status !== false);
+    const active = products
+      .filter((p) => p.status !== false)
+      .sort(compareByStockFirst);
     const q = overlayQuery.trim();
     if (!q) return active.slice(0, 4);
     return active
