@@ -39,7 +39,10 @@ const ALPHA_SIZE_ORDER = {
   "4XL": 8,
 };
 
-const extractBaseSize = (raw) => String(raw || "").split(/\s*·\s*/)[0].trim();
+const extractBaseSize = (raw) => {
+  const base = String(raw || "").split(/\s*·\s*/)[0].trim();
+  return base.toUpperCase() === "MEDIUM" ? "M" : base;
+};
 
 const getSizeSortRank = (size) => {
   const upper = size.toUpperCase();
@@ -124,13 +127,15 @@ const Products = () => {
   const minPrice = Math.max(0, Number(searchParams.get("minPrice")) || 0);
   const maxPrice = Number(searchParams.get("maxPrice")) || maxPriceLimit;
 
-  // Compute filter facets from live catalog
+  // Compute filter facets from live catalog (sorted by count descending)
   const categoryFacets = useMemo(() => {
     const map = {};
     activeProducts.forEach((p) => {
       if (p.category) map[p.category] = (map[p.category] || 0) + 1;
     });
-    return Object.entries(map).map(([name, count]) => ({ name, count }));
+    return Object.entries(map)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "vi"));
   }, [activeProducts]);
 
   const brandFacets = useMemo(() => {
@@ -138,7 +143,9 @@ const Products = () => {
     activeProducts.forEach((p) => {
       if (p.brand) map[p.brand] = (map[p.brand] || 0) + 1;
     });
-    return Object.entries(map).map(([name, count]) => ({ name, count }));
+    return Object.entries(map)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "vi"));
   }, [activeProducts]);
 
   const sizeFacets = useMemo(() => {

@@ -46,9 +46,16 @@ const ExpandToggle = ({ expanded, hiddenCount, canCollapse = false, onToggle }) 
     <button
       type="button"
       onClick={onToggle}
-      className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#525252] hover:text-[#0A0A0A] bg-transparent border-0 p-0 cursor-pointer transition-colors"
+      aria-expanded={expanded}
+      className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 min-h-[30px] rounded-[2px] border border-[#E5E5E5] bg-[#F5F5F5] text-[11px] font-bold uppercase tracking-[0.06em] text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-white cursor-pointer transition-colors"
     >
-      {expanded ? "Thu gọn" : `Xem thêm (+${hiddenCount})`}
+      <span>{expanded ? "Thu gọn" : `Xem thêm (+${hiddenCount})`}</span>
+      <ChevronDown
+        className={`w-3.5 h-3.5 transition-transform duration-fast ${
+          expanded ? "rotate-180" : ""
+        }`}
+        aria-hidden="true"
+      />
     </button>
   );
 };
@@ -120,7 +127,7 @@ export const FilterPanel = ({
       {categories.length > 0 && (
         <AccordionSection
           title="Danh mục"
-          defaultOpen={selectedCategories.length > 0}
+          defaultOpen={true}
           badge={
             selectedCategories.length > 0 ? (
               <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0A0A0A] text-white text-[11px] font-mono leading-none">
@@ -157,7 +164,7 @@ export const FilterPanel = ({
       {brands.length > 0 && (
         <AccordionSection
           title="Thương hiệu"
-          defaultOpen={selectedBrands.length > 0}
+          defaultOpen={true}
           badge={
             selectedBrands.length > 0 ? (
               <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0A0A0A] text-white text-[11px] font-mono leading-none">
@@ -212,7 +219,7 @@ export const FilterPanel = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onToggleSize?.(size)}
-                  className={`min-w-[40px] min-h-[34px] px-2.5 text-[11.5px] font-mono font-bold rounded-[2px] border whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-w-[44px] min-h-[34px] px-2.5 text-[11.5px] font-mono font-bold rounded-[2px] border whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
                       : "bg-white text-[#0A0A0A] border-[#D4D4D4] hover:border-[#0A0A0A]"

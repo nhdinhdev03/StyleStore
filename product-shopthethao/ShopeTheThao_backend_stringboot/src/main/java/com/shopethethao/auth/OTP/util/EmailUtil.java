@@ -164,7 +164,11 @@ public class EmailUtil {
   // Phương thức gửi email góp ý từ khách hàng
   public void sendFeedbackEmail(String fromEmail, String feedbackMessage) throws MessagingException {
     String adminEmail = getSupportEmail();
-    String subject = "[StyleStore] Góp ý mới từ khách hàng: " + fromEmail;
+    String[] parsed = parseFeedbackTopic(feedbackMessage);
+    String topic = parsed[0];
+    String subject = (topic != null && !topic.isBlank())
+        ? String.format("[StyleStore · %s] Góp ý mới từ %s", topic, fromEmail)
+        : "[StyleStore] Góp ý mới từ khách hàng: " + fromEmail;
     String htmlContent = createFeedbackHtmlContent(fromEmail, feedbackMessage);
 
     MimeMessage mimeMessage = javaMailSender.createMimeMessage();
@@ -176,6 +180,21 @@ public class EmailUtil {
     helper.setReplyTo(fromEmail);
 
     javaMailSender.send(mimeMessage);
+  }
+
+  private static String[] parseFeedbackTopic(String feedbackMessage) {
+    String clean = feedbackMessage != null ? feedbackMessage.trim() : "";
+    if (clean.startsWith("[")) {
+      int closeIdx = clean.indexOf(']');
+      if (closeIdx > 1 && closeIdx <= 60) {
+        String topic = clean.substring(1, closeIdx).trim();
+        String body = clean.substring(closeIdx + 1).trim();
+        if (!topic.isEmpty() && !body.isEmpty()) {
+          return new String[] { topic, body };
+        }
+      }
+    }
+    return new String[] { null, clean };
   }
 
   // Phương thức gửi email phản hồi góp ý
@@ -580,9 +599,23 @@ public class EmailUtil {
   }
 
   private String wrapBrandEmailLayout(String badge, String heading, String preheader, String bodyHtml) {
+    return wrapBrandEmailLayout(
+        badge,
+        heading,
+        preheader,
+        bodyHtml,
+        "Email này được gửi tự động từ hệ thống của StyleStore Vietnam. Vui lòng không trả lời email này.");
+  }
+
+  private String wrapBrandEmailLayout(String badge, String heading, String preheader, String bodyHtml,
+      String footerNote) {
     int year = LocalDate.now(VIETNAM_ZONE).getYear();
     String siteUrl = getFrontendBaseUrl();
     String supportEmail = escapeHtml(getSupportEmail());
+    String safeFooterNote = escapeHtml(
+        footerNote != null && !footerNote.isBlank()
+            ? footerNote
+            : "Email này được gửi tự động từ hệ thống của StyleStore Vietnam.");
 
     return String.format("""
         <!DOCTYPE html>
@@ -644,14 +677,14 @@ public class EmailUtil {
                           <td style="font-size:12px;line-height:1.7;color:#4B5563;">
                             <strong style="color:#111111;font-size:13px;">StyleStore Vietnam</strong> — Hệ thống bán lẻ Thời trang &amp; Dụng cụ Thể thao Chính hãng<br/>
                             Hotline CSKH: <strong style="color:#111111;">1900 6868</strong> (08:00 – 22:00 hàng ngày)<br/>
-                            Email hỗ trợ: <a href="mailto:%s" style="color:#B83B23;text-decoration:none;font-weight:600;">%s</a> &nbsp;|&nbsp;
-                            Website: <a href="%s" style="color:#111111;text-decoration:underline;">%s</a><br/>
+                            Email hỗ trợ: <a href="mailto:%s" style="color:#C8102E;text-decoration:none;font-weight:600;">%s</a> &nbsp;|&nbsp;
+                            Website: <a href="%s" style="color:#0A0A0A;text-decoration:none;font-weight:600;">StyleStore Vietnam</a><br/>
                             Địa chỉ: 65 A2, An Sơn, Thống Nhất, Nha Trang, Khánh Hòa
                           </td>
                         </tr>
                         <tr>
                           <td style="padding-top:14px;border-top:1px solid #E4E2DC;margin-top:14px;font-size:11px;color:#9CA3AF;">
-                            Email này được gửi tự động từ hệ thống xác thực của StyleStore Vietnam. Vui lòng không trả lời email này.<br/>
+                            %s<br/>
                             © %d StyleStore Vietnam. Bảo lưu mọi quyền.
                           </td>
                         </tr>
@@ -673,7 +706,7 @@ public class EmailUtil {
         supportEmail,
         supportEmail,
         escapeHtml(siteUrl),
-        escapeHtml(siteUrl),
+        safeFooterNote,
         year);
   }
 
@@ -783,35 +816,89 @@ public class EmailUtil {
 
   private String createFeedbackHtmlContent(String fromEmail, String feedbackMessage) {
     String sentTime = ZonedDateTime.now(VIETNAM_ZONE).format(DATE_TIME_FMT) + " (GMT+7)";
+    String[] parsed = parseFeedbackTopic(feedbackMessage);
+    String topic = parsed[0];
+    String messageBody = parsed[1];
+    String safeEmail = escapeHtml(fromEmail);
+    String safeMessage = escapeHtml(messageBody).replace("\n", "<br/>");
+    String replySubject = java.net.URLEncoder.encode(
+        "Re: [StyleStore] Phản hồi góp ý của bạn" + (topic != null ? " — " + topic : ""),
+        java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+    String replyHref = "mailto:" + fromEmail + "?subject=" + replySubject;
+
+    String topicBadgeHtml = (topic != null && !topic.isBlank())
+        ? String.format(
+            "<div style='margin:0 0 14px 0;'><span style='display:inline-block;background-color:#0A0A0A;color:#FFFFFF;font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;padding:4px 10px;border-radius:2px;'>%s</span></div>",
+            escapeHtml(topic))
+        : "";
+
+    String topicRowHtml = (topic != null && !topic.isBlank())
+        ? String.format(
+            "<tr><td style='padding:11px 16px;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;font-weight:600;border-bottom:1px solid #F0F0F0;width:34%%;'>Chủ đề</td>"
+                + "<td style='padding:11px 16px;font-size:13px;color:#0A0A0A;font-weight:700;border-bottom:1px solid #F0F0F0;'>%s</td></tr>",
+            escapeHtml(topic))
+        : "";
+
     String bodyHtml = String.format("""
-        <p style="margin:0 0 16px 0;font-size:14px;color:#4B5563;">Hệ thống vừa tiếp nhận một góp ý mới từ khách hàng:</p>
-        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F7F6F3;border:1px solid #E4E2DC;border-left:4px solid #111111;border-radius:8px;margin-bottom:18px;">
+        <p style="margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#525252;">
+          Hệ thống vừa ghi nhận một góp ý mới từ khách hàng trên <strong>StyleStore Vietnam</strong>. Vui lòng xem chi tiết và phản hồi sớm nhất.
+        </p>
+        %s
+        <!-- Message Card (table-cell left accent bar avoids curved border artifact) -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;border-radius:4px;overflow:hidden;margin:0 0 20px 0;">
           <tr>
-            <td style="padding:16px 18px;">
-              <p style="margin:0 0 8px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#6B7280;">Nội dung góp ý</p>
-              <p style="margin:0;font-size:14px;line-height:1.65;color:#111111;">%s</p>
+            <td width="4" style="width:4px;background-color:#0A0A0A;font-size:0;line-height:0;">&nbsp;</td>
+            <td style="background-color:#F5F5F5;padding:18px 20px;">
+              <p style="margin:0 0 8px 0;font-size:10.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#71717A;">Nội dung góp ý</p>
+              <p style="margin:0;font-size:14.5px;line-height:1.7;color:#0A0A0A;white-space:pre-wrap;word-break:break-word;">%s</p>
             </td>
           </tr>
         </table>
-        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:8px;">
+
+        <!-- Metadata Table -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;border-radius:4px;border-collapse:separate;margin:0 0 22px 0;">
           <tr>
-            <td style="padding:10px 14px;font-size:13px;color:#6B7280;border-bottom:1px solid #F3F4F6;width:35%%;">Email khách hàng</td>
-            <td style="padding:10px 14px;font-size:13px;color:#111111;font-weight:600;border-bottom:1px solid #F3F4F6;">%s</td>
+            <td colspan="2" style="background-color:#FAFAFA;padding:9px 16px;border-bottom:1px solid #E5E5E5;font-size:10.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#525252;">
+              Thông tin người gửi
+            </td>
+          </tr>
+          %s
+          <tr>
+            <td style="padding:11px 16px;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;font-weight:600;border-bottom:1px solid #F0F0F0;width:34%%;">Email</td>
+            <td style="padding:11px 16px;font-size:13px;font-weight:700;border-bottom:1px solid #F0F0F0;word-break:break-all;">
+              <a href="%s" style="color:#0A0A0A;text-decoration:none;">%s</a>
+            </td>
           </tr>
           <tr>
-            <td style="padding:10px 14px;font-size:13px;color:#6B7280;">Thời gian gửi</td>
-            <td style="padding:10px 14px;font-size:13px;color:#111111;">%s</td>
+            <td style="padding:11px 16px;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;font-weight:600;">Thời gian gửi</td>
+            <td style="padding:11px 16px;font-size:13px;color:#0A0A0A;font-weight:500;">%s</td>
+          </tr>
+        </table>
+
+        <!-- One-click Reply CTA -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td align="left" style="padding:0 0 4px 0;">
+              <a href="%s" style="display:inline-block;background-color:#0A0A0A;color:#FFFFFF;font-size:12.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:12px 24px;border-radius:2px;text-decoration:none;">
+                Trả lời khách hàng &rarr;
+              </a>
+            </td>
           </tr>
         </table>
         """,
-        escapeHtml(feedbackMessage).replace("\n", "<br/>"),
-        escapeHtml(fromEmail),
-        sentTime);
+        topicBadgeHtml,
+        safeMessage,
+        topicRowHtml,
+        escapeHtml(replyHref),
+        safeEmail,
+        sentTime,
+        escapeHtml(replyHref));
 
     return wrapBrandEmailLayout(
         "GÓP Ý KHÁCH HÀNG",
         "Góp ý mới từ khách hàng",
         "Khách hàng " + fromEmail + " vừa gửi góp ý tới StyleStore.",
-        bodyHtml);
+        bodyHtml,
+        "Bạn có thể nhấn Trả lời (Reply) trực tiếp email này để phản hồi khách hàng. Dữ liệu góp ý đã được lưu trong hệ thống quản trị StyleStore.");
   }
 }

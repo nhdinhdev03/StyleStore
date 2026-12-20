@@ -21,13 +21,17 @@ import java.util.List;
 import java.util.Map;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/api/feedback")
 public class FeedbackAPI {
-    
+    private static final Logger log = LoggerFactory.getLogger(FeedbackAPI.class);
+
     @Autowired
     private EmailUtil emailUtil;
     
@@ -91,11 +95,15 @@ public class FeedbackAPI {
 
             feedbackDAO.save(feedbackModal);
 
-            try {
-                emailUtil.sendFeedbackEmail(email, content);
-            } catch (MessagingException mailEx) {
-                // Keep feedback recorded in DB even if SMTP is temporarily unavailable
-            }
+            final String mailFrom = email;
+            final String mailContent = content;
+            CompletableFuture.runAsync(() -> {
+                try {
+                    emailUtil.sendFeedbackEmail(mailFrom, mailContent);
+                } catch (MessagingException | RuntimeException mailEx) {
+                    log.warn("Không thể gửi email thông báo góp ý cho {}: {}", mailFrom, mailEx.getMessage());
+                }
+            });
 
             Map<String, String> response = new HashMap<>();
             response.put("status", "success");

@@ -25,10 +25,25 @@ const FeedbackModal = ({ triggerButton = null }) => {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [syncState, setSyncState] = useState("idle"); // idle | syncing | synced
   const [submittedData, setSubmittedData] = useState(null);
   const prevOpenRef = useRef(false);
   const emailRef = useRef(null);
   const contentRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+  const syncStateRef = useRef("idle");
+
+  useEffect(() => {
+    syncStateRef.current = syncState;
+  }, [syncState]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Only auto-fill email once on open transition so users can freely clear/replace it
   useEffect(() => {
@@ -79,41 +94,62 @@ const FeedbackModal = ({ triggerButton = null }) => {
       ? `[${topic}] ${cleanedContent}`
       : cleanedContent;
 
+    const reqId = ++requestIdRef.current;
+
+    // Instant optimistic confirmation while syncing in background
+    setSubmittedData({
+      email: trimmedEmail,
+      topic: topic || null,
+    });
+    setSyncState("syncing");
     setSubmitting(true);
+
     try {
       await feedbackApi.create({
         email: trimmedEmail,
         message: formattedMessage,
       });
-      setSubmittedData({
-        email: trimmedEmail,
-        topic: topic || null,
-      });
+      if (!isMountedRef.current || requestIdRef.current !== reqId) return;
+      setSyncState("synced");
+      setTopic("");
+      setContent("");
       message.success("Cảm ơn bạn! Góp ý đã được gửi đến đội ngũ StyleStore.");
     } catch (err) {
+      if (!isMountedRef.current || requestIdRef.current !== reqId) return;
       const serverMsg =
         err?.response?.data?.message ||
         (typeof err?.response?.data === "string" ? err.response.data : null) ||
         "Không thể gửi góp ý lúc này. Vui lòng thử lại sau.";
+      // Roll back cleanly so user input is preserved and never silently lost
+      setSubmittedData(null);
+      setSyncState("idle");
       setSubmitError(serverMsg);
+      setOpen(true);
       message.error(serverMsg);
     } finally {
-      setSubmitting(false);
+      if (isMountedRef.current && requestIdRef.current === reqId) {
+        setSubmitting(false);
+      }
     }
   };
 
   const handleClose = () => {
-    if (submitting) return;
     setOpen(false);
     setTimeout(() => {
-      setSubmittedData(null);
+      if (syncStateRef.current !== "syncing") {
+        setSubmittedData(null);
+        setSyncState("idle");
+      }
       setErrors({});
       setSubmitError("");
     }, 200);
   };
 
   const handleSendAnother = () => {
+    requestIdRef.current += 1;
     setSubmittedData(null);
+    setSyncState("idle");
+    setSubmitting(false);
     setTopic("");
     setContent("");
     setErrors({});
@@ -144,8 +180,8 @@ const FeedbackModal = ({ triggerButton = null }) => {
 
       <Modal
         open={open}
-        onClose={submitting ? undefined : handleClose}
-        showClose={!submitting}
+        onClose={handleClose}
+        showClose={true}
         theme="store"
         title="Góp ý & Hỗ trợ"
         subtitle="Phản hồi của bạn giúp StyleStore phục vụ tốt hơn mỗi ngày."
@@ -172,6 +208,21 @@ const FeedbackModal = ({ triggerButton = null }) => {
               </strong>{" "}
               trong thời gian sớm nhất.
             </p>
+            <div className="mt-3 inline-flex items-center gap-2 text-[12px] text-[#71717A]" aria-live="polite">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  syncState === "syncing"
+                    ? "bg-[#0A0A0A] animate-pulse"
+                    : "bg-[#047857]"
+                }`}
+                aria-hidden="true"
+              />
+              <span>
+                {syncState === "syncing"
+                  ? "Đang đồng bộ tới hệ thống trong nền..."
+                  : "Đã lưu và gửi tới đội ngũ StyleStore"}
+              </span>
+            </div>
             <div className="mt-6 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-2.5 w-full">
               <Button
                 variant="secondary"
@@ -186,6 +237,8 @@ const FeedbackModal = ({ triggerButton = null }) => {
                 onClick={() => {
                   setTopic("");
                   setContent("");
+                  setSubmittedData(null);
+                  setSyncState("idle");
                   handleClose();
                 }}
               >
