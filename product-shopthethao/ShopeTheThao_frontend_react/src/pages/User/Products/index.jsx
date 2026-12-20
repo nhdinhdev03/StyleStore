@@ -26,6 +26,41 @@ import QuickView from "components/User/Products/QuickView";
 const PAGE_SIZE = 12;
 const SCROLL_KEY = "stylestore_products_scroll_y";
 
+const ALPHA_SIZE_ORDER = {
+  XS: 1,
+  S: 2,
+  M: 3,
+  MEDIUM: 3,
+  L: 4,
+  XL: 5,
+  XXL: 6,
+  "2XL": 6,
+  "3XL": 7,
+  "4XL": 8,
+};
+
+const extractBaseSize = (raw) => String(raw || "").split(/\s*·\s*/)[0].trim();
+
+const getSizeSortRank = (size) => {
+  const upper = size.toUpperCase();
+  if (ALPHA_SIZE_ORDER[upper] != null) return [0, ALPHA_SIZE_ORDER[upper], upper];
+  if (/^\d+(\.\d+)?$/.test(size)) return [1, Number(size), upper];
+  const usMatch = upper.match(/^US\s*(\d+(?:\.\d+)?)/);
+  if (usMatch) return [2, Number(usMatch[1]), upper];
+  const ukMatch = upper.match(/^UK\s*(\d+(?:\.\d+)?)/);
+  if (ukMatch) return [3, Number(ukMatch[1]), upper];
+  if (upper === "FREESIZE" || upper === "ONE SIZE") return [5, 0, upper];
+  return [4, 0, upper];
+};
+
+const compareSizes = (a, b) => {
+  const ra = getSizeSortRank(a);
+  const rb = getSizeSortRank(b);
+  if (ra[0] !== rb[0]) return ra[0] - rb[0];
+  if (ra[1] !== rb[1]) return ra[1] - rb[1];
+  return ra[2].localeCompare(rb[2], "vi");
+};
+
 const Products = () => {
   const { categorySlug, brandSlug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -107,10 +142,26 @@ const Products = () => {
   }, [activeProducts]);
 
   const sizeFacets = useMemo(() => {
+    const scope = activeProducts.filter((p) => {
+      const catOk =
+        selectedCategories.length === 0 ||
+        selectedCategories.some((cat) => matchesVietnamese(cat, p.category));
+      const brandOk =
+        selectedBrands.length === 0 ||
+        selectedBrands.some(
+          (b) => (p.brand || "").toLowerCase() === b.toLowerCase()
+        );
+      return catOk && brandOk;
+    });
     const set = new Set();
-    activeProducts.forEach((p) => (p.sizes || []).forEach((s) => set.add(s)));
-    return Array.from(set);
-  }, [activeProducts]);
+    scope.forEach((p) =>
+      (p.sizes || []).forEach((s) => {
+        const base = extractBaseSize(s);
+        if (base) set.add(base);
+      })
+    );
+    return Array.from(set).sort(compareSizes);
+  }, [activeProducts, selectedCategories, selectedBrands]);
 
   // URL update helper
   const updateParams = (mutator) => {
@@ -199,7 +250,11 @@ const Products = () => {
 
     if (selectedSizes.length > 0) {
       list = list.filter((p) =>
-        (p.sizes || []).some((s) => selectedSizes.includes(s))
+        (p.sizes || []).some(
+          (s) =>
+            selectedSizes.includes(s) ||
+            selectedSizes.includes(extractBaseSize(s))
+        )
       );
     }
 
@@ -527,7 +582,7 @@ const Products = () => {
           {/* Desktop Flat Architectural Filter Sidebar */}
           <aside
             aria-label="Bộ lọc sản phẩm"
-            className="hidden lg:block lg:col-span-3 xl:col-span-2 sticky top-[88px] pr-2"
+            className="hidden lg:block lg:col-span-3 xl:col-span-2 sticky top-[88px] max-h-[calc(100dvh-104px)] overflow-y-auto overscroll-contain ss-scrollbar pr-2"
           >
             <FilterPanel {...filterPanelProps} />
           </aside>

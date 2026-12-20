@@ -15,6 +15,11 @@ export const Drawer = ({
 }) => {
   const panelRef = useRef(null);
   const openerRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -23,7 +28,7 @@ export const Drawer = ({
     document.body.style.overflow = "hidden";
 
     const onKeyDown = (e) => {
-      if (e.key === "Escape") onClose?.();
+      if (e.key === "Escape") onCloseRef.current?.();
     };
     window.addEventListener("keydown", onKeyDown);
     const frame = requestAnimationFrame(() => panelRef.current?.focus());
@@ -34,7 +39,7 @@ export const Drawer = ({
       document.body.style.overflow = prevOverflow;
       openerRef.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (typeof document === "undefined") return null;
 

@@ -140,16 +140,22 @@ ol {
   box-shadow: var(--ss-focus-ring-accent);
 }
 
-/* WCAG 2.2 AA Focus Visible */
-:focus-visible {
+/* WCAG 2.2 AA Focus Visible (FormControls & dialogs manage their own crisp focus styling) */
+:focus-visible:not(input):not(textarea):not(select):not([role="dialog"]) {
   outline: 2px solid var(--ss-primary);
   outline-offset: 2px;
 }
 
-/* Post-interaction native validation highlight */
-input:user-invalid,
-select:user-invalid,
-textarea:user-invalid {
+/* Do not paint an outer ring around programmatically focused dialog containers */
+[role="dialog"]:focus,
+[role="dialog"]:focus-visible {
+  outline: none;
+}
+
+/* Post-interaction native validation highlight (skip React-validated noValidate forms) */
+form:not([novalidate]) input:user-invalid,
+form:not([novalidate]) select:user-invalid,
+form:not([novalidate]) textarea:user-invalid {
   border-color: var(--ss-danger);
 }
 

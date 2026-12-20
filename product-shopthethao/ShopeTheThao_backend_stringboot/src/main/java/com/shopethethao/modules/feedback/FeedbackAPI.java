@@ -62,15 +62,26 @@ public class FeedbackAPI {
                         .body(Map.of("message", "Email không được để trống."));
             }
 
+            if (email.length() > 350) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("message", "Địa chỉ email không được vượt quá 350 ký tự."));
+            }
+
             if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                         .body(Map.of("message", "Địa chỉ email không đúng định dạng."));
             }
 
-            String content = feedbackModal.getMessage() != null ? feedbackModal.getMessage().trim() : "";
+            String rawContent = feedbackModal.getMessage() != null ? feedbackModal.getMessage() : "";
+            String content = rawContent.replace("\r\n", "\n").replaceAll("\\n{3,}", "\n\n").trim();
             if (content.length() < 5) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                         .body(Map.of("message", "Nội dung góp ý phải có tối thiểu 5 ký tự."));
+            }
+
+            if (content.length() > 1500) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("message", "Nội dung góp ý quá dài (tối đa 1500 ký tự)."));
             }
 
             feedbackModal.setEmail(email);

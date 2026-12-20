@@ -21,9 +21,15 @@ export const Modal = ({
   showClose = true,
   children,
   className = "",
+  theme = undefined,
 }) => {
   const dialogRef = useRef(null);
   const openerRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -32,7 +38,7 @@ export const Modal = ({
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (e) => {
-      if (e.key === "Escape") onClose?.();
+      if (e.key === "Escape") onCloseRef.current?.();
     };
     window.addEventListener("keydown", handleKeyDown);
     const frame = requestAnimationFrame(() => {
@@ -47,7 +53,7 @@ export const Modal = ({
         openerRef.current.focus();
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (typeof document === "undefined") return null;
 
@@ -55,6 +61,7 @@ export const Modal = ({
     <AnimatePresence>
       {open && (
         <div
+          data-theme={theme}
           className="fixed inset-0 z-modal flex items-center justify-center p-4 sm:p-6"
           role="presentation"
         >
@@ -88,12 +95,26 @@ export const Modal = ({
               <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 border-b border-line-subtle shrink-0">
                 <div className="min-w-0">
                   {title && (
-                    <h2 className="text-lg font-display font-bold text-ink leading-snug">
+                    <h2
+                      className={
+                        theme === "store"
+                          ? "ss-athletic-heading text-[26px] sm:text-[30px] text-ink leading-none tracking-[0.01em]"
+                          : "text-lg font-display font-bold text-ink leading-snug"
+                      }
+                    >
                       {title}
                     </h2>
                   )}
                   {subtitle && (
-                    <p className="text-xs text-ink-muted mt-0.5">{subtitle}</p>
+                    <p
+                      className={
+                        theme === "store"
+                          ? "text-[13px] text-ink-secondary mt-1.5 leading-relaxed"
+                          : "text-xs text-ink-muted mt-0.5"
+                      }
+                    >
+                      {subtitle}
+                    </p>
                   )}
                 </div>
                 {showClose && (

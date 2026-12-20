@@ -5,35 +5,51 @@ import Button from "./Button";
 import { formatVND } from "context/ShopContext";
 
 const PRICE_PRESETS = [
-  { label: "Dưới 500K", min: 0, max: 500000 },
-  { label: "500K – 1.5TR", min: 500000, max: 1500000 },
-  { label: "1.5TR – 3TR", min: 1500000, max: 3000000 },
-  { label: "Trên 3TR", min: 3000000, max: 10000000 },
+  { label: "< 500K", min: 0, max: 500000 },
+  { label: "500K–1.5TR", min: 500000, max: 1500000 },
+  { label: "1.5TR–3TR", min: 1500000, max: 3000000 },
+  { label: "> 3TR", min: 3000000, max: 10000000 },
 ];
+
+const LIST_PREVIEW_LIMIT = 6;
+const SIZE_PREVIEW_LIMIT = 12;
 
 const AccordionSection = ({ title, defaultOpen = true, badge = null, children }) => {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <section className="border-b border-[#E5E5E5] py-4 first:pt-0">
+    <section className="border-b border-[#E5E5E5] py-3 first:pt-0">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="w-full flex items-center justify-between gap-2 bg-transparent border-0 p-0 text-left cursor-pointer"
       >
-        <span className="flex items-center gap-2 text-[12.5px] font-bold uppercase tracking-[0.12em] text-[#0A0A0A]">
+        <span className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.11em] text-[#0A0A0A]">
           <span>{title}</span>
           {badge}
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-[#525252] transition-transform duration-fast ${
+          className={`w-4 h-4 text-[#525252] transition-transform duration-fast shrink-0 ${
             open ? "rotate-180" : ""
           }`}
           aria-hidden="true"
         />
       </button>
-      {open && <div className="pt-3.5">{children}</div>}
+      {open && <div className="pt-2.5">{children}</div>}
     </section>
+  );
+};
+
+const ExpandToggle = ({ expanded, hiddenCount, canCollapse = false, onToggle }) => {
+  if (hiddenCount <= 0 && !(expanded && canCollapse)) return null;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#525252] hover:text-[#0A0A0A] bg-transparent border-0 p-0 cursor-pointer transition-colors"
+    >
+      {expanded ? "Thu gọn" : `Xem thêm (+${hiddenCount})`}
+    </button>
   );
 };
 
@@ -55,10 +71,39 @@ export const FilterPanel = ({
   onReset,
   hasActiveFilters = false,
 }) => {
+  const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAllBrands, setShowAllBrands] = useState(false);
+  const [showAllSizes, setShowAllSizes] = useState(false);
+
+  const visibleCategories =
+    showAllCategories || categories.length <= LIST_PREVIEW_LIMIT
+      ? categories
+      : categories.filter(
+          (cat, idx) =>
+            idx < LIST_PREVIEW_LIMIT || selectedCategories.includes(cat.name)
+        );
+  const hiddenCategoryCount = Math.max(0, categories.length - visibleCategories.length);
+
+  const visibleBrands =
+    showAllBrands || brands.length <= LIST_PREVIEW_LIMIT
+      ? brands
+      : brands.filter(
+          (b, idx) => idx < LIST_PREVIEW_LIMIT || selectedBrands.includes(b.name)
+        );
+  const hiddenBrandCount = Math.max(0, brands.length - visibleBrands.length);
+
+  const visibleSizes =
+    showAllSizes || sizes.length <= SIZE_PREVIEW_LIMIT
+      ? sizes
+      : sizes.filter(
+          (s, idx) => idx < SIZE_PREVIEW_LIMIT || selectedSizes.includes(s)
+        );
+  const hiddenSizeCount = Math.max(0, sizes.length - visibleSizes.length);
+
   return (
     <div className="flex flex-col">
       {hasActiveFilters && (
-        <div className="pb-4 mb-2 border-b border-[#E5E5E5]">
+        <div className="pb-3 mb-1 border-b border-[#E5E5E5]">
           <Button
             variant="secondary"
             size="sm"
@@ -75,16 +120,17 @@ export const FilterPanel = ({
       {categories.length > 0 && (
         <AccordionSection
           title="Danh mục"
+          defaultOpen={selectedCategories.length > 0}
           badge={
             selectedCategories.length > 0 ? (
-              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0A0A0A] text-white text-[11.5px] font-mono leading-none">
+              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0A0A0A] text-white text-[11px] font-mono leading-none">
                 {selectedCategories.length}
               </span>
             ) : null
           }
         >
-          <div className="flex flex-col gap-2">
-            {categories.map((cat) => (
+          <div className="flex flex-col gap-1.5">
+            {visibleCategories.map((cat) => (
               <div key={cat.name} className="flex items-center justify-between gap-2">
                 <Checkbox
                   checked={selectedCategories.includes(cat.name)}
@@ -92,12 +138,18 @@ export const FilterPanel = ({
                   label={cat.name}
                   className="flex-1 min-w-0"
                 />
-                <span className="text-[12.5px] font-mono text-[#71717A] tabular-nums">
+                <span className="text-[12px] font-mono text-[#71717A] tabular-nums shrink-0">
                   {cat.count}
                 </span>
               </div>
             ))}
           </div>
+          <ExpandToggle
+            expanded={showAllCategories}
+            hiddenCount={hiddenCategoryCount}
+            canCollapse={categories.length > LIST_PREVIEW_LIMIT}
+            onToggle={() => setShowAllCategories((v) => !v)}
+          />
         </AccordionSection>
       )}
 
@@ -105,16 +157,17 @@ export const FilterPanel = ({
       {brands.length > 0 && (
         <AccordionSection
           title="Thương hiệu"
+          defaultOpen={selectedBrands.length > 0}
           badge={
             selectedBrands.length > 0 ? (
-              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0A0A0A] text-white text-[11.5px] font-mono leading-none">
+              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0A0A0A] text-white text-[11px] font-mono leading-none">
                 {selectedBrands.length}
               </span>
             ) : null
           }
         >
-          <div className="flex flex-col gap-2">
-            {brands.map((b) => (
+          <div className="flex flex-col gap-1.5">
+            {visibleBrands.map((b) => (
               <div key={b.name} className="flex items-center justify-between gap-2">
                 <Checkbox
                   checked={selectedBrands.includes(b.name)}
@@ -122,12 +175,18 @@ export const FilterPanel = ({
                   label={b.name}
                   className="flex-1 min-w-0"
                 />
-                <span className="text-[12.5px] font-mono text-[#71717A] tabular-nums">
+                <span className="text-[12px] font-mono text-[#71717A] tabular-nums shrink-0">
                   {b.count}
                 </span>
               </div>
             ))}
           </div>
+          <ExpandToggle
+            expanded={showAllBrands}
+            hiddenCount={hiddenBrandCount}
+            canCollapse={brands.length > LIST_PREVIEW_LIMIT}
+            onToggle={() => setShowAllBrands((v) => !v)}
+          />
         </AccordionSection>
       )}
 
@@ -135,16 +194,17 @@ export const FilterPanel = ({
       {sizes.length > 0 && (
         <AccordionSection
           title="Kích cỡ"
+          defaultOpen={selectedSizes.length > 0}
           badge={
             selectedSizes.length > 0 ? (
-              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0A0A0A] text-white text-[11.5px] font-mono leading-none">
+              <span className="px-1.5 py-0.5 rounded-[2px] bg-[#0A0A0A] text-white text-[11px] font-mono leading-none">
                 {selectedSizes.length}
               </span>
             ) : null
           }
         >
           <div className="flex flex-wrap gap-1.5">
-            {sizes.map((size) => {
+            {visibleSizes.map((size) => {
               const active = selectedSizes.includes(size);
               return (
                 <button
@@ -152,7 +212,7 @@ export const FilterPanel = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onToggleSize?.(size)}
-                  className={`min-w-[46px] min-h-[42px] px-3 text-[12.5px] font-mono font-bold rounded-[2px] border whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-w-[40px] min-h-[34px] px-2.5 text-[11.5px] font-mono font-bold rounded-[2px] border whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
                       : "bg-white text-[#0A0A0A] border-[#D4D4D4] hover:border-[#0A0A0A]"
@@ -163,14 +223,20 @@ export const FilterPanel = ({
               );
             })}
           </div>
+          <ExpandToggle
+            expanded={showAllSizes}
+            hiddenCount={hiddenSizeCount}
+            canCollapse={sizes.length > SIZE_PREVIEW_LIMIT}
+            onToggle={() => setShowAllSizes((v) => !v)}
+          />
         </AccordionSection>
       )}
 
       {/* Price Range */}
       <AccordionSection title="Khoảng giá">
-        <div className="flex items-center justify-between mb-2.5">
-          <span className="text-[12.5px] text-[#71717A]">Mức tối đa</span>
-          <span className="text-xs font-mono font-bold text-[#0A0A0A] tabular-nums">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="text-[12px] text-[#71717A] whitespace-nowrap">Mức tối đa</span>
+          <span className="text-[12px] font-mono font-bold text-[#0A0A0A] tabular-nums whitespace-nowrap">
             ≤ {formatVND(priceRange[1])}
           </span>
         </div>
@@ -186,7 +252,7 @@ export const FilterPanel = ({
           className="w-full accent-[#0A0A0A] cursor-pointer"
         />
 
-        <div className="grid grid-cols-2 gap-1.5 mt-3">
+        <div className="grid grid-cols-2 gap-1.5 mt-2.5">
           {PRICE_PRESETS.map((preset) => {
             const active =
               priceRange[0] === preset.min && priceRange[1] === preset.max;
@@ -195,7 +261,7 @@ export const FilterPanel = ({
                 key={preset.label}
                 type="button"
                 onClick={() => onPriceChange?.([preset.min, preset.max])}
-                className={`px-2 py-2 text-[12.5px] font-semibold rounded-[2px] border transition-colors cursor-pointer ${
+                className={`min-h-[34px] px-1.5 py-1.5 text-[11.5px] font-semibold rounded-[2px] border whitespace-nowrap transition-colors cursor-pointer ${
                   active
                     ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
                     : "bg-white text-[#525252] border-[#D4D4D4] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
