@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Button, message, Modal, Form } from "antd";
-import { ReloadOutlined } from "@ant-design/icons";
-import { Truck } from "lucide-react";
+import { message, Modal, Form } from "antd";
+import { Pencil, Truck } from "lucide-react";
 import { suppliersApi } from "api/Admin";
 import "./suppliers.scss";
 import {
@@ -12,6 +11,7 @@ import {
   SupplierForm,
   SuppliersTable,
 } from "components/Admin";
+import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const Suppliers = () => {
@@ -27,6 +27,7 @@ const Suppliers = () => {
   const [open, setOpen] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
   const debounceRef = useRef(null);
 
@@ -95,6 +96,7 @@ const Suppliers = () => {
   };
 
   const handleModalOk = async () => {
+    if (submitting) return;
     try {
       const values = await form.validateFields();
       const payload = {
@@ -104,6 +106,7 @@ const Suppliers = () => {
         email: values.email?.trim(),
         address: values.address?.trim(),
       };
+      setSubmitting(true);
       if (editSupplier) {
         await suppliersApi.update(editSupplier.id, payload);
         message.success("Cập nhật nhà cung cấp thành công!");
@@ -122,6 +125,8 @@ const Suppliers = () => {
           ? error.response.data
           : error?.response?.data?.message;
       message.error(serverMsg || "Lỗi khi lưu nhà cung cấp!");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -155,34 +160,39 @@ const Suppliers = () => {
           searchValue={searchInput}
           onSearchChange={handleSearchChange}
           searchPlaceholder="Tìm theo ID, tên nhà cung cấp, email, SĐT, địa chỉ..."
-          extra={
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={() => setRefreshTick((t) => t + 1)}
-              className="!h-[42px] !rounded-lg"
-            >
-              Làm mới
-            </Button>
-          }
+          onRefresh={() => setRefreshTick((t) => t + 1)}
+          refreshLoading={loading}
           actionLabel="Thêm nhà cung cấp"
           onAction={handleAddNew}
         />
 
         <Modal
           title={
-            <div className="text-center text-lg font-display font-bold text-ink">
-              {editSupplier ? "Cập nhật nhà cung cấp" : "Thêm nhà cung cấp mới"}
-            </div>
+            <AdminModalTitle
+              icon={editSupplier ? Pencil : Truck}
+              tone={editSupplier ? "edit" : "primary"}
+              title={
+                editSupplier ? "Cập nhật nhà cung cấp" : "Thêm nhà cung cấp mới"
+              }
+              subtitle={
+                editSupplier
+                  ? `Đang chỉnh sửa #${editSupplier.id} · ${editSupplier.name || ""}`
+                  : "Đối tác cung ứng hàng hóa cho phiếu nhập kho"
+              }
+            />
           }
           open={open}
           onOk={handleModalOk}
-          onCancel={handleModalCancel}
+          onCancel={submitting ? undefined : handleModalCancel}
           okText={editSupplier ? "Lưu thay đổi" : "Thêm nhà cung cấp"}
           cancelText="Hủy"
+          confirmLoading={submitting}
+          maskClosable={!submitting}
+          destroyOnClose
           centered
-          width={680}
+          width={580}
         >
-          <SupplierForm form={form} />
+          <SupplierForm form={form} onFinish={handleModalOk} />
         </Modal>
 
         {isMobile ? (

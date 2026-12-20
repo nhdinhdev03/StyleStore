@@ -521,15 +521,15 @@ const AdminTrash = () => {
               </Popconfirm>
               {isAdmin && (
                 <Popconfirm
-                  title="Xóa vĩnh viễn?"
-                  description="Bản ghi sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu!"
+                  title={`Xóa vĩnh viễn "${mobileDetailTrash?.title || `#${mobileDetailTrash?.id}`}"?`}
+                  description="Bản ghi sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu và không thể khôi phục!"
                   okText="Xóa vĩnh viễn"
                   cancelText="Hủy"
                   okButtonProps={{ danger: true }}
                   onConfirm={async () => {
                     const target = mobileDetailTrash;
-                    await handlePermanentDelete(target);
-                    setMobileDetailTrash(null);
+                    const ok = await handlePermanentDelete(target);
+                    if (ok !== false) setMobileDetailTrash(null);
                   }}
                 >
                   <Button

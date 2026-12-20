@@ -509,7 +509,7 @@ const UserHistory = () => {
     );
 
   return (
-    <div className="size-page">
+    <div className="user-history-page">
       <div className="content-wrapper flex flex-col gap-5">
         {/* Page Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">

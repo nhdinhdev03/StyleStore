@@ -27,6 +27,7 @@ import {
   AdminPaginationBar,
 } from "components/Admin";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import dayjs from "dayjs";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { Lock, UserCheck, UserCog, Users } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -135,11 +136,31 @@ const AccountsLock = () => {
         const matchesType =
           filters.accountType === "all" ||
           (filters.accountType === "staff" &&
-            item.roles?.some((role) => role.name === "STAFF")) ||
+            item.roles?.some((role) =>
+              !["USER", "CUSTOMER", "GUEST", "VIP"].includes(
+                String(role?.name || "").toUpperCase()
+              )
+            )) ||
           (filters.accountType === "users" &&
-            item.roles?.some((role) => role.name === "USER"));
+            !item.roles?.some((role) =>
+              !["USER", "CUSTOMER", "GUEST", "VIP"].includes(
+                String(role?.name || "").toUpperCase()
+              )
+            ));
 
-        return matchesSearch && matchesType;
+        let matchesDate = true;
+        if (filters.lockDate && filters.lockDate !== "all") {
+          const rawDate =
+            item.lockDate || item.lockReasons?.[0]?.createdAt || item.updatedAt;
+          if (rawDate) {
+            const diffDays = dayjs().diff(dayjs(rawDate), "day");
+            if (filters.lockDate === "today") matchesDate = diffDays <= 0;
+            else if (filters.lockDate === "week") matchesDate = diffDays <= 7;
+            else if (filters.lockDate === "month") matchesDate = diffDays <= 30;
+          }
+        }
+
+        return matchesSearch && matchesType && matchesDate;
       });
       setFilteredData(filtered);
     }
@@ -315,7 +336,7 @@ const AccountsLock = () => {
           extra={
             <>
               <Select
-                className="w-[155px] !h-[42px]"
+                className="w-full sm:w-[155px] !h-[42px]"
                 placeholder="Loại tài khoản"
                 value={filters.accountType}
                 onChange={handleAccountTypeChange}
@@ -326,7 +347,7 @@ const AccountsLock = () => {
                 ]}
               />
               <Select
-                className="w-[155px] !h-[42px]"
+                className="w-full sm:w-[155px] !h-[42px]"
                 placeholder="Thời gian khóa"
                 value={filters.lockDate}
                 onChange={handleLockDateChange}
@@ -453,6 +474,7 @@ const AccountsLock = () => {
             </div>
           }
           open={unlockModal.visible}
+          destroyOnClose
           onCancel={() =>
             setUnlockModal({
               visible: false,

@@ -11,32 +11,52 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
       dataIndex: "id",
       key: "id",
       width: 76,
-      sorter: (a, b) => a.id - b.id,
+      sorter: (a, b) => Number(a?.id || 0) - Number(b?.id || 0),
+      render: (id) => <span className="font-mono font-semibold text-[#475569]">#{id}</span>,
     },
     {
       title: "Tên danh mục",
       dataIndex: "name",
       key: "name",
       width: 240,
-      sorter: (a, b) => a.name.localeCompare(b.name),
-      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
-        <div style={{ padding: 8 }}>
+      sorter: (a, b) => (a?.name || "").localeCompare(b?.name || ""),
+      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm, clearFilters }) => (
+        <div className="p-2 flex flex-col gap-2 w-[210px]">
           <Input
             placeholder="Tìm danh mục"
             value={selectedKeys[0]}
             onChange={(e) => setSelectedKeys(e.target.value ? [e.target.value] : [])}
             onPressEnter={() => confirm()}
-            style={{ width: 188, marginBottom: 8, display: 'block' }}
+            allowClear
           />
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                clearFilters?.();
+                confirm();
+              }}
+              className="px-2.5 py-1 rounded text-[12px] border border-[#E2E8F0] bg-white text-[#334155] cursor-pointer"
+            >
+              Đặt lại
+            </button>
+            <button
+              type="button"
+              onClick={() => confirm()}
+              className="px-2.5 py-1 rounded text-[12px] border-0 bg-[#0B1324] text-white font-semibold cursor-pointer"
+            >
+              Lọc
+            </button>
+          </div>
         </div>
       ),
       filterIcon: (filtered) => (
-        <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
+        <SearchOutlined style={{ color: filtered ? "var(--ss-accent)" : undefined }} />
       ),
       onFilter: (value, record) => matchesVietnamese(value, record.name),
       render: (text) => (
         <Tooltip title={text || "Không có tên danh mục"} placement="top">
-          <span className="ellipsis-text">
+          <span className="ellipsis-text font-semibold text-[#0B1324]">
             {text?.length > 35
               ? `${text.substring(0, 35)}...`
               : text || "Không có tên danh mục"}
@@ -49,19 +69,38 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
       dataIndex: "description",
       key: "description",
       width: 290,
-      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
-        <div style={{ padding: 8 }}>
+      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm, clearFilters }) => (
+        <div className="p-2 flex flex-col gap-2 w-[210px]">
           <Input
             placeholder="Tìm mô tả"
             value={selectedKeys[0]}
             onChange={(e) => setSelectedKeys(e.target.value ? [e.target.value] : [])}
             onPressEnter={() => confirm()}
-            style={{ width: 188, marginBottom: 8, display: 'block' }}
+            allowClear
           />
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                clearFilters?.();
+                confirm();
+              }}
+              className="px-2.5 py-1 rounded text-[12px] border border-[#E2E8F0] bg-white text-[#334155] cursor-pointer"
+            >
+              Đặt lại
+            </button>
+            <button
+              type="button"
+              onClick={() => confirm()}
+              className="px-2.5 py-1 rounded text-[12px] border-0 bg-[#0B1324] text-white font-semibold cursor-pointer"
+            >
+              Lọc
+            </button>
+          </div>
         </div>
       ),
       filterIcon: (filtered) => (
-        <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
+        <SearchOutlined style={{ color: filtered ? "var(--ss-accent)" : undefined }} />
       ),
       onFilter: (value, record) => matchesVietnamese(value, record.description),
       render: (text) => (

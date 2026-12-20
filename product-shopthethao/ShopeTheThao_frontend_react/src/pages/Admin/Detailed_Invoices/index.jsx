@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Table, Tag, Select, message, Space, Tooltip } from "antd";
 import { Eye, Printer, ShoppingBag } from "lucide-react";
 import dayjs from "dayjs";
 import { getUploadImageUrl } from "config/env";
+import { formatVND } from "context/ShopContext";
+import { ADMIN_ROUTES } from "constants/routeConstants";
 import detailedInvoicesAPI from "api/Admin/DetailedInvoices/detailedInvoicesAPI";
 import invoicesApi from "api/Admin/Invoices/InvoicesApi";
 import "./detailedInvoices.scss";
@@ -26,12 +28,14 @@ const ORDER_STATUS_TAG = {
 
 const Detailed_Invoices = () => {
   const isMobile = useIsMobileViewport(768);
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [detailedInvoices, setDetailedInvoices] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [refreshTick, setRefreshTick] = useState(0);
   const [searchText, setSearchText] = useState(() => searchParams.get("orderId") || "");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [mobileDetailLine, setMobileDetailLine] = useState(null);
@@ -71,7 +75,7 @@ const Detailed_Invoices = () => {
     return () => {
       isMounted = false;
     };
-  }, [currentPage, pageSize]);
+  }, [currentPage, pageSize, refreshTick]);
 
   const openInvoicePreview = useCallback(async (record, triggerPrint = false) => {
     const targetInvoiceId = record?.invoiceId || record?.invoice?.id;
@@ -264,7 +268,7 @@ const Detailed_Invoices = () => {
       align: "right",
       render: (price) => (
         <span className="price-tag font-mono font-semibold tabular-nums">
-          {`${new Intl.NumberFormat("vi-VN").format(Math.round(Number(price || 0)))}₫`}
+          {formatVND(price)}
         </span>
       ),
     },
@@ -275,9 +279,7 @@ const Detailed_Invoices = () => {
       align: "right",
       render: (_, record) => (
         <span className="price-tag font-mono font-bold tabular-nums">
-          {`${new Intl.NumberFormat("vi-VN").format(
-            Math.round(Number(record.unitPrice || 0) * Number(record.quantity || 0))
-          )}₫`}
+          {formatVND(Number(record.unitPrice || 0) * Number(record.quantity || 0))}
         </span>
       ),
     },
@@ -337,7 +339,7 @@ const Detailed_Invoices = () => {
   ];
 
   return (
-    <div className="size-page">
+    <div className="detailed-invoices-page">
       <div className="content-wrapper">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
@@ -348,15 +350,26 @@ const Detailed_Invoices = () => {
               Tra cứu dòng sản phẩm theo đơn hàng, xem toàn bộ hóa đơn chi tiết và in khổ A4 cho khách hàng.
             </p>
           </div>
-          <Tag color="geekblue" style={{ margin: 0, padding: "4px 10px", fontSize: 12 }}>
-            Tổng cộng: <strong className="font-mono">{totalItems}</strong> dòng hóa đơn
-          </Tag>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              size="small"
+              onClick={() => navigate(ADMIN_ROUTES.ORDERS.INVOICES)}
+              className="!rounded-md"
+            >
+              Mở Quản lý đơn hàng
+            </Button>
+            <Tag color="geekblue" style={{ margin: 0, padding: "4px 10px", fontSize: 12 }}>
+              Tổng cộng: <strong className="font-mono">{totalItems}</strong> dòng hóa đơn
+            </Tag>
+          </div>
         </div>
 
         <AdminPageToolbar
           searchValue={searchText}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm theo mã đơn (#INV...), khách hàng, SĐT, sản phẩm, SKU, size..."
+          onRefresh={() => setRefreshTick((t) => t + 1)}
+          refreshLoading={loading}
           extra={
             <Select
               value={paymentFilter}

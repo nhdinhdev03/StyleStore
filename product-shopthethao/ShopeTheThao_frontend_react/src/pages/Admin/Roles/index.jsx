@@ -1,21 +1,14 @@
 import React, { useState } from "react";
 import {
   Table,
-  Button,
-  Space,
   Modal,
   Form,
   Input,
   Select,
   message,
 } from "antd";
-import {
-  CheckOutlined,
-  FileTextOutlined,
-  PlusOutlined,
-  RedoOutlined,
-} from "@ant-design/icons";
-import { Shield } from "lucide-react";
+import { PlusOutlined } from "@ant-design/icons";
+import { Pencil, Shield, ShieldPlus } from "lucide-react";
 import { useRolesManagement } from "hooks/useRolesManagement";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import {
@@ -24,6 +17,7 @@ import {
   AdminPageToolbar,
   AdminPaginationBar,
 } from "components/Admin";
+import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 import "./roles.scss";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { useAvailableRoles } from 'hooks/useAvailableRoles';
@@ -34,6 +28,7 @@ const Roles = () => {
   const [open, setOpen] = useState(false);
   const [editRole, setEditRole] = useState(null);
   const [mobileDetailRole, setMobileDetailRole] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
   const [searchText, setSearchText] = useState("");
 
@@ -70,22 +65,29 @@ const Roles = () => {
   };
 
   const handleModalOk = async () => {
+    if (submitting) return;
     try {
       const values = await form.validateFields();
-      const success = editRole 
-        ? await updateRole(editRole.id, values)
-        : await createRole(values);
-      
+      const payload = {
+        ...values,
+        description: values.description?.trim(),
+      };
+      setSubmitting(true);
+      const success = editRole
+        ? await updateRole(editRole.id, payload)
+        : await createRole(payload);
+
       if (success) {
         setOpen(false);
         handleResetForm();
       }
     } catch (error) {
-      if (error.response?.data) {
-        // message.error(error.response.data);
-      } else {
-        message.error('Có lỗi xảy ra, vui lòng thử lại!');
+      if (error?.errorFields) return;
+      if (!error?.response?.data) {
+        message.error("Có lỗi xảy ra, vui lòng thử lại!");
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -144,6 +146,12 @@ const Roles = () => {
           searchPlaceholder="Tìm kiếm theo tên, mô tả vai trò..."
           actionLabel="Thêm vai trò mới"
           actionIcon={<PlusOutlined />}
+          actionDisabled={availableRoles.length === 0}
+          actionTooltip={
+            availableRoles.length === 0
+              ? "Đã tạo đủ tất cả vai trò cho phép"
+              : undefined
+          }
           onAction={() => {
             setEditRole(null);
             form.resetFields();
@@ -153,31 +161,50 @@ const Roles = () => {
 
         <Modal
           title={
-            <>
-              {editRole ? "✏️ Cập nhật vai trò" : "➕ Thêm vai trò mới"}
-            </>
+            <AdminModalTitle
+              icon={editRole ? Pencil : ShieldPlus}
+              tone={editRole ? "edit" : "primary"}
+              title={editRole ? "Cập nhật vai trò" : "Thêm vai trò mới"}
+              subtitle={
+                editRole
+                  ? `Đang chỉnh sửa #${editRole.id} · ${editRole.name}`
+                  : "Vai trò tối cao ADMIN được hệ thống bảo vệ riêng"
+              }
+            />
           }
           open={open}
-          footer={null}
-          onCancel={handleCancel}
+          onOk={handleModalOk}
+          onCancel={submitting ? undefined : handleCancel}
+          okText={editRole ? "Lưu thay đổi" : "Thêm vai trò"}
+          cancelText="Hủy"
+          confirmLoading={submitting}
+          maskClosable={!submitting}
+          destroyOnClose
+          centered
+          width={500}
         >
-          <Form form={form} layout="vertical">
+          <Form
+            form={form}
+            layout="vertical"
+            onFinish={handleModalOk}
+            requiredMark="optional"
+          >
             <Form.Item
               name="name"
-              label="Tên Vai trò"
+              label="Tên vai trò"
               rules={[
-                { required: true, message: "Vui lòng chọn Vai trò!" },
+                { required: true, message: "Vui lòng chọn vai trò!" },
                 {
                   pattern: /^(USER|MANAGER|SUPPLIER|STAFF|SELLER|SUPPORT|MARKETING)$/,
-                  message: "Vai trò không hợp lệ hoặc được bảo vệ!"
-                }
+                  message: "Vai trò không hợp lệ hoặc được bảo vệ!",
+                },
               ]}
             >
-              <Select 
-                placeholder="Chọn Vai trò"
-                disabled={!availableRoles.length && !editRole}
+              <Select
+                placeholder="Chọn vai trò"
+                disabled={Boolean(editRole) || !availableRoles.length}
               >
-                {(editRole ? [editRole.name] : availableRoles).map(role => (
+                {(editRole ? [editRole.name] : availableRoles).map((role) => (
                   <Select.Option key={role} value={role}>
                     {role}
                   </Select.Option>
@@ -185,39 +212,22 @@ const Roles = () => {
               </Select>
             </Form.Item>
 
-            {/* Trường Nhập Mô Tả Vai Trò */}
             <Form.Item
               name="description"
               label="Mô tả vai trò"
               rules={[
-                { required: true, message: "Vui lòng nhập Mô tả vai trò!" },
+                { required: true, message: "Vui lòng nhập mô tả vai trò!" },
+                { max: 255, message: "Mô tả tối đa 255 ký tự!" },
               ]}
+              className="!mb-1"
             >
-              <Input
-                prefix={<FileTextOutlined />}
-                placeholder="Nhập Mô tả vai trò"
+              <Input.TextArea
+                placeholder="Mô tả ngắn quyền hạn & phạm vi công việc..."
+                autoSize={{ minRows: 3, maxRows: 5 }}
+                maxLength={255}
+                showCount
               />
             </Form.Item>
-            <Space
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                width: "100%",
-              }}
-            >
-              {!editRole && (
-                <Button icon={<RedoOutlined />} onClick={handleResetForm}>
-                  Làm mới
-                </Button>
-              )}
-              <Button
-                type="primary"
-                icon={<CheckOutlined />}
-                onClick={handleModalOk}
-              >
-                {editRole ? "Cập nhật" : "Thêm mới"}
-              </Button>
-            </Space>
           </Form>
         </Modal>
 

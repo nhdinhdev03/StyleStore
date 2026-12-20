@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Table, message, Button, Row, Modal, Form, Col, Tag } from "antd";
-import { FileText, Plus, Printer } from "lucide-react";
-import { ReloadOutlined } from "@ant-design/icons";
+import { FileText, Pencil, Plus, Printer } from "lucide-react";
 import { productsApi, suppliersApi, stock_ReceiptsAPi } from "api/Admin";
 import "./stock_receipts.scss";
-import brandsApi from "api/Admin/Brands/Brands";
 import dayjs from "dayjs";
 import { useShop, formatVND } from "context/ShopContext";
 import {
@@ -16,6 +15,7 @@ import {
   StockReceiptForm,
   TableActions,
 } from "components/Admin";
+import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
@@ -38,8 +38,10 @@ const computeReceiptTotals = (receipt) => {
 
 const Stock_Receipts = () => {
   const isMobile = useIsMobileViewport(768);
+  const [searchParams, setSearchParams] = useSearchParams();
   const printRef = useRef(null);
   const searchTimerRef = useRef(null);
+  const prefillHandledRef = useRef(false);
   const { refreshCatalog } = useShop();
 
   const [printModalVisible, setPrintModalVisible] = useState(false);
@@ -54,7 +56,6 @@ const Stock_Receipts = () => {
 
   const [products, setProducts] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
-  const [brands, setBrands] = useState([]);
   const [stockReceipts, setStockReceipts] = useState([]);
 
   const [searchText, setSearchText] = useState("");
@@ -103,18 +104,16 @@ const Stock_Receipts = () => {
     let active = true;
     const fetchLookups = async () => {
       try {
-        const [productsRes, suppliersRes, brandsRes] = await Promise.all([
+        const [productsRes, suppliersRes] = await Promise.all([
           productsApi.getAll(),
           suppliersApi.getAll(),
-          brandsApi.getAll(),
         ]);
         if (!active) return;
         setProducts(Array.isArray(productsRes?.data) ? productsRes.data : []);
         setSuppliers(Array.isArray(suppliersRes?.data) ? suppliersRes.data : []);
-        setBrands(Array.isArray(brandsRes?.data) ? brandsRes.data : []);
       } catch (error) {
         if (active) {
-          message.error("Không thể tải danh mục nhà cung cấp / thương hiệu / sản phẩm.");
+          message.error("Không thể tải danh mục nhà cung cấp / sản phẩm.");
         }
       }
     };
@@ -124,6 +123,42 @@ const Stock_Receipts = () => {
       active = false;
     };
   }, [refreshTick]);
+
+  // Support jumping from ProductSizes with ?variantId=... to pre-fill a stock receipt
+  useEffect(() => {
+    const variantParam = searchParams.get("variantId");
+    if (!variantParam || prefillHandledRef.current || products.length === 0) return;
+    const targetId = Number(variantParam);
+    let matchedProduct = null;
+    let matchedVariant = null;
+    for (const p of products) {
+      const found = (p.sizes || []).find((s) => Number(s.id) === targetId);
+      if (found) {
+        matchedProduct = p;
+        matchedVariant = found;
+        break;
+      }
+    }
+    if (matchedProduct && matchedVariant) {
+      prefillHandledRef.current = true;
+      setEditMode(null);
+      form.resetFields();
+      const basePrice = Number(matchedVariant.price || matchedProduct.price || 0);
+      form.setFieldsValue({
+        orderDate: dayjs(),
+        receiptProducts: [
+          {
+            variantId: matchedVariant.id,
+            productId: matchedProduct.id,
+            quantity: 10,
+            price: basePrice > 0 ? Math.round(basePrice * 0.7) : undefined,
+          },
+        ],
+      });
+      setModalVisible(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [products, searchParams, form, setSearchParams]);
 
   const pageSummary = useMemo(() => {
     return stockReceipts.reduce(
@@ -525,38 +560,45 @@ const Stock_Receipts = () => {
           searchValue={searchInput}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm mã phiếu, nhà cung cấp, thương hiệu, sản phẩm, ngày..."
-          extra={
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={() => setRefreshTick((t) => t + 1)}
-              className="!h-[42px] !rounded-lg"
-            >
-              Làm mới
-            </Button>
-          }
+          onRefresh={() => setRefreshTick((t) => t + 1)}
+          refreshLoading={loading}
           actionLabel="Nhập phiếu mới"
           actionIcon={<Plus size={16} strokeWidth={2.2} />}
           onAction={handleAddNew}
         />
 
         <Modal
-          title={editMode ? `Cập nhật Phiếu nhập kho #${editMode.id}` : "Tạo Phiếu nhập kho mới"}
+          title={
+            <AdminModalTitle
+              icon={editMode ? Pencil : FileText}
+              tone={editMode ? "edit" : "primary"}
+              title={
+                editMode
+                  ? `Cập nhật Phiếu nhập kho #${editMode.id}`
+                  : "Tạo Phiếu nhập kho mới"
+              }
+              subtitle="Số lượng tồn kho của các biến thể SKU sẽ được tự động cập nhật"
+            />
+          }
           open={modalVisible}
           onCancel={() => {
+            if (submitting) return;
             setModalVisible(false);
             setEditMode(null);
+            form.resetFields();
           }}
           onOk={handleModalOk}
           confirmLoading={submitting}
+          maskClosable={!submitting}
+          destroyOnClose
           okText={editMode ? "Lưu cập nhật" : "Tạo phiếu nhập"}
           cancelText="Hủy"
-          width={960}
+          width={980}
           centered
         >
           <StockReceiptForm
             form={form}
             suppliers={suppliers}
-            brands={brands}
             products={products}
             editMode={editMode}
           />

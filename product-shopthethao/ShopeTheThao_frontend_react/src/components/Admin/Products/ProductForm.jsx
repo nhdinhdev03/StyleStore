@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Form, Input, InputNumber, Select, Row, Col, Upload, Button, message } from "antd";
 import { LinkOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
 import SizeFields from "./FormFields/SizeFields";
@@ -6,25 +6,85 @@ import uploadApi from "api/service/uploadApi";
 
 import { vndFormatter, vndParser } from "utils/formatters";
 
-const ProductForm = ({ 
-  form, 
-  categories, 
+const renderColorOptionLabel = (color) => (
+  <span className="inline-flex items-center gap-2 min-w-0">
+    <span
+      className="w-3 h-3 rounded-full border border-black/20 shrink-0"
+      style={{ backgroundColor: color?.hexCode || "#64748B" }}
+      aria-hidden="true"
+    />
+    <span className="truncate">{color?.name || "Không tên"}</span>
+  </span>
+);
+
+const ProductForm = ({
+  form,
+  categories,
   brands = [],
   colors = [],
-  sizes, 
-  totalQuantity, 
-  FileList, 
+  sizes,
+  totalQuantity,
+  FileList,
   handleUploadChange,
   handleAddImageFromUrl,
   handleSetPrimaryImage,
   handleImageColorChange,
   handlePreviewImage,
-  handleSizeChange, 
+  handleSizeChange,
   handleSizeQuantityChange,
-  handleFormValuesChange 
+  handleFormValuesChange,
 }) => {
   const [externalUrl, setExternalUrl] = useState("");
   const [fetchingUrl, setFetchingUrl] = useState(false);
+  const [activeImageColorFilter, setActiveImageColorFilter] = useState("ALL");
+
+  const colorLookup = useMemo(() => {
+    const map = new Map();
+    (colors || []).forEach((c) => {
+      if (c?.id !== undefined && c?.id !== null) {
+        map.set(String(c.id), c);
+      }
+    });
+    return map;
+  }, [colors]);
+
+  const colorSelectOptions = useMemo(
+    () =>
+      (colors || []).map((c) => ({
+        value: c.id,
+        label: renderColorOptionLabel(c),
+        searchLabel: c.name || "",
+      })),
+    [colors]
+  );
+
+  // Build quick filter counts for uploaded images by color
+  const imageColorTabs = useMemo(() => {
+    const list = Array.isArray(FileList) ? FileList : [];
+    const grouped = new Map();
+    let unassignedCount = 0;
+    list.forEach((f) => {
+      if (f?.colorId !== undefined && f?.colorId !== null && f?.colorId !== "") {
+        const k = String(f.colorId);
+        grouped.set(k, (grouped.get(k) || 0) + 1);
+      } else {
+        unassignedCount += 1;
+      }
+    });
+    const tabs = Array.from(grouped.entries()).map(([id, count]) => ({
+      key: id,
+      count,
+      color: colorLookup.get(id) || { id, name: `Màu #${id}`, hexCode: "#64748B" },
+    }));
+    return { total: list.length, tabs, unassignedCount };
+  }, [FileList, colorLookup]);
+
+  const effectiveImageFilter =
+    activeImageColorFilter === "ALL" ||
+    (activeImageColorFilter === "NONE" && imageColorTabs.unassignedCount > 0) ||
+    imageColorTabs.tabs.some((t) => t.key === activeImageColorFilter)
+      ? activeImageColorFilter
+      : "ALL";
 
   const onFetchExternalImage = async () => {
     const trimmed = externalUrl.trim();
@@ -54,9 +114,10 @@ const ProductForm = ({
       setFetchingUrl(false);
     }
   };
+
   return (
-    <Form 
-      form={form} 
+    <Form
+      form={form}
       layout="vertical"
       onValuesChange={handleFormValuesChange}
     >
@@ -154,13 +215,13 @@ const ProductForm = ({
         </Col>
       </Row>
 
-      {/* Upload ảnh + Phân vai trò hiển thị ngoài cửa hàng */}
+      {/* Upload ảnh + Phân loại màu sắc trực quan */}
       <Row gutter={16}>
         <Col span={24}>
           <Form.Item
-            label="Hình ảnh sản phẩm (Tối đa 10 ảnh — có thể gắn từng ảnh theo Màu sắc)"
+            label="Hình ảnh sản phẩm (Tối đa 10 ảnh — gắn Màu sắc để tự đổi ảnh đúng màu)"
             name="images"
-            extra="Ảnh Vị trí #1 hiển thị mặc định bên ngoài. Gắn Màu sắc cho từng ảnh để khi khách chọn size & màu trên cửa hàng, ảnh sẽ tự động chuyển đúng màu sản phẩm đó."
+            extra="Ảnh #1 hiển thị mặc định ngoài cửa hàng. Gắn Màu sắc cho từng ảnh để khi chọn biến thể bên dưới sẽ tự hiện ảnh minh họa đúng màu."
             rules={[
               {
                 validator: () =>
@@ -208,93 +269,142 @@ const ProductForm = ({
           )}
 
           {Array.isArray(FileList) && FileList.length > 0 && (
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 8,
-                marginTop: -8,
-                marginBottom: 16,
-                padding: "10px 12px",
-                background: "#fafaf8",
-                border: "1px solid #e6e4df",
-                borderRadius: 6,
-              }}
-            >
-              {FileList.map((file, idx) => {
-                const thumbSrc = file.url || file.preview || "";
-                const isCover = idx === 0;
-                const isHover = idx === 1;
-                return (
-                  <div
-                    key={file.uid || idx}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 10,
-                      padding: "8px 10px",
-                      borderRadius: 6,
-                      background: "#ffffff",
-                      border: isCover ? "1.5px solid #b83b23" : "1px solid #e5e7eb",
-                    }}
+            <div className="flex flex-col gap-2.5 -mt-1 mb-4 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+              {/* Color filter tabs for quick visual sorting */}
+              {(imageColorTabs.tabs.length > 0) && (
+                <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[#E2E8F0]">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mr-1">
+                    Lọc ảnh theo màu:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveImageColorFilter("ALL")}
+                    className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-colors cursor-pointer ${
+                      effectiveImageFilter === "ALL"
+                        ? "bg-[#0B1324] text-white border-[#0B1324]"
+                        : "bg-white text-[#334155] border-[#CBD5E1] hover:border-[#0B1324]"
+                    }`}
                   >
-                    {thumbSrc && (
-                      <img
-                        src={thumbSrc}
-                        alt={`Ảnh ${idx + 1}`}
-                        width={40}
-                        height={40}
-                        loading="lazy"
-                        style={{
-                          width: 40,
-                          height: 40,
-                          objectFit: "cover",
-                          borderRadius: 4,
-                        }}
-                      />
-                    )}
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: isCover ? "#b83b23" : "#18181b" }}>
-                        {isCover ? (
-                          <>
-                            <StarFilled style={{ color: "#b83b23", marginRight: 4 }} />
-                            Ảnh #1 · Hiển thị bên ngoài
-                          </>
-                        ) : isHover ? (
-                          "Ảnh #2 · Hiển thị khi Hover"
-                        ) : (
-                          `Ảnh #${idx + 1} · Gallery chi tiết`
-                        )}
-                      </span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    Tất cả ({imageColorTabs.total})
+                  </button>
+                  {imageColorTabs.tabs.map((tab) => {
+                    const active = effectiveImageFilter === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setActiveImageColorFilter(tab.key)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[#0B1324] text-white border-[#0B1324]"
+                            : "bg-white text-[#334155] border-[#CBD5E1] hover:border-[#0B1324]"
+                        }`}
+                      >
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full border shrink-0 ${
+                            active ? "border-white/70" : "border-black/20"
+                          }`}
+                          style={{ backgroundColor: tab.color.hexCode || "#64748B" }}
+                        />
+                        <span>
+                          {tab.color.name} ({tab.count})
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {imageColorTabs.unassignedCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveImageColorFilter("NONE")}
+                      className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-colors cursor-pointer ${
+                        effectiveImageFilter === "NONE"
+                          ? "bg-[#0B1324] text-white border-[#0B1324]"
+                          : "bg-white text-[#64748B] border-[#CBD5E1] hover:border-[#0B1324]"
+                      }`}
+                    >
+                      Màu chung ({imageColorTabs.unassignedCount})
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Color-accented image mapping cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {FileList.map((file, idx) => {
+                  const colorKey =
+                    file?.colorId !== undefined && file?.colorId !== null && file?.colorId !== ""
+                      ? String(file.colorId)
+                      : "NONE";
+                  if (effectiveImageFilter !== "ALL" && effectiveImageFilter !== colorKey) {
+                    return null;
+                  }
+                  const matchedColor = colorKey !== "NONE" ? colorLookup.get(colorKey) : null;
+                  const stripeHex = matchedColor?.hexCode || "#CBD5E1";
+                  const thumbSrc = file.url || file.preview || "";
+                  const isCover = idx === 0;
+                  const isHover = idx === 1;
+                  return (
+                    <div
+                      key={file.uid || idx}
+                      className="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-[#E2E8F0] transition-colors"
+                      style={{ borderLeft: `4px solid ${stripeHex}` }}
+                    >
+                      {thumbSrc && (
+                        <img
+                          src={thumbSrc}
+                          alt={`Ảnh ${idx + 1}`}
+                          width={48}
+                          height={48}
+                          loading="lazy"
+                          className="w-12 h-12 object-cover rounded-md border border-[#E2E8F0] shrink-0 bg-[#F5F5F5]"
+                        />
+                      )}
+                      <div className="flex flex-col gap-1 min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span
+                            className="text-[11.5px] font-bold truncate"
+                            style={{ color: isCover ? "#b83b23" : "#0B1324" }}
+                          >
+                            {isCover ? (
+                              <>
+                                <StarFilled style={{ color: "#b83b23", marginRight: 4 }} />
+                                #{idx + 1} · Ảnh bìa
+                              </>
+                            ) : isHover ? (
+                              `#${idx + 1} · Hover`
+                            ) : (
+                              `#${idx + 1} · Gallery`
+                            )}
+                          </span>
+                          {!isCover && handleSetPrimaryImage && (
+                            <Button
+                              type="link"
+                              size="small"
+                              icon={<StarOutlined />}
+                              onClick={() => handleSetPrimaryImage(idx)}
+                              style={{ padding: 0, height: "auto", fontSize: 11 }}
+                              className="shrink-0"
+                            >
+                              Đặt bìa
+                            </Button>
+                          )}
+                        </div>
                         <Select
                           size="small"
                           allowClear
+                          showSearch
+                          optionFilterProp="searchLabel"
                           placeholder="Màu chung"
                           value={file.colorId ?? undefined}
                           onChange={(val) => handleImageColorChange?.(idx, val)}
-                          style={{ width: 128 }}
-                          options={(colors || []).map((c) => ({
-                            value: c.id,
-                            label: c.name,
-                          }))}
+                          className="w-full"
+                          options={colorSelectOptions}
                         />
-                        {!isCover && handleSetPrimaryImage && (
-                          <Button
-                            type="link"
-                            size="small"
-                            icon={<StarOutlined />}
-                            onClick={() => handleSetPrimaryImage(idx)}
-                            style={{ padding: 0, height: "auto", fontSize: 11 }}
-                          >
-                            Đặt ảnh bìa
-                          </Button>
-                        )}
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
         </Col>
@@ -305,7 +415,7 @@ const ProductForm = ({
           <Form.Item
             name="price"
             label="Giá bán gốc / mặc định (₫)"
-            extra="Khi thêm kích cỡ mới, giá này sẽ tự động điền sẵn. Giá hiển thị trên cửa hàng luôn đồng bộ theo mức giá thấp nhất của các kích cỡ."
+            extra="Khi thêm biến thể mới, giá này sẽ tự động điền sẵn. Giá hiển thị ngoài cửa hàng luôn lấy theo mức giá thấp nhất của các biến thể."
             rules={[
               { required: true, message: "Vui lòng nhập giá sản phẩm!" },
               {
@@ -343,8 +453,10 @@ const ProductForm = ({
         form={form}
         sizes={sizes}
         colors={colors}
+        fileList={FileList}
         handleSizeChange={handleSizeChange}
         handleSizeQuantityChange={handleSizeQuantityChange}
+        onBulkChange={handleFormValuesChange}
       />
     </Form>
   );

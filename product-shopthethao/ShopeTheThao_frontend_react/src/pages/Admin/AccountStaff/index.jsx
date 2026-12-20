@@ -4,6 +4,7 @@ import {
   message,
   Button,
   Form,
+  Modal,
   Row,
   Select,
   Tag,
@@ -52,7 +53,7 @@ const AccountStaff = () => {
   const [pagination, setPagination] = useState({
     totalItems: 0,
     currentPage: 1,
-    pageSize: 5,
+    pageSize: 10,
   });
 
   const [staffState, setStaffState] = useState({
@@ -372,19 +373,25 @@ const AccountStaff = () => {
       const values = await form.validateFields();
       validateStaffData(values);
 
+      const firstFile = modalState.FileList[0];
       const staffData = {
         ...values,
-        image: modalState.FileList[0]?.url?.split("/").pop() || null,
+        image: firstFile?.url
+          ? firstFile.url.split("/").pop()
+          : firstFile?.name || null,
         birthday: values.birthday?.isValid()
           ? values.birthday.format("YYYY-MM-DD")
           : null,
-        role:
-          Array.isArray(values.role) && values.role.length > 0
-            ? values.role
-            : ["STAFF"],
         status: modalState.editUser ? (modalState.editUser.status ?? 1) : 1,
         lockReasons: modalState.editUser?.lockReasons || [],
       };
+      // Preserve existing staff roles on edit (never accidentally reset MANAGER -> STAFF!)
+      if (!modalState.editUser) {
+        staffData.role =
+          Array.isArray(values.role) && values.role.length > 0
+            ? values.role
+            : ["STAFF"];
+      }
 
       let res;
       try {
@@ -412,12 +419,15 @@ const AccountStaff = () => {
         }
       }
     } catch (error) {
+      if (error?.errorFields) return false;
       console.error("Form validation error:", error);
       message.error(error.message || "Vui lòng kiểm tra lại thông tin!");
+      return false;
     }
   };
 
   const storedRoles = getStoredRoles();
+  const canCreateStaff = canPerformAction(storedRoles, ADMIN_ACTIONS.STAFF_CREATE);
   const canEditStaff = canPerformAction(storedRoles, ADMIN_ACTIONS.STAFF_EDIT);
   const canDeleteStaff = canPerformAction(storedRoles, ADMIN_ACTIONS.STAFF_DELETE);
   const canLockStaff = canPerformAction(storedRoles, ADMIN_ACTIONS.STAFF_LOCK);
@@ -677,7 +687,9 @@ const AccountStaff = () => {
                 placeholder="Lọc theo chức vụ"
               >
                 <Select.Option value="ALL">
-                  Tất cả chức vụ ({roleFilter === "ALL" ? pagination.totalItems : "tất cả"})
+                  {roleFilter === "ALL"
+                    ? `Tất cả chức vụ (${pagination.totalItems})`
+                    : "Tất cả chức vụ"}
                 </Select.Option>
                 {availableRoles
                   .filter(
@@ -696,9 +708,13 @@ const AccountStaff = () => {
                   })}
               </Select>
             }
-            actionLabel="Thêm nhân viên"
+            actionLabel={canCreateStaff ? "Thêm nhân viên" : undefined}
             actionIcon={<PlusOutlined />}
-            onAction={() => setModalState((prev) => ({ ...prev, open: true }))}
+            onAction={
+              canCreateStaff
+                ? () => setModalState((prev) => ({ ...prev, open: true }))
+                : undefined
+            }
           />
 
           {isMobile ? (
@@ -819,7 +835,18 @@ const AccountStaff = () => {
                       onClick={() => {
                         const target = mobileDetailStaff;
                         setMobileDetailStaff(null);
-                        handleToggleLock(target);
+                        if (target.status === 1) {
+                          handleToggleLock(target);
+                        } else {
+                          Modal.confirm({
+                            title: "Mở khóa tài khoản?",
+                            content: `Khôi phục quyền đăng nhập cho nhân sự ${target.fullname || target.id}?`,
+                            okText: "Mở khóa",
+                            cancelText: "Hủy",
+                            centered: true,
+                            onOk: () => handleToggleLock(target),
+                          });
+                        }
                       }}
                       className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
                     >

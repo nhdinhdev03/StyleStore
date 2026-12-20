@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Form, Select, DatePicker, Input, InputNumber, Button, Row, Col, Divider } from "antd";
+import { Form, Select, DatePicker, Input, InputNumber, Button, Row, Col, Divider, Tooltip } from "antd";
 import { Plus, Trash2 } from "lucide-react";
 import dayjs from "dayjs";
 import { formatVND } from "context/ShopContext";
@@ -21,6 +21,12 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
           list.push({
             variantId: ps.id,
             productId: p.id,
+            productName: p.name,
+            sizeLabel,
+            colorName: ps.color?.name || "",
+            colorHex: ps.color?.hexCode || null,
+            sku: ps.sku || "",
+            stock: Number(ps.quantity ?? 0),
             defaultPrice: Number(ps.price || p.price || 0),
             label: `${p.name} — Size ${sizeLabel}${colorLabel}${skuLabel} · Tồn: ${ps.quantity ?? 0}`,
           });
@@ -174,10 +180,50 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                         options={variantOptions.map((opt) => ({
                           value: opt.variantId,
                           label: opt.label,
+                          meta: opt,
                           disabled:
                             selectedVariantIds.has(opt.variantId) &&
                             rowItem.variantId !== opt.variantId,
                         }))}
+                        optionRender={(option) => {
+                          const m = option.data?.meta;
+                          if (!m) return option.label;
+                          return (
+                            <div className="flex items-center justify-between gap-2 py-0.5 min-w-0">
+                              <div className="min-w-0">
+                                <div className="text-[12.5px] font-semibold text-[#0B1324] truncate">
+                                  {m.productName}
+                                </div>
+                                <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
+                                  <span>Size {m.sizeLabel}</span>
+                                  {m.colorName && (
+                                    <span className="inline-flex items-center gap-1">
+                                      {m.colorHex && (
+                                        <span
+                                          className="w-2.5 h-2.5 rounded-full border border-black/20"
+                                          style={{ backgroundColor: m.colorHex }}
+                                        />
+                                      )}
+                                      {m.colorName}
+                                    </span>
+                                  )}
+                                  {m.sku && <span className="font-mono">({m.sku})</span>}
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[10.5px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                                  m.stock <= 0
+                                    ? "bg-[#FEF2F2] text-[#B91C1C]"
+                                    : m.stock <= 10
+                                    ? "bg-[#FFFBEB] text-[#B45309]"
+                                    : "bg-[#ECFDF5] text-[#047857]"
+                                }`}
+                              >
+                                Tồn {m.stock}
+                              </span>
+                            </div>
+                          );
+                        }}
                       />
                     </Form.Item>
                   </Col>
@@ -238,22 +284,29 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
 
                   <Col xs={6} sm={2} lg={2} style={{ display: "flex", justifyContent: "flex-end" }}>
                     <Form.Item label=" ">
-                      <button
-                        type="button"
-                        className="ss-action-btn ss-action-btn--danger"
-                        disabled={deleteDisabled}
-                        onClick={() => remove(name)}
-                        aria-label="Xóa dòng sản phẩm"
-                        title="Xóa dòng sản phẩm"
-                        style={{
-                          width: 38,
-                          height: 38,
-                          opacity: deleteDisabled ? 0.45 : 1,
-                          cursor: deleteDisabled ? "not-allowed" : "pointer",
-                        }}
+                      <Tooltip
+                        title={
+                          deleteDisabled
+                            ? "Phiếu nhập phải có ít nhất 1 dòng biến thể"
+                            : "Xóa dòng sản phẩm"
+                        }
                       >
-                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                      </button>
+                        <button
+                          type="button"
+                          className="ss-action-btn ss-action-btn--danger"
+                          disabled={deleteDisabled}
+                          onClick={() => remove(name)}
+                          aria-label="Xóa dòng sản phẩm"
+                          style={{
+                            width: 38,
+                            height: 38,
+                            opacity: deleteDisabled ? 0.45 : 1,
+                            cursor: deleteDisabled ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      </Tooltip>
                     </Form.Item>
                   </Col>
                 </Row>

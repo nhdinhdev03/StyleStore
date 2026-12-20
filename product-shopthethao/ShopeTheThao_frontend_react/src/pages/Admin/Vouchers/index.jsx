@@ -368,6 +368,9 @@ const AdminVouchers = () => {
   const actionCol = ActionColumn(handleOpenEdit, handleDelete, {
     canEdit: canWrite,
     canDelete,
+    deleteTitle: "Xóa vĩnh viễn mã voucher?",
+    deleteDescription: "Mã voucher sẽ bị xóa khỏi hệ thống (không chuyển vào Thùng rác).",
+    deleteOkText: "Xóa vĩnh viễn",
   });
 
   const columns = [
@@ -550,7 +553,7 @@ const AdminVouchers = () => {
           extra={
             <>
               <Select
-                className="w-[155px] !h-[42px]"
+                className="w-full sm:w-[155px] !h-[42px]"
                 value={statusFilter}
                 onChange={(val) => {
                   setStatusFilter(val);
@@ -564,7 +567,7 @@ const AdminVouchers = () => {
                 ]}
               />
               <Select
-                className="w-[155px] !h-[42px]"
+                className="w-full sm:w-[155px] !h-[42px]"
                 value={typeFilter}
                 onChange={(val) => {
                   setTypeFilter(val);
@@ -727,7 +730,9 @@ const AdminVouchers = () => {
           }
           onEdit={mobileDetailVoucher && canWrite ? () => handleOpenEdit(mobileDetailVoucher) : null}
           onDelete={mobileDetailVoucher && canDelete ? () => handleDelete(mobileDetailVoucher.id) : null}
-          deleteTitle={`Xóa mã giảm giá ${mobileDetailVoucher?.code}?`}
+          softDelete={false}
+          deleteOkText="Xóa vĩnh viễn"
+          deleteTitle={`Xóa vĩnh viễn mã giảm giá ${mobileDetailVoucher?.code}?`}
         />
 
         {/* Unified Admin Pagination */}
@@ -890,7 +895,7 @@ const AdminVouchers = () => {
               </Form.Item>
             </Col>
 
-            {watchedType === "PERCENT" ? (
+            {watchedType === "PERCENT" && (
               <Col xs={24} sm={12}>
                 <Form.Item
                   name="maxDiscount"
@@ -909,50 +914,28 @@ const AdminVouchers = () => {
                   />
                 </Form.Item>
               </Col>
-            ) : (
-              <Col xs={24} sm={12}>
-                <Form.Item
-                  name="minOrderAmount"
-                  label="Đơn hàng tối thiểu (₫)"
-                >
-                  <InputNumber
-                    style={{ width: "100%" }}
-                    min={0}
-                    step={50000}
-                    placeholder="0 = Áp dụng mọi đơn"
-                    formatter={(v) =>
-                      v !== undefined && v !== null
-                        ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
-                        : ""
-                    }
-                    parser={(v) => (v ? v.replace(/\./g, "") : "")}
-                    addonAfter="₫"
-                  />
-                </Form.Item>
-              </Col>
             )}
-          </Row>
 
-          <Row gutter={16}>
-            {watchedType === "PERCENT" && (
-              <Col xs={24} sm={12}>
-                <Form.Item name="minOrderAmount" label="Đơn hàng tối thiểu (₫)">
-                  <InputNumber
-                    style={{ width: "100%" }}
-                    min={0}
-                    step={50000}
-                    placeholder="0 = Áp dụng mọi đơn"
-                    formatter={(v) =>
-                      v !== undefined && v !== null
-                        ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
-                        : ""
-                    }
-                    parser={(v) => (v ? v.replace(/\./g, "") : "")}
-                    addonAfter="₫"
-                  />
-                </Form.Item>
-              </Col>
-            )}
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name="minOrderAmount"
+                label="Đơn hàng tối thiểu (₫)"
+              >
+                <InputNumber
+                  style={{ width: "100%" }}
+                  min={0}
+                  step={50000}
+                  placeholder="0 = Áp dụng mọi đơn"
+                  formatter={(v) =>
+                    v !== undefined && v !== null
+                      ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+                      : ""
+                  }
+                  parser={(v) => (v ? v.replace(/\./g, "") : "")}
+                  addonAfter="₫"
+                />
+              </Form.Item>
+            </Col>
 
             <Col xs={24} sm={watchedType === "PERCENT" ? 12 : 24}>
               <Form.Item

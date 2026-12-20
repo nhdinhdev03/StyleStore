@@ -11,7 +11,7 @@ import {
   Send,
   MessageSquare,
 } from "lucide-react";
-import { message, Modal, Input, Select, Button as AntButton } from "antd";
+import { message, Modal, Input, Select, Tooltip, Button as AntButton } from "antd";
 import axiosClient from "api/global/axiosClient";
 import { DataTable, Button, ConfirmDialog, ErrorState } from "components/ui";
 import {
@@ -600,22 +600,26 @@ const Comments = () => {
                               </span>
                               {canModerateComments && (
                                 <>
-                                  <button
-                                    type="button"
-                                    title="Sửa phản hồi"
-                                    onClick={() => openReplyModal(row, reply)}
-                                    className="p-1 rounded hover:bg-surface text-ink-secondary hover:text-brand border-0 bg-transparent cursor-pointer"
-                                  >
-                                    <Pencil className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    title="Xóa phản hồi"
-                                    onClick={() => setDeleteTarget(reply)}
-                                    className="p-1 rounded hover:bg-red-50 text-ink-secondary hover:text-red-600 border-0 bg-transparent cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
+                                  <Tooltip title="Sửa phản hồi">
+                                    <button
+                                      type="button"
+                                      aria-label="Sửa phản hồi"
+                                      onClick={() => openReplyModal(row, reply)}
+                                      className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-md hover:bg-surface text-ink-secondary hover:text-brand border-0 bg-transparent cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                  </Tooltip>
+                                  <Tooltip title="Xóa phản hồi">
+                                    <button
+                                      type="button"
+                                      aria-label="Xóa phản hồi"
+                                      onClick={() => setDeleteTarget(reply)}
+                                      className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-md hover:bg-red-50 text-ink-secondary hover:text-red-600 border-0 bg-transparent cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </Tooltip>
                                 </>
                               )}
                             </div>

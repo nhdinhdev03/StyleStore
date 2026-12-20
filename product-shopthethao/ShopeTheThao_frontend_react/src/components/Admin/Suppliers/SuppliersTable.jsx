@@ -21,19 +21,19 @@ const SuppliersTable = ({
       title: 'ID',
       dataIndex: 'id',
       key: 'id',
-      width: 70,
-      sorter: (a, b) => a.id - b.id,
-      render: (id) => <span className="id-cell">{id}</span>
+      width: 78,
+      sorter: (a, b) => Number(a?.id || 0) - Number(b?.id || 0),
+      render: (id) => <span className="font-mono font-semibold text-[#475569]">#{id}</span>
     },
     {
       title: 'Tên nhà cung cấp',
       dataIndex: 'name',
       key: 'name',
-      width: 200,
-      sorter: (a, b) => a.name.localeCompare(b.name),
+      width: 210,
+      sorter: (a, b) => (a?.name || '').localeCompare(b?.name || ''),
       render: (name) => (
         <Tooltip title={name}>
-          <div className="name-cell">{name}</div>
+          <div className="name-cell font-semibold text-[#0B1324]">{name || '—'}</div>
         </Tooltip>
       )
     },
@@ -41,19 +41,39 @@ const SuppliersTable = ({
       title: 'Email',
       dataIndex: 'email',
       key: 'email',
-      width: 205,
-      render: (email) => (
-        <Tooltip title={email}>
-          <div className="email-cell whitespace-nowrap truncate">{email}</div>
-        </Tooltip>
-      )
+      width: 210,
+      render: (email) =>
+        email ? (
+          <Tooltip title={email}>
+            <a
+              href={`mailto:${email}`}
+              className="email-cell whitespace-nowrap truncate block text-[#334155] hover:underline"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {email}
+            </a>
+          </Tooltip>
+        ) : (
+          '—'
+        )
     },
     {
       title: 'Số điện thoại',
       dataIndex: 'phoneNumber',
       key: 'phoneNumber',
-      width: 130,
-      render: (phone) => <span className="font-mono whitespace-nowrap">{phone}</span>,
+      width: 136,
+      render: (phone) =>
+        phone ? (
+          <a
+            href={`tel:${phone}`}
+            className="font-mono whitespace-nowrap text-[#0B1324] hover:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {phone}
+          </a>
+        ) : (
+          '—'
+        ),
     },
     {
       title: 'Địa chỉ',

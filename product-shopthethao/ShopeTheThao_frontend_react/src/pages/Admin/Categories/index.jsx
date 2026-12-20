@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Form, message } from "antd";
 import { FolderOpen } from "lucide-react";
-import "..//index.scss";
+import "../index.scss";
 import {
   AdminMobileList,
   AdminMobileSheet,
@@ -19,6 +19,7 @@ const Categories = () => {
   const [open, setOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
   const [mobileDetailCategory, setMobileDetailCategory] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
 
 
@@ -36,29 +37,34 @@ const Categories = () => {
     handlePageSizeChange,
     setCurrentPage,
     handleSearch,
+    refetch,
   } = useCategories();
 
   const handleModalOk = async () => {
+    if (submitting) return;
     try {
       const values = await form.validateFields();
+      const payload = {
+        ...values,
+        name: values.name?.trim(),
+        description: values.description?.trim(),
+      };
 
       const isDuplicate = categories.some(
         (category) =>
-          category.name.trim().toLowerCase() === values.name.trim().toLowerCase() &&
+          (category.name || "").trim().toLowerCase() === payload.name.toLowerCase() &&
           (!editingCategory || category.id !== editingCategory.id)
       );
-      
+
       if (isDuplicate) {
         message.error("Tên danh mục đã tồn tại, vui lòng chọn tên khác!");
         return;
       }
 
-      let success;
-      if (editingCategory) {
-        success = await updateCategory(editingCategory.id, values);
-      } else {
-        success = await createCategory(values);
-      }
+      setSubmitting(true);
+      const success = editingCategory
+        ? await updateCategory(editingCategory.id, payload)
+        : await createCategory(payload);
 
       if (success) {
         setOpen(false);
@@ -66,7 +72,10 @@ const Categories = () => {
         setEditingCategory(null);
       }
     } catch (error) {
+      if (error?.errorFields) return;
       console.error("Form validation failed:", error);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -91,6 +100,8 @@ const Categories = () => {
           searchValue={searchText}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm danh mục theo tên, slug, mô tả..."
+          onRefresh={refetch}
+          refreshLoading={loading}
           actionLabel="Thêm danh mục"
           onAction={() => {
             setEditingCategory(null);
@@ -104,8 +115,12 @@ const Categories = () => {
           setOpen={setOpen}
           form={form}
           handleModalOk={handleModalOk}
-          handleResetForm={() => form.resetFields()}
+          handleResetForm={() => {
+            form.resetFields();
+            setEditingCategory(null);
+          }}
           editingCategory={editingCategory}
+          submitting={submitting}
         />
 
         {isMobile ? (

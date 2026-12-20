@@ -4,6 +4,7 @@ import {
   message,
   Button,
   Form,
+  Modal,
   Row,
   Tag,
   Space,
@@ -47,7 +48,7 @@ const Accounts = () => {
   const navigate = useNavigate();
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
 
   const [user, setUser] = useState([]);
@@ -56,6 +57,7 @@ const Accounts = () => {
   const [mobileDetailAccount, setMobileDetailAccount] = useState(null);
   const [refresh, setRefresh] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [form] = Form.useForm();
@@ -256,9 +258,13 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   };
 
   const handleModalOk = async () => {
+    if (submitting) return false;
     try {
       const values = await form.validateFields();
-      let image = FileList.length > 0 ? FileList[0].url.split("/").pop() : null;
+      const firstFile = FileList[0];
+      const image = firstFile?.url
+        ? firstFile.url.split("/").pop()
+        : firstFile?.name || null;
 
       // Format the data according to the API requirements
       const newUserData = {
@@ -273,6 +279,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
         lockReasons: editUser?.lockReasons || [],
       };
 
+      setSubmitting(true);
       let res;
       try {
         if (editUser) {
@@ -295,25 +302,32 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           setFileList([]);
           setRefresh((prev) => !prev);
           setWorkSomeThing(!workSomeThing);
+          return true;
         }
+        return false;
       } catch (apiError) {
         // Handle specific API errors
         if (apiError.response?.status === 401) {
           message.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!");
-          // You might want to redirect to login page here
+          return false;
         } else if (apiError.response?.status === 400) {
           message.error(apiError.response.data.message || "Dữ liệu không hợp lệ!");
+          return false;
         } else {
           throw apiError; // Re-throw other errors
         }
       }
     } catch (error) {
+      if (error?.errorFields) return false;
       console.error("🚨 Lỗi khi thêm/cập nhật tài khoản:", error);
       if (error.message) {
         message.error(error.message);
       } else {
         message.error("Không thể thêm/cập nhật tài khoản! Vui lòng thử lại.");
       }
+      return false;
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -478,6 +492,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           handleStatusChange={handleStatusChange}
           handleResetForm={handleResetForm}
           handleModalOk={handleModalOk}
+          submitting={submitting}
         />
 
         <AccountLockModal
@@ -632,7 +647,18 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
                 onClick={() => {
                   const target = mobileDetailAccount;
                   setMobileDetailAccount(null);
-                  handleToggleLock(target);
+                  if (target.status === 1) {
+                    handleToggleLock(target);
+                  } else {
+                    Modal.confirm({
+                      title: "Mở khóa tài khoản?",
+                      content: `Khôi phục quyền đăng nhập cho tài khoản ${target.fullname || target.id}?`,
+                      okText: "Mở khóa",
+                      cancelText: "Hủy",
+                      centered: true,
+                      onOk: () => handleToggleLock(target),
+                    });
+                  }
                 }}
                 className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
               >

@@ -320,10 +320,10 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
 
           {/* Signature Block */}
           <Row
-            gutter={24}
+            gutter={[24, 16]}
             style={{ marginTop: 12, textAlign: "center", minHeight: 96 }}
           >
-            <Col span={8}>
+            <Col xs={24} sm={8}>
               <Text strong style={{ color: "#141413" }}>
                 Người lập phiếu
               </Text>
@@ -332,7 +332,7 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
                 (Ký, ghi rõ họ tên)
               </Text>
             </Col>
-            <Col span={8}>
+            <Col xs={24} sm={8}>
               <Text strong style={{ color: "#141413" }}>
                 Đại diện giao hàng
               </Text>
@@ -341,7 +341,7 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
                 (Ký, ghi rõ họ tên)
               </Text>
             </Col>
-            <Col span={8}>
+            <Col xs={24} sm={8}>
               <Text strong style={{ color: "#141413" }}>
                 Thủ kho xác nhận
               </Text>

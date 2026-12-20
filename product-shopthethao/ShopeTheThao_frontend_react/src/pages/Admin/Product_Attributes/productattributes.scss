@@ -203,33 +203,10 @@ $font-xxl: 24px;
   
   .pagination-container {
     display: flex;
-    justify-content: center;
+    justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    
-    @include responsive($breakpoint-mobile-l) {
-      .ant-pagination {
-        display: none;
-      }
-      
-      .ant-select {
-        display: none;
-      }
-      
-      .mobile-load-more {
-        display: block;
-        width: 100%;
-        margin-top: 16px;
-        height: auto;
-        padding: 10px;
-        font-size: $font-base;
-      }
-    }
-    
-    .mobile-load-more {
-      display: none;
-    }
   }
 }
 

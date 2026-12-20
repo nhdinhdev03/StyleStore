@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { message, Form } from "antd";
 import { SlidersHorizontal } from "lucide-react";
 import {
@@ -19,7 +19,7 @@ const ProductAttributes = () => {
   const isMobile = useIsMobileViewport(768);
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
 
   const [open, setOpen] = useState(false);
@@ -27,51 +27,65 @@ const ProductAttributes = () => {
   const [mobileDetailItem, setMobileDetailItem] = useState(null);
   const [workSomeThing, setWorkSomeThing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
   const [productattributes, setProductAttributes] = useState([]);
+  const [searchInput, setSearchInput] = useState("");
   const [searchText, setSearchText] = useState("");
+  const debounceRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
     const getList = async () => {
       setLoading(true);
       try {
-        const res = await productattributesApi.getByPage(currentPage, pageSize ,searchText);
+        const res = await productattributesApi.getByPage(currentPage, pageSize, searchText);
         if (isMounted) {
-          setProductAttributes(res.data);
-          setTotalItems(res.totalItems);
-          setLoading(false);
+          setProductAttributes(Array.isArray(res?.data) ? res.data : []);
+          setTotalItems(Number(res?.totalItems || 0));
         }
       } catch (error) {
-        message.error("Không thể lấy danh sách sản phẩm. Vui lòng thử lại!");
-        setLoading(false);
+        if (isMounted) {
+          message.error("Không thể lấy danh sách thuộc tính. Vui lòng thử lại!");
+        }
+      } finally {
+        if (isMounted) setLoading(false);
       }
     };
     getList();
     return () => {
       isMounted = false;
     };
-  }, [currentPage, pageSize,searchText, workSomeThing]);
+  }, [currentPage, pageSize, searchText, workSomeThing]);
 
   const handleModalOk = async () => {
+    if (submitting) return;
     try {
       const values = await form.validateFields();
+      const payload = { ...values, name: values.name?.trim() };
+      setSubmitting(true);
       if (editProductAttributes) {
-        await productattributesApi.update(editProductAttributes.id, values);
-        message.success("Cập nhật Thuộc tính sản phẩm thành công!");
+        await productattributesApi.update(editProductAttributes.id, payload);
+        message.success("Cập nhật thuộc tính sản phẩm thành công!");
       } else {
-        const productData = {
-          ...values,
-        };
-        await productattributesApi.create(productData);
-        message.success("Thêm Thuộc tính sản phẩm thành công!");
+        await productattributesApi.create(payload);
+        message.success("Thêm thuộc tính sản phẩm thành công!");
       }
       setOpen(false);
       form.resetFields();
       setEditProductAttributes(null);
       setWorkSomeThing((prev) => !prev);
     } catch (error) {
-      message.error("Lỗi khi lưu Thuộc tính sản phẩm!");
+      if (error?.errorFields) return;
+      message.error("Lỗi khi lưu thuộc tính sản phẩm!");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -107,8 +121,12 @@ const ProductAttributes = () => {
   };
 
   const handleSearch = (value) => {
-    setSearchText(value);
-    setCurrentPage(1);
+    setSearchInput(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setSearchText(value.trim());
+      setCurrentPage(1);
+    }, 300);
   };
 
   const filteredAttributes = productattributes.filter((item) =>
@@ -123,9 +141,11 @@ const ProductAttributes = () => {
         </div>
 
         <AdminPageToolbar
-          searchValue={searchText}
+          searchValue={searchInput}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm thuộc tính sản phẩm..."
+          onRefresh={() => setWorkSomeThing((prev) => !prev)}
+          refreshLoading={loading}
           actionLabel="Thêm thuộc tính"
           onAction={() => {
             setEditProductAttributes(null);
@@ -140,7 +160,7 @@ const ProductAttributes = () => {
           handleModalOk={handleModalOk}
           handleCancel={handleCancel}
           editProductAttributes={editProductAttributes}
-          handleResetForm={handleResetForm}
+          submitting={submitting}
         />
 
         {isMobile ? (
@@ -176,12 +196,6 @@ const ProductAttributes = () => {
           fields={[
             { label: "Mã thuộc tính", value: mobileDetailItem?.id ? `#${mobileDetailItem.id}` : "—", mono: true },
             { label: "Tên thuộc tính", value: mobileDetailItem?.name || "—" },
-            {
-              label: "Mô tả",
-              value: mobileDetailItem?.description || "Chưa có mô tả",
-              fullWidth: true,
-              hidden: !mobileDetailItem?.description,
-            },
           ]}
           onEdit={mobileDetailItem ? () => handleEditData(mobileDetailItem) : null}
           onDelete={mobileDetailItem ? () => handleDelete(mobileDetailItem.id) : null}

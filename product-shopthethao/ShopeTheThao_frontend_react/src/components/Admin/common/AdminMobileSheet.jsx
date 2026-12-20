@@ -1,6 +1,7 @@
 import React from "react";
 import { Button, Drawer, Popconfirm, Tag } from "antd";
 import { Edit3, Trash2, X } from "lucide-react";
+import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 
 /**
  * Reusable mobile bottom-sheet detail drawer for Admin management pages.
@@ -22,10 +23,21 @@ const AdminMobileSheet = ({
   onDelete = null,
   deleteLabel = "Xóa",
   deleteTitle = "Xác nhận xóa mục này?",
-  deleteDescription = "Thao tác này không thể hoàn tác.",
+  deleteDescription,
+  deleteOkText,
+  softDelete = true,
   height = "84dvh",
   footerContent = null,
 }) => {
+  const isAdmin = isStrictAdmin(getStoredRoles());
+  const useTrashCopy = softDelete && isAdmin && !deleteDescription;
+  const resolvedDeleteDesc =
+    deleteDescription ||
+    (useTrashCopy
+      ? "Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
+      : "Thao tác này không thể hoàn tác.");
+  const resolvedDeleteOk =
+    deleteOkText || (useTrashCopy ? "Chuyển vào thùng rác" : "Xóa");
   const hasFooter = Boolean(footerContent || extraActions || onEdit || onDelete);
 
   return (
@@ -151,13 +163,15 @@ const AdminMobileSheet = ({
               {onDelete && (
                 <Popconfirm
                   title={deleteTitle}
-                  description={deleteDescription}
-                  okText="Xác nhận"
+                  description={resolvedDeleteDesc}
+                  okText={resolvedDeleteOk}
                   cancelText="Hủy"
                   okButtonProps={{ danger: true }}
                   onConfirm={async () => {
-                    await onDelete();
-                    onClose?.();
+                    const result = await onDelete();
+                    if (result !== false) {
+                      onClose?.();
+                    }
                   }}
                 >
                   <Button

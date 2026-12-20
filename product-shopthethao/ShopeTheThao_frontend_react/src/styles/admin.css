@@ -345,11 +345,12 @@
   padding: 1px 8px;
 }
 
-/* Refined Admin Modals */
+/* Refined Admin Modals & Confirmations */
 .ss-admin-active .ant-modal .ant-modal-content {
   border-radius: 16px;
   border: 1px solid rgba(11, 19, 36, 0.08);
   box-shadow: 0 24px 60px -16px rgba(11, 19, 36, 0.24);
+  padding: 20px 24px;
 }
 
 .ss-admin-active .ant-modal .ant-modal-header {
@@ -362,6 +363,30 @@
   border-top: 1px solid #eef2f7;
   padding-top: 14px;
   margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ss-admin-active .ant-modal .ant-modal-footer .ant-btn {
+  margin-inline-start: 0 !important;
+  height: 38px;
+  padding-inline: 16px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+
+.ss-admin-active .ant-popconfirm .ant-popconfirm-buttons .ant-btn {
+  border-radius: 8px;
+  font-weight: 600;
+  height: 32px;
+}
+
+@media (max-width: 640px) {
+  .ss-admin-active .ant-modal .ant-modal-content {
+    padding: 16px;
+  }
 }
 
 /* Unified Pagination Footer Row */

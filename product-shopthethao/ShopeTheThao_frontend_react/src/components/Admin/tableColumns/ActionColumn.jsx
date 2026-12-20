@@ -12,7 +12,9 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
     onChangeRole,
     canEdit = true,
     canDelete = true,
+    deleteTitle = "Xác nhận xóa",
     deleteDescription,
+    deleteOkText,
     isMobile: isMobileOption,
   } = options;
 
@@ -126,17 +128,19 @@ const ActionColumn = (handleEditData, handleDelete, options = {}) => {
           icon: <Trash2 size={15} strokeWidth={2} aria-hidden="true" />,
           onClick: () => handleDelete(record.id),
           confirm: {
-            title: "Xác nhận xóa",
+            title: deleteTitle,
             description:
               deleteDescription ||
               (isAdmin
                 ? "Bản ghi sẽ được chuyển vào Thùng rác và có thể khôi phục sau."
                 : "Bạn có chắc chắn muốn xóa mục này?"),
-            okText: deleteDescription
-              ? "Xóa"
-              : isAdmin
-              ? "Chuyển vào thùng rác"
-              : "Xóa",
+            okText:
+              deleteOkText ||
+              (deleteDescription
+                ? "Xóa"
+                : isAdmin
+                ? "Chuyển vào thùng rác"
+                : "Xóa"),
             cancelText: "Hủy",
             danger: true,
           },

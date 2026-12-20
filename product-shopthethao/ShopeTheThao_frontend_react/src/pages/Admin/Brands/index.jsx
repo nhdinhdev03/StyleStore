@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { message, Button, Form, Tag } from "antd";
-import { ReloadOutlined } from "@ant-design/icons";
+import { message, Form, Tag, Tooltip } from "antd";
 import { Award } from "lucide-react";
 
 import brandsApi from "api/Admin/Brands/Brands";
@@ -30,6 +29,7 @@ const Brands = () => {
   const [editBrand, setEditBrand] = useState(null);
   const [mobileDetailBrand, setMobileDetailBrand] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [form] = Form.useForm();
   const debounceRef = useRef(null);
@@ -97,6 +97,7 @@ const Brands = () => {
   };
 
   const handleModalOk = async () => {
+    if (submitting) return;
     try {
       const values = await form.validateFields();
       const payload = {
@@ -106,6 +107,7 @@ const Brands = () => {
         email: values.email?.trim(),
         address: values.address?.trim(),
       };
+      setSubmitting(true);
       if (editBrand) {
         await brandsApi.update(editBrand.id, payload);
         message.success("Cập nhật thương hiệu thành công!");
@@ -124,6 +126,8 @@ const Brands = () => {
           ? error.response.data
           : error?.response?.data?.message;
       message.error(serverMsg || "Lỗi khi lưu thương hiệu!");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -147,32 +151,73 @@ const Brands = () => {
       dataIndex: "id",
       key: "id",
       width: 78,
-      render: (id) => <span className="font-mono font-semibold">#{id}</span>,
+      sorter: (a, b) => Number(a?.id || 0) - Number(b?.id || 0),
+      render: (id) => <span className="font-mono font-semibold text-[#475569]">#{id}</span>,
     },
     {
       title: "Tên thương hiệu",
       dataIndex: "name",
       key: "name",
-      render: (name) => <span className="font-semibold text-ink">{name}</span>,
+      ellipsis: { showTitle: false },
+      sorter: (a, b) => (a?.name || "").localeCompare(b?.name || ""),
+      render: (name) => (
+        <Tooltip title={name}>
+          <span className="font-semibold text-ink">{name || "—"}</span>
+        </Tooltip>
+      ),
     },
     {
       title: "Số điện thoại",
       dataIndex: "phoneNumber",
       key: "phoneNumber",
-      render: (phone) => <span className="font-mono">{phone || "—"}</span>,
+      render: (phone) =>
+        phone ? (
+          <a
+            href={`tel:${phone}`}
+            className="font-mono text-[#0B1324] hover:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {phone}
+          </a>
+        ) : (
+          "—"
+        ),
     },
     {
       title: "Email đối tác",
       dataIndex: "email",
       key: "email",
-      render: (email) => email || "—",
+      ellipsis: { showTitle: false },
+      render: (email) =>
+        email ? (
+          <Tooltip title={email}>
+            <a
+              href={`mailto:${email}`}
+              className="text-[#334155] hover:underline"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {email}
+            </a>
+          </Tooltip>
+        ) : (
+          "—"
+        ),
     },
     {
       title: "Quốc gia / Trụ sở",
       dataIndex: "address",
       key: "address",
+      ellipsis: { showTitle: false },
       render: (addr) =>
-        addr ? <Tag style={{ borderRadius: 4 }}>{addr}</Tag> : "—",
+        addr ? (
+          <Tooltip title={addr}>
+            <Tag style={{ borderRadius: 4, maxWidth: 200 }} className="truncate">
+              {addr}
+            </Tag>
+          </Tooltip>
+        ) : (
+          "—"
+        ),
     },
     ActionColumn(handleEditData, handleDelete),
   ];
@@ -193,15 +238,8 @@ const Brands = () => {
           searchValue={searchInput}
           onSearchChange={handleSearchChange}
           searchPlaceholder="Tìm thương hiệu theo ID, tên, SĐT, email, quốc gia..."
-          extra={
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={() => setRefreshTick((t) => t + 1)}
-              className="!h-[42px] !rounded-lg"
-            >
-              Làm mới
-            </Button>
-          }
+          onRefresh={() => setRefreshTick((t) => t + 1)}
+          refreshLoading={loading}
           actionLabel="Thêm thương hiệu"
           onAction={handleAddNew}
         />
@@ -267,6 +305,7 @@ const Brands = () => {
           handleModalCancel={handleModalCancel}
           handleModalOk={handleModalOk}
           form={form}
+          submitting={submitting}
         />
 
         <AdminPaginationBar

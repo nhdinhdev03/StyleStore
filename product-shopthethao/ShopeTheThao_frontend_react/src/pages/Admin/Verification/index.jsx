@@ -324,6 +324,7 @@ const Verifications = () => {
           open={Boolean(detailRecord)}
           onCancel={() => setDetailRecord(null)}
           centered
+          destroyOnClose
           width={540}
           footer={
             detailRecord?.account ? (

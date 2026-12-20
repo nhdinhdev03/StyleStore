@@ -18,6 +18,7 @@ const Sizes = () => {
   const [open, setOpen] = useState(false);
   const [editSize, setEditSize] = useState(null);
   const [mobileDetailSize, setMobileDetailSize] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
 
   const {
@@ -33,16 +34,24 @@ const Sizes = () => {
     updateSize,
     deleteSize,
     searchText,
-    handleSearch
+    handleSearch,
+    refetch,
   } = useSizeManagement();
 
   const handleModalOk = async () => {
+    if (submitting) return;
     try {
       const values = await form.validateFields();
-      const success = editSize 
-        ? await updateSize(editSize.id, values)
-        : await createSize(values);
-      
+      const payload = {
+        ...values,
+        name: values.name?.trim(),
+        sortOrder: Number(values.sortOrder ?? 0),
+      };
+      setSubmitting(true);
+      const success = editSize
+        ? await updateSize(editSize.id, payload)
+        : await createSize(payload);
+
       if (success) {
         setOpen(false);
         form.resetFields();
@@ -50,6 +59,8 @@ const Sizes = () => {
       }
     } catch (error) {
       // Form validation error will be handled by antd
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -70,6 +81,8 @@ const Sizes = () => {
           searchValue={searchText}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm theo ID hoặc tên kích thước..."
+          onRefresh={refetch}
+          refreshLoading={loading}
           actionLabel="Thêm kích thước"
           onAction={() => {
             setEditSize(null);
@@ -82,13 +95,13 @@ const Sizes = () => {
           form={form}
           open={open}
           handleModalOk={handleModalOk}
-          handleResetForm={() => form.resetFields()}
           handleCancel={() => {
             setOpen(false);
             form.resetFields();
             setEditSize(null);
           }}
           editSize={editSize}
+          submitting={submitting}
         />
 
         {isMobile ? (
@@ -107,7 +120,7 @@ const Sizes = () => {
             )}
             renderTitle={(item) => item.name}
             renderSubtitle={(item) =>
-              `Mã kích cỡ: #${item.id}${item.description ? ` · ${item.description}` : ""}`
+              `Mã #${item.id} · Thứ tự hiển thị: ${item.sortOrder ?? 0}`
             }
           />
         ) : (
@@ -135,12 +148,7 @@ const Sizes = () => {
           fields={[
             { label: "Mã kích cỡ", value: mobileDetailSize?.id ? `#${mobileDetailSize.id}` : "—", mono: true },
             { label: "Tên kích cỡ", value: mobileDetailSize?.name || "—", mono: true },
-            {
-              label: "Mô tả",
-              value: mobileDetailSize?.description || "Chưa có mô tả",
-              fullWidth: true,
-              hidden: !mobileDetailSize?.description,
-            },
+            { label: "Thứ tự hiển thị", value: mobileDetailSize?.sortOrder ?? 0, mono: true, fullWidth: true },
           ]}
           onEdit={mobileDetailSize ? () => handleEditData(mobileDetailSize) : null}
           onDelete={mobileDetailSize ? () => deleteSize(mobileDetailSize.id) : null}

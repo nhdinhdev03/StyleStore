@@ -71,6 +71,7 @@ const UserHistoryDetailModal = ({ visible, record, onClose }) => {
       open={visible}
       onCancel={onClose}
       centered
+      destroyOnClose
       width={680}
       footer={
         <div

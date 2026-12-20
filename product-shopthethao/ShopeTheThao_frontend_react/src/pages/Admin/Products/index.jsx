@@ -5,8 +5,7 @@ import {
   message,
   Table,
 } from "antd";
-import { PlusOutlined, EditOutlined } from "@ant-design/icons";
-import { ChevronRight, Package } from "lucide-react";
+import { ChevronRight, Package, Pencil, Plus } from "lucide-react";
 
 import uploadApi from "api/service/uploadApi";
 import axiosClient from "api/global/axiosClient";
@@ -22,6 +21,7 @@ import {
   ProductForm,
 } from "components/Admin";
 import ProductMobileDetailDrawer from "components/Admin/Products/ProductMobileDetailDrawer";
+import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 import { getUploadImageUrl } from "config/env";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
@@ -544,6 +544,8 @@ const Products = () => {
           searchValue={searchText}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm sản phẩm theo tên, mô tả, tên danh mục..."
+          onRefresh={() => setWorkSomeThing((prev) => !prev)}
+          refreshLoading={loading}
           actionLabel={canCreateProduct ? "Thêm sản phẩm" : undefined}
           onAction={
             canCreateProduct
@@ -559,41 +561,30 @@ const Products = () => {
 
         <Modal
           title={
-            <div className="text-center text-lg font-display font-bold text-ink">
-              {editingProduct ? (
-                <span>
-                  <EditOutlined /> Cập nhật sản phẩm: {editingProduct.name}
-                </span>
-              ) : (
-                <span>
-                  <PlusOutlined /> Thêm sản phẩm mới
-                </span>
-              )}
-            </div>
+            <AdminModalTitle
+              icon={editingProduct ? Pencil : Plus}
+              tone={editingProduct ? "edit" : "primary"}
+              title={
+                editingProduct
+                  ? `Cập nhật sản phẩm`
+                  : "Thêm sản phẩm mới"
+              }
+              subtitle={
+                editingProduct
+                  ? `#${editingProduct.id} · ${editingProduct.name}`
+                  : "Thiết lập thông tin, hình ảnh theo màu và biến thể kích cỡ"
+              }
+            />
           }
           open={open}
           onOk={handleModalOk}
           onCancel={handleModalCancel}
           centered
-          width={720}
-          okText={
-            <span>
-              {editingProduct ? (
-                <>
-                  <EditOutlined /> Cập nhật
-                </>
-              ) : (
-                <>
-                  <PlusOutlined /> Thêm mới
-                </>
-              )}
-            </span>
-          }
+          destroyOnClose
+          width={980}
+          style={{ maxWidth: "calc(100vw - 24px)" }}
+          okText={editingProduct ? "Lưu cập nhật" : "Thêm sản phẩm"}
           okButtonProps={{
-            style: {
-              backgroundColor: editingProduct ? "#faad14" : "#1890ff",
-              borderColor: editingProduct ? "#faad14" : "#1890ff",
-            },
             disabled: editingProduct && !isFormChanged,
           }}
           cancelText="Hủy"

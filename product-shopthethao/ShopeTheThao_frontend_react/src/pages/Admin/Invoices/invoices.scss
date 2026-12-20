@@ -103,8 +103,8 @@
   }
 }
 
-// Add new styles for enhanced table appearance
-.ant-table {
+// Scope table appearance inside .invoices-page
+.invoices-page .ant-table {
   .ant-table-thead > tr > th {
     background: #fafafa;
     padding: 16px;
@@ -163,9 +163,9 @@
   letter-spacing: 0.5px;
 
   &.pending {
-    background: #fffbe6;
-    border-color: #ffe58f;
-    color: #faad14;
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #b45309;
   }
 
   &.shipping {

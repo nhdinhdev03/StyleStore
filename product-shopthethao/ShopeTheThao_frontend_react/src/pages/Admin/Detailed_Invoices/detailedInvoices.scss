@@ -132,16 +132,16 @@ $breakpoint-mobile-m: 375px;
   }
 }
 
-.price-tag {
+.detailed-invoices-page .price-tag {
   font-weight: 600;
-  color: #f50;
+  color: var(--ss-accent, #b83b23);
 }
 
 .column-id {
   text-align: center;
 }
 
-.ant-table-wrapper {
+.detailed-invoices-page .ant-table-wrapper {
   .ant-table-thead > tr > th {
     background: #f6f6f6;
     font-weight: 600;

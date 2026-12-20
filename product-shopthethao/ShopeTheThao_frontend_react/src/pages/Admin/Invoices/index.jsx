@@ -379,14 +379,21 @@ const Invoices = () => {
   // Cancel reason modal
   const renderCancelModal = () => (
     <Modal
-      title="Hủy đơn hàng"
+      title={
+        selectedInvoice
+          ? `Hủy đơn hàng #${selectedInvoice}`
+          : "Hủy đơn hàng"
+      }
       open={updateModal}
       onCancel={() => {
+        if (updateLoading) return;
         setUpdateModal(false);
         setSelectedInvoice(null);
         updateForm.resetFields();
       }}
       footer={null}
+      centered
+      destroyOnClose
       maskClosable={!updateLoading}
     >
       <Form
@@ -428,7 +435,11 @@ const Invoices = () => {
               Xác nhận hủy
             </Button>
             <Button
-              onClick={() => setUpdateModal(false)}
+              onClick={() => {
+                setUpdateModal(false);
+                setSelectedInvoice(null);
+                updateForm.resetFields();
+              }}
               disabled={updateLoading}
             >
               Đóng
@@ -549,6 +560,12 @@ const getActionButtons = (record, type) => {
         ariaLabel: `Khôi phục đơn hàng #${record.invoiceId}`,
         tone: "accent",
         icon: <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />,
+        confirm: {
+          title: `Khôi phục đơn hàng #${record.invoiceId}?`,
+          description: "Đơn hàng sẽ quay về trạng thái Chờ xử lý để tiếp tục duyệt giao.",
+          okText: "Khôi phục",
+          cancelText: "Hủy",
+        },
         onClick: () => updateInvoiceStatus(record.invoiceId, "PENDING"),
       },
     ],
@@ -811,17 +828,19 @@ const columnsCancelled = [
     return (
       <Modal
         title={
-          <Space align="center" className="modal-title">
+          <Space align="center" className="modal-title" wrap>
             <TagOutlined />
             <span className="title-text">
               Chi tiết đơn hàng #{invoiceDetails.id}
             </span>
-            {getStatusBadge(invoiceDetails.status)}
+            <StatusBadge status={invoiceDetails.status} size="xs" />
           </Space>
         }
         open={isModalVisible}
         onCancel={() => setIsModalVisible(false)}
         width={1000}
+        centered
+        destroyOnClose
         className="invoice-detail-modal"
         footer={[
           <Button
@@ -835,7 +854,10 @@ const columnsCancelled = [
             key="print"
             type="primary"
             size="large"
-            onClick={() => setPrintModalVisible(true)}
+            onClick={() => {
+              setIsModalVisible(false);
+              setPrintModalVisible(true);
+            }}
             className="inline-flex items-center gap-2"
             style={{ background: "#0b1324", borderColor: "#0b1324" }}
           >
@@ -844,15 +866,15 @@ const columnsCancelled = [
           </Button>,
         ]}
       >
-        <Row gutter={[24, 24]}>
-          <Col span={12}>
+        <Row gutter={[16, 16]}>
+          <Col xs={24} md={12}>
             <Card
               title={
                 <>
                   <CalendarOutlined /> Thông tin đơn hàng
                 </>
               }
-              bordered={false}
+              variant="borderless"
               className="invoice-card"
             >
               <Descriptions
@@ -872,14 +894,14 @@ const columnsCancelled = [
             </Card>
           </Col>
 
-          <Col span={12}>
+          <Col xs={24} md={12}>
             <Card
               title={
                 <>
                   <UserOutlined /> Thông tin khách hàng
                 </>
               }
-              bordered={false}
+              variant="borderless"
               className="invoice-card"
             >
               <Descriptions
@@ -913,10 +935,11 @@ const columnsCancelled = [
                   <ShoppingOutlined /> Chi tiết sản phẩm
                 </>
               }
-              bordered={false}
+              variant="borderless"
               className="invoice-card"
             >
               <Table
+                scroll={{ x: 640 }}
                 dataSource={invoiceDetails.detailedInvoices}
                 rowKey={(record) => {
                   // First try to use existing IDs
@@ -1069,10 +1092,10 @@ const columnsCancelled = [
   };
 
   return (
-    <div className="size-page">
+    <div className="invoices-page">
       <div className="content-wrapper">
         <h2 className="page-title">Quản lý Hóa Đơn</h2>
-        <Tabs defaultActiveKey="1" items={items} onChange={handleTabChange} className="invoice-tabs" />
+        <Tabs activeKey={activeTab} items={items} onChange={handleTabChange} className="invoice-tabs" />
         <AdminMobileSheet
           open={Boolean(mobileDetailOrder)}
           onClose={() => setMobileDetailOrder(null)}
@@ -1172,7 +1195,15 @@ const columnsCancelled = [
                     onClick={() => {
                       const id = mobileDetailOrder.record.invoiceId;
                       setMobileDetailOrder(null);
-                      updateInvoiceStatus(id, "PENDING");
+                      Modal.confirm({
+                        title: `Khôi phục đơn hàng #${id}?`,
+                        content:
+                          "Đơn hàng sẽ quay về trạng thái Chờ xử lý để tiếp tục duyệt giao.",
+                        okText: "Khôi phục",
+                        cancelText: "Hủy",
+                        centered: true,
+                        onOk: () => updateInvoiceStatus(id, "PENDING"),
+                      });
                     }}
                     className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
                   >

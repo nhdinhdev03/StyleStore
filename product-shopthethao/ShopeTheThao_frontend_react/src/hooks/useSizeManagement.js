@@ -6,7 +6,7 @@ import { SizeApi } from 'api/Admin';
 export const useSizeManagement = () => {
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const [size, setSize] = useState([]);
   const [loading, setLoading] = useState(false);
   const [workSomeThing, setWorkSomeThing] = useState(false);
@@ -21,13 +21,13 @@ export const useSizeManagement = () => {
       try {
         const res = await sizeApi.getByPage(currentPage, pageSize, searchText);
         if (isMounted) {
-          setSize(res.data);
-          setTotalItems(res.totalItems);
+          setSize(res.data || []);
+          setTotalItems(res.totalItems || 0);
         }
       } catch (error) {
-        message.error("Không thể lấy danh sách sản phẩm. Vui lòng thử lại!");
+        message.error("Không thể lấy danh sách kích thước. Vui lòng thử lại!");
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
     getList();
@@ -40,7 +40,7 @@ export const useSizeManagement = () => {
     try {
       await sizeApi.create(values);
       message.success("Thêm kích thước thành công!");
-      setWorkSomeThing(!workSomeThing);
+      setWorkSomeThing((prev) => !prev);
       return true;
     } catch (error) {
       message.error("Lỗi khi lưu kích thước!");
@@ -52,7 +52,7 @@ export const useSizeManagement = () => {
     try {
       await sizeApi.update(id, values);
       message.success("Cập nhật kích thước thành công!");
-      setWorkSomeThing(!workSomeThing);
+      setWorkSomeThing((prev) => !prev);
       return true;
     } catch (error) {
       message.error("Lỗi khi lưu kích thước!");
@@ -64,7 +64,7 @@ export const useSizeManagement = () => {
     try {
       await SizeApi.delete(id);
       message.success("Xóa kích thước thành công!");
-      setWorkSomeThing(!workSomeThing);
+      setWorkSomeThing((prev) => !prev);
       return true;
     } catch (error) {
       message.error("Không thể xóa kích thước!");
@@ -82,6 +82,8 @@ export const useSizeManagement = () => {
     setCurrentPage(1); // Reset to first page when searching
   };
 
+  const refetch = () => setWorkSomeThing((prev) => !prev);
+
   return {
     size,
     loading,
@@ -96,5 +98,6 @@ export const useSizeManagement = () => {
     deleteSize,
     searchText,
     handleSearch,
+    refetch,
   };
 };

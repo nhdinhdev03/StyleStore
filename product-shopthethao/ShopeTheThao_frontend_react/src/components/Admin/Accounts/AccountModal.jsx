@@ -21,32 +21,31 @@ import {
   HomeOutlined,
   UnlockOutlined,
 } from "@ant-design/icons";
+import { Lock, Pencil, UserPlus } from "lucide-react";
+import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 
 const AccountModal = ({
   open,
   editUser,
   form,
   FileList,
-  statusChecked,
-  isStatusEditable,
   handleCancel,
   handleChange,
   onPreview,
-  handleStatus,
   handleStatusChange,
-  handleResetForm,
   handleModalOk,
+  submitting = false,
 }) => {
-  const [isFormDisabled, setIsFormDisabled] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
   const isLockedAccount = editUser && editUser.status === 0;
 
   const handleModalCancel = () => {
+    if (submitting) return;
     if (isUnlocked) {
       Modal.warning({
-        title: 'Không thể hủy',
-        content: 'Vui lòng cập nhật thông tin sau khi mở khóa tài khoản',
-        okText: 'Đã hiểu',
+        title: "Không thể hủy",
+        content: "Vui lòng cập nhật thông tin sau khi mở khóa tài khoản",
+        okText: "Đã hiểu",
       });
       return;
     }
@@ -55,38 +54,57 @@ const AccountModal = ({
 
   const handleUnlockAndDisable = (lockReasonId) => {
     Modal.confirm({
-      title: 'Xác nhận mở khóa',
-      content: 'Bạn có chắc chắn muốn mở khóa tài khoản này?',
-      okText: 'Đồng ý',
-      cancelText: 'Hủy',
+      title: "Xác nhận mở khóa",
+      content: "Bạn có chắc chắn muốn mở khóa tài khoản này?",
+      okText: "Đồng ý",
+      cancelText: "Hủy",
+      centered: true,
       onOk: () => {
         handleStatusChange(lockReasonId);
-        setIsFormDisabled(false);
         setIsUnlocked(true);
-        form.setFieldsValue({ status: true });
-        Modal.success({
-          title: 'Mở khóa thành công',
-          content: 'Vui lòng cập nhật thông tin để hoàn tất',
-          okText: 'Đã hiểu',
-        });
       },
     });
   };
 
-  const onModalOk = () => {
-    handleModalOk();
-    setIsUnlocked(false);
+  const onModalOk = async () => {
+    const ok = await handleModalOk();
+    if (ok !== false) {
+      setIsUnlocked(false);
+    }
   };
 
   return (
     <Modal
-      title={editUser ? "Cập nhật tài khoản" : "Thêm tài khoản mới"}
+      title={
+        <AdminModalTitle
+          icon={isLockedAccount ? Lock : editUser ? Pencil : UserPlus}
+          tone={isLockedAccount ? "danger" : editUser ? "edit" : "primary"}
+          title={
+            editUser
+              ? isLockedAccount
+                ? "Chi tiết tài khoản bị khóa"
+                : "Cập nhật tài khoản khách hàng"
+              : "Thêm tài khoản khách hàng"
+          }
+          subtitle={
+            editUser
+              ? `@${editUser.id} · ${editUser.fullname || ""}`
+              : "Tạo tài khoản mới với quyền khách hàng (USER)"
+          }
+        />
+      }
       open={open}
-      footer={null}
+      onOk={onModalOk}
       onCancel={handleModalCancel}
+      okText={editUser ? "Lưu thay đổi" : "Thêm tài khoản"}
+      cancelText="Hủy"
+      confirmLoading={submitting}
+      maskClosable={!submitting}
+      destroyOnClose
+      centered
       width={700}
     >
-      <Form form={form} layout="vertical" validateTrigger="onBlur">
+      <Form form={form} layout="vertical" validateTrigger="onBlur" requiredMark="optional">
         <Row gutter={16}>
           {/* User Name */}
           <Col xs={24} sm={12}>
@@ -95,10 +113,10 @@ const AccountModal = ({
               label="User Name"
               rules={[{ required: true, message: "Vui lòng nhập User Name!" }]}
             >
-              <Input 
-                prefix={<UserOutlined />} 
-                placeholder="Nhập User Name" 
-                disabled={isLockedAccount || isFormDisabled}
+              <Input
+                prefix={<UserOutlined className="text-[#94A3B8]" />}
+                placeholder="Nhập User Name"
+                disabled={Boolean(editUser) || isLockedAccount}
               />
             </Form.Item>
           </Col>
@@ -110,10 +128,10 @@ const AccountModal = ({
               label="Họ tên"
               rules={[{ required: true, message: "Vui lòng nhập họ tên!" }]}
             >
-              <Input 
-                prefix={<UserOutlined />} 
-                placeholder="Nhập họ tên" 
-                disabled={isLockedAccount || isFormDisabled}
+              <Input
+                prefix={<UserOutlined className="text-[#94A3B8]" />}
+                placeholder="Nhập họ tên"
+                disabled={isLockedAccount}
               />
             </Form.Item>
           </Col>
@@ -123,11 +141,19 @@ const AccountModal = ({
             <Form.Item
               name="phone"
               label="Số điện thoại"
+              getValueFromEvent={(e) => e.target.value.replace(/\s+/g, "")}
+              rules={[
+                {
+                  pattern: /^[0-9+]{8,15}$/,
+                  message: "Gồm 8–15 chữ số hoặc dấu +!",
+                },
+              ]}
             >
               <Input
-                prefix={<PhoneOutlined />}
+                prefix={<PhoneOutlined className="text-[#94A3B8]" />}
                 placeholder="Nhập số điện thoại"
-                disabled={isLockedAccount || isFormDisabled}
+                maxLength={15}
+                disabled={isLockedAccount}
               />
             </Form.Item>
           </Col>
@@ -137,11 +163,14 @@ const AccountModal = ({
             <Form.Item
               name="email"
               label="Email"
+              rules={[
+                { type: "email", message: "Định dạng email không hợp lệ!" },
+              ]}
             >
-              <Input 
-                prefix={<MailOutlined />} 
-                placeholder="Nhập email" 
-                disabled={isLockedAccount || isFormDisabled}
+              <Input
+                prefix={<MailOutlined className="text-[#94A3B8]" />}
+                placeholder="Nhập email"
+                disabled={isLockedAccount}
               />
             </Form.Item>
           </Col>
@@ -152,10 +181,10 @@ const AccountModal = ({
               name="address"
               label="Địa chỉ"
             >
-              <Input 
-                prefix={<HomeOutlined />} 
-                placeholder="Nhập địa chỉ" 
-                disabled={isLockedAccount || isFormDisabled}
+              <Input
+                prefix={<HomeOutlined className="text-[#94A3B8]" />}
+                placeholder="Nhập địa chỉ"
+                disabled={isLockedAccount}
               />
             </Form.Item>
           </Col>
@@ -170,7 +199,7 @@ const AccountModal = ({
                 format="DD/MM/YYYY"
                 placeholder="Chọn ngày sinh"
                 style={{ width: "100%" }}
-                disabled={isLockedAccount || isFormDisabled}
+                disabled={isLockedAccount}
               />
             </Form.Item>
           </Col>
@@ -181,9 +210,9 @@ const AccountModal = ({
               name="gender"
               label="Giới tính"
             >
-              <Select 
+              <Select
                 placeholder="Chọn giới tính"
-                disabled={isLockedAccount || isFormDisabled}
+                disabled={isLockedAccount}
               >
                 <Select.Option value="M">Nam giới</Select.Option>
                 <Select.Option value="F">Nữ giới</Select.Option>
@@ -200,13 +229,13 @@ const AccountModal = ({
             >
               <Upload
                 beforeUpload={() => false}
-                accept=".png, .jpg"
+                accept=".png,.jpg,.jpeg,.webp"
                 listType="picture-card"
                 onChange={handleChange}
                 onPreview={onPreview}
                 fileList={FileList}
                 maxCount={1}
-                disabled={isLockedAccount || isFormDisabled}
+                disabled={isLockedAccount}
               >
                 {FileList.length < 1 && "+ Upload"}
               </Upload>
@@ -222,12 +251,12 @@ const AccountModal = ({
                 valuePropName="checked"
                 initialValue={true}
               >
-                <Checkbox disabled={isLockedAccount || isFormDisabled}>Đã xác thực</Checkbox>
+                <Checkbox disabled={isLockedAccount}>Đã xác thực</Checkbox>
               </Form.Item>
             </Col>
           )}
 
-          {/* Read-only Account Status (Lock/Unlock is handled independently via ActionColumn) */}
+          {/* Read-only Account Status */}
           {editUser && (
             <Col xs={24} sm={12}>
               <Form.Item label="Trạng thái tài khoản">
@@ -239,25 +268,23 @@ const AccountModal = ({
                     {editUser.status === 1 ? "Đang hoạt động" : "Đang bị khóa"}
                   </Tag>
                   <span style={{ fontSize: 12, color: "#71717a" }}>
-                    Sử dụng nút Khóa / Mở khóa tại cột Thao tác để thay đổi trạng thái.
+                    Dùng nút Khóa / Mở khóa tại cột Thao tác để đổi trạng thái.
                   </span>
                 </div>
               </Form.Item>
             </Col>
           )}
 
-          {/* Xóa lý do khóa Button - Enhanced UI */}
+          {/* Lock Reason & Unlock Button */}
           {editUser && editUser.lockReasons?.length > 0 && (
             <Col span={24}>
-              <div style={{ 
-                padding: '16px',
-                background: '#f6f6f6',
-                borderRadius: '8px',
-                marginBottom: '16px'
-              }}>
-                <Space direction="vertical" style={{ width: '100%' }}>
-                  <div style={{ color: '#666', marginBottom: '8px' }}>
-                    Tài khoản hiện đang bị khóa
+              <div className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] mb-3">
+                <Space direction="vertical" style={{ width: "100%" }} size={8}>
+                  <div className="text-[12.5px] text-[#991B1B]">
+                    <strong>Tài khoản đang bị khóa.</strong>{" "}
+                    {editUser.lockReasons[0]?.reason && (
+                      <span>Lý do: {editUser.lockReasons[0].reason}</span>
+                    )}
                   </div>
                   <Tooltip title="Nhấn để mở khóa tài khoản này">
                     <Button
@@ -265,14 +292,7 @@ const AccountModal = ({
                       danger
                       icon={<UnlockOutlined />}
                       onClick={() => handleUnlockAndDisable(editUser.lockReasons[0].id)}
-                      style={{
-                        width: '100%',
-                        height: '40px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '8px'
-                      }}
+                      className="w-full !h-[40px] !rounded-lg !font-semibold"
                     >
                       Mở khóa tài khoản
                     </Button>
@@ -293,36 +313,14 @@ const AccountModal = ({
                   { min: 6, message: "Mật khẩu phải có ít nhất 6 ký tự!" },
                 ]}
               >
-                <Input.Password 
-                  placeholder="Nhập mật khẩu"
-                  disabled={isLockedAccount || isFormDisabled}
+                <Input.Password
+                  placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)"
+                  disabled={isLockedAccount}
                 />
               </Form.Item>
             </Col>
           )}
         </Row>
-
-        {/* Action Buttons */}
-        <Space
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            width: "100%",
-          }}
-        >
-          <Button 
-            onClick={handleResetForm} 
-            disabled={isFormDisabled || isUnlocked}
-          >
-            Làm mới
-          </Button>
-          <Button 
-            type="primary" 
-            onClick={onModalOk}
-          >
-            {editUser ? "Cập nhật" : "Thêm mới"}
-          </Button>
-        </Space>
       </Form>
     </Modal>
   );

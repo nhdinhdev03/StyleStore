@@ -1,7 +1,20 @@
 import React from "react";
-import { Modal, Form, Input, Button } from "antd";
-import { FolderOpenOutlined, FileTextOutlined, RedoOutlined, SaveOutlined } from "@ant-design/icons";
-import "pages/Admin/Categories/Categories.scss"
+import { Modal, Form, Input } from "antd";
+import { FolderOpenOutlined } from "@ant-design/icons";
+import { FolderPlus, Pencil } from "lucide-react";
+import AdminModalTitle from "components/Admin/common/AdminModalTitle";
+import "pages/Admin/Categories/Categories.scss";
+
+const toSlugPreview = (text = "") =>
+  String(text)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 
 const CategoryModal = ({
   open,
@@ -10,70 +23,95 @@ const CategoryModal = ({
   handleModalOk,
   handleResetForm,
   editingCategory,
+  submitting = false,
 }) => {
+  const watchedName = Form.useWatch("name", form);
+  const slugPreview = toSlugPreview(watchedName || editingCategory?.slug || "");
+
   const handleCancel = () => {
+    if (submitting) return;
     setOpen(false);
-    handleResetForm();
+    handleResetForm?.();
   };
 
   return (
     <Modal
       title={
-        <span>
-          {editingCategory ? "✏️ Cập nhật danh mục" : "➕ Thêm danh mục mới"}
-        </span>
+        <AdminModalTitle
+          icon={editingCategory ? Pencil : FolderPlus}
+          tone={editingCategory ? "edit" : "primary"}
+          title={editingCategory ? "Cập nhật danh mục" : "Thêm danh mục mới"}
+          subtitle={
+            editingCategory
+              ? `Đang chỉnh sửa #${editingCategory.id}`
+              : "Tạo nhóm sản phẩm hiển thị trên menu cửa hàng"
+          }
+        />
       }
       open={open}
-      footer={null}
+      onOk={handleModalOk}
       onCancel={handleCancel}
+      okText={editingCategory ? "Lưu thay đổi" : "Thêm danh mục"}
+      cancelText="Hủy"
+      confirmLoading={submitting}
+      maskClosable={!submitting}
+      destroyOnClose
       width={520}
-      className="custom-modal"
       centered
     >
-      <Form form={form} layout="vertical">
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={handleModalOk}
+        requiredMark="optional"
+      >
         <Form.Item
           name="name"
           label="Tên danh mục"
-          rules={[{ required: true, message: "Vui lòng nhập tên danh mục!" }]}
+          rules={[
+            { required: true, message: "Vui lòng nhập tên danh mục!" },
+            {
+              validator: (_, value) =>
+                value && !value.trim()
+                  ? Promise.reject(new Error("Tên danh mục không được chỉ gồm khoảng trắng!"))
+                  : Promise.resolve(),
+            },
+            { max: 120, message: "Tên danh mục tối đa 120 ký tự!" },
+          ]}
         >
           <Input
-            prefix={<FolderOpenOutlined />}
-            placeholder="Nhập tên danh mục"
+            prefix={<FolderOpenOutlined className="text-[#94A3B8]" />}
+            placeholder="Ví dụ: Áo bóng đá, Giày chạy bộ..."
+            maxLength={120}
+            autoFocus
           />
         </Form.Item>
+
+        {slugPreview && (
+          <div className="-mt-2 mb-4 px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] text-[#64748B]">
+            Đường dẫn dự kiến:{" "}
+            <span className="font-mono font-semibold text-[#0B1324]">
+              /danh-muc/{slugPreview}
+            </span>
+          </div>
+        )}
 
         <Form.Item
           name="description"
           label="Mô tả danh mục"
-          rules={[{ required: true, message: "Vui lòng nhập mô tả!" }]}
+          rules={[
+            { required: true, message: "Vui lòng nhập mô tả!" },
+            { max: 500, message: "Mô tả tối đa 500 ký tự!" },
+          ]}
+          className="!mb-1"
         >
           <Input.TextArea
-            prefix={<FileTextOutlined />}
-            placeholder="Nhập mô tả chi tiết cho danh mục"
-            rows={4}
-            autoSize={{ minRows: 4, maxRows: 6 }}
+            placeholder="Mô tả ngắn gọn về nhóm sản phẩm trong danh mục..."
+            autoSize={{ minRows: 3, maxRows: 6 }}
+            maxLength={500}
+            showCount
           />
         </Form.Item>
-
-        <div className="modal-footer">
-          {!editingCategory && (
-            <Button
-              icon={<RedoOutlined />}
-              onClick={handleResetForm}
-              className="reset-button"
-            >
-              Làm mới
-            </Button>
-          )}
-          <Button
-            type="primary"
-            icon={<SaveOutlined />}
-            onClick={handleModalOk}
-            className="submit-button"
-          >
-            {editingCategory ? "Cập nhật" : "Thêm mới"}
-          </Button>
-        </div>
       </Form>
     </Modal>
   );

@@ -1,6 +1,8 @@
 import React from "react";
-import { Modal, Form, Input, Space, Button } from "antd";
-import { UserOutlined } from "@ant-design/icons";
+import { Modal, Form, Input } from "antd";
+import { SlidersHorizontal, Pencil } from "lucide-react";
+import { TagsOutlined } from "@ant-design/icons";
+import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 
 const ProductAttributesModal = ({
   open,
@@ -8,38 +10,66 @@ const ProductAttributesModal = ({
   handleModalOk,
   handleCancel,
   editProductAttributes,
-  handleResetForm,
+  submitting = false,
 }) => {
   return (
     <Modal
       className="product-attributes-modal"
-      title={editProductAttributes ? "Cập nhật kích thước" : "Thêm kích thước mới"}
+      title={
+        <AdminModalTitle
+          icon={editProductAttributes ? Pencil : SlidersHorizontal}
+          tone={editProductAttributes ? "edit" : "primary"}
+          title={
+            editProductAttributes
+              ? "Cập nhật thuộc tính"
+              : "Thêm thuộc tính mới"
+          }
+          subtitle={
+            editProductAttributes
+              ? `Đang chỉnh sửa #${editProductAttributes.id}`
+              : "Ví dụ: Chất liệu, Công nghệ vải, Kiểu dáng..."
+          }
+        />
+      }
       open={open}
-      footer={null}
-      onCancel={handleCancel}
-      width="auto"
-      style={{ maxWidth: '500px', margin: '0 auto' }}
+      onOk={handleModalOk}
+      onCancel={submitting ? undefined : handleCancel}
+      okText={editProductAttributes ? "Lưu thay đổi" : "Thêm thuộc tính"}
+      cancelText="Hủy"
+      confirmLoading={submitting}
+      maskClosable={!submitting}
+      destroyOnClose
+      centered
+      width={480}
     >
-      <Form form={form} layout="vertical">
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={handleModalOk}
+        requiredMark="optional"
+      >
         <Form.Item
           name="name"
-          label="Tên kích thước"
-          rules={[{ required: true, message: "Vui lòng nhập tên kích thước!" }]}
+          label="Tên thuộc tính"
+          rules={[
+            { required: true, message: "Vui lòng nhập tên thuộc tính!" },
+            {
+              validator: (_, value) =>
+                value && !value.trim()
+                  ? Promise.reject(new Error("Không được chỉ gồm khoảng trắng!"))
+                  : Promise.resolve(),
+            },
+            { max: 120, message: "Tên thuộc tính tối đa 120 ký tự!" },
+          ]}
+          className="!mb-1"
         >
-          <Input prefix={<UserOutlined />} placeholder="Nhập tên kích thước" />
+          <Input
+            prefix={<TagsOutlined className="text-[#94A3B8]" />}
+            placeholder="Ví dụ: Polyester, Chống thấm, Co giãn 4 chiều..."
+            maxLength={120}
+            autoFocus
+          />
         </Form.Item>
-        <Space
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            width: "100%",
-          }}
-        >
-          {!editProductAttributes && <Button onClick={handleResetForm}>Làm mới</Button>}
-          <Button type="primary" onClick={handleModalOk}>
-            {editProductAttributes ? "Cập nhật" : "Thêm mới"}
-          </Button>
-        </Space>
       </Form>
     </Modal>
   );

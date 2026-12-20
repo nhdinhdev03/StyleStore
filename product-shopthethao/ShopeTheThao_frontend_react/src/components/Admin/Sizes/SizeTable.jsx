@@ -24,19 +24,38 @@ const SizeTable = ({
       dataIndex: "name",
       key: "name",
       sorter: (a, b) => (a.name || "").localeCompare(b.name || ""),
-      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm }) => (
-        <div style={{ padding: 8 }}>
+      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm, clearFilters }) => (
+        <div className="p-2 flex flex-col gap-2 w-[210px]">
           <Input
             placeholder="Tìm kích thước"
             value={selectedKeys[0]}
             onChange={(e) => setSelectedKeys(e.target.value ? [e.target.value] : [])}
             onPressEnter={() => confirm()}
-            style={{ width: 188, marginBottom: 8, display: 'block' }}
+            allowClear
           />
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                clearFilters?.();
+                confirm();
+              }}
+              className="px-2.5 py-1 rounded text-[12px] border border-[#E2E8F0] bg-white text-[#334155] cursor-pointer"
+            >
+              Đặt lại
+            </button>
+            <button
+              type="button"
+              onClick={() => confirm()}
+              className="px-2.5 py-1 rounded text-[12px] border-0 bg-[#0B1324] text-white font-semibold cursor-pointer"
+            >
+              Lọc
+            </button>
+          </div>
         </div>
       ),
       filterIcon: (filtered) => (
-        <SearchOutlined style={{ color: filtered ? '#b83b23' : undefined }} />
+        <SearchOutlined style={{ color: filtered ? "var(--ss-accent)" : undefined }} />
       ),
       onFilter: (value, record) => matchesVietnamese(value, record.name),
       width: 220,

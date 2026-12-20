@@ -422,8 +422,10 @@ const AdminHeroSlides = () => {
       message.success(
         checked ? "Đã bật hiển thị slide trên Trang chủ." : "Đã tạm tắt slide."
       );
+      return true;
     } catch {
       message.error("Không thể cập nhật trạng thái slide.");
+      return false;
     } finally {
       setTogglingId(null);
     }
@@ -900,6 +902,8 @@ const AdminHeroSlides = () => {
         }
         onEdit={mobileDetailSlide ? () => openEditModal(mobileDetailSlide) : null}
         onDelete={mobileDetailSlide ? () => handleDelete(mobileDetailSlide.id) : null}
+        softDelete={false}
+        deleteOkText="Xóa vĩnh viễn"
         deleteTitle={`Xóa slide "${mobileDetailSlide?.name}"?`}
       >
         {mobileDetailSlide && (
@@ -922,8 +926,10 @@ const AdminHeroSlides = () => {
                 checked={Boolean(mobileDetailSlide.isActive)}
                 loading={togglingId === mobileDetailSlide.id}
                 onChange={async (checked) => {
-                  await handleToggleRow(mobileDetailSlide, checked);
-                  setMobileDetailSlide((prev) => (prev ? { ...prev, isActive: checked } : prev));
+                  const ok = await handleToggleRow(mobileDetailSlide, checked);
+                  if (ok) {
+                    setMobileDetailSlide((prev) => (prev ? { ...prev, isActive: checked } : prev));
+                  }
                 }}
               />
             </div>
@@ -1494,7 +1500,7 @@ const AdminHeroSlides = () => {
                       editorPreviewDevice === "mobile"
                         ? "320px"
                         : editorPreviewDevice === "tablet"
-                        ? "100%"
+                        ? "768px"
                         : "100%",
                     maxWidth: "100%",
                   }}

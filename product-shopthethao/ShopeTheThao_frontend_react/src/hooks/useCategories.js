@@ -6,7 +6,7 @@ const useCategories = () => {
   const [categories, setCategories] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(false);
   const [workSomeThing, setWorkSomeThing] = useState(false);
   const [searchText, setSearchText] = useState("");
@@ -97,6 +97,8 @@ const useCategories = () => {
     setCurrentPage(1);
   };
 
+  const refetch = () => setWorkSomeThing((prev) => !prev);
+
   return {
     categories,
     totalItems,
@@ -112,6 +114,7 @@ const useCategories = () => {
     deleteCategory,
     handlePageSizeChange,
     handleSearch,
+    refetch,
   };
 };
 

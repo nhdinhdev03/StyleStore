@@ -13,6 +13,7 @@ import {
   Tag,
   Space,
   Tooltip,
+  Popconfirm,
   Row,
   Col,
   Tabs,
@@ -206,7 +207,7 @@ const AdminAnnouncements = () => {
     pageSize,
     totalItems,
     totalPages,
-    handlePageChange,
+    setCurrentPage,
     handlePageSizeChange,
   } = useClientPagination(filteredItems, 10);
 
@@ -491,8 +492,10 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           ? `Đã bật hiển thị "${record.name}" trên trang web.`
           : `Đã tắt thông báo "${record.name}".`
       );
+      return true;
     } catch (err) {
       message.error(err?.response?.data?.message || "Không thể thay đổi trạng thái hiển thị.");
+      return false;
     } finally {
       setTogglingId(null);
     }
@@ -1049,6 +1052,8 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         }
         onEdit={mobileDetailItem ? () => openEditModal(mobileDetailItem) : null}
         onDelete={mobileDetailItem ? () => handleDelete(mobileDetailItem.id) : null}
+        softDelete={false}
+        deleteOkText="Xóa vĩnh viễn"
         deleteTitle={`Xóa thông báo "${mobileDetailItem?.name}"?`}
       >
         {mobileDetailItem && (
@@ -1061,8 +1066,10 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
               checked={Boolean(mobileDetailItem.isActive)}
               loading={togglingId === mobileDetailItem.id}
               onChange={async (checked) => {
-                await handleToggleRow(mobileDetailItem, checked);
-                setMobileDetailItem((prev) => (prev ? { ...prev, isActive: checked } : prev));
+                const ok = await handleToggleRow(mobileDetailItem, checked);
+                if (ok) {
+                  setMobileDetailItem((prev) => (prev ? { ...prev, isActive: checked } : prev));
+                }
               }}
             />
           </div>
@@ -1073,8 +1080,8 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         totalPages={totalPages}
         pageSize={pageSize}
         totalItems={totalItems}
-        onPageChange={handlePageChange}
-        onPageSizeChange={handlePageSizeChange}
+        setCurrentPage={setCurrentPage}
+        handlePageSizeChange={handlePageSizeChange}
         itemLabel="thông báo"
       />
 
@@ -1143,7 +1150,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         confirmLoading={submitting}
         okText={editingItem ? "Lưu cập nhật" : "Tạo thông báo"}
         cancelText="Hủy"
-        width={1260}
+        width="min(1260px, 96vw)"
         centered
         destroyOnClose
         title={
@@ -1418,7 +1425,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
                         Import file .html (tự tách HTML + CSS + JS) hoặc nạp mẫu sẵn
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <input
                           ref={htmlFileInputRef}
                           type="file"
@@ -1449,14 +1456,22 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                         >
                           Export .html
                         </Button>
-                        <Button
-                          size="small"
-                          danger
-                          icon={<Trash2 className="w-3.5 h-3.5" />}
-                          onClick={handleClearCustomCode}
+                        <Popconfirm
+                          title="Xóa sạch toàn bộ code?"
+                          description="Thao tác này sẽ xóa nội dung HTML, CSS và JS đang soạn."
+                          okText="Xóa sạch"
+                          cancelText="Hủy"
+                          okButtonProps={{ danger: true }}
+                          onConfirm={handleClearCustomCode}
                         >
-                          Xóa sạch code
-                        </Button>
+                          <Button
+                            size="small"
+                            danger
+                            icon={<Trash2 className="w-3.5 h-3.5" />}
+                          >
+                            Xóa sạch code
+                          </Button>
+                        </Popconfirm>
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1689,12 +1704,12 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                         />
                       </Form.Item>
                     </Col>
-                    <Col xs={12} sm={4}>
+                    <Col xs={12} sm={12} md={6}>
                       <Form.Item name="priority" label="Ưu tiên" className="!mb-1">
                         <InputNumber min={0} max={999} className="w-full" />
                       </Form.Item>
                     </Col>
-                    <Col xs={12} sm={4}>
+                    <Col xs={12} sm={12} md={6}>
                       <Form.Item
                         name="isActive"
                         label="Hiển thị"

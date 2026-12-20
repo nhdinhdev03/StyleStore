@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button as AntButton } from "antd";
+import { Button as AntButton, Select, Tooltip } from "antd";
 import { RefreshCw, ExternalLink, PackagePlus, Boxes } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
@@ -122,9 +122,9 @@ const ProductSizes = () => {
     <div className="flex flex-col gap-5 min-w-0">
       <div className="header-container !mb-0">
         <div>
-          <h1 className="page-title">
+          <h2 className="page-title">
             Tồn kho theo kích cỡ sản phẩm
-          </h1>
+          </h2>
           <p className="text-xs text-ink-muted mt-1 m-0">
             Theo dõi số lượng tồn kho và đơn giá từng biến thể kích cỡ
           </p>
@@ -151,19 +151,21 @@ const ProductSizes = () => {
             }}
             searchPlaceholder="Tìm sản phẩm, mã SKU, danh mục, size..."
             extra={
-              <select
+              <Select
                 aria-label="Lọc tình trạng tồn kho"
                 value={stockFilter}
-                onChange={(e) => {
-                  setStockFilter(e.target.value);
+                onChange={(val) => {
+                  setStockFilter(val);
                   resetPage();
                 }}
-                className="h-[42px] px-3 rounded-lg border border-[#D4D4D8] bg-white text-[13px] font-medium text-[#0B1324] flex-1 min-w-[160px]"
-              >
-                <option value="all">Tất cả mức tồn</option>
-                <option value="low">Sắp hết hàng (≤10)</option>
-                <option value="out">Đã hết hàng (0)</option>
-              </select>
+                className="w-full sm:w-[190px] !h-[42px]"
+                size="large"
+                options={[
+                  { value: "all", label: "Tất cả mức tồn" },
+                  { value: "low", label: "Sắp hết hàng (≤10)" },
+                  { value: "out", label: "Đã hết hàng (0)" },
+                ]}
+              />
             }
           />
           <AdminMobileList
@@ -187,7 +189,7 @@ const ProductSizes = () => {
             )}
             renderTitle={(row) => row.productName}
             renderSubtitle={(row) =>
-              `${row.sku}${row.brand !== "—" ? ` · ${row.brand}` : ""}`
+              `${row.sku}${row.colorName && row.colorName !== "—" ? ` · ${row.colorName}` : ""}${row.brand !== "—" ? ` · ${row.brand}` : ""}`
             }
             renderMeta={(row) => (
               <>
@@ -294,8 +296,15 @@ const ProductSizes = () => {
                   type="primary"
                   icon={<PackagePlus className="w-4 h-4" />}
                   onClick={() => {
+                    const targetVariantId = mobileDetailVariant?.id;
                     setMobileDetailVariant(null);
-                    navigate(ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS);
+                    navigate(
+                      `${ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS}${
+                        targetVariantId && typeof targetVariantId === "number"
+                          ? `?variantId=${targetVariantId}`
+                          : ""
+                      }`
+                    );
                   }}
                   className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
                 >
@@ -317,19 +326,20 @@ const ProductSizes = () => {
           }}
           searchPlaceholder="Tìm sản phẩm, danh mục hoặc size..."
           filtersSlot={
-            <select
+            <Select
               aria-label="Lọc tình trạng tồn kho"
               value={stockFilter}
-              onChange={(e) => {
-                setStockFilter(e.target.value);
+              onChange={(val) => {
+                setStockFilter(val);
                 resetPage();
               }}
-              className="min-h-[40px] px-3 rounded-sm border border-line bg-surface text-xs font-medium text-ink"
-            >
-              <option value="all">Tất cả mức tồn</option>
-              <option value="low">Sắp hết hàng (≤10)</option>
-              <option value="out">Đã hết hàng (0)</option>
-            </select>
+              className="w-[180px]"
+              options={[
+                { value: "all", label: "Tất cả mức tồn" },
+                { value: "low", label: "Sắp hết hàng (≤10)" },
+                { value: "out", label: "Đã hết hàng (0)" },
+              ]}
+            />
           }
           columns={[
             {
@@ -427,24 +437,32 @@ const ProductSizes = () => {
               width: "108px",
               render: (_, row) => (
                 <div className="inline-flex items-center justify-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => navigate(ADMIN_ROUTES.CATALOG.PRODUCTS)}
-                    title="Đi tới Quản lý sản phẩm"
-                    aria-label={`Xem sản phẩm ${row.productName}`}
-                    className="ss-action-btn ss-action-btn--primary"
-                  >
-                    <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS)}
-                    title="Tạo phiếu nhập kho"
-                    aria-label={`Nhập thêm kho cho ${row.productName}`}
-                    className="ss-action-btn ss-action-btn--edit"
-                  >
-                    <PackagePlus size={15} strokeWidth={2} aria-hidden="true" />
-                  </button>
+                  <Tooltip title="Đi tới Quản lý sản phẩm">
+                    <button
+                      type="button"
+                      onClick={() => navigate(ADMIN_ROUTES.CATALOG.PRODUCTS)}
+                      aria-label={`Xem sản phẩm ${row.productName}`}
+                      className="ss-action-btn ss-action-btn--primary"
+                    >
+                      <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  </Tooltip>
+                  <Tooltip title="Tạo phiếu nhập kho cho biến thể này">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          `${ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS}${
+                            typeof row.id === "number" ? `?variantId=${row.id}` : ""
+                          }`
+                        )
+                      }
+                      aria-label={`Nhập thêm kho cho ${row.productName}`}
+                      className="ss-action-btn ss-action-btn--edit"
+                    >
+                      <PackagePlus size={15} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  </Tooltip>
                 </div>
               ),
             },

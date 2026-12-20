@@ -1,6 +1,5 @@
 import React from "react";
-import { Space, Tooltip, Popconfirm } from "antd";
-import { UnlockOutlined } from "@ant-design/icons";
+import { Space, Tooltip } from "antd";
 import { Unlock, Eye } from "lucide-react";
 import { Badge } from "components/ui";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
@@ -41,7 +40,11 @@ export const createColumns = (showUnlockModal) => [
         key: "accountType",
         width: 135,
         render: (_, record) => {
-          const isStaff = record.roles?.some((role) => role.name === "STAFF");
+          const isStaff = record.roles?.some((role) =>
+            !["USER", "CUSTOMER", "GUEST", "VIP"].includes(
+              String(role?.name || "").toUpperCase()
+            )
+          );
           return (
             <Badge tone={isStaff ? "accent-soft" : "info"} dot size="xs">
               {isStaff ? "Nhân viên" : "Khách hàng"}
@@ -91,24 +94,16 @@ export const createColumns = (showUnlockModal) => [
     width: 108,
     render: (_, record) => (
       <Space size={6}>
-        <Popconfirm
-          title="Mở khóa tài khoản?"
-          description={`Bạn có chắc chắn muốn mở khóa tài khoản ${record.fullname || record.id}?`}
-          onConfirm={() => showUnlockModal(record)}
-          okText="Mở khóa"
-          cancelText="Hủy"
-          icon={<UnlockOutlined className="text-[var(--ss-success)]" />}
-        >
-          <Tooltip title="Mở khóa tài khoản">
-            <button
-              type="button"
-              className="ss-action-btn ss-action-btn--edit"
-              aria-label={`Mở khóa tài khoản ${record?.id ?? ""}`}
-            >
-              <Unlock size={15} strokeWidth={2} aria-hidden="true" />
-            </button>
-          </Tooltip>
-        </Popconfirm>
+        <Tooltip title="Mở khóa tài khoản">
+          <button
+            type="button"
+            className="ss-action-btn ss-action-btn--edit"
+            onClick={() => showUnlockModal(record)}
+            aria-label={`Mở khóa tài khoản ${record?.id ?? ""}`}
+          >
+            <Unlock size={15} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </Tooltip>
         <Tooltip title="Xem chi tiết">
           <button
             type="button"

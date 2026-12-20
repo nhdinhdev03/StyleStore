@@ -61,14 +61,13 @@
   margin-bottom: 10px;  /* Tạo khoảng cách giữa các mục */
 }
 
-/* Giảm độ rộng của cột nếu cần */
-.ant-table-thead > tr > th {
-  text-align: center; /* Căn giữa tiêu đề */
+/* Scope table cell tweaks inside .accounts-page */
+.accounts-page .ant-table-thead > tr > th {
+  text-align: center;
 }
 
-/* Tạo đường viền để bảng trông rõ ràng hơn */
-.ant-table-cell {
-  padding: 12px; /* Tăng khoảng cách trong các ô */
+.accounts-page .ant-table-cell {
+  padding: 12px;
 }
 
 /* Ngăn chặn sao chép trong bảng */
