@@ -299,8 +299,8 @@ const HeroSlideshow = ({
       <>
         <div
           className={`${
-            previewMode ? "w-12 h-15" : "w-16 h-20"
-          } rounded-none overflow-hidden bg-[#F4F2EE] shrink-0`}
+            previewMode ? "w-10 h-12" : "w-16 h-20"
+          } rounded-none overflow-hidden bg-[#F5F5F5] shrink-0`}
         >
           <ProductImage
             src={spotlightProduct.thumbnail}
@@ -332,14 +332,17 @@ const HeroSlideshow = ({
               : formatVND(getDiscountedPrice(spotlightProduct))}
           </p>
         </div>
-        <span className="w-8 h-8 rounded-[2px] bg-[#0A0A0A] text-white inline-flex items-center justify-center shrink-0 group-hover:bg-[#C8102E] transition-colors">
-          <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-        </span>
+        {!previewMode && (
+          <span className="w-8 h-8 rounded-[2px] bg-[#0A0A0A] text-white inline-flex items-center justify-center shrink-0 group-hover:bg-[#C8102E] transition-colors">
+            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+          </span>
+        )}
       </>
     );
 
-    const cardClass =
-      "group w-full max-w-[340px] bg-white/95 backdrop-blur-md text-[#0A0A0A] border border-[#0A0A0A]/10 rounded-[2px] p-2.5 sm:p-3 flex items-center gap-3 hover:bg-white transition-colors duration-fast no-underline";
+    const cardClass = previewMode
+      ? "w-full max-w-[200px] bg-white/95 backdrop-blur-md text-[#0A0A0A] border border-[#0A0A0A]/10 rounded-[2px] p-2 flex items-center gap-2 overflow-hidden no-underline"
+      : "group w-full max-w-[340px] bg-white/95 backdrop-blur-md text-[#0A0A0A] border border-[#0A0A0A]/10 rounded-[2px] p-2.5 sm:p-3 flex items-center gap-3 hover:bg-white transition-colors duration-fast no-underline";
 
     if (previewMode) {
       return <div className={cardClass}>{cardInner}</div>;

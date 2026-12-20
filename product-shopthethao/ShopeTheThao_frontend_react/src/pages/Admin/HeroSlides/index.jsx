@@ -308,12 +308,27 @@ const AdminHeroSlides = () => {
 
   const handleSave = async () => {
     try {
-      const values = await form.validateFields();
+      await form.validateFields();
+      const values = form.getFieldsValue(true);
       setSubmitting(true);
 
-      const [starts, ends] = Array.isArray(values.scheduleRange)
-        ? values.scheduleRange
-        : [null, null];
+      const hasSchedule =
+        Array.isArray(values.scheduleRange) &&
+        values.scheduleRange[0] &&
+        values.scheduleRange[1];
+      const [starts, ends] = hasSchedule ? values.scheduleRange : [null, null];
+
+      const resolvedIsActive =
+        values.isActive !== undefined
+          ? Boolean(values.isActive)
+          : editingSlide?.isActive !== undefined
+          ? Boolean(editingSlide.isActive)
+          : true;
+
+      const resolvedShowSpotlight =
+        values.showSpotlight !== undefined
+          ? values.showSpotlight !== false
+          : editingSlide?.showSpotlight !== false;
 
       const payload = {
         name: values.name?.trim(),
@@ -324,25 +339,48 @@ const AdminHeroSlides = () => {
         imageUrl: values.imageUrl?.trim(),
         mobileImageUrl: values.mobileImageUrl?.trim() || null,
         imageAlt: values.imageAlt?.trim() || values.headline?.trim() || null,
-        focalPoint: values.focalPoint || "CENTER",
-        textAlign: values.textAlign || "LEFT",
-        overlayStyle: values.overlayStyle || "DARK_GRADIENT",
+        focalPoint: values.focalPoint || editingSlide?.focalPoint || "CENTER",
+        textAlign: values.textAlign || editingSlide?.textAlign || "LEFT",
+        overlayStyle:
+          values.overlayStyle || editingSlide?.overlayStyle || "DARK_GRADIENT",
         overlayOpacity:
-          values.overlayOpacity !== undefined ? Number(values.overlayOpacity) : 72,
-        accentColor: values.accentColor?.trim() || "#E12D39",
-        textTheme: values.textTheme || "LIGHT",
+          values.overlayOpacity !== undefined
+            ? Number(values.overlayOpacity)
+            : editingSlide?.overlayOpacity !== undefined &&
+              editingSlide?.overlayOpacity !== null
+            ? Number(editingSlide.overlayOpacity)
+            : 72,
+        accentColor:
+          values.accentColor?.trim() || editingSlide?.accentColor || "#E12D39",
+        textTheme: values.textTheme || editingSlide?.textTheme || "LIGHT",
         primaryCtaLabel: values.primaryCtaLabel?.trim() || null,
         primaryCtaUrl: values.primaryCtaUrl?.trim() || null,
         secondaryCtaLabel: values.secondaryCtaLabel?.trim() || null,
         secondaryCtaUrl: values.secondaryCtaUrl?.trim() || null,
-        showSpotlight: values.showSpotlight !== false,
-        spotlightProductId: values.spotlightProductId || null,
-        transitionEffect: values.transitionEffect || "KEN_BURNS",
-        autoplayDurationMs: Number(values.autoplayDurationMs) || 6500,
-        sortOrder: Number(values.sortOrder) || 1,
-        isActive: Boolean(values.isActive),
-        startsAt: formatLocalDateTime(starts),
-        endsAt: formatLocalDateTime(ends),
+        showSpotlight: resolvedShowSpotlight,
+        spotlightProductId:
+          values.spotlightProductId !== undefined
+            ? values.spotlightProductId || null
+            : editingSlide?.spotlightProductId ?? null,
+        transitionEffect:
+          values.transitionEffect || editingSlide?.transitionEffect || "KEN_BURNS",
+        autoplayDurationMs:
+          Number(values.autoplayDurationMs) ||
+          Number(editingSlide?.autoplayDurationMs) ||
+          6500,
+        sortOrder:
+          values.sortOrder !== undefined && values.sortOrder !== null
+            ? Number(values.sortOrder)
+            : Number(editingSlide?.sortOrder) || 1,
+        isActive: resolvedIsActive,
+        startsAt:
+          values.scheduleRange === undefined && editingSlide?.startsAt
+            ? editingSlide.startsAt
+            : formatLocalDateTime(starts),
+        endsAt:
+          values.scheduleRange === undefined && editingSlide?.endsAt
+            ? editingSlide.endsAt
+            : formatLocalDateTime(ends),
       };
 
       if (editingSlide?.id) {
@@ -819,7 +857,7 @@ const AdminHeroSlides = () => {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 pt-2">
           {/* Left Form Column */}
           <div className="xl:col-span-7 min-w-0">
-            <Form form={form} layout="vertical" requiredMark="optional">
+            <Form form={form} layout="vertical" requiredMark="optional" preserve>
               <Tabs
                 activeKey={editorTab}
                 onChange={setEditorTab}
@@ -828,6 +866,7 @@ const AdminHeroSlides = () => {
                   {
                     key: "content",
                     label: "Ảnh & Thông điệp",
+                    forceRender: true,
                     children: (
                       <div className="flex flex-col gap-1 max-h-[60vh] overflow-y-auto pr-1">
                         {/* Quick 1-click presets */}
@@ -1060,6 +1099,7 @@ const AdminHeroSlides = () => {
                   {
                     key: "style",
                     label: "Giao diện & Hiệu ứng",
+                    forceRender: true,
                     children: (
                       <div className="flex flex-col gap-1 max-h-[60vh] overflow-y-auto pr-1">
                         <Row gutter={12}>
@@ -1200,7 +1240,20 @@ const AdminHeroSlides = () => {
                   },
                   {
                     key: "schedule",
-                    label: "Lịch & Hiển thị",
+                    label: (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>Lịch & Hiển thị</span>
+                        <span
+                          className={`inline-block w-2 h-2 rounded-full ${
+                            (watchedValues?.isActive ?? editingSlide?.isActive ?? true)
+                              ? "bg-[#16A34A]"
+                              : "bg-[#94A3B8]"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    ),
+                    forceRender: true,
                     children: (
                       <div className="flex flex-col gap-2 py-2">
                         <Row gutter={12}>
