@@ -157,11 +157,13 @@ export const ConfirmDialog = ({
   cancelText = "Hủy bỏ",
   tone = "danger",
   loading = false,
+  theme = undefined,
 }) => {
   return (
     <Modal
       open={open}
       onClose={loading ? undefined : onClose}
+      theme={theme}
       size="sm"
       showClose={!loading}
       footer={

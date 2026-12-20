@@ -289,6 +289,33 @@ public class EmailUtil {
     };
   }
 
+  private static String renderPaymentStatusBadge(String status, String label) {
+    String normalized = status != null ? status.trim().toUpperCase(Locale.ROOT) : "PENDING";
+    String bg;
+    String border;
+    String color;
+    switch (normalized) {
+      case "PAID", "REFUNDED" -> {
+        bg = "#ECFDF5";
+        border = "#A7F3D0";
+        color = "#047857";
+      }
+      case "CANCELLED" -> {
+        bg = "#FEF2F2";
+        border = "#FECACA";
+        color = "#B91C1C";
+      }
+      default -> {
+        bg = "#FFFBEB";
+        border = "#FDE68A";
+        color = "#B45309";
+      }
+    }
+    return String.format(
+        "<span style='display:inline-block;background-color:%s;border:1px solid %s;color:%s;font-size:11px;font-weight:700;letter-spacing:0.03em;padding:3px 9px;border-radius:2px;'>%s</span>",
+        bg, border, color, label);
+  }
+
   private String createOrderConfirmationHtml(InvoiceAllDTO order) {
     String orderCode = order.getId() != null ? "#" + order.getId() : "Mới";
     String orderDateStr = order.getOrderDate() != null
@@ -308,24 +335,29 @@ public class EmailUtil {
             ? order.getAddress()
             : "Đang cập nhật");
     String paymentMethodLabel = formatPaymentMethodLabel(order.getPaymentMethod());
-    String paymentStatusLabel = formatPaymentStatusLabel(order.getPaymentStatus());
+    String paymentStatusBadge = renderPaymentStatusBadge(
+        order.getPaymentStatus(),
+        formatPaymentStatusLabel(order.getPaymentStatus()));
 
     StringBuilder itemsRows = new StringBuilder();
     List<DetailedInvoicesDTO> items = order.getDetailedInvoices();
     if (items != null && !items.isEmpty()) {
-      for (DetailedInvoicesDTO item : items) {
+      for (int i = 0; i < items.size(); i++) {
+        DetailedInvoicesDTO item = items.get(i);
+        boolean isLast = i == items.size() - 1;
+        String borderBottom = isLast ? "" : "border-bottom:1px solid #F0F0F0;";
         String prodName = escapeHtml(item.getProductName() != null ? item.getProductName() : "Sản phẩm StyleStore");
         List<String> metaParts = new ArrayList<>();
         if (item.getSelectedSize() != null && !item.getSelectedSize().isBlank()) {
-          metaParts.add("Size: " + escapeHtml(item.getSelectedSize()));
+          metaParts.add("Size " + escapeHtml(item.getSelectedSize()));
         }
         if (item.getColorName() != null && !item.getColorName().isBlank()) {
-          metaParts.add("Màu: " + escapeHtml(item.getColorName()));
+          metaParts.add(escapeHtml(item.getColorName()));
         }
         if (item.getSku() != null && !item.getSku().isBlank()) {
           metaParts.add("SKU: " + escapeHtml(item.getSku()));
         }
-        String metaLine = metaParts.isEmpty() ? "" : String.join(" • ", metaParts);
+        String metaLine = metaParts.isEmpty() ? "" : String.join(" · ", metaParts);
 
         int qty = item.getQuantity();
         BigDecimal unitPrice = item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO;
@@ -335,21 +367,25 @@ public class EmailUtil {
 
         itemsRows.append(String.format("""
             <tr>
-              <td style="padding:12px 14px;border-bottom:1px solid #F3F4F6;vertical-align:top;">
-                <div style="font-size:13px;font-weight:700;color:#111111;line-height:1.4;">%s</div>
+              <td style="padding:13px 14px;%svertical-align:top;">
+                <div style="font-size:13.5px;font-weight:700;color:#0A0A0A;line-height:1.4;">%s</div>
                 %s
               </td>
-              <td style="padding:12px 10px;border-bottom:1px solid #F3F4F6;text-align:center;font-size:13px;color:#374151;vertical-align:top;white-space:nowrap;">%d</td>
-              <td style="padding:12px 10px;border-bottom:1px solid #F3F4F6;text-align:right;font-size:13px;color:#4B5563;vertical-align:top;white-space:nowrap;">%s ₫</td>
-              <td style="padding:12px 14px;border-bottom:1px solid #F3F4F6;text-align:right;font-size:13px;font-weight:700;color:#111111;vertical-align:top;white-space:nowrap;">%s ₫</td>
+              <td style="padding:13px 10px;%stext-align:center;font-size:13px;font-weight:600;color:#0A0A0A;vertical-align:top;white-space:nowrap;">&times;%d</td>
+              <td style="padding:13px 10px;%stext-align:right;font-size:13px;color:#525252;vertical-align:top;white-space:nowrap;">%s₫</td>
+              <td style="padding:13px 14px;%stext-align:right;font-size:13.5px;font-weight:700;color:#0A0A0A;vertical-align:top;white-space:nowrap;">%s₫</td>
             </tr>
             """,
+            borderBottom,
             prodName,
             metaLine.isEmpty()
                 ? ""
-                : "<div style='font-size:11px;color:#6B7280;margin-top:3px;'>" + metaLine + "</div>",
+                : "<div style='font-size:11.5px;color:#71717A;margin-top:3px;line-height:1.4;'>" + metaLine + "</div>",
+            borderBottom,
             qty,
+            borderBottom,
             formatVnd(unitPrice),
+            borderBottom,
             formatVnd(lineTotal)));
       }
     }
@@ -366,56 +402,74 @@ public class EmailUtil {
           : "Giảm giá khuyến mãi";
       discountRow = String.format("""
           <tr>
-            <td style="padding:6px 0;font-size:13px;color:#15803D;">%s</td>
-            <td style="padding:6px 0;font-size:13px;font-weight:700;color:#15803D;text-align:right;">-%s ₫</td>
+            <td style="padding:5px 0;font-size:13px;color:#047857;">%s</td>
+            <td style="padding:5px 0;font-size:13px;font-weight:700;color:#047857;text-align:right;white-space:nowrap;">-%s₫</td>
           </tr>
           """, voucherLabel, formatVnd(discount));
     }
 
     String shippingFeeStr = shippingFee.compareTo(BigDecimal.ZERO) == 0
-        ? "<span style='color:#15803D;font-weight:700;'>Miễn phí</span>"
-        : formatVnd(shippingFee) + " ₫";
+        ? "<span style='color:#047857;font-weight:700;'>Miễn phí</span>"
+        : formatVnd(shippingFee) + "₫";
 
     String noteRow = "";
     if (order.getNote() != null && !order.getNote().isBlank()) {
       noteRow = String.format("""
           <tr>
-            <td style="padding:9px 16px;font-size:13px;color:#6B7280;border-top:1px solid #F3F4F6;">Ghi chú</td>
-            <td style="padding:9px 16px;font-size:13px;color:#111111;border-top:1px solid #F3F4F6;">%s</td>
+            <td style="padding:10px 16px;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;border-top:1px solid #F0F0F0;vertical-align:top;">Ghi chú</td>
+            <td style="padding:10px 16px;font-size:13px;color:#0A0A0A;border-top:1px solid #F0F0F0;line-height:1.5;word-break:break-word;">%s</td>
           </tr>
           """, escapeHtml(order.getNote()));
     }
 
     String trackUrl = getFrontendBaseUrl() + "/checkorders";
-    String preheader = String.format("StyleStore đã tiếp nhận đơn hàng %s trị giá %s ₫.",
+    String preheader = String.format("StyleStore đã tiếp nhận đơn hàng %s trị giá %s₫.",
         orderCode, formatVnd(totalAmount));
 
     String bodyHtml = String.format("""
-        <p style="margin:0 0 8px 0;font-size:15px;line-height:1.6;color:#111111;">Xin chào <strong>%s</strong>,</p>
-        <p style="margin:0 0 20px 0;font-size:14px;line-height:1.65;color:#4B5563;">
-          Cảm ơn bạn đã đặt hàng tại <strong>StyleStore Vietnam</strong>. Đơn hàng của bạn đã được hệ thống tiếp nhận thành công và đang chờ xác nhận xuất kho.
+        <p style="margin:0 0 6px 0;font-size:14.5px;line-height:1.6;color:#0A0A0A;">Xin chào <strong>%s</strong>,</p>
+        <p style="margin:0 0 22px 0;font-size:13.5px;line-height:1.65;color:#525252;">
+          Cảm ơn bạn đã đặt hàng tại <strong>StyleStore Vietnam</strong>. Đơn hàng của bạn đã được tiếp nhận và sẽ sớm được đóng gói, bàn giao cho đơn vị vận chuyển.
         </p>
 
-        <!-- Order Meta Summary -->
-        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#F7F6F3;border:1px solid #E4E2DC;border-radius:10px;margin:0 0 22px 0;">
+        <!-- Order Progress Stepper -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;background-color:#FAFAFA;margin:0 0 20px 0;">
           <tr>
-            <td style="padding:18px 20px;">
+            <td width="33%%" align="center" style="padding:13px 8px;border-right:1px solid #E5E5E5;">
+              <div style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:999px;background-color:#0A0A0A;color:#FFFFFF;font-size:11px;font-weight:700;text-align:center;">&#10003;</div>
+              <div style="font-size:11px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#0A0A0A;margin-top:6px;">Tiếp nhận đơn</div>
+            </td>
+            <td width="34%%" align="center" style="padding:13px 8px;border-right:1px solid #E5E5E5;">
+              <div style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:999px;background-color:#FFFFFF;border:1.5px solid #D4D4D4;color:#71717A;font-size:11px;font-weight:700;text-align:center;">2</div>
+              <div style="font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:#71717A;margin-top:6px;">Đóng gói &amp; giao</div>
+            </td>
+            <td width="33%%" align="center" style="padding:13px 8px;">
+              <div style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:999px;background-color:#FFFFFF;border:1.5px solid #D4D4D4;color:#71717A;font-size:11px;font-weight:700;text-align:center;">3</div>
+              <div style="font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:#71717A;margin-top:6px;">Hoàn tất</div>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Order Meta Summary -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#F5F5F5;border:1px solid #E5E5E5;margin:0 0 22px 0;">
+          <tr>
+            <td style="padding:16px 18px;">
               <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td style="padding:4px 0;font-size:12px;color:#6B7280;">Mã đơn hàng</td>
-                  <td style="padding:4px 0;font-size:14px;font-weight:800;color:#111111;text-align:right;font-family:'Courier New',Consolas,monospace;">%s</td>
+                  <td style="padding:5px 0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;">Mã đơn hàng</td>
+                  <td style="padding:5px 0;font-size:14px;font-weight:800;color:#0A0A0A;text-align:right;letter-spacing:0.02em;">%s</td>
                 </tr>
                 <tr>
-                  <td style="padding:4px 0;font-size:12px;color:#6B7280;">Thời gian đặt hàng</td>
-                  <td style="padding:4px 0;font-size:13px;color:#111111;text-align:right;">%s</td>
+                  <td style="padding:5px 0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;">Thời gian đặt</td>
+                  <td style="padding:5px 0;font-size:13px;font-weight:500;color:#0A0A0A;text-align:right;">%s</td>
                 </tr>
                 <tr>
-                  <td style="padding:4px 0;font-size:12px;color:#6B7280;">Phương thức thanh toán</td>
-                  <td style="padding:4px 0;font-size:13px;font-weight:600;color:#111111;text-align:right;">%s</td>
+                  <td style="padding:5px 0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;">Thanh toán</td>
+                  <td style="padding:5px 0;font-size:13px;font-weight:600;color:#0A0A0A;text-align:right;">%s</td>
                 </tr>
                 <tr>
-                  <td style="padding:4px 0;font-size:12px;color:#6B7280;">Trạng thái thanh toán</td>
-                  <td style="padding:4px 0;font-size:13px;font-weight:600;color:#B83B23;text-align:right;">%s</td>
+                  <td style="padding:6px 0 2px 0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;">Trạng thái</td>
+                  <td style="padding:6px 0 2px 0;text-align:right;">%s</td>
                 </tr>
               </table>
             </td>
@@ -423,36 +477,36 @@ public class EmailUtil {
         </table>
 
         <!-- Product Items Table -->
-        <p style="margin:0 0 10px 0;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#374151;">
+        <p style="margin:0 0 8px 0;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#0A0A0A;">
           Chi tiết sản phẩm
         </p>
-        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:8px;border-collapse:separate;margin:0 0 20px 0;">
-          <tr style="background-color:#FAFAFA;">
-            <th style="padding:10px 14px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B7280;border-bottom:1px solid #E5E7EB;">Sản phẩm</th>
-            <th style="padding:10px 10px;text-align:center;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B7280;border-bottom:1px solid #E5E7EB;">SL</th>
-            <th style="padding:10px 10px;text-align:right;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B7280;border-bottom:1px solid #E5E7EB;">Đơn giá</th>
-            <th style="padding:10px 14px;text-align:right;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#6B7280;border-bottom:1px solid #E5E7EB;">Thành tiền</th>
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;border-collapse:collapse;margin:0 0 18px 0;">
+          <tr style="background-color:#F5F5F5;">
+            <th style="padding:10px 14px;text-align:left;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#525252;border-bottom:1px solid #E5E5E5;">Sản phẩm</th>
+            <th style="padding:10px 10px;text-align:center;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#525252;border-bottom:1px solid #E5E5E5;">SL</th>
+            <th style="padding:10px 10px;text-align:right;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#525252;border-bottom:1px solid #E5E5E5;">Đơn giá</th>
+            <th style="padding:10px 14px;text-align:right;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#525252;border-bottom:1px solid #E5E5E5;">Thành tiền</th>
           </tr>
           %s
         </table>
 
         <!-- Financial Totals -->
-        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#FAFAFA;border:1px solid #E5E7EB;border-radius:8px;margin:0 0 22px 0;">
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#FAFAFA;border:1px solid #E5E5E5;margin:0 0 22px 0;">
           <tr>
-            <td style="padding:16px 18px;">
+            <td style="padding:15px 18px;">
               <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td style="padding:6px 0;font-size:13px;color:#4B5563;">Tạm tính</td>
-                  <td style="padding:6px 0;font-size:13px;font-weight:600;color:#111111;text-align:right;">%s ₫</td>
+                  <td style="padding:5px 0;font-size:13px;color:#525252;">Tạm tính</td>
+                  <td style="padding:5px 0;font-size:13px;font-weight:600;color:#0A0A0A;text-align:right;white-space:nowrap;">%s₫</td>
                 </tr>
                 %s
                 <tr>
-                  <td style="padding:6px 0;font-size:13px;color:#4B5563;">Phí vận chuyển</td>
-                  <td style="padding:6px 0;font-size:13px;font-weight:600;color:#111111;text-align:right;">%s</td>
+                  <td style="padding:5px 0;font-size:13px;color:#525252;">Phí vận chuyển</td>
+                  <td style="padding:5px 0;font-size:13px;font-weight:600;color:#0A0A0A;text-align:right;white-space:nowrap;">%s</td>
                 </tr>
                 <tr>
-                  <td style="padding:12px 0 2px 0;border-top:1px solid #E5E7EB;font-size:15px;font-weight:800;color:#111111;">Tổng thanh toán</td>
-                  <td style="padding:12px 0 2px 0;border-top:1px solid #E5E7EB;font-size:18px;font-weight:800;color:#B83B23;text-align:right;font-family:'Courier New',Consolas,monospace;">%s ₫</td>
+                  <td style="padding:12px 0 2px 0;border-top:1px solid #E5E5E5;font-size:13.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#0A0A0A;">Tổng thanh toán</td>
+                  <td style="padding:12px 0 2px 0;border-top:1px solid #E5E5E5;font-size:20px;font-weight:800;color:#0A0A0A;text-align:right;white-space:nowrap;letter-spacing:-0.01em;">%s₫</td>
                 </tr>
               </table>
             </td>
@@ -460,42 +514,46 @@ public class EmailUtil {
         </table>
 
         <!-- Shipping Address Box -->
-        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E7EB;border-radius:8px;border-collapse:separate;margin:0 0 24px 0;">
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;border-collapse:collapse;margin:0 0 24px 0;">
           <tr>
-            <td colspan="2" style="background-color:#FAFAFA;padding:10px 16px;border-bottom:1px solid #E5E7EB;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#374151;border-radius:8px 8px 0 0;">
+            <td colspan="2" style="background-color:#F5F5F5;padding:9px 16px;border-bottom:1px solid #E5E5E5;font-size:10.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#0A0A0A;">
               Thông tin giao hàng
             </td>
           </tr>
           <tr>
-            <td style="padding:9px 16px;font-size:13px;color:#6B7280;width:36%%;border-bottom:1px solid #F3F4F6;">Người nhận</td>
-            <td style="padding:9px 16px;font-size:13px;color:#111111;font-weight:600;border-bottom:1px solid #F3F4F6;">%s</td>
+            <td style="padding:10px 16px;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;width:140px;border-bottom:1px solid #F0F0F0;">Người nhận</td>
+            <td style="padding:10px 16px;font-size:13px;color:#0A0A0A;font-weight:700;border-bottom:1px solid #F0F0F0;">%s</td>
           </tr>
           <tr>
-            <td style="padding:9px 16px;font-size:13px;color:#6B7280;border-bottom:1px solid #F3F4F6;">Số điện thoại</td>
-            <td style="padding:9px 16px;font-size:13px;color:#111111;font-weight:600;border-bottom:1px solid #F3F4F6;">%s</td>
+            <td style="padding:10px 16px;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;border-bottom:1px solid #F0F0F0;">Điện thoại</td>
+            <td style="padding:10px 16px;font-size:13px;color:#0A0A0A;font-weight:700;border-bottom:1px solid #F0F0F0;">%s</td>
           </tr>
           <tr>
-            <td style="padding:9px 16px;font-size:13px;color:#6B7280;vertical-align:top;">Địa chỉ nhận hàng</td>
-            <td style="padding:9px 16px;font-size:13px;color:#111111;line-height:1.5;">%s</td>
+            <td style="padding:10px 16px;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;vertical-align:top;">Địa chỉ</td>
+            <td style="padding:10px 16px;font-size:13px;color:#0A0A0A;line-height:1.5;">%s</td>
           </tr>
           %s
         </table>
 
         <!-- Track Order CTA -->
-        <div style="text-align:center;margin:24px 0 8px 0;">
-          <a href="%s" style="display:inline-block;background-color:#111111;color:#FFFFFF;font-weight:700;padding:13px 28px;text-decoration:none;border-radius:6px;font-size:14px;">
-            Theo dõi trạng thái đơn hàng
-          </a>
-        </div>
-        <p style="margin:14px 0 0 0;text-align:center;font-size:12px;color:#6B7280;">
-          Dự kiến giao hàng trong 2 – 4 ngày làm việc. Nếu cần điều chỉnh địa chỉ, vui lòng liên hệ hotline <strong>1900 6868</strong>.
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td align="center" style="padding:2px 0 12px 0;">
+              <a href="%s" style="display:inline-block;background-color:#0A0A0A;color:#FFFFFF;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:13px 28px;text-decoration:none;border-radius:2px;font-size:12.5px;">
+                Theo dõi đơn hàng &rarr;
+              </a>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:0;text-align:center;font-size:12px;line-height:1.6;color:#71717A;">
+          Dự kiến giao hàng trong 2 – 4 ngày làm việc. Cần hỗ trợ hoặc đổi địa chỉ? Gọi ngay <strong style="color:#0A0A0A;">1900 6868</strong>.
         </p>
         """,
         recipientName,
         orderCode,
         orderDateStr,
         paymentMethodLabel,
-        paymentStatusLabel,
+        paymentStatusBadge,
         itemsRows.toString(),
         formatVnd(subtotal),
         discountRow,
@@ -509,9 +567,10 @@ public class EmailUtil {
 
     return wrapBrandEmailLayout(
         "XÁC NHẬN ĐƠN HÀNG",
-        "Đặt hàng thành công · Mã đơn " + orderCode,
+        "Đặt hàng thành công · " + orderCode,
         preheader,
-        bodyHtml);
+        bodyHtml,
+        "Cảm ơn bạn đã tin tưởng mua sắm tại StyleStore Vietnam. Email này được gửi tự động để xác nhận đơn hàng của bạn.");
   }
 
   private String createOtpEmailHtml(String recipientEmail, String otp, OtpEmailType type) {
@@ -625,65 +684,65 @@ public class EmailUtil {
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
           <title>%s - StyleStore Vietnam</title>
         </head>
-        <body style="margin:0;padding:0;background-color:#F3F2EE;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+        <body style="margin:0;padding:0;background-color:#F5F5F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
           <!-- Hidden Preheader -->
           <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">%s</div>
 
-          <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#F3F2EE;padding:28px 12px;">
+          <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#F5F5F5;padding:28px 12px;">
             <tr>
               <td align="center">
-                <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%%;background-color:#FFFFFF;border:1px solid #E4E2DC;border-radius:12px;overflow:hidden;">
+                <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%%;background-color:#FFFFFF;border:1px solid #E5E5E5;border-radius:4px;overflow:hidden;">
                   <!-- Brand Header -->
                   <tr>
-                    <td style="background-color:#111111;padding:24px 32px;">
+                    <td style="background-color:#0A0A0A;padding:22px 28px;">
                       <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
                         <tr>
                           <td style="vertical-align:middle;">
                             <table role="presentation" cellpadding="0" cellspacing="0">
                               <tr>
-                                <td style="background-color:#FFFFFF;color:#111111;font-weight:900;font-size:14px;width:32px;height:32px;text-align:center;line-height:32px;border-radius:4px;font-family:Arial,sans-serif;">SS</td>
+                                <td style="background-color:#FFFFFF;color:#0A0A0A;font-weight:900;font-size:13px;width:30px;height:30px;text-align:center;line-height:30px;border-radius:2px;font-family:Arial,sans-serif;">SS</td>
                                 <td style="padding-left:10px;">
-                                  <div style="font-size:18px;font-weight:800;letter-spacing:0.04em;color:#FFFFFF;line-height:1.1;">STYLE<span style="color:#E05A3F;">STORE</span></div>
-                                  <div style="font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:#A1A1AA;margin-top:2px;">THỜI TRANG &amp; THỂ THAO CHÍNH HÃNG</div>
+                                  <div style="font-size:17px;font-weight:900;letter-spacing:0.06em;color:#FFFFFF;line-height:1.1;">STYLE<span style="color:#E62B46;">STORE</span></div>
+                                  <div style="font-size:9.5px;letter-spacing:0.14em;text-transform:uppercase;color:#A3A3A3;margin-top:2px;">THỜI TRANG &amp; THỂ THAO CHÍNH HÃNG</div>
                                 </td>
                               </tr>
                             </table>
                           </td>
                           <td align="right" style="vertical-align:middle;">
-                            <span style="display:inline-block;background-color:#262626;border:1px solid #3F3F46;color:#F4F4F5;font-size:10px;font-weight:700;letter-spacing:0.08em;padding:5px 10px;border-radius:999px;">%s</span>
+                            <span style="display:inline-block;background-color:#1A1A1A;border:1px solid #333333;color:#F5F5F5;font-size:10px;font-weight:700;letter-spacing:0.1em;padding:5px 10px;border-radius:2px;">%s</span>
                           </td>
                         </tr>
                       </table>
                     </td>
                   </tr>
-                  <!-- Terracotta Accent Bar -->
+                  <!-- Flagship Crimson Accent Bar -->
                   <tr>
-                    <td style="height:3px;background-color:#B83B23;font-size:0;line-height:0;">&nbsp;</td>
+                    <td style="height:3px;background-color:#C8102E;font-size:0;line-height:0;">&nbsp;</td>
                   </tr>
 
                   <!-- Main Heading & Body -->
                   <tr>
-                    <td style="padding:30px 32px 26px 32px;">
-                      <h1 style="margin:0 0 14px 0;font-size:21px;font-weight:800;line-height:1.3;color:#111111;">%s</h1>
+                    <td style="padding:28px 28px 24px 28px;">
+                      <h1 style="margin:0 0 12px 0;font-size:21px;font-weight:800;letter-spacing:-0.015em;line-height:1.25;color:#0A0A0A;">%s</h1>
                       %s
                     </td>
                   </tr>
 
                   <!-- Support & Trust Footer -->
                   <tr>
-                    <td style="background-color:#F7F6F3;border-top:1px solid #E4E2DC;padding:22px 32px;">
+                    <td style="background-color:#FAFAFA;border-top:1px solid #E5E5E5;padding:20px 28px;">
                       <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
                         <tr>
-                          <td style="font-size:12px;line-height:1.7;color:#4B5563;">
-                            <strong style="color:#111111;font-size:13px;">StyleStore Vietnam</strong> — Hệ thống bán lẻ Thời trang &amp; Dụng cụ Thể thao Chính hãng<br/>
-                            Hotline CSKH: <strong style="color:#111111;">1900 6868</strong> (08:00 – 22:00 hàng ngày)<br/>
+                          <td style="font-size:12px;line-height:1.75;color:#525252;">
+                            <strong style="color:#0A0A0A;font-size:12.5px;">StyleStore Vietnam</strong> — Hệ thống bán lẻ Thời trang &amp; Dụng cụ Thể thao Chính hãng<br/>
+                            Hotline CSKH: <strong style="color:#0A0A0A;">1900 6868</strong> (08:00 – 22:00 hàng ngày)<br/>
                             Email hỗ trợ: <a href="mailto:%s" style="color:#C8102E;text-decoration:none;font-weight:600;">%s</a> &nbsp;|&nbsp;
                             Website: <a href="%s" style="color:#0A0A0A;text-decoration:none;font-weight:600;">StyleStore Vietnam</a><br/>
                             Địa chỉ: 65 A2, An Sơn, Thống Nhất, Nha Trang, Khánh Hòa
                           </td>
                         </tr>
                         <tr>
-                          <td style="padding-top:14px;border-top:1px solid #E4E2DC;margin-top:14px;font-size:11px;color:#9CA3AF;">
+                          <td style="padding-top:12px;border-top:1px solid #E5E5E5;font-size:11px;line-height:1.5;color:#8F8F8F;">
                             %s<br/>
                             © %d StyleStore Vietnam. Bảo lưu mọi quyền.
                           </td>
@@ -834,18 +893,20 @@ public class EmailUtil {
 
     String topicRowHtml = (topic != null && !topic.isBlank())
         ? String.format(
-            "<tr><td style='padding:11px 16px;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;font-weight:600;border-bottom:1px solid #F0F0F0;width:34%%;'>Chủ đề</td>"
-                + "<td style='padding:11px 16px;font-size:13px;color:#0A0A0A;font-weight:700;border-bottom:1px solid #F0F0F0;'>%s</td></tr>",
+            "<tr><td style='padding:10px 16px;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;font-weight:600;border-bottom:1px solid #F0F0F0;width:130px;'>Chủ đề</td>"
+                + "<td style='padding:10px 16px;font-size:13px;color:#0A0A0A;font-weight:700;border-bottom:1px solid #F0F0F0;'>%s</td></tr>",
             escapeHtml(topic))
         : "";
 
+    String adminUrl = getFrontendBaseUrl() + "/admin";
+
     String bodyHtml = String.format("""
-        <p style="margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#525252;">
-          Hệ thống vừa ghi nhận một góp ý mới từ khách hàng trên <strong>StyleStore Vietnam</strong>. Vui lòng xem chi tiết và phản hồi sớm nhất.
+        <p style="margin:0 0 18px 0;font-size:13.5px;line-height:1.65;color:#525252;">
+          Hệ thống vừa ghi nhận một góp ý mới từ khách hàng trên <strong>StyleStore Vietnam</strong>. Vui lòng xem chi tiết bên dưới và phản hồi sớm nhất.
         </p>
         %s
-        <!-- Message Card (table-cell left accent bar avoids curved border artifact) -->
-        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;border-radius:4px;overflow:hidden;margin:0 0 20px 0;">
+        <!-- Sharp Message Quote Block (zero border-radius avoids curved left bar in Gmail/Outlook) -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;border-collapse:collapse;margin:0 0 20px 0;">
           <tr>
             <td width="4" style="width:4px;background-color:#0A0A0A;font-size:0;line-height:0;">&nbsp;</td>
             <td style="background-color:#F5F5F5;padding:18px 20px;">
@@ -856,31 +917,36 @@ public class EmailUtil {
         </table>
 
         <!-- Metadata Table -->
-        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;border-radius:4px;border-collapse:separate;margin:0 0 22px 0;">
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;border-collapse:collapse;margin:0 0 22px 0;">
           <tr>
-            <td colspan="2" style="background-color:#FAFAFA;padding:9px 16px;border-bottom:1px solid #E5E5E5;font-size:10.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#525252;">
+            <td colspan="2" style="background-color:#F5F5F5;padding:9px 16px;border-bottom:1px solid #E5E5E5;font-size:10.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#0A0A0A;">
               Thông tin người gửi
             </td>
           </tr>
           %s
           <tr>
-            <td style="padding:11px 16px;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;font-weight:600;border-bottom:1px solid #F0F0F0;width:34%%;">Email</td>
-            <td style="padding:11px 16px;font-size:13px;font-weight:700;border-bottom:1px solid #F0F0F0;word-break:break-all;">
+            <td style="padding:10px 16px;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;font-weight:600;border-bottom:1px solid #F0F0F0;width:130px;">Email</td>
+            <td style="padding:10px 16px;font-size:13px;font-weight:700;border-bottom:1px solid #F0F0F0;word-break:break-all;">
               <a href="%s" style="color:#0A0A0A;text-decoration:none;">%s</a>
             </td>
           </tr>
           <tr>
-            <td style="padding:11px 16px;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;font-weight:600;">Thời gian gửi</td>
-            <td style="padding:11px 16px;font-size:13px;color:#0A0A0A;font-weight:500;">%s</td>
+            <td style="padding:10px 16px;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;color:#71717A;font-weight:600;width:130px;">Thời gian gửi</td>
+            <td style="padding:10px 16px;font-size:13px;color:#0A0A0A;font-weight:500;">%s</td>
           </tr>
         </table>
 
-        <!-- One-click Reply CTA -->
-        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+        <!-- Action Buttons -->
+        <table role="presentation" cellpadding="0" cellspacing="0">
           <tr>
-            <td align="left" style="padding:0 0 4px 0;">
-              <a href="%s" style="display:inline-block;background-color:#0A0A0A;color:#FFFFFF;font-size:12.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:12px 24px;border-radius:2px;text-decoration:none;">
+            <td style="padding-right:10px;">
+              <a href="%s" style="display:inline-block;background-color:#0A0A0A;color:#FFFFFF;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:12px 22px;border-radius:2px;text-decoration:none;border:1px solid #0A0A0A;">
                 Trả lời khách hàng &rarr;
+              </a>
+            </td>
+            <td>
+              <a href="%s" style="display:inline-block;background-color:#FFFFFF;color:#0A0A0A;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:12px 18px;border-radius:2px;text-decoration:none;border:1px solid #D4D4D4;">
+                Mở trang quản trị
               </a>
             </td>
           </tr>
@@ -892,7 +958,8 @@ public class EmailUtil {
         escapeHtml(replyHref),
         safeEmail,
         sentTime,
-        escapeHtml(replyHref));
+        escapeHtml(replyHref),
+        escapeHtml(adminUrl));
 
     return wrapBrandEmailLayout(
         "GÓP Ý KHÁCH HÀNG",

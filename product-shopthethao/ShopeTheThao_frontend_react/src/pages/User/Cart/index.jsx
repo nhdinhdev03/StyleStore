@@ -125,24 +125,24 @@ function Cart() {
 
   return (
     <div className={`bg-white min-h-[70dvh] ${cartItems.length > 0 ? "pb-28 lg:pb-16" : "pb-16"}`}>
-      <div className="bg-white border-b border-[#E5E5E5]">
+      <div className="bg-[#0A0A0A] text-white border-b border-white/10">
         <div className="ss-container py-6 sm:py-8">
           <Breadcrumb
             items={[
               { label: "Trang chủ", to: ROUTES.HOME },
               { label: "Giỏ hàng" },
             ]}
-            className="pt-0 pb-3"
+            className="pt-0 pb-3 [&_a]:!text-white/60 [&_a:hover]:!text-white [&_span]:!text-white [&_svg]:!text-white/40"
           />
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-[#0A0A0A] flex items-center gap-3 flex-wrap leading-none m-0">
+              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-white flex items-center gap-3 flex-wrap leading-none m-0">
                 <span>Giỏ Hàng</span>
-                <span className="px-2.5 py-1 rounded-[2px] bg-[#0A0A0A] text-white text-xs font-mono font-bold tabular-nums tracking-[0.04em]">
+                <span className="px-2.5 py-1 rounded-[2px] bg-[#C8102E] text-white text-xs font-mono font-bold tabular-nums tracking-[0.06em]">
                   {cartCount} SP
                 </span>
               </h1>
-              <p className="text-[13.5px] font-mono text-[#71717A] mt-2 tabular-nums uppercase tracking-[0.05em] m-0">
+              <p className="text-[13px] text-white/70 mt-2 tabular-nums m-0">
                 {cartItems.length > 0
                   ? `${cartCount} sản phẩm (${cartItems.length} mẫu) · Đã chọn ${selectedQuantity} SP thanh toán`
                   : "Chưa có sản phẩm nào trong giỏ hàng"}
@@ -150,10 +150,11 @@ function Cart() {
             </div>
             {cartItems.length > 0 && (
               <Button
-                variant="danger-outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => setConfirmTarget("all")}
                 leftIcon={<Trash2 className="w-4 h-4" />}
+                className="!bg-transparent !border-white/25 !text-white/85 hover:!border-[#C8102E] hover:!bg-[#C8102E] hover:!text-white uppercase tracking-[0.05em]"
               >
                 Xóa tất cả
               </Button>
@@ -240,7 +241,7 @@ function Cart() {
 
                         <Link
                           to={ROUTES.SHOP.DETAILS(item.productId || item.id)}
-                          className="w-[74px] aspect-[4/5] sm:w-24 rounded-none overflow-hidden bg-[#F4F2EE] shrink-0"
+                          className="w-[74px] aspect-[4/5] sm:w-24 rounded-none overflow-hidden bg-[#F5F5F5] shrink-0"
                         >
                           <ProductImage
                             src={item.image}
@@ -250,21 +251,21 @@ function Cart() {
                         </Link>
 
                         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                          <p className="text-[12px] font-mono uppercase tracking-[0.06em] text-ink-muted truncate m-0">
+                          <p className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[#71717A] truncate m-0">
                             {item.brand || "StyleStore"} · {item.sku}
                           </p>
                           <Link
                             to={ROUTES.SHOP.DETAILS(item.productId || item.id)}
-                            className="text-sm sm:text-base font-display font-bold text-ink hover:text-accent line-clamp-2 leading-snug"
+                            className="text-sm sm:text-base font-bold text-[#0A0A0A] hover:text-[#C8102E] line-clamp-2 leading-snug transition-colors"
                           >
                             {item.name}
                           </Link>
-                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-ink-secondary">
-                            <span className="px-2 py-0.5 rounded-[6px] bg-surface-subtle border border-line-subtle font-mono text-[12.5px]">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-[#525252]">
+                            <span className="px-2 py-0.5 rounded-[2px] bg-[#F5F5F5] border border-[#E5E5E5] font-mono font-semibold text-[#0A0A0A] text-[12px]">
                               Size {item.size}
                             </span>
                             {item.stock > 0 && (
-                              <span className="text-[12.5px] text-ink-muted">
+                              <span className="text-[12px] text-[#71717A]">
                                 Kho còn {item.stock}
                               </span>
                             )}
@@ -415,7 +416,7 @@ function Cart() {
                         }}
                         placeholder="Nhập mã voucher..."
                         aria-label="Mã giảm giá"
-                        className="flex-1 min-w-0 min-h-[42px] px-3 text-sm bg-white border border-[#D4D4D4] rounded-[2px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-[#0A0A0A] transition-colors"
+                        className="flex-1 min-w-0 min-h-[42px] px-3 text-[16px] sm:text-sm bg-white border border-[#D4D4D4] rounded-[2px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-[#0A0A0A] transition-colors"
                       />
                       <Button
                         type="submit"
@@ -547,6 +548,7 @@ function Cart() {
 
       <ConfirmDialog
         open={Boolean(confirmTarget)}
+        theme="store"
         onClose={() => setConfirmTarget(null)}
         onConfirm={handleConfirmDelete}
         title={

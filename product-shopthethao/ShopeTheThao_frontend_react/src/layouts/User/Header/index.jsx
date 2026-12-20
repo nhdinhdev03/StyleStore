@@ -672,7 +672,7 @@ const Header = ({ onMobileMenuToggle }) => {
                         <p className="text-xs text-ink-muted truncate mt-0.5">{user?.email}</p>
                       </div>
                     </div>
-                    <div className="py-1.5">
+                    <div className="p-1.5 flex flex-col gap-0.5">
                       <button
                         type="button"
                         role="menuitem"
@@ -681,13 +681,23 @@ const Header = ({ onMobileMenuToggle }) => {
                           if (location.pathname === ROUTES.USER.CART) return;
                           setCartDrawerOpen(true);
                         }}
-                        className="w-full flex items-center justify-between gap-2.5 px-4 py-2 text-sm font-medium text-ink hover:bg-[#F5F5F5] bg-transparent border-0 text-left transition-colors cursor-pointer"
+                        className={`w-full flex items-center justify-between gap-2.5 px-3 min-h-[40px] rounded-[2px] text-[13.5px] font-medium bg-transparent border-0 text-left transition-colors cursor-pointer ${
+                          location.pathname === ROUTES.USER.CART
+                            ? "bg-[#F5F5F5] text-[#0A0A0A] font-semibold"
+                            : "text-[#0A0A0A] hover:bg-[#F5F5F5]"
+                        }`}
                       >
                         <span className="inline-flex items-center gap-2.5 min-w-0">
-                          <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <ShoppingBag className="w-4 h-4 text-[#525252] shrink-0" aria-hidden="true" />
                           <span className="truncate">Giỏ hàng của tôi</span>
                         </span>
-                        <span className="px-2 py-0.5 text-[12.5px] font-mono font-bold tabular-nums rounded-[2px] bg-[#0A0A0A] text-white shrink-0">
+                        <span
+                          className={`px-1.5 py-0.5 text-[11px] font-mono font-bold tabular-nums rounded-[2px] shrink-0 ${
+                            cartCount > 0
+                              ? "bg-[#0A0A0A] text-white"
+                              : "bg-[#F5F5F5] border border-[#E5E5E5] text-[#71717A]"
+                          }`}
+                        >
                           {cartCount > 99 ? "99+" : cartCount} SP
                         </span>
                       </button>
@@ -695,14 +705,18 @@ const Header = ({ onMobileMenuToggle }) => {
                         to={ROUTES.USER.WISHLIST}
                         onClick={close}
                         role="menuitem"
-                        className="flex items-center justify-between gap-2.5 px-4 py-2 text-sm text-ink hover:bg-[#F5F5F5] transition-colors"
+                        className={`flex items-center justify-between gap-2.5 px-3 min-h-[40px] rounded-[2px] text-[13.5px] transition-colors ${
+                          location.pathname === ROUTES.USER.WISHLIST
+                            ? "bg-[#F5F5F5] text-[#0A0A0A] font-semibold"
+                            : "text-[#0A0A0A] font-medium hover:bg-[#F5F5F5]"
+                        }`}
                       >
                         <span className="inline-flex items-center gap-2.5 min-w-0">
-                          <Heart className="w-4 h-4 text-ink-secondary shrink-0" aria-hidden="true" />
+                          <Heart className="w-4 h-4 text-[#525252] shrink-0" aria-hidden="true" />
                           <span className="truncate">Sản phẩm yêu thích</span>
                         </span>
                         {wishlistCount > 0 && (
-                          <span className="text-xs font-mono font-semibold text-ink-muted">
+                          <span className="px-1.5 py-0.5 text-[11px] font-mono font-bold tabular-nums rounded-[2px] bg-[#C8102E] text-white shrink-0">
                             {wishlistCount > 99 ? "99+" : wishlistCount}
                           </span>
                         )}
@@ -711,38 +725,50 @@ const Header = ({ onMobileMenuToggle }) => {
                         to={ROUTES.USER.PROFILE}
                         onClick={close}
                         role="menuitem"
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink hover:bg-[#F5F5F5] transition-colors"
+                        className={`flex items-center gap-2.5 px-3 min-h-[40px] rounded-[2px] text-[13.5px] transition-colors ${
+                          location.pathname === ROUTES.USER.PROFILE
+                            ? "bg-[#F5F5F5] text-[#0A0A0A] font-semibold"
+                            : "text-[#0A0A0A] font-medium hover:bg-[#F5F5F5]"
+                        }`}
                       >
-                        <UserCircle className="w-4 h-4 text-ink-secondary" aria-hidden="true" />
-                        Hồ sơ & Sổ địa chỉ
+                        <UserCircle className="w-4 h-4 text-[#525252] shrink-0" aria-hidden="true" />
+                        <span className="truncate">Hồ sơ & Sổ địa chỉ</span>
                       </Link>
                       <Link
                         to={ROUTES.USER.ORDERS}
                         onClick={close}
                         role="menuitem"
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink hover:bg-[#F5F5F5] transition-colors"
+                        className={`flex items-center gap-2.5 px-3 min-h-[40px] rounded-[2px] text-[13.5px] transition-colors ${
+                          location.pathname === ROUTES.USER.ORDERS
+                            ? "bg-[#F5F5F5] text-[#0A0A0A] font-semibold"
+                            : "text-[#0A0A0A] font-medium hover:bg-[#F5F5F5]"
+                        }`}
                       >
-                        <Package className="w-4 h-4 text-ink-secondary" aria-hidden="true" />
-                        Theo dõi đơn hàng
+                        <Package className="w-4 h-4 text-[#525252] shrink-0" aria-hidden="true" />
+                        <span className="truncate">Theo dõi đơn hàng</span>
                       </Link>
                       <Link
                         to={ROUTES.USER.ORDERHISTORY}
                         onClick={close}
                         role="menuitem"
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink hover:bg-[#F5F5F5] transition-colors"
+                        className={`flex items-center gap-2.5 px-3 min-h-[40px] rounded-[2px] text-[13.5px] transition-colors ${
+                          location.pathname === ROUTES.USER.ORDERHISTORY
+                            ? "bg-[#F5F5F5] text-[#0A0A0A] font-semibold"
+                            : "text-[#0A0A0A] font-medium hover:bg-[#F5F5F5]"
+                        }`}
                       >
-                        <History className="w-4 h-4 text-ink-secondary" aria-hidden="true" />
-                        Lịch sử mua hàng
+                        <History className="w-4 h-4 text-[#525252] shrink-0" aria-hidden="true" />
+                        <span className="truncate">Lịch sử mua hàng</span>
                       </Link>
                       {canAccessAdmin && (
                         <Link
                           to={ADMIN_ROUTES.PORTAL}
                           onClick={close}
                           role="menuitem"
-                          className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-accent hover:bg-accent-soft transition-colors"
+                          className="flex items-center gap-2.5 px-3 min-h-[40px] mt-1 rounded-[2px] text-[13.5px] font-semibold text-[#C8102E] bg-[#FDF2F4]/60 hover:bg-[#FDF2F4] transition-colors"
                         >
-                          <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                          Trang quản trị Admin
+                          <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">Trang quản trị Admin</span>
                         </Link>
                       )}
                     </div>
