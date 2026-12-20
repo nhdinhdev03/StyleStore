@@ -1,21 +1,38 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, X } from "lucide-react";
 import ProductImage from "./ProductImage";
+
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 3;
+const ZOOM_STEP = 0.5;
 
 export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) => {
   const safeImages = images.length > 0 ? images : [""];
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [lightboxZoomed, setLightboxZoomed] = useState(false);
+  const [zoom, setZoom] = useState(MIN_ZOOM);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+
   const touchStartX = useRef(null);
+  const dragStartRef = useRef(null);
+  const dragMovedRef = useRef(false);
   const desktopThumbRefs = useRef([]);
   const mobileThumbRefs = useRef([]);
+  const wheelStageRef = useRef(null);
   const didMountRef = useRef(false);
+
+  const resetTransform = useCallback(() => {
+    setZoom(MIN_ZOOM);
+    setPan({ x: 0, y: 0 });
+    setIsDragging(false);
+  }, []);
 
   useEffect(() => {
     setActiveIndex(0);
-    setLightboxZoomed(false);
-  }, [images]);
+    resetTransform();
+  }, [images, resetTransform]);
 
   // Keep active thumbnail visible inside its own rail after user switches images (avoid initial page scroll jump)
   useEffect(() => {
@@ -38,24 +55,48 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
   }, [activeIndex]);
 
   const goPrev = useCallback(() => {
-    setLightboxZoomed(false);
+    resetTransform();
     setActiveIndex((prev) => (prev === 0 ? safeImages.length - 1 : prev - 1));
-  }, [safeImages.length]);
+  }, [safeImages.length, resetTransform]);
 
   const goNext = useCallback(() => {
-    setLightboxZoomed(false);
+    resetTransform();
     setActiveIndex((prev) => (prev === safeImages.length - 1 ? 0 : prev + 1));
-  }, [safeImages.length]);
+  }, [safeImages.length, resetTransform]);
 
   const selectImage = (idx) => {
-    setLightboxZoomed(false);
+    resetTransform();
     setActiveIndex(idx);
   };
 
   const openLightboxAt = (idx) => {
     setActiveIndex(idx);
-    setLightboxZoomed(false);
+    resetTransform();
     setLightboxOpen(true);
+  };
+
+  const closeLightbox = useCallback(() => {
+    setLightboxOpen(false);
+    resetTransform();
+  }, [resetTransform]);
+
+  const adjustZoom = useCallback((delta) => {
+    setZoom((prev) => {
+      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number((prev + delta).toFixed(2))));
+      if (next === MIN_ZOOM) {
+        setPan({ x: 0, y: 0 });
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleQuickZoom = () => {
+    if (zoom > MIN_ZOOM) {
+      resetTransform();
+    } else {
+      setZoom(2);
+      setPan({ x: 0, y: 0 });
+    }
   };
 
   useEffect(() => {
@@ -65,12 +106,17 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
 
     const onKey = (e) => {
       if (e.key === "Escape") {
-        setLightboxOpen(false);
-        setLightboxZoomed(false);
+        closeLightbox();
       } else if (e.key === "ArrowLeft" && safeImages.length > 1) {
         goPrev();
       } else if (e.key === "ArrowRight" && safeImages.length > 1) {
         goNext();
+      } else if (e.key === "+" || e.key === "=") {
+        adjustZoom(ZOOM_STEP);
+      } else if (e.key === "-") {
+        adjustZoom(-ZOOM_STEP);
+      } else if (e.key === "0") {
+        resetTransform();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -78,7 +124,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [lightboxOpen, safeImages.length, goPrev, goNext]);
+  }, [lightboxOpen, safeImages.length, goPrev, goNext, closeLightbox, adjustZoom, resetTransform]);
 
   const handleStageKeyDown = (e) => {
     if (safeImages.length <= 1) return;
@@ -92,17 +138,72 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
   };
 
   const handleTouchStart = (e) => {
+    if (lightboxOpen && zoom > MIN_ZOOM) return;
     touchStartX.current = e.touches[0].clientX;
   };
 
   const handleTouchEnd = (e) => {
-    if (touchStartX.current === null || safeImages.length <= 1) return;
+    if ((lightboxOpen && zoom > MIN_ZOOM) || touchStartX.current === null || safeImages.length <= 1) {
+      return;
+    }
     const delta = e.changedTouches[0].clientX - touchStartX.current;
     if (Math.abs(delta) > 40) {
       if (delta > 0) goPrev();
       else goNext();
     }
     touchStartX.current = null;
+  };
+
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+    const node = wheelStageRef.current;
+    if (!node) return undefined;
+    const onWheel = (e) => {
+      e.preventDefault();
+      adjustZoom(e.deltaY < 0 ? 0.25 : -0.25);
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, [lightboxOpen, adjustZoom]);
+
+  const handlePointerDown = (e) => {
+    if (zoom <= MIN_ZOOM) return;
+    dragMovedRef.current = false;
+    setIsDragging(true);
+    dragStartRef.current = {
+      startX: e.clientX - pan.x,
+      startY: e.clientY - pan.y,
+    };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handlePointerMove = (e) => {
+    if (!isDragging || !dragStartRef.current || zoom <= MIN_ZOOM) return;
+    const nextX = e.clientX - dragStartRef.current.startX;
+    const nextY = e.clientY - dragStartRef.current.startY;
+    if (Math.abs(nextX - pan.x) > 3 || Math.abs(nextY - pan.y) > 3) {
+      dragMovedRef.current = true;
+    }
+    const maxOffset = Math.round((zoom - 1) * 320);
+    setPan({
+      x: Math.max(-maxOffset, Math.min(maxOffset, nextX)),
+      y: Math.max(-maxOffset, Math.min(maxOffset, nextY)),
+    });
+  };
+
+  const handlePointerUp = (e) => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    dragStartRef.current = null;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+  };
+
+  const handleLightboxImageClick = () => {
+    if (dragMovedRef.current) {
+      dragMovedRef.current = false;
+      return;
+    }
+    toggleQuickZoom();
   };
 
   const currentSrc = safeImages[activeIndex] || safeImages[0];
@@ -251,138 +352,195 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
         </div>
       )}
 
-      {/* Fullscreen Lightbox with 1x/2x Zoom, Swipe & Quick Thumbnails */}
-      {lightboxOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Phóng to hình ảnh ${productName}`}
-          className="fixed inset-0 z-modal bg-[#0A0A0A]/96 backdrop-blur-sm flex flex-col items-center justify-center p-3 sm:p-8"
-          onClick={() => {
-            setLightboxOpen(false);
-            setLightboxZoomed(false);
-          }}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-        >
+      {/* Fullscreen Portal Lightbox — renders directly on document.body above header/ticker */}
+      {lightboxOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 z-20 flex items-center gap-2"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Phóng to hình ảnh ${productName}`}
+            className="fixed inset-0 z-[1300] flex flex-col justify-between p-3 sm:p-5 select-none"
+            style={{
+              backgroundColor: "rgba(10, 10, 12, 0.94)",
+              backdropFilter: "blur(10px)",
+              WebkitBackdropFilter: "blur(10px)",
+            }}
+            onClick={closeLightbox}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
           >
-            <button
-              type="button"
-              onClick={() => setLightboxZoomed((v) => !v)}
-              aria-label={lightboxZoomed ? "Thu nhỏ ảnh" : "Phóng lớn ảnh 2x"}
-              className="h-10 px-3 rounded-lg bg-white/15 text-white hover:bg-white/25 inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-[0.06em] border border-white/20 cursor-pointer transition-colors"
-            >
-              {lightboxZoomed ? (
-                <>
-                  <ZoomOut className="w-4 h-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">Thu gọn</span>
-                </>
-              ) : (
-                <>
-                  <ZoomIn className="w-4 h-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">Phóng 2×</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLightboxOpen(false);
-                setLightboxZoomed(false);
-              }}
-              aria-label="Đóng chế độ phóng to"
-              className="w-10 h-10 rounded-lg bg-white/15 text-white hover:bg-white/25 inline-flex items-center justify-center border border-white/20 cursor-pointer transition-colors"
-            >
-              <X className="w-5 h-5" aria-hidden="true" />
-            </button>
-          </div>
-
-          {hasMultiple && (
-            <>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  goPrev();
-                }}
-                aria-label="Ảnh trước"
-                className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/15 text-white hover:bg-white/25 inline-flex items-center justify-center border border-white/20 cursor-pointer transition-colors"
-              >
-                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  goNext();
-                }}
-                aria-label="Ảnh tiếp theo"
-                className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/15 text-white hover:bg-white/25 inline-flex items-center justify-center border border-white/20 cursor-pointer transition-colors"
-              >
-                <ChevronRight className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </>
-          )}
-
-          <div
-            className={`max-w-5xl max-h-[78dvh] w-full flex-1 flex items-center justify-center ${
-              lightboxZoomed ? "overflow-auto" : "overflow-hidden"
-            }`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ProductImage
-              src={currentSrc}
-              alt={productName}
-              loading="eager"
-              onClick={() => setLightboxZoomed((v) => !v)}
-              className={`rounded-xl object-contain transition-transform duration-base ease-editorial ${
-                lightboxZoomed
-                  ? "max-h-none w-auto max-w-[165vw] sm:max-w-[1400px] cursor-zoom-out scale-100"
-                  : "max-h-[76dvh] max-w-full cursor-zoom-in"
-              }`}
-            />
-          </div>
-
-          {hasMultiple && (
+            {/* Top Toolbar */}
             <div
-              className="mt-3 flex flex-col items-center gap-2 z-20 max-w-full"
+              className="flex items-center justify-between gap-3 w-full max-w-7xl mx-auto z-20 shrink-0"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center gap-2 overflow-x-auto ss-no-scrollbar px-2 py-1 max-w-full">
-                {safeImages.map((imgSrc, idx) => {
-                  const isActive = idx === activeIndex;
-                  return (
-                    <button
-                      key={`lb-thumb-${imgSrc}-${idx}`}
-                      type="button"
-                      onClick={() => selectImage(idx)}
-                      aria-label={`Chọn ảnh ${idx + 1}`}
-                      className={`w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-white/10 p-0 cursor-pointer transition-all ${
-                        isActive
-                          ? "border-2 border-white opacity-100 scale-105"
-                          : "border border-white/20 opacity-55 hover:opacity-90"
-                      }`}
-                    >
-                      <ProductImage
-                        src={imgSrc}
-                        alt=""
-                        loading="lazy"
-                        className="w-full h-full object-contain"
-                      />
-                    </button>
-                  );
-                })}
+              <div className="flex items-center gap-2.5 min-w-0">
+                {hasMultiple && (
+                  <span className="px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-white text-xs font-mono font-bold tabular-nums shrink-0">
+                    {activeIndex + 1} / {safeImages.length}
+                  </span>
+                )}
+                <p className="hidden sm:block text-sm font-semibold text-white/90 truncate m-0">
+                  {productName}
+                </p>
               </div>
-              <span className="px-3 py-0.5 rounded-full bg-white/15 text-white text-xs font-mono tabular-nums border border-white/15">
-                {activeIndex + 1} / {safeImages.length}
-              </span>
+
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <div className="inline-flex items-center rounded-xl bg-white/10 border border-white/20 p-0.5 backdrop-blur-md">
+                  <button
+                    type="button"
+                    disabled={zoom <= MIN_ZOOM}
+                    onClick={() => adjustZoom(-ZOOM_STEP)}
+                    aria-label="Thu nhỏ ảnh"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center text-white hover:bg-white/20 disabled:opacity-35 bg-transparent border-0 cursor-pointer transition-colors"
+                  >
+                    <ZoomOut className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleQuickZoom}
+                    aria-label="Đặt lại hoặc phóng nhanh 2x"
+                    className="px-2 sm:px-2.5 h-8 sm:h-9 rounded-lg text-xs font-mono font-bold text-white hover:bg-white/20 bg-transparent border-0 cursor-pointer tabular-nums min-w-[50px]"
+                  >
+                    {Math.round(zoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    disabled={zoom >= MAX_ZOOM}
+                    onClick={() => adjustZoom(ZOOM_STEP)}
+                    aria-label="Phóng to ảnh"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center text-white hover:bg-white/20 disabled:opacity-35 bg-transparent border-0 cursor-pointer transition-colors"
+                  >
+                    <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {zoom > MIN_ZOOM && (
+                  <button
+                    type="button"
+                    onClick={resetTransform}
+                    aria-label="Đặt lại khung hình"
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 inline-flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={closeLightbox}
+                  aria-label="Đóng chế độ phóng to"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white text-[#0A0A0A] hover:bg-[#E5E7EB] border-0 shadow-lg inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
-          )}
-        </div>
-      )}
+
+            {/* Center Stage */}
+            <div className="relative flex-1 min-h-0 w-full flex items-center justify-center my-3 sm:my-4">
+              {hasMultiple && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goPrev();
+                    }}
+                    aria-label="Ảnh trước"
+                    className="absolute left-1 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/15 hover:bg-white text-white hover:text-[#0A0A0A] border border-white/25 backdrop-blur-md shadow-lg inline-flex items-center justify-center cursor-pointer transition-all"
+                  >
+                    <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goNext();
+                    }}
+                    aria-label="Ảnh tiếp theo"
+                    className="absolute right-1 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/15 hover:bg-white text-white hover:text-[#0A0A0A] border border-white/25 backdrop-blur-md shadow-lg inline-flex items-center justify-center cursor-pointer transition-all"
+                  >
+                    <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                </>
+              )}
+
+              <div
+                ref={wheelStageRef}
+                className="relative flex items-center justify-center max-w-[min(92vw,960px)] max-h-full overflow-hidden rounded-2xl bg-[#F5F5F5] shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerCancel={handlePointerUp}
+                  onClick={handleLightboxImageClick}
+                  style={{
+                    transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+                    transition: isDragging ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+                    touchAction: zoom > MIN_ZOOM ? "none" : "pan-y",
+                  }}
+                  className={`flex items-center justify-center ${
+                    zoom > MIN_ZOOM
+                      ? isDragging
+                        ? "cursor-grabbing"
+                        : "cursor-grab"
+                      : "cursor-zoom-in"
+                  }`}
+                >
+                  <ProductImage
+                    src={currentSrc}
+                    alt={productName}
+                    loading="eager"
+                    draggable={false}
+                    className="block max-h-[min(74dvh,760px)] max-w-[min(90vw,920px)] w-auto h-auto object-contain select-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Thumbnail Dock & Hint */}
+            <div
+              className="flex flex-col items-center gap-2 z-20 shrink-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {hasMultiple && (
+                <div className="inline-flex items-center gap-2 p-1.5 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md overflow-x-auto ss-no-scrollbar max-w-full">
+                  {safeImages.map((imgSrc, idx) => {
+                    const isActive = idx === activeIndex;
+                    return (
+                      <button
+                        key={`lb-thumb-${imgSrc}-${idx}`}
+                        type="button"
+                        onClick={() => selectImage(idx)}
+                        aria-label={`Chọn ảnh ${idx + 1}`}
+                        className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden shrink-0 bg-[#F5F5F5] p-0 cursor-pointer transition-all ${
+                          isActive
+                            ? "border-2 border-white ring-2 ring-white/40 opacity-100 scale-105"
+                            : "border border-transparent opacity-60 hover:opacity-100"
+                        }`}
+                      >
+                        <ProductImage
+                          src={imgSrc}
+                          alt=""
+                          loading="lazy"
+                          className="w-full h-full object-contain"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="hidden sm:block text-[11.5px] text-white/60 m-0">
+                Nhấp ảnh hoặc cuộn chuột để phóng to · Kéo để di chuyển khi đang zoom · Nhấn Esc để đóng
+              </p>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
