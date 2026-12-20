@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
-import { ROUTES } from "router";
+import { ROUTES, sanitizeRedirectPath } from "constants/routeConstants";
 import { getRedirectPath } from "utils/roleManager";
 import authApi from "api/Admin/Auth/auth";
 import { Button, LoadingState } from "components/ui";
@@ -73,7 +73,10 @@ const OAuth2RedirectHandler = () => {
           5000
         );
 
-        const savedRedirect = sessionStorage.getItem("postLoginRedirect");
+        const savedRedirect = sanitizeRedirectPath(
+          sessionStorage.getItem("postLoginRedirect"),
+          null
+        );
         sessionStorage.removeItem("postLoginRedirect");
         const redirectPath = savedRedirect || getRedirectPath(roles);
         navigate(redirectPath, { replace: true });

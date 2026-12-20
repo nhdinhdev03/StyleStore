@@ -27,7 +27,7 @@ const PrivateRoute = ({ children, requiredPermission }) => {
     );
   }
 
-  // Regular customers (USER) are completely blocked from /nhdinh/*
+  // Regular customers (USER) are completely blocked from /admin/*
   if (isAdminPath && !isAdminRole(userRoles)) {
     return (
       <UserLayout>

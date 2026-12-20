@@ -5,7 +5,7 @@ import Footer from "../User/Footer";
 import CartDrawer from "../User/CartDrawer";
 import BackToTop from "components/BackToTop";
 
-const AUTH_PREFIXES = ["/auth/", "/login", "/register", "/forgotpassword", "/otp", "/oauth2"];
+const AUTH_PREFIXES = ["/auth/", "/login", "/verify-otp", "/register", "/forgotpassword", "/otp", "/oauth2"];
 
 function LayoutPageDefaultUser({ children }) {
   const location = useLocation();

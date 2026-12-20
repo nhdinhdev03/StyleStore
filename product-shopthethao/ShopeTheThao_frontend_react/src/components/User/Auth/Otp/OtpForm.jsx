@@ -5,7 +5,7 @@ import { ShieldCheck, ArrowLeft, RefreshCw, Lock } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import useCountdown from "hooks/useCountdown";
-import { ROUTES } from "constants/routeConstants";
+import { ROUTES, sanitizeRedirectPath } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 import {
   AUTH_PANEL_TRANSITION,
@@ -64,10 +64,10 @@ const OtpForm = () => {
       localStorage.removeItem("pendingVerification");
       if (result?.token) {
         const displayName = result?.fullname || email.trim() || userId;
-        const target =
-          location.state?.from ||
-          sessionStorage.getItem("postLoginRedirect") ||
-          ROUTES.HOME;
+        const target = sanitizeRedirectPath(
+          location.state?.from || sessionStorage.getItem("postLoginRedirect"),
+          ROUTES.HOME
+        );
         sessionStorage.removeItem("postLoginRedirect");
         message.success(
           "Đăng ký & Xác thực thành công!",

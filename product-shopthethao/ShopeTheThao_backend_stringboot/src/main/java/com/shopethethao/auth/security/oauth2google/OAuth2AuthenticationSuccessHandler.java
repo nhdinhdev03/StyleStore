@@ -66,7 +66,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             getRedirectStrategy().sendRedirect(request, response, targetUrl);
         } catch (Exception e) {
             logger.error("OAuth2 authentication error: {}", e.getMessage());
-            String errorUrl = UriComponentsBuilder.fromUriString(frontendUrl + "/Cnhdinh/auth/login")
+            String errorUrl = UriComponentsBuilder.fromUriString(frontendUrl + "/login")
                     .queryParam("error", "google_auth_failed")
                     .build()
                     .toUriString();
@@ -79,7 +79,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         String targetUrl = frontendUrl + "/oauth2/redirect";
 
         if (!(authentication.getPrincipal() instanceof OAuth2User oauth2User)) {
-            return UriComponentsBuilder.fromUriString(frontendUrl + "/Cnhdinh/auth/login")
+            return UriComponentsBuilder.fromUriString(frontendUrl + "/login")
                     .queryParam("error", "invalid_principal")
                     .build()
                     .toUriString();
@@ -93,7 +93,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
         boolean emailVerified = Boolean.TRUE.equals(attrs.get("email_verified"));
 
         if (sub == null || email == null || !emailVerified) {
-            return UriComponentsBuilder.fromUriString(frontendUrl + "/Cnhdinh/auth/login")
+            return UriComponentsBuilder.fromUriString(frontendUrl + "/login")
                     .queryParam("error", "unverified_email")
                     .build()
                     .toUriString();

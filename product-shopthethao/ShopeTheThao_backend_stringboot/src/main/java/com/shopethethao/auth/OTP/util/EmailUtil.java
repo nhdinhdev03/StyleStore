@@ -422,7 +422,7 @@ public class EmailUtil {
           """, escapeHtml(order.getNote()));
     }
 
-    String trackUrl = getFrontendBaseUrl() + "/checkorders";
+    String trackUrl = getFrontendBaseUrl() + "/account/orders";
     String preheader = String.format("StyleStore đã tiếp nhận đơn hàng %s trị giá %s₫.",
         orderCode, formatVnd(totalAmount));
 
@@ -838,7 +838,7 @@ public class EmailUtil {
       sizesInfo.append("</table>");
     }
 
-    String productUrl = getFrontendBaseUrl() + "/seefulldetails/" + product.getId();
+    String productUrl = getFrontendBaseUrl() + "/product/" + product.getId();
 
     String bodyHtml = String.format("""
         <div style="margin-bottom:14px;">

@@ -15,7 +15,7 @@ import authApi from "api/Admin/Auth/auth";
 import { useAuth } from "hooks/useAuth";
 import useCountdown from "hooks/useCountdown";
 import { getRedirectPath, getLoginMessage } from "utils/roleManager";
-import { ROUTES } from "constants/routeConstants";
+import { ADMIN_PREFIX, ROUTES, sanitizeRedirectPath } from "constants/routeConstants";
 import { Input, Checkbox, Button } from "components/ui";
 import RegisterForm from "../Register/RegisterForm";
 import ForgotPasswordForm from "../ForgotPassword/ForgotPasswordForm";
@@ -82,21 +82,23 @@ const LoginForm = () => {
   const [otpCountdown, startOtpCountdown] = useCountdown(0);
   const manualRedirectRef = useRef(false);
 
-  const savedRedirect =
-    location.state?.from || sessionStorage.getItem("postLoginRedirect") || null;
-  const isReturningToCheckout =
-    savedRedirect === ROUTES.USER.CHECKOUT || savedRedirect === "/checkout";
+  const savedRedirect = sanitizeRedirectPath(
+    location.state?.from || sessionStorage.getItem("postLoginRedirect"),
+    null
+  );
+  const isReturningToCheckout = savedRedirect === ROUTES.USER.CHECKOUT;
 
   const resolvePostAuthTarget = (roles) => {
     const defaultRedirect = getRedirectPath(roles);
-    const from =
-      location.state?.from || sessionStorage.getItem("postLoginRedirect") || null;
+    const from = sanitizeRedirectPath(
+      location.state?.from || sessionStorage.getItem("postLoginRedirect"),
+      null
+    );
     sessionStorage.removeItem("postLoginRedirect");
     if (
       from &&
       (from === ROUTES.USER.CHECKOUT ||
-        from === "/checkout" ||
-        !defaultRedirect.startsWith("/nhdinh"))
+        !defaultRedirect.startsWith(`/${ADMIN_PREFIX}`))
     ) {
       return from;
     }

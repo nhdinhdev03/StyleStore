@@ -5,7 +5,7 @@ import { Mail, ShieldCheck, ArrowLeft, RefreshCw } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import useCountdown from "hooks/useCountdown";
-import { ROUTES } from "constants/routeConstants";
+import { ROUTES, sanitizeRedirectPath } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 import GoogleSignInButton from "../Google/GoogleSignInButton";
 import { AUTH_PANEL_TRANSITION, AuthStepIndicator } from "../AuthShared";
@@ -79,12 +79,14 @@ const RegisterForm = ({
         otp: cleanOtp,
       });
       const displayName = result?.fullname || email.trim().toLowerCase();
-      const target =
-        redirectTo || sessionStorage.getItem("postLoginRedirect") || ROUTES.HOME;
+      const target = sanitizeRedirectPath(
+        redirectTo || sessionStorage.getItem("postLoginRedirect"),
+        ROUTES.HOME
+      );
       sessionStorage.removeItem("postLoginRedirect");
       message.success(
         "Đăng ký thành công!",
-        target === ROUTES.USER.CHECKOUT || target === "/checkout"
+        target === ROUTES.USER.CHECKOUT
           ? `Chào mừng ${displayName}! Đang chuyển bạn quay lại trang thanh toán.`
           : `Chào mừng ${displayName} đến với StyleStore. Tài khoản của bạn đã được đăng nhập tự động.`,
         5500
@@ -200,10 +202,10 @@ const RegisterForm = ({
               onSuccess={(result) => {
                 const displayName =
                   result?.user?.fullname || result?.user?.email || "";
-                const target =
-                  redirectTo ||
-                  sessionStorage.getItem("postLoginRedirect") ||
-                  ROUTES.HOME;
+                const target = sanitizeRedirectPath(
+                  redirectTo || sessionStorage.getItem("postLoginRedirect"),
+                  ROUTES.HOME
+                );
                 sessionStorage.removeItem("postLoginRedirect");
                 message.success(
                   result?.isNewUser

@@ -83,8 +83,8 @@ export const ROLE_META = {
 
 /**
  * Exact Admin portal route allow-list per role.
- * Note: ADMIN_ROUTES.PORTAL ("/nhdinh") is matched strictly by equality in canAccessAdminRoute
- * so it NEVER leaks access to child routes under "/nhdinh/*".
+ * Note: ADMIN_ROUTES.PORTAL ("/admin") is matched strictly by equality in canAccessAdminRoute
+ * so it NEVER leaks access to child routes under "/admin/*".
  */
 export const ROLE_ALLOWED_ADMIN_ROUTES = {
   [ROLES.ADMIN]: ["*"],

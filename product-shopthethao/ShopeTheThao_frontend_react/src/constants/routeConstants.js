@@ -1,45 +1,68 @@
-export const API_VERSION = "Cnhdinh";
-export const ADMIN_PREFIX = "nhdinh";
+export const ADMIN_PREFIX = "admin";
+
+/**
+ * Validates that a redirect target is strictly a safe same-origin relative path
+ * (blocks external URLs, protocol-relative URLs, backslashes, and control characters).
+ */
+export function sanitizeRedirectPath(raw, fallback = "/") {
+  if (typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (
+    !trimmed ||
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u001F\u007F]/.test(trimmed) ||
+    /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)
+  ) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+/**
+ * Validates numeric product route IDs before issuing API calls.
+ */
+export function isValidProductId(id) {
+  return /^\d+$/.test(String(id || "").trim());
+}
 
 export const ROUTES = {
   HOME: "/",
   SHOP: {
-    PRODUCTS: `/${API_VERSION}/shop/products`,
-    BY_CATEGORY: (slug) =>
-      `/${API_VERSION}/shop/products?category=${encodeURIComponent(slug)}`,
-    BY_BRAND: (brand) =>
-      `/${API_VERSION}/shop/products?brand=${encodeURIComponent(brand)}`,
-    BY_FILTER: (filter) =>
-      `/${API_VERSION}/shop/products?filter=${encodeURIComponent(filter)}`,
-    SEARCH: (query) =>
-      `/${API_VERSION}/shop/products?q=${encodeURIComponent(query)}`,
-    DETAILS: (productId) => `/${API_VERSION}/shop/seefulldetails/${productId}`,
+    PRODUCTS: "/products",
+    BY_CATEGORY: (slug) => `/products?category=${encodeURIComponent(slug)}`,
+    BY_BRAND: (brand) => `/products?brand=${encodeURIComponent(brand)}`,
+    BY_FILTER: (filter) => `/products?filter=${encodeURIComponent(filter)}`,
+    SEARCH: (query) => `/products?q=${encodeURIComponent(query)}`,
+    DETAILS: (productId) => `/product/${encodeURIComponent(String(productId ?? ""))}`,
   },
   USER: {
-    PROFILE: `/${API_VERSION}/user/profile`,
-    WISHLIST: `/${API_VERSION}/user/wishlist`,
-    ORDERHISTORY: `/${API_VERSION}/user/ordershistory`,
-    CART: `/${API_VERSION}/user/cart`,
-    CHECKOUT: `/${API_VERSION}/user/checkout`,
-    ORDERS: `/${API_VERSION}/user/checkorders`,
+    PROFILE: "/account/profile",
+    WISHLIST: "/wishlist",
+    ORDERHISTORY: "/account/order-history",
+    CART: "/cart",
+    CHECKOUT: "/checkout",
+    ORDERS: "/account/orders",
   },
   AUTH: {
-    LOGIN: `/${API_VERSION}/auth/login`,
-    OTP: `/${API_VERSION}/auth/otp`,
+    LOGIN: "/login",
+    OTP: "/verify-otp",
     OAUTH2_REDIRECT: "/oauth2/redirect",
   },
   ERROR: {
-    NOT_FOUND: `/${API_VERSION}/404`,
+    FORBIDDEN: "/403",
+    NOT_FOUND: "/404",
   },
 };
 
 export const ADMIN_ROUTES = {
   PORTAL: `/${ADMIN_PREFIX}`,
   CATALOG: {
-    PRODUCTS: `/${ADMIN_PREFIX}/catalog/products`,
-    CATEGORIES: `/${ADMIN_PREFIX}/catalog/categories`,
-    ATTRIBUTES: `/${ADMIN_PREFIX}/catalog/product-attributes`,
-    PRODUCT_SIZES: `/${ADMIN_PREFIX}/catalog/product-sizes`,
+    PRODUCTS: `/${ADMIN_PREFIX}/products`,
+    CATEGORIES: `/${ADMIN_PREFIX}/categories`,
+    ATTRIBUTES: `/${ADMIN_PREFIX}/product-attributes`,
+    PRODUCT_SIZES: `/${ADMIN_PREFIX}/product-variants`,
   },
   INVENTORY: {
     SIZES: `/${ADMIN_PREFIX}/inventory/sizes`,
@@ -48,23 +71,23 @@ export const ADMIN_ROUTES = {
     STOCK_RECEIPTS: `/${ADMIN_PREFIX}/inventory/stock-receipts`,
   },
   USERS: {
-    ACCOUNTS: `/${ADMIN_PREFIX}/users/accounts`,
-    STAFF: `/${ADMIN_PREFIX}/users/staff`,
-    ACCOUNTSLOCK: `/${ADMIN_PREFIX}/users/accounts/lock`,
-    ROLES: `/${ADMIN_PREFIX}/users/roles`,
-    HISTORY: `/${ADMIN_PREFIX}/users/history`,
-    COMMENTS: `/${ADMIN_PREFIX}/users/comments`,
-    TRASH: `/${ADMIN_PREFIX}/users/trash`,
+    ACCOUNTS: `/${ADMIN_PREFIX}/users`,
+    STAFF: `/${ADMIN_PREFIX}/staff`,
+    ACCOUNTSLOCK: `/${ADMIN_PREFIX}/users/locked`,
+    ROLES: `/${ADMIN_PREFIX}/roles`,
+    HISTORY: `/${ADMIN_PREFIX}/activity-logs`,
+    COMMENTS: `/${ADMIN_PREFIX}/comments`,
+    TRASH: `/${ADMIN_PREFIX}/trash`,
   },
   INVOICES: {
-    LIST: `/${ADMIN_PREFIX}/invoices`,
-    DETAILS: `/${ADMIN_PREFIX}/invoices/detailed`,
+    LIST: `/${ADMIN_PREFIX}/orders`,
+    DETAILS: `/${ADMIN_PREFIX}/orders/details`,
     VOUCHERS: `/${ADMIN_PREFIX}/vouchers`,
     ANNOUNCEMENTS: `/${ADMIN_PREFIX}/announcements`,
     HERO_SLIDES: `/${ADMIN_PREFIX}/hero-slides`,
   },
   ANALYTICS: {
-    CHARTS: `/${ADMIN_PREFIX}/charts`,
+    CHARTS: `/${ADMIN_PREFIX}/analytics`,
     VERIFICATION: `/${ADMIN_PREFIX}/verification`,
   },
 };

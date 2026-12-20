@@ -100,7 +100,7 @@ export const canPerformAction = (userRoles, action) => {
 /**
  * Checks whether a user with the given role list may access a specific Admin portal path.
  * Uses exact route matching against ROLE_ALLOWED_ADMIN_ROUTES so no parent path (such as
- * "/nhdinh" or "/nhdinh/users/accounts") can ever leak access to nested child routes.
+ * "/admin" or "/admin/users") can ever leak access to nested child routes.
  */
 export const canAccessAdminRoute = (userRoles, routePath) => {
   const effectiveRoles =

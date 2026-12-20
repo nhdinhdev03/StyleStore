@@ -5,10 +5,11 @@ import {
   Route,
   useLocation,
   useNavigate,
+  useParams,
   Navigate,
 } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
-import { publicRoutes, privateRoutes } from "./router";
+import { publicRoutes, privateRoutes, legacyRedirects } from "./router";
 import LayoutPageDefault from "./layouts/LayoutPageDefault";
 import UserLayout from "./layouts/User";
 import NotFound from "./pages/NotFound/notFound";
@@ -20,24 +21,32 @@ import HolidayAnnouncementModal from "./components/User/HolidayAnnouncementModal
 import { ToastProvider, toast, LoadingState } from "./components/ui";
 import { ShopProvider } from "./context/ShopContext";
 import authApi, { getTokenExpiryMs, isTokenExpired } from "./api/Admin/Auth/auth";
-import { ADMIN_PREFIX, ROUTES } from "./constants/routeConstants";
+import { ADMIN_PREFIX, ROUTES, isValidProductId } from "./constants/routeConstants";
 
 const PAGE_TITLES = [
   { match: (p) => p === "/", title: "StyleStore | Thời Trang & Hiệu Suất Thể Thao Chính Hãng" },
-  { match: (p) => p.includes("/products") || p.includes("/category") || p.includes("/search") || p.includes("/brands"), title: "Sản phẩm thể thao | StyleStore" },
-  { match: (p) => p.includes("/seefulldetails") || p.includes("/product/"), title: "Chi tiết sản phẩm | StyleStore" },
-  { match: (p) => p.includes("/cart"), title: "Giỏ hàng | StyleStore" },
-  { match: (p) => p.includes("/checkout"), title: "Thanh toán an toàn | StyleStore" },
-  { match: (p) => p.includes("/wishlist"), title: "Sản phẩm yêu thích | StyleStore" },
-  { match: (p) => p.includes("/checkorders"), title: "Theo dõi đơn hàng | StyleStore" },
-  { match: (p) => p.includes("/ordershistory"), title: "Lịch sử mua hàng | StyleStore" },
-  { match: (p) => p.includes("/profile"), title: "Hồ sơ cá nhân | StyleStore" },
-  { match: (p) => p.includes("/login") || p.includes("/auth/"), title: "Đăng nhập & Đăng ký | StyleStore" },
-  { match: (p) => p.includes("/about"), title: "Về StyleStore | Thời Trang Thể Thao" },
-  { match: (p) => p.includes("/contact"), title: "Liên hệ & Hỗ trợ | StyleStore" },
-  { match: (p) => p.includes("/policy"), title: "Chính sách khách hàng | StyleStore" },
-  { match: (p) => p.startsWith("/nhdinh"), title: "Quản trị hệ thống | StyleStore Admin" },
+  { match: (p) => p.startsWith("/products") || p.startsWith("/category") || p.startsWith("/search") || p.startsWith("/brands"), title: "Sản phẩm thể thao | StyleStore" },
+  { match: (p) => p.startsWith("/product/"), title: "Chi tiết sản phẩm | StyleStore" },
+  { match: (p) => p.startsWith("/cart"), title: "Giỏ hàng | StyleStore" },
+  { match: (p) => p.startsWith("/checkout"), title: "Thanh toán an toàn | StyleStore" },
+  { match: (p) => p.startsWith("/wishlist"), title: "Sản phẩm yêu thích | StyleStore" },
+  { match: (p) => p.startsWith("/account/orders"), title: "Theo dõi đơn hàng | StyleStore" },
+  { match: (p) => p.startsWith("/account/order-history"), title: "Lịch sử mua hàng | StyleStore" },
+  { match: (p) => p.startsWith("/account/profile"), title: "Hồ sơ cá nhân | StyleStore" },
+  { match: (p) => p.startsWith("/login") || p.startsWith("/verify-otp") || p.startsWith("/oauth2"), title: "Đăng nhập & Đăng ký | StyleStore" },
+  { match: (p) => p.startsWith("/about"), title: "Về StyleStore | Thời Trang Thể Thao" },
+  { match: (p) => p.startsWith("/contact"), title: "Liên hệ & Hỗ trợ | StyleStore" },
+  { match: (p) => p.startsWith("/policy"), title: "Chính sách khách hàng | StyleStore" },
+  { match: (p) => p.startsWith(`/${ADMIN_PREFIX}`), title: "Quản trị hệ thống | StyleStore Admin" },
 ];
+
+function LegacyProductRedirect() {
+  const { productId } = useParams();
+  if (!isValidProductId(productId)) {
+    return <Navigate to={ROUTES.ERROR.NOT_FOUND} replace />;
+  }
+  return <Navigate to={ROUTES.SHOP.DETAILS(productId)} replace />;
+}
 
 function RouteLifecycleManager() {
   const { pathname, search } = useLocation();
@@ -64,10 +73,8 @@ function RouteLifecycleManager() {
 
 const PROTECTED_PATH_PREFIXES = [
   `/${ADMIN_PREFIX}`,
-  ROUTES.USER.PROFILE,
+  "/account",
   ROUTES.USER.CHECKOUT,
-  ROUTES.USER.ORDERS,
-  ROUTES.USER.ORDERHISTORY,
 ];
 
 function isProtectedPath(pathname) {
@@ -241,6 +248,22 @@ const App = () => {
                       />
                     );
                   })}
+
+                {legacyRedirects.map(({ from, to }) => (
+                  <Route
+                    key={`legacy-${from}`}
+                    path={from}
+                    element={<Navigate to={to} replace />}
+                  />
+                ))}
+                <Route
+                  path="/Cnhdinh/shop/seefulldetails/:productId"
+                  element={<LegacyProductRedirect />}
+                />
+                <Route
+                  path="/seefulldetails/:productId"
+                  element={<LegacyProductRedirect />}
+                />
 
                 <Route
                   path="*"

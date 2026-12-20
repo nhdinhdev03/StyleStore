@@ -4,10 +4,12 @@ import { X } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import AnnouncementStage, { hasBuiltInCloseControl } from "components/common/AnnouncementStage";
 import { getPopupSizeConfig } from "constants/announcementPresets";
+import { ADMIN_PREFIX } from "constants/routeConstants";
 
 const EXCLUDED_PREFIXES = [
-  "/nhdinh",
+  `/${ADMIN_PREFIX}`,
   "/login",
+  "/verify-otp",
   "/auth",
   "/register",
   "/forgotpassword",

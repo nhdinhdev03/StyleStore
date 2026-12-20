@@ -28,7 +28,7 @@ import {
   getImagesForColor,
 } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
-import { ROUTES } from "constants/routeConstants";
+import { ROUTES, isValidProductId } from "constants/routeConstants";
 import {
   Breadcrumb,
   ProductGallery,
@@ -95,6 +95,17 @@ const Seefulldetails = () => {
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
+
+    if (!isValidProductId(productId)) {
+      setProduct(null);
+      setComments([]);
+      setError("Đường dẫn sản phẩm không hợp lệ hoặc sản phẩm không tồn tại.");
+      setLoading(false);
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
 
     const loadProduct = async () => {
       setLoading(true);
