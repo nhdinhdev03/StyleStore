@@ -393,7 +393,7 @@ const Seefulldetails = () => {
       {/* Main Product Section */}
       <section className="ss-container pt-5 sm:pt-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* Gallery Mosaic (Desktop 2-up 4:5 / Mobile Swipe + Progress Bar) */}
+          {/* Gallery Stage (Left Vertical Thumbnails on Desktop / Swipe + Horizontal Strip on Mobile) */}
           <div className="lg:col-span-7">
             <ProductGallery images={galleryImages} productName={product.name} />
           </div>
