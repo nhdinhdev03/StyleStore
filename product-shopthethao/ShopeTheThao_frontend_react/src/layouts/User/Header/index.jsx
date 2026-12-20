@@ -152,6 +152,8 @@ const Header = ({ onMobileMenuToggle }) => {
 
   useEffect(() => {
     if (!searchOverlayOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const timer = setTimeout(() => searchInputRef.current?.focus(), 60);
     const onKey = (e) => {
       if (e.key === "Escape") setSearchOverlayOpen(false);
@@ -159,6 +161,7 @@ const Header = ({ onMobileMenuToggle }) => {
     window.addEventListener("keydown", onKey);
     return () => {
       clearTimeout(timer);
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKey);
     };
   }, [searchOverlayOpen]);
@@ -328,8 +331,8 @@ const Header = ({ onMobileMenuToggle }) => {
               ? "fixed top-0 inset-x-0 z-header bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
               : "absolute top-[34px] inset-x-0 z-header bg-gradient-to-b from-black/55 via-black/25 to-transparent text-white border-b border-transparent"
             : scrolled
-            ? "bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
-            : "bg-white border-b border-[#EFEFEF] text-[#0A0A0A]"
+            ? "relative bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
+            : "relative bg-white border-b border-[#EFEFEF] text-[#0A0A0A]"
         } ${
           !tickerOpen && location.pathname === ROUTES.HOME && heroTheme === "dark" && !scrolled && !megaMenuOpen && !brandMenuOpen && !searchOverlayOpen
             ? "!top-0"
@@ -830,49 +833,76 @@ const Header = ({ onMobileMenuToggle }) => {
           </div>
         </div>
 
-        {/* 3. Full-Width Gymshark-Style Top Search Drawer */}
+        {/* 3. Full-Width Gymshark-Style Top Search Drawer (anchored flush below header) */}
         {searchOverlayOpen && (
           <>
             <div
-              className="fixed inset-0 top-[56px] lg:top-[64px] z-dropdown bg-black/40 backdrop-blur-[2px]"
+              className="absolute left-0 right-0 top-full h-[100dvh] z-dropdown bg-black/45 backdrop-blur-[2px]"
               onClick={() => setSearchOverlayOpen(false)}
               aria-hidden="true"
             />
-            <div className="ss-dropdown-enter fixed left-0 right-0 top-[56px] lg:top-[64px] z-dropdown bg-white text-ink border-t border-b border-[#E5E5E5] shadow-[0_24px_56px_-18px_rgba(0,0,0,0.2)] max-h-[82dvh] overflow-y-auto">
-              <div className="ss-container py-6 sm:py-8">
+            <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-white text-[#0A0A0A] border-t border-b border-[#E5E5E5] shadow-[0_24px_56px_-18px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-98px)] overflow-y-auto overscroll-contain ss-scrollbar">
+              <div className="ss-container py-5 sm:py-7">
                 <form
                   onSubmit={handleOverlaySearchSubmit}
-                  className="max-w-2xl mx-auto relative flex items-center"
+                  className="max-w-2xl mx-auto"
                 >
-                  <Search
-                    className="w-4 h-4 text-ink absolute left-4 pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    ref={searchInputRef}
-                    type="search"
-                    value={overlayQuery}
-                    onChange={(e) => setOverlayQuery(e.target.value)}
-                    placeholder="Bạn đang tìm gì? (VD: giay nike, ao tap, vo co cao...)"
-                    aria-label="Tìm kiếm sản phẩm"
-                    className="w-full h-12 pl-11 pr-24 rounded-[2px] bg-[#F5F5F5] border border-[#E5E5E5] text-sm text-ink placeholder:text-ink-muted focus:bg-white focus:border-[#0A0A0A] focus:outline-none transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setSearchOverlayOpen(false)}
-                    className="absolute right-3 px-2 py-1 text-[12.5px] font-bold uppercase tracking-[0.06em] text-ink-secondary hover:text-ink bg-transparent border-0 cursor-pointer"
-                  >
-                    Đóng
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0 flex items-center">
+                      <Search
+                        className="w-4 h-4 text-[#0A0A0A] absolute left-3.5 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        ref={searchInputRef}
+                        type="search"
+                        value={overlayQuery}
+                        onChange={(e) => setOverlayQuery(e.target.value)}
+                        placeholder="Bạn đang tìm gì? (VD: giày nike, áo tập, vớ cổ cao...)"
+                        aria-label="Tìm kiếm sản phẩm"
+                        className="w-full h-12 pl-10 pr-10 rounded-[2px] bg-[#F5F5F5] border border-[#E5E5E5] text-[16px] sm:text-sm text-[#0A0A0A] placeholder:text-[#71717A] focus:bg-white focus:border-[#0A0A0A] focus:outline-none transition-colors"
+                      />
+                      {overlayQuery && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOverlayQuery("");
+                            searchInputRef.current?.focus();
+                          }}
+                          aria-label="Xóa từ khóa"
+                          className="absolute right-2.5 w-7 h-7 inline-flex items-center justify-center rounded-[2px] text-[#71717A] hover:text-[#0A0A0A] bg-transparent border-0 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="submit"
+                      className="h-12 px-4 sm:px-5 rounded-[2px] bg-[#0A0A0A] text-white text-[12px] font-bold uppercase tracking-[0.08em] hover:bg-[#262626] border border-[#0A0A0A] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      Tìm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSearchOverlayOpen(false)}
+                      aria-label="Đóng tìm kiếm"
+                      className="h-12 px-3 rounded-[2px] bg-white text-[#525252] text-[12px] font-bold uppercase tracking-[0.06em] border border-[#D4D4D4] hover:border-[#0A0A0A] hover:text-[#0A0A0A] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      Đóng
+                    </button>
+                  </div>
+                  <p className="hidden sm:block text-[11.5px] text-[#71717A] mt-2 text-center m-0">
+                    Nhấn <kbd className="px-1.5 py-0.5 rounded-[2px] border border-[#E5E5E5] bg-[#FAFAFA] font-mono text-[10.5px] text-[#0A0A0A]">Enter</kbd> để tìm kiếm · <kbd className="px-1.5 py-0.5 rounded-[2px] border border-[#E5E5E5] bg-[#FAFAFA] font-mono text-[10.5px] text-[#0A0A0A]">Esc</kbd> để đóng
+                  </p>
                 </form>
 
-                <div className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
                   <div className="lg:col-span-3">
-                    <p className="inline-flex items-center gap-1.5 text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink mb-3">
+                    <p className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.12em] text-[#0A0A0A] mb-3 m-0">
                       <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
                       Xu hướng tìm kiếm
                     </p>
-                    <ul className="flex flex-wrap lg:flex-col gap-2 m-0 p-0 list-none">
+                    <ul className="flex flex-wrap lg:flex-col gap-1.5 m-0 p-0 list-none">
                       {TRENDING_SEARCHES.map((term) => (
                         <li key={term}>
                           <button
@@ -881,9 +911,10 @@ const Header = ({ onMobileMenuToggle }) => {
                               setSearchOverlayOpen(false);
                               navigate(ROUTES.SHOP.SEARCH(term));
                             }}
-                            className="text-left text-sm font-medium text-ink-secondary hover:text-ink transition-colors bg-transparent border-0 p-0 cursor-pointer"
+                            className="inline-flex lg:w-full items-center justify-between gap-2 px-3 py-2 lg:px-2.5 lg:py-2 rounded-[2px] bg-[#F5F5F5] lg:bg-transparent border border-[#E5E5E5] lg:border-transparent hover:bg-[#0A0A0A] hover:border-[#0A0A0A] hover:text-white text-left text-[13px] font-medium text-[#0A0A0A] transition-colors cursor-pointer"
                           >
-                            {term}
+                            <span>{term}</span>
+                            <ArrowRight className="hidden lg:inline-block w-3.5 h-3.5 opacity-40" aria-hidden="true" />
                           </button>
                         </li>
                       ))}
@@ -891,8 +922,8 @@ const Header = ({ onMobileMenuToggle }) => {
                   </div>
 
                   <div className="lg:col-span-9">
-                    <div className="flex items-center justify-between mb-3">
-                      <p className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink m-0">
+                    <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#EFEFEF]">
+                      <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#0A0A0A] m-0">
                         {overlayQuery.trim()
                           ? `Kết quả nhanh cho "${overlayQuery.trim()}"`
                           : "Sản phẩm nổi bật"}
@@ -907,16 +938,19 @@ const Header = ({ onMobileMenuToggle }) => {
                               : "/products"
                           );
                         }}
-                        className="text-xs font-bold uppercase tracking-[0.04em] text-ink hover:opacity-70 transition-opacity bg-transparent border-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[#0A0A0A] hover:text-[#C8102E] transition-colors bg-transparent border-0 p-0 cursor-pointer"
                       >
-                        Xem tất cả
+                        <span>Xem tất cả</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
 
                     {searchPreviewProducts.length === 0 ? (
-                      <p className="text-sm text-ink-muted py-6">
-                        Không tìm thấy sản phẩm khớp với “{overlayQuery.trim()}”.
-                      </p>
+                      <div className="py-8 text-center bg-[#FAFAFA] border border-[#E5E5E5]">
+                        <p className="text-sm text-[#525252] m-0">
+                          Không tìm thấy sản phẩm khớp với “<strong className="text-[#0A0A0A]">{overlayQuery.trim()}</strong>”.
+                        </p>
+                      </div>
                     ) : (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
                         {searchPreviewProducts.map((p) => (
@@ -924,19 +958,22 @@ const Header = ({ onMobileMenuToggle }) => {
                             key={p.id}
                             to={ROUTES.SHOP.DETAILS(p.id)}
                             onClick={() => setSearchOverlayOpen(false)}
-                            className="group flex flex-col gap-2"
+                            className="group flex flex-col gap-1.5"
                           >
-                            <div className="aspect-[4/5] w-full bg-[#F4F2EE] overflow-hidden">
+                            <div className="aspect-[4/5] w-full bg-[#F5F5F5] border border-transparent group-hover:border-[#0A0A0A]/25 overflow-hidden transition-colors">
                               <ProductImage
                                 src={p.thumbnail || p.images?.[0]}
                                 alt={p.name}
                                 className="w-full h-full object-cover object-top group-hover:scale-[1.04] transition-transform duration-slow"
                               />
                             </div>
-                            <p className="text-xs font-semibold text-ink line-clamp-1 group-hover:text-[#525252] transition-colors m-0">
+                            <p className="text-[11px] font-mono uppercase tracking-[0.05em] text-[#71717A] truncate m-0 mt-0.5">
+                              {p.brand || "StyleStore"}
+                            </p>
+                            <p className="text-[13px] font-semibold text-[#0A0A0A] line-clamp-1 group-hover:text-[#C8102E] transition-colors m-0">
                               {p.name}
                             </p>
-                            <p className="text-xs font-mono font-bold text-ink m-0 tabular-nums">
+                            <p className="text-[13px] font-mono font-bold text-[#0A0A0A] m-0 tabular-nums">
                               {formatVND(getDiscountedPrice(p))}
                             </p>
                           </Link>

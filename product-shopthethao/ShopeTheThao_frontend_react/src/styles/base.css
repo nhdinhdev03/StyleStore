@@ -152,6 +152,16 @@ ol {
   outline: none;
 }
 
+/* Hide duplicate native WebKit search clear button (custom crisp X button is used instead) */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-results-button,
+input[type="search"]::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
 /* Post-interaction native validation highlight (skip React-validated noValidate forms) */
 form:not([novalidate]) input:user-invalid,
 form:not([novalidate]) select:user-invalid,
