@@ -3,7 +3,6 @@ import {
   Table,
   Space,
   Tag,
-  Input,
   DatePicker,
   Select,
   Tabs,
@@ -12,7 +11,6 @@ import {
 } from "antd";
 import dayjs from "dayjs";
 import {
-  SearchOutlined,
   ClockCircleOutlined,
   ReloadOutlined,
   CheckOutlined,
@@ -36,7 +34,12 @@ import { toast as message } from "components/ui/Toast";
 import { Avatar, resolveProductImage } from "components/ui";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import UserHistoryDetailModal from "./UserHistoryDetailModal";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
 import {
   ACTION_META,
@@ -58,6 +61,7 @@ import {
 const { RangePicker } = DatePicker;
 
 const UserHistory = () => {
+  const isMobile = useIsMobileViewport(768);
   const { user } = useAuth();
   const effectiveRoles = useMemo(
     () => (Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : getStoredRoles()),
@@ -591,86 +595,130 @@ const UserHistory = () => {
           />
         )}
 
-        {/* Filters */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-3">
-            <Input
-              placeholder="Tìm tên, email, ID, IP..."
-              prefix={<SearchOutlined />}
-              value={searchText}
-              onChange={(e) => {
-                setSearchText(e.target.value);
-                setCurrentPage(1);
-              }}
-              allowClear
-            />
-          </div>
-          <div className="md:col-span-2">
-            <Select
-              style={{ width: "100%" }}
-              value={roleFilter}
-              options={roleFilterOptions}
-              onChange={(val) => {
-                setRoleFilter(val);
-                setCurrentPage(1);
-              }}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <Select
-              style={{ width: "100%" }}
-              value={actionFilter}
-              options={actionOptions}
-              onChange={(val) => {
-                setActionFilter(val);
-                setCurrentPage(1);
-              }}
-              showSearch
-              optionFilterProp="label"
-            />
-          </div>
-          <div className="md:col-span-2">
-            <Select
-              style={{ width: "100%" }}
-              value={statusFilter}
-              onChange={(val) => {
-                setStatusFilter(val);
-                setCurrentPage(1);
-              }}
-              options={[
-                { value: "ALL", label: "Mọi kết quả" },
-                { value: "1", label: "Thành công" },
-                { value: "0", label: "Thất bại" },
-              ]}
-            />
-          </div>
-          <div className="md:col-span-3">
-            <RangePicker
-              style={{ width: "100%" }}
-              format="DD/MM/YYYY"
-              placeholder={["Từ ngày", "Đến ngày"]}
-              onChange={(dates) => {
-                setDateRange(dates);
-                setCurrentPage(1);
-              }}
-            />
-          </div>
-        </div>
+        {/* Unified Toolbar */}
+        <AdminPageToolbar
+          className="!mb-0"
+          searchValue={searchText}
+          onSearchChange={(val) => {
+            setSearchText(val);
+            setCurrentPage(1);
+          }}
+          searchPlaceholder="Tìm tên, email, ID, IP, nội dung..."
+        />
 
-        <div className="table-container">
-          <Table
-            columns={columns}
-            dataSource={paginatedHistories}
-            loading={loading}
-            rowKey="idHistory"
-            onRow={(record) => ({
-              onClick: () => handleRowClick(record),
-              className: record.readStatus === 0 ? "unread-row" : "",
-            })}
-            scroll={{ x: 1440 }}
-            pagination={false}
+        {/* Secondary Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Select
+            style={{ width: "100%" }}
+            value={roleFilter}
+            options={roleFilterOptions}
+            onChange={(val) => {
+              setRoleFilter(val);
+              setCurrentPage(1);
+            }}
+          />
+          <Select
+            style={{ width: "100%" }}
+            value={actionFilter}
+            options={actionOptions}
+            onChange={(val) => {
+              setActionFilter(val);
+              setCurrentPage(1);
+            }}
+            showSearch
+            optionFilterProp="label"
+          />
+          <Select
+            style={{ width: "100%" }}
+            value={statusFilter}
+            onChange={(val) => {
+              setStatusFilter(val);
+              setCurrentPage(1);
+            }}
+            options={[
+              { value: "ALL", label: "Mọi kết quả" },
+              { value: "1", label: "Thành công" },
+              { value: "0", label: "Thất bại" },
+            ]}
+          />
+          <RangePicker
+            style={{ width: "100%" }}
+            format="DD/MM/YYYY"
+            placeholder={["Từ ngày", "Đến ngày"]}
+            onChange={(dates) => {
+              setDateRange(dates);
+              setCurrentPage(1);
+            }}
           />
         </div>
+
+        {isMobile ? (
+          <AdminMobileList
+            items={paginatedHistories}
+            loading={loading}
+            emptyText="Không có bản ghi nhật ký phù hợp."
+            hint="Chạm vào bản ghi để xem đầy đủ chi tiết & thiết bị."
+            getKey={(record) => record.idHistory}
+            onItemClick={handleRowClick}
+            renderLeading={(record) => {
+              const avatarSrc = record.userAvatar
+                ? resolveProductImage(record.userAvatar)
+                : null;
+              return (
+                <div className="relative shrink-0">
+                  <Avatar
+                    src={avatarSrc}
+                    name={record.username || record.userId || "U"}
+                    size="sm"
+                    className="border border-line"
+                  />
+                  {record.readStatus === 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#b83b23] ring-2 ring-white" />
+                  )}
+                </div>
+              );
+            }}
+            renderTitle={(record) => buildReadableActivitySummary(record).headline}
+            renderSubtitle={(record) =>
+              `${record.username || record.userId || "—"} · ${
+                record.historyDateTime
+                  ? formatRelativeTimeVi(record.historyDateTime)
+                  : "—"
+              }`
+            }
+            renderMeta={(record) => {
+              const meta = getActionMeta(record.actionType);
+              return (
+                <>
+                  <Tag color={meta.color} className="!m-0 !text-[10.5px]">
+                    {meta.label}
+                  </Tag>
+                  <Tag
+                    color={record.status === 1 ? "success" : "error"}
+                    className="!m-0 !text-[10.5px]"
+                  >
+                    {record.status === 1 ? "Thành công" : "Thất bại"}
+                  </Tag>
+                </>
+              );
+            }}
+          />
+        ) : (
+          <div className="table-container">
+            <Table
+              columns={columns}
+              dataSource={paginatedHistories}
+              loading={loading}
+              rowKey="idHistory"
+              onRow={(record) => ({
+                onClick: () => handleRowClick(record),
+                className: record.readStatus === 0 ? "unread-row" : "",
+              })}
+              scroll={{ x: 1440 }}
+              pagination={false}
+            />
+          </div>
+        )}
 
         <AdminPaginationBar
           totalPages={totalPages}

@@ -7,8 +7,6 @@ import {
   Form,
   Input,
   Select,
-  Row,
-  Col,
   message,
 } from "antd";
 import {
@@ -16,18 +14,26 @@ import {
   FileTextOutlined,
   PlusOutlined,
   RedoOutlined,
-  SearchOutlined,
 } from "@ant-design/icons";
+import { Shield } from "lucide-react";
 import { useRolesManagement } from "hooks/useRolesManagement";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import "./roles.scss";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { useAvailableRoles } from 'hooks/useAvailableRoles';
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const Roles = () => {
+  const isMobile = useIsMobileViewport(768);
   const [open, setOpen] = useState(false);
   const [editRole, setEditRole] = useState(null);
+  const [mobileDetailRole, setMobileDetailRole] = useState(null);
   const [form] = Form.useForm();
   const [searchText, setSearchText] = useState("");
 
@@ -125,30 +131,22 @@ const Roles = () => {
   return (
     <div className="size-page">
       <div className="content-wrapper">
-        <Row justify="space-between" align="middle" className="header-container">
+        <div className="mb-3">
           <h2 className="page-title">Quản lý Vai trò</h2>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => setOpen(true)}
-            className="add-btn"
-          >
-            Thêm Vai trò mới
-          </Button>
-        </Row>
+        </div>
 
-        <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} sm={24} md={24} lg={24}>
-            <Input
-              placeholder="Tìm kiếm theo tên, mô tả vai trò..."
-              prefix={<SearchOutlined />}
-              value={searchText}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="search-input"
-              allowClear
-            />
-          </Col>
-        </Row>
+        <AdminPageToolbar
+          searchValue={searchText}
+          onSearchChange={handleSearch}
+          searchPlaceholder="Tìm kiếm theo tên, mô tả vai trò..."
+          actionLabel="Thêm vai trò mới"
+          actionIcon={<PlusOutlined />}
+          onAction={() => {
+            setEditRole(null);
+            form.resetFields();
+            setOpen(true);
+          }}
+        />
 
         <Modal
           title={
@@ -220,18 +218,55 @@ const Roles = () => {
           </Form>
         </Modal>
 
-        <div className="table-container">
-          <Table
-            pagination={false}
-            columns={columns}
+        {isMobile ? (
+          <AdminMobileList
+            items={filteredRoles}
             loading={loading}
-            scroll={{ x: 700 }}
-            dataSource={filteredRoles.map((role) => ({
-              ...role,
-              key: role.id,
-            }))}
+            emptyText="Không có vai trò nào phù hợp."
+            hint="Chạm vào vai trò để xem mô tả, chỉnh sửa hoặc xóa."
+            onItemClick={setMobileDetailRole}
+            renderLeading={() => (
+              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                <Shield className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              </div>
+            )}
+            renderTitle={(role) => role.name}
+            renderSubtitle={(role) => role.description || `Mã: #${role.id}`}
           />
-        </div>
+        ) : (
+          <div className="table-container">
+            <Table
+              pagination={false}
+              columns={columns}
+              loading={loading}
+              scroll={{ x: 700 }}
+              dataSource={filteredRoles.map((role) => ({
+                ...role,
+                key: role.id,
+              }))}
+            />
+          </div>
+        )}
+
+        <AdminMobileSheet
+          open={Boolean(mobileDetailRole)}
+          onClose={() => setMobileDetailRole(null)}
+          code={mobileDetailRole?.id}
+          badge={{ label: "Vai trò hệ thống", color: "blue" }}
+          title={mobileDetailRole?.name}
+          fields={[
+            { label: "Mã vai trò", value: mobileDetailRole?.id ? `#${mobileDetailRole.id}` : "—", mono: true },
+            { label: "Tên vai trò", value: mobileDetailRole?.name || "—", mono: true },
+            {
+              label: "Mô tả quyền hạn",
+              value: mobileDetailRole?.description || "Chưa có mô tả",
+              fullWidth: true,
+            },
+          ]}
+          onEdit={mobileDetailRole ? () => handleEditData(mobileDetailRole) : null}
+          onDelete={mobileDetailRole ? () => deleteRole(mobileDetailRole.id) : null}
+          deleteTitle={`Xóa vai trò "${mobileDetailRole?.name}"?`}
+        />
         
         <AdminPaginationBar
           totalPages={totalPages}

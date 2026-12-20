@@ -11,10 +11,15 @@ import {
   Send,
   MessageSquare,
 } from "lucide-react";
-import { message, Modal, Input, Select } from "antd";
+import { message, Modal, Input, Select, Button as AntButton } from "antd";
 import axiosClient from "api/global/axiosClient";
 import { DataTable, Button, ConfirmDialog, ErrorState } from "components/ui";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import ResponsiveRowActions from "components/Admin/common/ResponsiveRowActions";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
@@ -32,12 +37,13 @@ const QUICK_REPLIES = [
 ];
 
 const Comments = () => {
-  const isMobile = useIsMobileViewport(640);
+  const isMobile = useIsMobileViewport(768);
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [replyFilter, setReplyFilter] = useState("ALL");
+  const [mobileDetailComment, setMobileDetailComment] = useState(null);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -303,136 +309,177 @@ const Comments = () => {
         })}
       </div>
 
-      <DataTable
-        loading={loading}
-        data={paged}
-        rowKey="id"
-        searchValue={search}
-        onSearchChange={(v) => {
-          setSearch(v);
-          resetPage();
-        }}
-        searchPlaceholder="Tìm theo nội dung, sản phẩm hoặc khách hàng..."
-        emptyTitle="Chưa có bình luận nào"
-        emptyDescription="Bình luận của khách hàng trên sản phẩm sẽ hiển thị tại đây."
-        columns={[
-          {
-            key: "id",
-            title: "ID",
-            width: "70px",
-            render: (_, row) => (
-              <span className="font-mono text-xs text-ink-muted">#{row.id}</span>
-            ),
-          },
-          {
-            key: "product",
-            title: "Sản phẩm",
-            render: (_, row) => (
-              <span className="font-medium text-ink line-clamp-2 max-w-[200px]">
-                {row.product?.name || `SP #${row.productId || "—"}`}
-              </span>
-            ),
-          },
-          {
-            key: "user",
-            title: "Khách hàng",
-            render: (_, row) => (
-              <span className="text-ink-secondary">
-                {row.account?.fullname || row.userFullname || row.account?.id || "—"}
-              </span>
-            ),
-          },
-          {
-            key: "rating",
-            title: "Đánh giá",
-            width: "90px",
-            render: (_, row) =>
-              row.rating ? (
-                <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-amber-600">
-                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                  {row.rating}/5
+      {isMobile ? (
+        <>
+          <AdminPageToolbar
+            className="!mb-0"
+            searchValue={search}
+            onSearchChange={(v) => {
+              setSearch(v);
+              resetPage();
+            }}
+            searchPlaceholder="Tìm nội dung, sản phẩm hoặc khách hàng..."
+          />
+          <AdminMobileList
+            items={paged}
+            loading={loading}
+            emptyText="Chưa có bình luận nào phù hợp."
+            hint="Chạm vào bình luận để xem chi tiết, phản hồi, ẩn hoặc xóa."
+            onItemClick={setMobileDetailComment}
+            renderLeading={() => (
+              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                <MessageSquare className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              </div>
+            )}
+            renderTitle={(row) => row.content}
+            renderSubtitle={(row) =>
+              `${row.account?.fullname || row.userFullname || row.account?.id || "Khách"} · ${row.product?.name || `SP #${row.productId || "—"}`}`
+            }
+            renderMeta={(row) => (
+              <>
+                {row.rating > 0 && (
+                  <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-amber-600">
+                    <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                    {row.rating}/5
+                  </span>
+                )}
+                {row.isHidden && (
+                  <span className="text-[10.5px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                    Đang ẩn
+                  </span>
+                )}
+                <span
+                  className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded ${
+                    row.replies?.length > 0
+                      ? "bg-[#ECFDF5] text-[#047857]"
+                      : "bg-[#FFFBEB] text-[#B45309]"
+                  }`}
+                >
+                  {row.replies?.length > 0
+                    ? `Đã phản hồi (${row.replies.length})`
+                    : "Chưa phản hồi"}
                 </span>
-              ) : (
-                <span className="text-xs text-ink-muted">—</span>
-              ),
-          },
-          {
-            key: "content",
-            title: "Nội dung & Phản hồi",
-            render: (_, row) => (
-              <div className="flex flex-col gap-2 max-w-lg">
-                <div>
-                  <p
-                    className={`text-sm leading-relaxed m-0 ${
-                      row.isHidden ? "text-ink-muted line-through" : "text-ink"
-                    }`}
+              </>
+            )}
+          />
+          <AdminMobileSheet
+            open={Boolean(mobileDetailComment)}
+            onClose={() => setMobileDetailComment(null)}
+            code={mobileDetailComment?.id}
+            badge={
+              mobileDetailComment?.rating > 0 ? (
+                <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
+                  <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                  {mobileDetailComment.rating}/5
+                </span>
+              ) : null
+            }
+            title={mobileDetailComment?.product?.name || (mobileDetailComment ? `SP #${mobileDetailComment.productId || "—"}` : "")}
+            subtitle={
+              mobileDetailComment
+                ? `${mobileDetailComment.account?.fullname || mobileDetailComment.userFullname || mobileDetailComment.account?.id || "Khách hàng"}${
+                    mobileDetailComment.createdAt
+                      ? ` · ${new Date(mobileDetailComment.createdAt).toLocaleDateString("vi-VN")}`
+                      : ""
+                  }`
+                : undefined
+            }
+            footerContent={
+              mobileDetailComment && canModerateComments ? (
+                <div className="flex flex-wrap items-center gap-2 w-full">
+                  <AntButton
+                    type="primary"
+                    icon={<Reply size={15} />}
+                    onClick={() => {
+                      const target = mobileDetailComment;
+                      setMobileDetailComment(null);
+                      openReplyModal(target, null);
+                    }}
+                    className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
                   >
-                    {row.content}
+                    Phản hồi
+                  </AntButton>
+                  <AntButton
+                    icon={mobileDetailComment.isHidden ? <Eye size={15} /> : <EyeOff size={15} />}
+                    onClick={async () => {
+                      const target = mobileDetailComment;
+                      setMobileDetailComment(null);
+                      await handleToggleVisibility(target);
+                    }}
+                    className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+                  >
+                    {mobileDetailComment.isHidden ? "Hiện" : "Ẩn"}
+                  </AntButton>
+                  <AntButton
+                    danger
+                    icon={<Trash2 size={15} />}
+                    onClick={() => {
+                      const target = mobileDetailComment;
+                      setMobileDetailComment(null);
+                      setDeleteTarget(target);
+                    }}
+                    className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+                  >
+                    Xóa
+                  </AntButton>
+                </div>
+              ) : null
+            }
+          >
+            {mobileDetailComment && (
+              <div className="flex flex-col gap-3">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.05em] text-[#64748B] m-0 mb-1">
+                    Nội dung khách hàng
                   </p>
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    {row.isHidden && (
-                      <span className="text-[11px] font-semibold text-[var(--ss-warning)]">
-                        Đang ẩn trên trang sản phẩm
-                      </span>
-                    )}
-                    {row.replies?.length === 0 ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                        <MessageSquare className="w-3 h-3" />
-                        Chưa phản hồi
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        <ShieldCheck className="w-3 h-3" />
-                        Đã phản hồi ({row.replies.length})
-                      </span>
-                    )}
-                  </div>
+                  <p className={`text-[13.5px] leading-relaxed m-0 ${mobileDetailComment.isHidden ? "line-through text-[#64748B]" : "text-[#0B1324]"}`}>
+                    {mobileDetailComment.content}
+                  </p>
                 </div>
 
-                {/* Official Shop Replies */}
-                {row.replies?.length > 0 && (
-                  <div className="flex flex-col gap-1.5 pl-3 border-l-2 border-brand/40">
-                    {row.replies.map((reply) => (
+                {mobileDetailComment.replies?.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.05em] text-[#64748B] m-0">
+                      Phản hồi từ StyleStore ({mobileDetailComment.replies.length})
+                    </p>
+                    {mobileDetailComment.replies.map((reply) => (
                       <div
                         key={reply.id}
-                        className="p-2.5 rounded-md bg-canvas border border-line-subtle text-xs"
+                        className="p-3 rounded-lg bg-white border border-[#E2E8F0] border-l-4 border-l-[#0B1324]"
                       >
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="inline-flex items-center gap-1 font-semibold text-brand">
-                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                            <span>
-                              StyleStore ({reply.account?.fullname || reply.account?.id || "Admin"})
-                            </span>
+                          <span className="text-[12px] font-bold text-[#0B1324]">
+                            {reply.account?.fullname || reply.account?.id || "Admin"}
                           </span>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="font-mono text-[11px] text-ink-muted">
-                              {reply.createdAt
-                                ? new Date(reply.createdAt).toLocaleDateString("vi-VN")
-                                : ""}
-                            </span>
-                            {canModerateComments && (
-                              <>
-                                <button
-                                  type="button"
-                                  title="Sửa phản hồi"
-                                  onClick={() => openReplyModal(row, reply)}
-                                  className="p-1 rounded hover:bg-surface text-ink-secondary hover:text-brand border-0 bg-transparent cursor-pointer"
-                                >
-                                  <Pencil className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Xóa phản hồi"
-                                  onClick={() => setDeleteTarget(reply)}
-                                  className="p-1 rounded hover:bg-red-50 text-ink-secondary hover:text-red-600 border-0 bg-transparent cursor-pointer"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                              </>
-                            )}
-                          </div>
+                          {canModerateComments && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const parent = mobileDetailComment;
+                                  setMobileDetailComment(null);
+                                  openReplyModal(parent, reply);
+                                }}
+                                className="p-1.5 rounded bg-[#F1F5F9] text-[#0B1324] border-0 cursor-pointer"
+                                aria-label="Sửa phản hồi"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMobileDetailComment(null);
+                                  setDeleteTarget(reply);
+                                }}
+                                className="p-1.5 rounded bg-[#FEF2F2] text-[#B91C1C] border-0 cursor-pointer"
+                                aria-label="Xóa phản hồi"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
                         </div>
-                        <p className="text-ink-secondary leading-relaxed m-0 whitespace-pre-line">
+                        <p className="text-[12.5px] text-[#334155] m-0 whitespace-pre-line">
                           {reply.content}
                         </p>
                       </div>
@@ -440,69 +487,211 @@ const Comments = () => {
                   </div>
                 )}
               </div>
-            ),
-          },
-          {
-            key: "createdAt",
-            title: "Ngày đăng",
-            width: "105px",
-            render: (_, row) => (
-              <span className="font-mono text-xs text-ink-muted">
-                {row.createdAt
-                  ? new Date(row.createdAt).toLocaleDateString("vi-VN")
-                  : "—"}
-              </span>
-            ),
-          },
-          ...(canModerateComments
-            ? [
-                {
-                  key: "actions",
-                  title: "Thao tác",
-                  fixed: "right",
-                  align: "center",
-                  width: isMobile ? "92px" : "136px",
-                  render: (_, row) => (
-                    <ResponsiveRowActions
-                      actions={[
-                        {
-                          key: "reply",
-                          label: "Phản hồi bình luận",
-                          ariaLabel: `Phản hồi bình luận #${row.id}`,
-                          tone: "info",
-                          icon: <Reply size={15} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => openReplyModal(row, null),
-                        },
-                        {
-                          key: "visibility",
-                          label: row.isHidden ? "Hiển thị bình luận" : "Ẩn bình luận",
-                          ariaLabel: row.isHidden
-                            ? `Hiển thị bình luận #${row.id}`
-                            : `Ẩn bình luận #${row.id}`,
-                          tone: row.isHidden ? "edit" : "warning",
-                          icon: row.isHidden ? (
-                            <Eye size={15} strokeWidth={2} aria-hidden="true" />
-                          ) : (
-                            <EyeOff size={15} strokeWidth={2} aria-hidden="true" />
-                          ),
-                          onClick: () => handleToggleVisibility(row),
-                        },
-                        {
-                          key: "delete",
-                          label: "Xóa bình luận",
-                          ariaLabel: `Xóa bình luận #${row.id}`,
-                          tone: "danger",
-                          icon: <Trash2 size={15} strokeWidth={2} aria-hidden="true" />,
-                          onClick: () => setDeleteTarget(row),
-                        },
-                      ]}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+            )}
+          </AdminMobileSheet>
+        </>
+      ) : (
+        <DataTable
+          loading={loading}
+          data={paged}
+          rowKey="id"
+          searchValue={search}
+          onSearchChange={(v) => {
+            setSearch(v);
+            resetPage();
+          }}
+          searchPlaceholder="Tìm theo nội dung, sản phẩm hoặc khách hàng..."
+          emptyTitle="Chưa có bình luận nào"
+          emptyDescription="Bình luận của khách hàng trên sản phẩm sẽ hiển thị tại đây."
+          columns={[
+            {
+              key: "id",
+              title: "ID",
+              width: "70px",
+              render: (_, row) => (
+                <span className="font-mono text-xs text-ink-muted">#{row.id}</span>
+              ),
+            },
+            {
+              key: "product",
+              title: "Sản phẩm",
+              render: (_, row) => (
+                <span className="font-medium text-ink line-clamp-2 max-w-[200px]">
+                  {row.product?.name || `SP #${row.productId || "—"}`}
+                </span>
+              ),
+            },
+            {
+              key: "user",
+              title: "Khách hàng",
+              render: (_, row) => (
+                <span className="text-ink-secondary">
+                  {row.account?.fullname || row.userFullname || row.account?.id || "—"}
+                </span>
+              ),
+            },
+            {
+              key: "rating",
+              title: "Đánh giá",
+              width: "90px",
+              render: (_, row) =>
+                row.rating ? (
+                  <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-amber-600">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                    {row.rating}/5
+                  </span>
+                ) : (
+                  <span className="text-xs text-ink-muted">—</span>
+                ),
+            },
+            {
+              key: "content",
+              title: "Nội dung & Phản hồi",
+              render: (_, row) => (
+                <div className="flex flex-col gap-2 max-w-lg">
+                  <div>
+                    <p
+                      className={`text-sm leading-relaxed m-0 ${
+                        row.isHidden ? "text-ink-muted line-through" : "text-ink"
+                      }`}
+                    >
+                      {row.content}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      {row.isHidden && (
+                        <span className="text-[11px] font-semibold text-[var(--ss-warning)]">
+                          Đang ẩn trên trang sản phẩm
+                        </span>
+                      )}
+                      {row.replies?.length === 0 ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                          <MessageSquare className="w-3 h-3" />
+                          Chưa phản hồi
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                          <ShieldCheck className="w-3 h-3" />
+                          Đã phản hồi ({row.replies.length})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Official Shop Replies */}
+                  {row.replies?.length > 0 && (
+                    <div className="flex flex-col gap-1.5 pl-3 border-l-2 border-brand/40">
+                      {row.replies.map((reply) => (
+                        <div
+                          key={reply.id}
+                          className="p-2.5 rounded-md bg-canvas border border-line-subtle text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="inline-flex items-center gap-1 font-semibold text-brand">
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                StyleStore ({reply.account?.fullname || reply.account?.id || "Admin"})
+                              </span>
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="font-mono text-[11px] text-ink-muted">
+                                {reply.createdAt
+                                  ? new Date(reply.createdAt).toLocaleDateString("vi-VN")
+                                  : ""}
+                              </span>
+                              {canModerateComments && (
+                                <>
+                                  <button
+                                    type="button"
+                                    title="Sửa phản hồi"
+                                    onClick={() => openReplyModal(row, reply)}
+                                    className="p-1 rounded hover:bg-surface text-ink-secondary hover:text-brand border-0 bg-transparent cursor-pointer"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="Xóa phản hồi"
+                                    onClick={() => setDeleteTarget(reply)}
+                                    className="p-1 rounded hover:bg-red-50 text-ink-secondary hover:text-red-600 border-0 bg-transparent cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <p className="text-ink-secondary leading-relaxed m-0 whitespace-pre-line">
+                            {reply.content}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: "createdAt",
+              title: "Ngày đăng",
+              width: "105px",
+              render: (_, row) => (
+                <span className="font-mono text-xs text-ink-muted">
+                  {row.createdAt
+                    ? new Date(row.createdAt).toLocaleDateString("vi-VN")
+                    : "—"}
+                </span>
+              ),
+            },
+            ...(canModerateComments
+              ? [
+                  {
+                    key: "actions",
+                    title: "Thao tác",
+                    fixed: "right",
+                    align: "center",
+                    width: isMobile ? "92px" : "136px",
+                    render: (_, row) => (
+                      <ResponsiveRowActions
+                        actions={[
+                          {
+                            key: "reply",
+                            label: "Phản hồi bình luận",
+                            ariaLabel: `Phản hồi bình luận #${row.id}`,
+                            tone: "info",
+                            icon: <Reply size={15} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => openReplyModal(row, null),
+                          },
+                          {
+                            key: "visibility",
+                            label: row.isHidden ? "Hiển thị bình luận" : "Ẩn bình luận",
+                            ariaLabel: row.isHidden
+                              ? `Hiển thị bình luận #${row.id}`
+                              : `Ẩn bình luận #${row.id}`,
+                            tone: row.isHidden ? "edit" : "warning",
+                            icon: row.isHidden ? (
+                              <Eye size={15} strokeWidth={2} aria-hidden="true" />
+                            ) : (
+                              <EyeOff size={15} strokeWidth={2} aria-hidden="true" />
+                            ),
+                            onClick: () => handleToggleVisibility(row),
+                          },
+                          {
+                            key: "delete",
+                            label: "Xóa bình luận",
+                            ariaLabel: `Xóa bình luận #${row.id}`,
+                            tone: "danger",
+                            icon: <Trash2 size={15} strokeWidth={2} aria-hidden="true" />,
+                            onClick: () => setDeleteTarget(row),
+                          },
+                        ]}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
 
       <AdminPaginationBar
         totalPages={totalPages}

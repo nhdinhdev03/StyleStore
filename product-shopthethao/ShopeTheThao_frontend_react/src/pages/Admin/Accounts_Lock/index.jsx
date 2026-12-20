@@ -1,7 +1,6 @@
 import {
   LockOutlined,
   ReloadOutlined,
-  SearchOutlined,
   UnlockOutlined,
 } from "@ant-design/icons";
 import {
@@ -9,7 +8,6 @@ import {
   Badge,
   Button,
   Col,
-  Input,
   message,
   Modal,
   Row,
@@ -22,8 +20,14 @@ import { accountsUserApi, lockreasonsApi } from "api/Admin";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import UserStatCard from "components/Admin/Accounts/UserStatCard";
 import { createColumns } from "components/Admin/AccountsLock/columns";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { Lock, UserCheck, UserCog, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -31,6 +35,7 @@ import { matchesVietnamese } from "utils/vietnameseSearch";
 import "./accountsLock.scss";
 
 const AccountsLock = () => {
+  const isMobile = useIsMobileViewport(768);
   const navigate = useNavigate();
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -38,6 +43,7 @@ const AccountsLock = () => {
   const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
 
   const [editLock, setAccountsLock] = useState(null);
+  const [mobileDetailLocked, setMobileDetailLocked] = useState(null);
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -301,82 +307,142 @@ const AccountsLock = () => {
             />
           </Col>
         </Row>
-        {/* Filters section */}
-        <Row
-          gutter={[16, 16]}
-          className="filters-container"
-          style={{ padding: 10 }}
-        >
-          <Col xs={24} sm={12} md={8} lg={5}>
-            <Select
-              style={{ width: "100%" }}
-              placeholder="Loại tài khoản"
-              value={filters.accountType}
-              onChange={handleAccountTypeChange}
-              className="filter-select"
-              options={[
-                { value: "all", label: "Tất cả tài khoản" },
-                { value: "users", label: "Khách hàng" },
-                { value: "staff", label: "Nhân viên" },
-              ]}
-            />
-          </Col>
-          <Col xs={24} sm={12} md={8} lg={5}>
-            <Select
-              style={{ width: "100%" }}
-              placeholder="Thời gian khóa"
-              value={filters.lockDate}
-              onChange={handleLockDateChange}
-              className="filter-select"
-              options={[
-                { value: "all", label: "Tất cả thời gian" },
-                { value: "today", label: "Hôm nay" },
-                { value: "week", label: "7 ngày qua" },
-                { value: "month", label: "30 ngày qua" },
-              ]}
-            />
-          </Col>
-          <Col xs={24} sm={12} md={8} lg={4}>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={handleResetFilters}
-              className="reset-filter-btn"
-            >
-              Đặt lại bộ lọc
-            </Button>
-          </Col>
-        </Row>
-        <Col style={{ padding: 10 }}>
-          <Input
-            style={{ height: 40 }}
-            placeholder="Tìm kiếm theo tên, email, lý do..."
-            prefix={<SearchOutlined />}
-            value={filters.searchText}
-            onChange={(e) => handleSearch(e.target.value)}
-            allowClear
-            className="search-input"
-          />
-        </Col>
-        {/* Locked accounts table */}
-        <div className="table-container">
-          <Table
-            dataSource={filteredData}
-            columns={columns}
-            rowKey="id"
+        {/* Unified Toolbar */}
+        <AdminPageToolbar
+          searchValue={filters.searchText}
+          onSearchChange={handleSearch}
+          searchPlaceholder="Tìm kiếm theo tên, email, lý do khóa..."
+          extra={
+            <>
+              <Select
+                className="w-[155px] !h-[42px]"
+                placeholder="Loại tài khoản"
+                value={filters.accountType}
+                onChange={handleAccountTypeChange}
+                options={[
+                  { value: "all", label: "Tất cả tài khoản" },
+                  { value: "users", label: "Khách hàng" },
+                  { value: "staff", label: "Nhân viên" },
+                ]}
+              />
+              <Select
+                className="w-[155px] !h-[42px]"
+                placeholder="Thời gian khóa"
+                value={filters.lockDate}
+                onChange={handleLockDateChange}
+                options={[
+                  { value: "all", label: "Mọi thời gian" },
+                  { value: "today", label: "Hôm nay" },
+                  { value: "week", label: "7 ngày qua" },
+                  { value: "month", label: "30 ngày qua" },
+                ]}
+              />
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={handleResetFilters}
+                className="!h-[42px] !rounded-lg"
+              >
+                Đặt lại
+              </Button>
+            </>
+          }
+        />
+
+        {/* Mobile List vs Desktop Table */}
+        {isMobile ? (
+          <AdminMobileList
+            items={filteredData}
             loading={loading}
-            pagination={false}
-            scroll={{ x: 1100 }}
-            className="locked-accounts-table"
-            locale={{
-              emptyText: (
-                <div className="empty-table">
-                  <LockOutlined style={{ fontSize: 24 }} />
-                  <p>Không có tài khoản nào bị khóa</p>
-                </div>
-              ),
+            emptyText="Không có tài khoản nào bị khóa."
+            hint="Chạm vào tài khoản để xem lý do khóa và mở khóa."
+            onItemClick={setMobileDetailLocked}
+            renderLeading={(record) => (
+              <UserAvatar
+                src={record.image}
+                name={record.fullname || record.id}
+                size={42}
+              />
+            )}
+            renderTitle={(record) => record.fullname || "Chưa cập nhật"}
+            renderSubtitle={(record) => record.email || record.id}
+            renderMeta={(record) => {
+              const isStaff = record.roles?.some((role) => role.name === "STAFF");
+              return (
+                <>
+                  <Tag color={isStaff ? "purple" : "blue"} className="!m-0 !text-[10.5px]">
+                    {isStaff ? "Nhân viên" : "Khách hàng"}
+                  </Tag>
+                  <Tag color="red" className="!m-0 !text-[10.5px]">
+                    Đã khóa
+                  </Tag>
+                </>
+              );
             }}
           />
-        </div>
+        ) : (
+          <div className="table-container">
+            <Table
+              dataSource={filteredData}
+              columns={columns}
+              rowKey="id"
+              loading={loading}
+              pagination={false}
+              scroll={{ x: 1100 }}
+              className="locked-accounts-table"
+              locale={{
+                emptyText: (
+                  <div className="empty-table">
+                    <LockOutlined style={{ fontSize: 24 }} />
+                    <p>Không có tài khoản nào bị khóa</p>
+                  </div>
+                ),
+              }}
+            />
+          </div>
+        )}
+
+        <AdminMobileSheet
+          open={Boolean(mobileDetailLocked)}
+          onClose={() => setMobileDetailLocked(null)}
+          code={mobileDetailLocked?.id}
+          badge={{ label: "Đang bị khóa", color: "red" }}
+          title={mobileDetailLocked?.fullname || "Chưa cập nhật"}
+          subtitle={mobileDetailLocked?.email || undefined}
+          fields={[
+            { label: "Số điện thoại", value: mobileDetailLocked?.phone || "Chưa cập nhật", mono: true },
+            {
+              label: "Loại tài khoản",
+              value: mobileDetailLocked?.roles?.some((role) => role.name === "STAFF")
+                ? "Nhân viên"
+                : "Khách hàng",
+            },
+          ]}
+          footerContent={
+            mobileDetailLocked ? (
+              <Button
+                type="primary"
+                icon={<UnlockOutlined />}
+                onClick={() => {
+                  const target = mobileDetailLocked;
+                  setMobileDetailLocked(null);
+                  showUnlockModal(target);
+                }}
+                className="w-full !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+              >
+                Mở khóa tài khoản
+              </Button>
+            ) : null
+          }
+        >
+          {mobileDetailLocked && (
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#64748B] m-0 mb-2">
+                Lý do khóa tài khoản
+              </p>
+              {renderLockReasons(mobileDetailLocked)}
+            </div>
+          )}
+        </AdminMobileSheet>
         <Modal
           title={
             <div className="unlock-modal-title">

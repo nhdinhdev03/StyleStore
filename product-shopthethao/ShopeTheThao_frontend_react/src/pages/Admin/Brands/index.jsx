@@ -1,13 +1,23 @@
 import React, { useEffect, useRef, useState } from "react";
-import { message, Button, Form, Row, Col, Input, Tag } from "antd";
-import { PlusOutlined, SearchOutlined, ReloadOutlined } from "@ant-design/icons";
+import { message, Button, Form, Tag } from "antd";
+import { ReloadOutlined } from "@ant-design/icons";
+import { Award } from "lucide-react";
 
 import brandsApi from "api/Admin/Brands/Brands";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
-import { AdminPaginationBar, BrandsModal, BrandsTable } from "components/Admin";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+  BrandsModal,
+  BrandsTable,
+} from "components/Admin";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import "./brands.scss";
 
 const Brands = () => {
+  const isMobile = useIsMobileViewport(768);
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -18,6 +28,7 @@ const Brands = () => {
   const [brands, setBrands] = useState([]);
   const [open, setOpen] = useState(false);
   const [editBrand, setEditBrand] = useState(null);
+  const [mobileDetailBrand, setMobileDetailBrand] = useState(null);
   const [loading, setLoading] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [form] = Form.useForm();
@@ -169,58 +180,86 @@ const Brands = () => {
   return (
     <div className="brands-page">
       <div className="content-wrapper">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            marginBottom: 16,
-          }}
-        >
-          <div>
-            <h2 className="page-title" style={{ marginBottom: 4 }}>
-              Quản lý Thương hiệu
-            </h2>
-            <p style={{ margin: 0, fontSize: 13, color: "#71717a" }}>
-              Tổng cộng <strong>{totalItems}</strong> thương hiệu chính hãng đang đồng bộ trên cửa hàng & kho
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="mb-3">
+          <h2 className="page-title" style={{ marginBottom: 4 }}>
+            Quản lý Thương hiệu
+          </h2>
+          <p style={{ margin: 0, fontSize: 13, color: "#71717a" }}>
+            Tổng cộng <strong>{totalItems}</strong> thương hiệu chính hãng đang đồng bộ trên cửa hàng &amp; kho
+          </p>
+        </div>
+
+        <AdminPageToolbar
+          searchValue={searchInput}
+          onSearchChange={handleSearchChange}
+          searchPlaceholder="Tìm thương hiệu theo ID, tên, SĐT, email, quốc gia..."
+          extra={
             <Button
               icon={<ReloadOutlined />}
               onClick={() => setRefreshTick((t) => t + 1)}
+              className="!h-[42px] !rounded-lg"
             >
               Làm mới
             </Button>
-          </div>
-        </div>
+          }
+          actionLabel="Thêm thương hiệu"
+          onAction={handleAddNew}
+        />
 
-        <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} sm={14} md={16} lg={18}>
-            <Input
-              placeholder="Tìm kiếm thương hiệu theo ID, tên, số điện thoại, email, quốc gia..."
-              prefix={<SearchOutlined />}
-              className="search-input"
-              value={searchInput}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              allowClear
-            />
-          </Col>
-          <Col xs={24} sm={10} md={8} lg={6} className="add-button-container">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={handleAddNew}
-              className="add-btn"
-            >
-              Thêm Thương hiệu
-            </Button>
-          </Col>
-        </Row>
+        {isMobile ? (
+          <AdminMobileList
+            items={brands}
+            loading={loading}
+            emptyText="Không có thương hiệu nào phù hợp."
+            hint="Chạm vào thương hiệu để xem thông tin liên hệ, chỉnh sửa hoặc xóa."
+            onItemClick={setMobileDetailBrand}
+            renderLeading={() => (
+              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                <Award className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              </div>
+            )}
+            renderTitle={(item) => item.name}
+            renderSubtitle={(item) =>
+              `#${item.id}${item.phoneNumber ? ` · ${item.phoneNumber}` : ""}`
+            }
+            renderMeta={(item) => (
+              <>
+                {item.address && (
+                  <Tag className="!m-0 !text-[10.5px] !rounded">{item.address}</Tag>
+                )}
+                {item.email && (
+                  <span className="text-[11px] text-[#64748B] truncate max-w-[180px]">
+                    {item.email}
+                  </span>
+                )}
+              </>
+            )}
+          />
+        ) : (
+          <BrandsTable brands={brands} loading={loading} columns={columns} />
+        )}
 
-        <BrandsTable brands={brands} loading={loading} columns={columns} />
+        <AdminMobileSheet
+          open={Boolean(mobileDetailBrand)}
+          onClose={() => setMobileDetailBrand(null)}
+          code={mobileDetailBrand?.id}
+          badge={
+            mobileDetailBrand?.address
+              ? { label: mobileDetailBrand.address, color: "geekblue" }
+              : { label: "Thương hiệu", color: "default" }
+          }
+          title={mobileDetailBrand?.name}
+          subtitle={mobileDetailBrand?.email || undefined}
+          fields={[
+            { label: "Mã thương hiệu", value: mobileDetailBrand?.id ? `#${mobileDetailBrand.id}` : "—", mono: true },
+            { label: "Số điện thoại", value: mobileDetailBrand?.phoneNumber || "—", mono: true },
+            { label: "Email đối tác", value: mobileDetailBrand?.email || "—", fullWidth: true },
+            { label: "Quốc gia / Trụ sở", value: mobileDetailBrand?.address || "—", fullWidth: true },
+          ]}
+          onEdit={mobileDetailBrand ? () => handleEditData(mobileDetailBrand) : null}
+          onDelete={mobileDetailBrand ? () => handleDelete(mobileDetailBrand.id) : null}
+          deleteTitle={`Xóa thương hiệu "${mobileDetailBrand?.name}"?`}
+        />
 
         <BrandsModal
           open={open}

@@ -16,18 +16,22 @@ import {
   PlusOutlined,
   PhoneOutlined,
   EnvironmentOutlined,
-  SearchOutlined,
 } from "@ant-design/icons";
-import { Users, UserCheck, ShieldCheck, Lock } from "lucide-react";
+import { Users, UserCheck, ShieldCheck, Lock, Unlock } from "lucide-react";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+  AccountModal,
+} from "components/Admin";
 import { accountsUserApi, lockreasonsApi } from "api/Admin";
 import "./accounts.scss";
 import uploadApi from "api/service/uploadApi";
 import dayjs from "dayjs";
-import { AccountModal } from "components/Admin";
 import AccountLockModal from "components/Admin/Accounts/AccountLockModal";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import UserStatCard from "components/Admin/Accounts/UserStatCard";
@@ -39,7 +43,7 @@ import { ADMIN_ROUTES } from "constants/routeConstants";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const Accounts = () => {
-  const isMobile = useIsMobileViewport(640);
+  const isMobile = useIsMobileViewport(768);
   const navigate = useNavigate();
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
@@ -49,6 +53,7 @@ const Accounts = () => {
   const [user, setUser] = useState([]);
   const [open, setOpen] = useState(false);
   const [editUser, setEditUser] = useState(null);
+  const [mobileDetailAccount, setMobileDetailAccount] = useState(null);
   const [refresh, setRefresh] = useState(false);
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState(null);
@@ -449,19 +454,9 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   return (
     <div className="size-page">
       <div className="content-wrapper">
-        <Row justify="space-between" align="middle" className="header-container">
+        <div className="mb-3">
           <h2 className="page-title">Quản lý tài khoản</h2>
-          <Space wrap>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setOpen(true)}
-              className="add-btn"
-            >
-              Thêm tài khoản
-            </Button>
-          </Space>
-        </Row>
+        </div>
 
         <AccountModal
           open={open}
@@ -536,31 +531,113 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           </Col>
         </Row>
 
-        <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} sm={24} md={24} lg={24}>
-            <Input
-              placeholder="Tìm kiếm theo tên, email, số điện thoại..."
-              prefix={<SearchOutlined />}
-              value={searchText}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="search-input"
-              allowClear
-            />
-          </Col>
-        </Row>
+        <AdminPageToolbar
+          searchValue={searchText}
+          onSearchChange={handleSearch}
+          searchPlaceholder="Tìm kiếm theo tên, email, số điện thoại..."
+          actionLabel="Thêm tài khoản"
+          actionIcon={<PlusOutlined />}
+          onAction={() => setOpen(true)}
+        />
 
-        <div className="table-container">
-          <Table
-            pagination={false}
-            columns={columns}
+        {isMobile ? (
+          <AdminMobileList
+            items={getFilteredUsers()}
             loading={loading}
-            dataSource={getFilteredUsers().map((user, index) => ({
-              ...user,
-              key: user.id || index,
-            }))}
-            scroll={{ x: 1220 }}
+            emptyText="Không có tài khoản khách hàng nào phù hợp."
+            hint="Chạm vào tài khoản để xem chi tiết, khóa/mở khóa, sửa hoặc xóa."
+            onItemClick={setMobileDetailAccount}
+            renderLeading={(record) => (
+              <UserAvatar
+                src={record.image}
+                name={record.fullname || record.id}
+                size={42}
+              />
+            )}
+            renderTitle={(record) => record.fullname || "Chưa cập nhật"}
+            renderSubtitle={(record) => record.email || record.id}
+            renderMeta={(record) => (
+              <>
+                <AccountStatusTag status={record.status} />
+                <AccountVerifiedTag verified={Boolean(record.verified)} />
+              </>
+            )}
           />
-        </div>
+        ) : (
+          <div className="table-container">
+            <Table
+              pagination={false}
+              columns={columns}
+              loading={loading}
+              dataSource={getFilteredUsers().map((user, index) => ({
+                ...user,
+                key: user.id || index,
+              }))}
+              scroll={{ x: 1220 }}
+            />
+          </div>
+        )}
+
+        <AdminMobileSheet
+          open={Boolean(mobileDetailAccount)}
+          onClose={() => setMobileDetailAccount(null)}
+          code={mobileDetailAccount?.id}
+          badge={
+            mobileDetailAccount ? (
+              <AccountStatusTag status={mobileDetailAccount.status} />
+            ) : null
+          }
+          title={mobileDetailAccount?.fullname || "Chưa cập nhật"}
+          subtitle={mobileDetailAccount?.email || undefined}
+          fields={[
+            { label: "Số điện thoại", value: mobileDetailAccount?.phone || "Chưa cập nhật", mono: true },
+            {
+              label: "Xác thực",
+              value: mobileDetailAccount ? (
+                <AccountVerifiedTag verified={Boolean(mobileDetailAccount.verified)} />
+              ) : (
+                "—"
+              ),
+            },
+            {
+              label: "Vai trò",
+              value:
+                Array.isArray(mobileDetailAccount?.roles) && mobileDetailAccount.roles.length > 0
+                  ? mobileDetailAccount.roles.map((r) => r.name).join(", ")
+                  : "Chưa có",
+              fullWidth: true,
+            },
+            {
+              label: "Địa chỉ",
+              value: mobileDetailAccount?.address || "Chưa cập nhật",
+              fullWidth: true,
+            },
+          ]}
+          extraActions={
+            mobileDetailAccount ? (
+              <Button
+                icon={
+                  mobileDetailAccount.status === 1 ? (
+                    <Lock className="w-4 h-4" />
+                  ) : (
+                    <Unlock className="w-4 h-4" />
+                  )
+                }
+                onClick={() => {
+                  const target = mobileDetailAccount;
+                  setMobileDetailAccount(null);
+                  handleToggleLock(target);
+                }}
+                className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+              >
+                {mobileDetailAccount.status === 1 ? "Khóa" : "Mở khóa"}
+              </Button>
+            ) : null
+          }
+          onEdit={mobileDetailAccount ? () => handleEditData(mobileDetailAccount) : null}
+          onDelete={mobileDetailAccount ? () => handleDelete(mobileDetailAccount.id) : null}
+          deleteTitle={`Xóa tài khoản "${mobileDetailAccount?.fullname || mobileDetailAccount?.id}"?`}
+        />
 
         <AdminPaginationBar
           totalPages={totalPages}

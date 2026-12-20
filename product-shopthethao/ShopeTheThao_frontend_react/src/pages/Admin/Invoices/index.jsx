@@ -22,7 +22,7 @@ import {
   Card,
   Col,
 } from "antd";
-import { Truck, Eye, Check, XCircle, RotateCcw, Printer } from "lucide-react";
+import { Truck, Eye, Check, XCircle, RotateCcw, Printer, Receipt } from "lucide-react";
 import { StatusBadge } from "components/ui";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
 
@@ -31,14 +31,18 @@ import {
   CalendarOutlined,
   TagOutlined,
   ShoppingOutlined,
-  SearchOutlined,
 } from "@ant-design/icons";
 
 
 import dayjs from "dayjs";
 import { invoicesApi } from "api/Admin";
 import cancelReasonApi from "api/Admin/cancelReason/CancelReasonApi";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import ResponsiveRowActions from "components/Admin/common/ResponsiveRowActions";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import "./invoices.scss";
@@ -46,7 +50,7 @@ const { Text } = Typography;
 
 
 const Invoices = () => {
-  const isMobile = useIsMobileViewport(640);
+  const isMobile = useIsMobileViewport(768);
   const [searchParams] = useSearchParams();
   const openedOrderParamRef = useRef(null);
   const [pendingInvoices, setPendingInvoices] = useState([]);
@@ -56,6 +60,7 @@ const Invoices = () => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [printModalVisible, setPrintModalVisible] = useState(false);
   const [invoiceDetails, setInvoiceDetails] = useState(null);
+  const [mobileDetailOrder, setMobileDetailOrder] = useState(null); // { record, type }
   const [loading, setLoading] = useState(false);
   const [updateModal, setUpdateModal] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
@@ -659,170 +664,117 @@ const columnsCancelled = [
     setActiveTab(activeKey);
   };
 
+  const renderTabBody = (type, list, columns, searchVal, pagination, setPagination) => {
+    const mapped = list.map((item, index) => ({
+      ...item,
+      key: item.id || index,
+    }));
+
+    return (
+      <div className="tab-content">
+        <AdminPageToolbar
+          searchValue={searchVal}
+          onSearchChange={handleSearch}
+          searchPlaceholder="Tìm theo mã hóa đơn, tên khách hàng, SĐT..."
+        />
+
+        {isMobile ? (
+          <AdminMobileList
+            items={mapped}
+            loading={loading}
+            emptyText="Không có đơn hàng nào phù hợp."
+            hint="Chạm vào đơn hàng để xem chi tiết, in hóa đơn hoặc cập nhật trạng thái."
+            onItemClick={(record) => setMobileDetailOrder({ record, type })}
+            renderLeading={() => (
+              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                <Receipt className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              </div>
+            )}
+            renderTitle={(item) => `${item.invoiceId || `#${item.id}`} · ${item.customerName || "Khách hàng"}`}
+            renderSubtitle={(item) =>
+              item.orderDate ? dayjs(item.orderDate).format("DD/MM/YYYY HH:mm") : "—"
+            }
+            renderMeta={(item) => (
+              <>
+                <span className="text-[12px] font-mono font-bold text-[#b83b23] tabular-nums">
+                  {`${new Intl.NumberFormat("vi-VN").format(Math.round(Number(item.totalAmount || 0)))}₫`}
+                </span>
+                <StatusBadge status={item.status} size="xs" />
+              </>
+            )}
+          />
+        ) : (
+          <div className="table-container">
+            <Table
+              loading={loading}
+              columns={columns}
+              dataSource={mapped}
+              scroll={{ x: 1000 }}
+              pagination={false}
+            />
+          </div>
+        )}
+
+        <AdminPaginationBar
+          totalItems={pagination.totalItems}
+          currentPage={pagination.currentPage}
+          setCurrentPage={(page) => setPagination((prev) => ({ ...prev, currentPage: page }))}
+          pageSize={pagination.pageSize}
+          handlePageSizeChange={(value) => handlePageSizeChange(value, type)}
+          itemLabel="đơn hàng"
+        />
+      </div>
+    );
+  };
+
   // Define tab items with the recommended format
   const items = [
     {
       key: "1",
       label: "Chờ xử lý",
-      children: (
-        <div className="tab-content">
-          <Row gutter={[16, 16]} className="header-actions">
-            <Col xs={24} sm={24} md={24} lg={24}>
-              <Input
-                placeholder="Tìm kiếm theo mã hóa đơn, tên khách hàng..."
-                prefix={<SearchOutlined />}
-                value={pendingSearchText}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="search-input"
-                allowClear
-              />
-            </Col>
-          </Row>
-          
-          <div className="table-container">
-            <Table
-              loading={loading}
-              columns={columnsPending}
-              dataSource={getFilteredPendingInvoices().map((item, index) => ({
-                ...item,
-                key: item.id || index,
-              }))}
-              scroll={{ x: 1000 }}
-              pagination={false}
-            />
-          </div>
-          <AdminPaginationBar
-            totalItems={pendingPagination.totalItems}
-            currentPage={pendingPagination.currentPage}
-            setCurrentPage={(page) => setPendingPagination(prev => ({ ...prev, currentPage: page }))}
-            pageSize={pendingPagination.pageSize}
-            handlePageSizeChange={(value) => handlePageSizeChange(value, 'pending')}
-            itemLabel="đơn hàng"
-          />
-        </div>
+      children: renderTabBody(
+        "pending",
+        getFilteredPendingInvoices(),
+        columnsPending,
+        pendingSearchText,
+        pendingPagination,
+        setPendingPagination
       ),
     },
     {
       key: "2",
       label: "Đang giao hàng",
-      children: (
-        <div className="tab-content">
-          <Row gutter={[16, 16]} className="header-actions">
-            <Col xs={24} sm={24} md={24} lg={24}>
-              <Input
-                placeholder="Tìm kiếm theo mã hóa đơn, tên khách hàng..."
-                prefix={<SearchOutlined />}
-                value={shippingSearchText}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="search-input"
-                allowClear
-              />
-            </Col>
-          </Row>
-          
-          <div className="table-container">
-            <Table
-              loading={loading}
-              columns={columnsShipping}
-              dataSource={getFilteredShippingInvoices().map((item, index) => ({
-                ...item,
-                key: item.id || index,
-              }))}
-              scroll={{ x: 1000 }}
-              pagination={false}
-            />
-          </div>
-          <AdminPaginationBar
-            totalItems={shippingPagination.totalItems}
-            currentPage={shippingPagination.currentPage}
-            setCurrentPage={(page) => setShippingPagination(prev => ({ ...prev, currentPage: page }))}
-            pageSize={shippingPagination.pageSize}
-            handlePageSizeChange={(value) => handlePageSizeChange(value, 'shipping')}
-            itemLabel="đơn hàng"
-          />
-        </div>
+      children: renderTabBody(
+        "shipping",
+        getFilteredShippingInvoices(),
+        columnsShipping,
+        shippingSearchText,
+        shippingPagination,
+        setShippingPagination
       ),
     },
     {
       key: "3",
       label: "Đã giao hàng",
-      children: (
-        <div className="tab-content">
-          <Row gutter={[16, 16]} className="header-actions">
-            <Col xs={24} sm={24} md={24} lg={24}>
-              <Input
-                placeholder="Tìm kiếm theo mã hóa đơn, tên khách hàng..."
-                prefix={<SearchOutlined />}
-                value={deliveredSearchText}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="search-input"
-                allowClear
-              />
-            </Col>
-          </Row>
-          
-          <div className="table-container">
-            <Table
-              loading={loading}
-              columns={columnsDelivered}
-              dataSource={getFilteredDeliveredInvoices().map((item, index) => ({
-                ...item,
-                key: item.id || index,
-              }))}
-              scroll={{ x: 1000 }}
-              pagination={false}
-            />
-          </div>
-          <AdminPaginationBar
-            totalItems={deliveredPagination.totalItems}
-            currentPage={deliveredPagination.currentPage}
-            setCurrentPage={(page) => setDeliveredPagination(prev => ({ ...prev, currentPage: page }))}
-            pageSize={deliveredPagination.pageSize}
-            handlePageSizeChange={(value) => handlePageSizeChange(value, 'delivered')}
-            itemLabel="đơn hàng"
-          />
-        </div>
+      children: renderTabBody(
+        "delivered",
+        getFilteredDeliveredInvoices(),
+        columnsDelivered,
+        deliveredSearchText,
+        deliveredPagination,
+        setDeliveredPagination
       ),
     },
     {
       key: "4",
       label: "Đã hủy",
-      children: (
-        <div className="tab-content">
-          <Row gutter={[16, 16]} className="header-actions">
-            <Col xs={24} sm={24} md={24} lg={24}>
-              <Input
-                placeholder="Tìm kiếm theo mã hóa đơn, tên khách hàng..."
-                prefix={<SearchOutlined />}
-                value={cancelledSearchText}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="search-input"
-                allowClear
-              />
-            </Col>
-          </Row>
-          
-          <div className="table-container">
-            <Table
-              loading={loading}
-              columns={columnsCancelled}
-              dataSource={getFilteredCancelledInvoices().map((item, index) => ({
-                ...item,
-                key: item.id || index,
-              }))}
-              scroll={{ x: 1000 }}
-              pagination={false}
-            />
-          </div>
-          <AdminPaginationBar
-            totalItems={cancelledPagination.totalItems}
-            currentPage={cancelledPagination.currentPage}
-            setCurrentPage={(page) => setCancelledPagination(prev => ({ ...prev, currentPage: page }))}
-            pageSize={cancelledPagination.pageSize}
-            handlePageSizeChange={(value) => handlePageSizeChange(value, 'cancelled')}
-            itemLabel="đơn hàng"
-          />
-        </div>
+      children: renderTabBody(
+        "cancelled",
+        getFilteredCancelledInvoices(),
+        columnsCancelled,
+        cancelledSearchText,
+        cancelledPagination,
+        setCancelledPagination
       ),
     },
   ];
@@ -1121,6 +1073,116 @@ const columnsCancelled = [
       <div className="content-wrapper">
         <h2 className="page-title">Quản lý Hóa Đơn</h2>
         <Tabs defaultActiveKey="1" items={items} onChange={handleTabChange} className="invoice-tabs" />
+        <AdminMobileSheet
+          open={Boolean(mobileDetailOrder)}
+          onClose={() => setMobileDetailOrder(null)}
+          code={mobileDetailOrder?.record?.invoiceId || mobileDetailOrder?.record?.id}
+          badge={
+            mobileDetailOrder?.record ? (
+              <StatusBadge status={mobileDetailOrder.record.status} size="xs" />
+            ) : null
+          }
+          title={mobileDetailOrder?.record?.customerName || "Khách hàng"}
+          subtitle={
+            mobileDetailOrder?.record?.orderDate
+              ? `Đặt lúc: ${dayjs(mobileDetailOrder.record.orderDate).format("DD/MM/YYYY HH:mm")}`
+              : undefined
+          }
+          fields={[
+            {
+              label: "Tổng đơn hàng",
+              value: mobileDetailOrder?.record
+                ? `${new Intl.NumberFormat("vi-VN").format(Math.round(Number(mobileDetailOrder.record.totalAmount || 0)))}₫`
+                : "—",
+              mono: true,
+              valueClassName: "text-[#b83b23]",
+            },
+            {
+              label: "Số điện thoại",
+              value: mobileDetailOrder?.record?.recipientPhone || "—",
+              mono: true,
+            },
+            {
+              label: "Địa chỉ giao hàng",
+              value: mobileDetailOrder?.record?.address || "—",
+              fullWidth: true,
+              hidden: !mobileDetailOrder?.record?.address,
+            },
+          ]}
+          footerContent={
+            mobileDetailOrder ? (
+              <div className="flex flex-wrap items-center gap-2 w-full">
+                <Button
+                  icon={<Eye size={15} />}
+                  onClick={() => {
+                    const id = mobileDetailOrder.record.invoiceId;
+                    setMobileDetailOrder(null);
+                    DetailedInvoices(id);
+                  }}
+                  className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold"
+                >
+                  Chi tiết / In
+                </Button>
+                {mobileDetailOrder.type === "pending" && (
+                  <>
+                    <Button
+                      type="primary"
+                      icon={<Check size={15} />}
+                      onClick={() => {
+                        const id = mobileDetailOrder.record.invoiceId;
+                        setMobileDetailOrder(null);
+                        handleStatusUpdate(id, "SHIPPING");
+                      }}
+                      className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                    >
+                      Xác nhận giao
+                    </Button>
+                    <Button
+                      danger
+                      icon={<XCircle size={15} />}
+                      onClick={() => {
+                        const id = mobileDetailOrder.record.invoiceId;
+                        setMobileDetailOrder(null);
+                        handleStatusUpdate(id, "CANCELLED");
+                      }}
+                      className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+                    >
+                      Hủy
+                    </Button>
+                  </>
+                )}
+                {mobileDetailOrder.type === "shipping" && (
+                  <Button
+                    type="primary"
+                    icon={<Truck size={15} />}
+                    onClick={() => {
+                      const id = mobileDetailOrder.record.invoiceId;
+                      setMobileDetailOrder(null);
+                      handleStatusUpdate(id, "DELIVERED");
+                    }}
+                    className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                  >
+                    Đã giao hàng
+                  </Button>
+                )}
+                {mobileDetailOrder.type === "cancelled" && (
+                  <Button
+                    type="primary"
+                    icon={<RotateCcw size={15} />}
+                    onClick={() => {
+                      const id = mobileDetailOrder.record.invoiceId;
+                      setMobileDetailOrder(null);
+                      updateInvoiceStatus(id, "PENDING");
+                    }}
+                    className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                  >
+                    Khôi phục
+                  </Button>
+                )}
+              </div>
+            ) : null
+          }
+        />
         {renderInvoiceDetails()}
         {renderCancelModal()}
         <PrintInvoiceModal

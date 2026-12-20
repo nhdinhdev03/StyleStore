@@ -18,7 +18,7 @@ import {
   Tag,
   Tooltip,
 } from "antd";
-import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { ReloadOutlined } from "@ant-design/icons";
 import {
   ArrowDown,
   ArrowUp,
@@ -43,7 +43,12 @@ import uploadApi from "api/service/uploadApi";
 import { useShop } from "context/ShopContext";
 import HeroSlideshow from "components/common/HeroSlideshow";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import UserStatCard from "components/Admin/Accounts/UserStatCard";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
@@ -106,7 +111,7 @@ const formatLocalDateTime = (d) =>
   d ? dayjs(d).format("YYYY-MM-DDTHH:mm:ss") : null;
 
 const AdminHeroSlides = () => {
-  const isMobile = useIsMobileViewport(640);
+  const isMobile = useIsMobileViewport(768);
   const { products } = useShop();
 
   const [slides, setSlides] = useState([]);
@@ -121,6 +126,7 @@ const AdminHeroSlides = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSlide, setEditingSlide] = useState(null);
+  const [mobileDetailSlide, setMobileDetailSlide] = useState(null);
   const [editorTab, setEditorTab] = useState("content");
   const [editorPreviewDevice, setEditorPreviewDevice] = useState("desktop");
 
@@ -678,41 +684,16 @@ const AdminHeroSlides = () => {
   return (
     <div className="flex flex-col gap-5 min-w-0">
       {/* Header */}
-      <div className="header-container !mb-0">
-        <div>
-          <h1 className="page-title flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(11,19,36,0.28)]">
-              <Layers className="w-[18px] h-[18px]" />
-            </span>
-            <span>Slideshow & Banner Trang chủ</span>
-          </h1>
-          <p className="text-xs text-ink-muted mt-1.5 m-0">
-            Tùy chỉnh hình ảnh Desktop/Mobile, thông điệp, nút hành động, lớp phủ, hiệu ứng chuyển cảnh mượt mà và xem trước trực tiếp ngay trong trang quản trị.
-          </p>
-        </div>
-
-        <Space wrap>
-          <Button
-            icon={<Play className="w-3.5 h-3.5" />}
-            onClick={openFullSlideshowPreview}
-          >
-            Xem trước slideshow
-          </Button>
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={fetchSlides}
-            loading={loading}
-          >
-            Làm mới
-          </Button>
-          <Button
-            type="primary"
-            icon={<Plus className="w-4 h-4" />}
-            onClick={openCreateModal}
-          >
-            Thêm slide mới
-          </Button>
-        </Space>
+      <div className="mb-0">
+        <h1 className="page-title flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-xl bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(11,19,36,0.28)]">
+            <Layers className="w-[18px] h-[18px]" />
+          </span>
+          <span>Slideshow &amp; Banner Trang chủ</span>
+        </h1>
+        <p className="text-xs text-ink-muted mt-1.5 m-0">
+          Tùy chỉnh hình ảnh Desktop/Mobile, thông điệp, nút hành động, lớp phủ, hiệu ứng chuyển cảnh mượt mà và xem trước trực tiếp ngay trong trang quản trị.
+        </p>
       </div>
 
       {/* KPI Cards */}
@@ -759,45 +740,220 @@ const AdminHeroSlides = () => {
         </Col>
       </Row>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          placeholder="Tìm kiếm theo tên slide, tiêu đề, mô tả..."
-          prefix={<SearchOutlined />}
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          allowClear
-          className="search-input w-full sm:max-w-[360px]"
-        />
-        <Select
-          value={statusFilter}
-          onChange={setStatusFilter}
-          className="w-full sm:w-48"
-          options={[
-            { value: "ALL", label: "Tất cả trạng thái" },
-            { value: "LIVE", label: "Đang hiển thị" },
-            { value: "SCHEDULED", label: "Đã lên lịch" },
-            { value: "EXPIRED", label: "Hết hạn" },
-            { value: "INACTIVE", label: "Đang tắt" },
-          ]}
-        />
-      </div>
+      {/* Unified Toolbar */}
+      <AdminPageToolbar
+        className="!mb-0"
+        searchValue={searchText}
+        onSearchChange={setSearchText}
+        searchPlaceholder="Tìm kiếm theo tên slide, tiêu đề, mô tả..."
+        extra={
+          <>
+            <Select
+              value={statusFilter}
+              onChange={setStatusFilter}
+              className="w-[155px] !h-[42px]"
+              options={[
+                { value: "ALL", label: "Tất cả trạng thái" },
+                { value: "LIVE", label: "Đang hiển thị" },
+                { value: "SCHEDULED", label: "Đã lên lịch" },
+                { value: "EXPIRED", label: "Hết hạn" },
+                { value: "INACTIVE", label: "Đang tắt" },
+              ]}
+            />
+            <Button
+              icon={<Play className="w-3.5 h-3.5" />}
+              onClick={openFullSlideshowPreview}
+              className="!h-[42px] !rounded-lg"
+            >
+              Xem trước
+            </Button>
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={fetchSlides}
+              loading={loading}
+              className="!h-[42px] !rounded-lg"
+            >
+              Làm mới
+            </Button>
+          </>
+        }
+        actionLabel="Thêm slide mới"
+        actionIcon={<Plus className="w-4 h-4" />}
+        onAction={openCreateModal}
+      />
 
-      {/* Slides Table */}
-      <div className="table-container">
-        <Table
-          rowKey="id"
-          columns={columns}
-          dataSource={paginatedData}
+      {/* Mobile List vs Desktop Table */}
+      {isMobile ? (
+        <AdminMobileList
+          items={paginatedData}
           loading={loading}
-          pagination={false}
-          scroll={{ x: 1120 }}
-          locale={{
-            emptyText:
-              "Chưa có banner nào. Nhấn 'Thêm slide mới' để tạo slideshow đầu tiên.",
+          emptyText="Chưa có banner nào. Nhấn 'Thêm slide mới' để tạo slideshow đầu tiên."
+          hint="Chạm vào slide để xem trước, bật/tắt, đổi thứ tự, sửa hoặc xóa."
+          onItemClick={setMobileDetailSlide}
+          renderLeading={(record) => {
+            const src = resolveHeroImageUrl(record.imageUrl);
+            return (
+              <div className="w-16 h-11 rounded-lg overflow-hidden bg-[#0B1324] border border-[#E2E8F0] shrink-0 flex items-center justify-center">
+                {src ? (
+                  <img
+                    src={src}
+                    alt={record.imageAlt || record.name}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                  />
+                ) : (
+                  <ImageIcon size={16} className="text-white/50" />
+                )}
+              </div>
+            );
+          }}
+          renderTitle={(record) => record.name}
+          renderSubtitle={(record) =>
+            `${record.headline || ""}${record.accentLine ? ` ${record.accentLine}` : ""}`.trim() || "—"
+          }
+          renderMeta={(record) => {
+            const st = getSlideStatus(record);
+            return (
+              <>
+                <Tag color={st.color} className="!m-0 !text-[10.5px]">
+                  {st.label}
+                </Tag>
+                <span className="text-[11px] font-mono text-[#64748B]">
+                  #{record.sortOrder ?? 1} · {TRANSITION_LABELS[record.transitionEffect] || "Ken Burns"}
+                </span>
+              </>
+            );
           }}
         />
-      </div>
+      ) : (
+        <div className="table-container">
+          <Table
+            rowKey="id"
+            columns={columns}
+            dataSource={paginatedData}
+            loading={loading}
+            pagination={false}
+            scroll={{ x: 1120 }}
+            locale={{
+              emptyText:
+                "Chưa có banner nào. Nhấn 'Thêm slide mới' để tạo slideshow đầu tiên.",
+            }}
+          />
+        </div>
+      )}
+
+      <AdminMobileSheet
+        open={Boolean(mobileDetailSlide)}
+        onClose={() => setMobileDetailSlide(null)}
+        code={mobileDetailSlide ? `SLIDE-${mobileDetailSlide.sortOrder ?? mobileDetailSlide.id}` : ""}
+        badge={
+          mobileDetailSlide ? (
+            <Tag color={getSlideStatus(mobileDetailSlide).color} className="!m-0 !text-[11px]">
+              {getSlideStatus(mobileDetailSlide).label}
+            </Tag>
+          ) : null
+        }
+        title={mobileDetailSlide?.name}
+        subtitle={
+          mobileDetailSlide
+            ? `${mobileDetailSlide.headline || ""}${mobileDetailSlide.accentLine ? ` ${mobileDetailSlide.accentLine}` : ""}`.trim()
+            : undefined
+        }
+        fields={[
+          {
+            label: "Hiệu ứng chuyển cảnh",
+            value: mobileDetailSlide
+              ? TRANSITION_LABELS[mobileDetailSlide.transitionEffect] || "Ken Burns"
+              : "—",
+          },
+          {
+            label: "Thời lượng",
+            value: mobileDetailSlide
+              ? `${((Number(mobileDetailSlide.autoplayDurationMs) || 6500) / 1000).toFixed(1)}s`
+              : "—",
+            mono: true,
+          },
+          {
+            label: "Lớp phủ / Căn lề",
+            value: mobileDetailSlide
+              ? `${OVERLAY_LABELS[mobileDetailSlide.overlayStyle] || "Obsidian"} (${mobileDetailSlide.overlayOpacity ?? 72}%) · ${ALIGN_LABELS[mobileDetailSlide.textAlign] || "Trái"}`
+              : "—",
+            fullWidth: true,
+          },
+        ]}
+        extraActions={
+          mobileDetailSlide ? (
+            <Button
+              icon={<Eye className="w-4 h-4" />}
+              onClick={() => {
+                const target = mobileDetailSlide;
+                setMobileDetailSlide(null);
+                setPreviewTitle(`Xem trước: ${target.name}`);
+                setPreviewDevice("mobile");
+                setPreviewSlides([target]);
+              }}
+              className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+            >
+              Xem trước
+            </Button>
+          ) : null
+        }
+        onEdit={mobileDetailSlide ? () => openEditModal(mobileDetailSlide) : null}
+        onDelete={mobileDetailSlide ? () => handleDelete(mobileDetailSlide.id) : null}
+        deleteTitle={`Xóa slide "${mobileDetailSlide?.name}"?`}
+      >
+        {mobileDetailSlide && (
+          <div className="flex flex-col gap-3">
+            {resolveHeroImageUrl(mobileDetailSlide.imageUrl) && (
+              <div className="w-full h-36 rounded-lg overflow-hidden bg-[#0B1324] border border-[#E2E8F0]">
+                <img
+                  src={resolveHeroImageUrl(mobileDetailSlide.imageUrl)}
+                  alt={mobileDetailSlide.imageAlt || mobileDetailSlide.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+            <div className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+              <div>
+                <p className="text-[13px] font-bold text-[#0B1324] m-0">Bật hiển thị trên Trang chủ</p>
+                <p className="text-[11.5px] text-[#64748B] m-0">Đổi trạng thái ngay lập tức</p>
+              </div>
+              <Switch
+                checked={Boolean(mobileDetailSlide.isActive)}
+                loading={togglingId === mobileDetailSlide.id}
+                onChange={async (checked) => {
+                  await handleToggleRow(mobileDetailSlide, checked);
+                  setMobileDetailSlide((prev) => (prev ? { ...prev, isActive: checked } : prev));
+                }}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                icon={<ArrowUp size={14} />}
+                disabled={
+                  reordering ||
+                  slides.findIndex((s) => s.id === mobileDetailSlide.id) <= 0
+                }
+                onClick={() => handleMove(mobileDetailSlide, -1)}
+                className="flex-1 !h-[38px] !rounded-lg"
+              >
+                Đưa lên trước
+              </Button>
+              <Button
+                icon={<ArrowDown size={14} />}
+                disabled={
+                  reordering ||
+                  slides.findIndex((s) => s.id === mobileDetailSlide.id) === slides.length - 1
+                }
+                onClick={() => handleMove(mobileDetailSlide, 1)}
+                className="flex-1 !h-[38px] !rounded-lg"
+              >
+                Đưa xuống sau
+              </Button>
+            </div>
+          </div>
+        )}
+      </AdminMobileSheet>
 
       <AdminPaginationBar
         currentPage={currentPage}

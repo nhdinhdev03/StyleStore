@@ -1,21 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { RefreshCw, ExternalLink, PackagePlus } from "lucide-react";
+import { Button as AntButton } from "antd";
+import { RefreshCw, ExternalLink, PackagePlus, Boxes } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import { DataTable, Button, StatusBadge, ErrorState } from "components/ui";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import useClientPagination from "hooks/useClientPagination";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const ProductSizes = () => {
+  const isMobile = useIsMobileViewport(768);
   const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
+  const [mobileDetailVariant, setMobileDetailVariant] = useState(null);
 
   const fetchInventory = useCallback(async () => {
     setLoading(true);
@@ -132,150 +141,316 @@ const ProductSizes = () => {
         </div>
       </div>
 
-      <DataTable
-        loading={loading}
-        data={paged}
-        rowKey="id"
-        searchValue={search}
-        onSearchChange={(v) => {
-          setSearch(v);
-          resetPage();
-        }}
-        searchPlaceholder="Tìm sản phẩm, danh mục hoặc size..."
-        filtersSlot={
-          <select
-            aria-label="Lọc tình trạng tồn kho"
-            value={stockFilter}
-            onChange={(e) => {
-              setStockFilter(e.target.value);
+      {isMobile ? (
+        <>
+          <AdminPageToolbar
+            searchValue={search}
+            onSearchChange={(v) => {
+              setSearch(v);
               resetPage();
             }}
-            className="min-h-[40px] px-3 rounded-sm border border-line bg-surface text-xs font-medium text-ink"
-          >
-            <option value="all">Tất cả mức tồn</option>
-            <option value="low">Sắp hết hàng (≤10)</option>
-            <option value="out">Đã hết hàng (0)</option>
-          </select>
-        }
-        columns={[
-          {
-            key: "sku",
-            title: "Mã SKU",
-            render: (_, row) => (
-              <span className="font-mono text-xs font-semibold text-ink-secondary">
-                {row.sku}
-              </span>
-            ),
-          },
-          {
-            key: "product",
-            title: "Sản phẩm · Thương hiệu",
-            render: (_, row) => (
-              <div>
-                <p className="font-semibold text-ink">{row.productName}</p>
-                <p className="text-xs text-ink-muted">
-                  {row.brand !== "—" ? `${row.brand} · ` : ""}
-                  {row.category}
-                </p>
-              </div>
-            ),
-          },
-          {
-            key: "size",
-            title: "Kích cỡ · Màu sắc",
-            render: (_, row) => (
-              <div className="inline-flex items-center gap-1.5 flex-wrap">
-                <span className="px-2.5 py-1 rounded-xs bg-surface-subtle border border-line font-mono text-xs font-semibold">
+            searchPlaceholder="Tìm sản phẩm, mã SKU, danh mục, size..."
+            extra={
+              <select
+                aria-label="Lọc tình trạng tồn kho"
+                value={stockFilter}
+                onChange={(e) => {
+                  setStockFilter(e.target.value);
+                  resetPage();
+                }}
+                className="h-[42px] px-3 rounded-lg border border-[#D4D4D8] bg-white text-[13px] font-medium text-[#0B1324] flex-1 min-w-[160px]"
+              >
+                <option value="all">Tất cả mức tồn</option>
+                <option value="low">Sắp hết hàng (≤10)</option>
+                <option value="out">Đã hết hàng (0)</option>
+              </select>
+            }
+          />
+          <AdminMobileList
+            items={paged}
+            loading={loading}
+            emptyText="Không tìm thấy biến thể tồn kho nào phù hợp."
+            hint="Chạm vào biến thể để xem SKU, giá và thao tác nhanh."
+            onItemClick={setMobileDetailVariant}
+            renderLeading={(row) => (
+              <div className="min-w-[46px] h-11 px-2 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex flex-col items-center justify-center shrink-0">
+                <span className="font-mono text-[11px] font-bold text-[#0B1324] leading-tight">
                   {row.sizeName}
                 </span>
-                {row.colorName && row.colorName !== "—" && (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xs bg-surface border border-line text-xs">
-                    {row.colorHex && (
-                      <span
-                        className="w-2.5 h-2.5 rounded-full border border-line-strong inline-block"
-                        style={{ backgroundColor: row.colorHex }}
-                      />
-                    )}
-                    {row.colorName}
-                  </span>
+                {row.colorHex && (
+                  <span
+                    className="w-2.5 h-2.5 rounded-full border border-[#CBD5E1] mt-0.5"
+                    style={{ backgroundColor: row.colorHex }}
+                  />
                 )}
               </div>
-            ),
-          },
-          {
-            key: "price",
-            title: "Giá bán / Giá gốc",
-            align: "right",
-            render: (_, row) => (
-              <div className="flex flex-col items-end">
-                <span className="font-mono font-semibold tabular-nums text-ink">
+            )}
+            renderTitle={(row) => row.productName}
+            renderSubtitle={(row) =>
+              `${row.sku}${row.brand !== "—" ? ` · ${row.brand}` : ""}`
+            }
+            renderMeta={(row) => (
+              <>
+                <span className="text-[12px] font-mono font-bold text-[#0B1324] tabular-nums">
                   {formatVND(row.price)}
                 </span>
-                {row.compareAtPrice > row.price && (
-                  <span className="font-mono text-[11px] text-ink-muted line-through tabular-nums">
-                    {formatVND(row.compareAtPrice)}
+                <StatusBadge
+                  size="xs"
+                  status={
+                    row.quantity <= 0
+                      ? "OUT_OF_STOCK"
+                      : row.quantity <= 10
+                      ? "LOW_STOCK"
+                      : "IN_STOCK"
+                  }
+                />
+                <span className="text-[11px] font-mono font-semibold text-[#475569]">
+                  Tồn: {row.quantity}
+                </span>
+              </>
+            )}
+          />
+          <AdminMobileSheet
+            open={Boolean(mobileDetailVariant)}
+            onClose={() => setMobileDetailVariant(null)}
+            code={mobileDetailVariant?.sku}
+            badge={
+              mobileDetailVariant ? (
+                <StatusBadge
+                  size="xs"
+                  status={
+                    mobileDetailVariant.quantity <= 0
+                      ? "OUT_OF_STOCK"
+                      : mobileDetailVariant.quantity <= 10
+                      ? "LOW_STOCK"
+                      : "IN_STOCK"
+                  }
+                />
+              ) : null
+            }
+            title={mobileDetailVariant?.productName}
+            subtitle={
+              mobileDetailVariant
+                ? `${mobileDetailVariant.brand !== "—" ? `${mobileDetailVariant.brand} · ` : ""}${mobileDetailVariant.category}`
+                : undefined
+            }
+            fields={[
+              { label: "Kích cỡ", value: mobileDetailVariant?.sizeName || "—", mono: true },
+              {
+                label: "Màu sắc",
+                value: mobileDetailVariant?.colorName && mobileDetailVariant.colorName !== "—" ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    {mobileDetailVariant.colorHex && (
+                      <span
+                        className="w-3 h-3 rounded-full border border-[#CBD5E1]"
+                        style={{ backgroundColor: mobileDetailVariant.colorHex }}
+                      />
+                    )}
+                    {mobileDetailVariant.colorName}
                   </span>
-                )}
-              </div>
-            ),
-          },
-          {
-            key: "quantity",
-            title: "Tồn kho",
-            align: "right",
-            render: (_, row) => (
-              <span className="font-mono font-bold tabular-nums">
-                {row.quantity}
-              </span>
-            ),
-          },
-          {
-            key: "status",
-            title: "Trạng thái",
-            render: (_, row) => (
-              <StatusBadge
-                size="xs"
-                status={
-                  row.quantity <= 0
-                    ? "OUT_OF_STOCK"
-                    : row.quantity <= 10
-                    ? "LOW_STOCK"
-                    : "IN_STOCK"
-                }
-              />
-            ),
-          },
-          {
-            key: "actions",
-            title: "Thao tác",
-            fixed: "right",
-            align: "center",
-            width: "108px",
-            render: (_, row) => (
-              <div className="inline-flex items-center justify-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => navigate(ADMIN_ROUTES.CATALOG.PRODUCTS)}
-                  title="Đi tới Quản lý sản phẩm"
-                  aria-label={`Xem sản phẩm ${row.productName}`}
-                  className="ss-action-btn ss-action-btn--primary"
+                ) : (
+                  "Mặc định"
+                ),
+              },
+              {
+                label: "Giá bán",
+                value: mobileDetailVariant ? formatVND(mobileDetailVariant.price) : "—",
+                mono: true,
+              },
+              {
+                label: "Tồn kho",
+                value: mobileDetailVariant ? `${mobileDetailVariant.quantity} SP` : "—",
+                mono: true,
+                valueClassName:
+                  mobileDetailVariant?.quantity <= 0
+                    ? "text-[#B91C1C]"
+                    : mobileDetailVariant?.quantity <= 10
+                    ? "text-[#B45309]"
+                    : "text-[#047857]",
+              },
+              {
+                label: "Giá gốc (so sánh)",
+                value:
+                  mobileDetailVariant?.compareAtPrice > mobileDetailVariant?.price
+                    ? formatVND(mobileDetailVariant.compareAtPrice)
+                    : "—",
+                mono: true,
+                fullWidth: true,
+              },
+            ]}
+            footerContent={
+              <div className="flex items-center gap-2 w-full">
+                <AntButton
+                  icon={<Boxes className="w-4 h-4" />}
+                  onClick={() => {
+                    setMobileDetailVariant(null);
+                    navigate(ADMIN_ROUTES.CATALOG.PRODUCTS);
+                  }}
+                  className="flex-1 !h-[42px] !rounded-lg !font-semibold"
                 >
-                  <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate(ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS)}
-                  title="Tạo phiếu nhập kho"
-                  aria-label={`Nhập thêm kho cho ${row.productName}`}
-                  className="ss-action-btn ss-action-btn--edit"
+                  Sản phẩm
+                </AntButton>
+                <AntButton
+                  type="primary"
+                  icon={<PackagePlus className="w-4 h-4" />}
+                  onClick={() => {
+                    setMobileDetailVariant(null);
+                    navigate(ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS);
+                  }}
+                  className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
                 >
-                  <PackagePlus size={15} strokeWidth={2} aria-hidden="true" />
-                </button>
+                  Nhập thêm kho
+                </AntButton>
               </div>
-            ),
-          },
-        ]}
-      />
+            }
+          />
+        </>
+      ) : (
+        <DataTable
+          loading={loading}
+          data={paged}
+          rowKey="id"
+          searchValue={search}
+          onSearchChange={(v) => {
+            setSearch(v);
+            resetPage();
+          }}
+          searchPlaceholder="Tìm sản phẩm, danh mục hoặc size..."
+          filtersSlot={
+            <select
+              aria-label="Lọc tình trạng tồn kho"
+              value={stockFilter}
+              onChange={(e) => {
+                setStockFilter(e.target.value);
+                resetPage();
+              }}
+              className="min-h-[40px] px-3 rounded-sm border border-line bg-surface text-xs font-medium text-ink"
+            >
+              <option value="all">Tất cả mức tồn</option>
+              <option value="low">Sắp hết hàng (≤10)</option>
+              <option value="out">Đã hết hàng (0)</option>
+            </select>
+          }
+          columns={[
+            {
+              key: "sku",
+              title: "Mã SKU",
+              render: (_, row) => (
+                <span className="font-mono text-xs font-semibold text-ink-secondary">
+                  {row.sku}
+                </span>
+              ),
+            },
+            {
+              key: "product",
+              title: "Sản phẩm · Thương hiệu",
+              render: (_, row) => (
+                <div>
+                  <p className="font-semibold text-ink">{row.productName}</p>
+                  <p className="text-xs text-ink-muted">
+                    {row.brand !== "—" ? `${row.brand} · ` : ""}
+                    {row.category}
+                  </p>
+                </div>
+              ),
+            },
+            {
+              key: "size",
+              title: "Kích cỡ · Màu sắc",
+              render: (_, row) => (
+                <div className="inline-flex items-center gap-1.5 flex-wrap">
+                  <span className="px-2.5 py-1 rounded-xs bg-surface-subtle border border-line font-mono text-xs font-semibold">
+                    {row.sizeName}
+                  </span>
+                  {row.colorName && row.colorName !== "—" && (
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xs bg-surface border border-line text-xs">
+                      {row.colorHex && (
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-line-strong inline-block"
+                          style={{ backgroundColor: row.colorHex }}
+                        />
+                      )}
+                      {row.colorName}
+                    </span>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: "price",
+              title: "Giá bán / Giá gốc",
+              align: "right",
+              render: (_, row) => (
+                <div className="flex flex-col items-end">
+                  <span className="font-mono font-semibold tabular-nums text-ink">
+                    {formatVND(row.price)}
+                  </span>
+                  {row.compareAtPrice > row.price && (
+                    <span className="font-mono text-[11px] text-ink-muted line-through tabular-nums">
+                      {formatVND(row.compareAtPrice)}
+                    </span>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: "quantity",
+              title: "Tồn kho",
+              align: "right",
+              render: (_, row) => (
+                <span className="font-mono font-bold tabular-nums">
+                  {row.quantity}
+                </span>
+              ),
+            },
+            {
+              key: "status",
+              title: "Trạng thái",
+              render: (_, row) => (
+                <StatusBadge
+                  size="xs"
+                  status={
+                    row.quantity <= 0
+                      ? "OUT_OF_STOCK"
+                      : row.quantity <= 10
+                      ? "LOW_STOCK"
+                      : "IN_STOCK"
+                  }
+                />
+              ),
+            },
+            {
+              key: "actions",
+              title: "Thao tác",
+              fixed: "right",
+              align: "center",
+              width: "108px",
+              render: (_, row) => (
+                <div className="inline-flex items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate(ADMIN_ROUTES.CATALOG.PRODUCTS)}
+                    title="Đi tới Quản lý sản phẩm"
+                    aria-label={`Xem sản phẩm ${row.productName}`}
+                    className="ss-action-btn ss-action-btn--primary"
+                  >
+                    <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS)}
+                    title="Tạo phiếu nhập kho"
+                    aria-label={`Nhập thêm kho cho ${row.productName}`}
+                    className="ss-action-btn ss-action-btn--edit"
+                  >
+                    <PackagePlus size={15} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              ),
+            },
+          ]}
+        />
+      )}
 
       <AdminPaginationBar
         totalPages={totalPages}

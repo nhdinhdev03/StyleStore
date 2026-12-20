@@ -1,14 +1,10 @@
 import React, { useEffect, useState } from "react";
+import { message, Form } from "antd";
+import { SlidersHorizontal } from "lucide-react";
 import {
-  message,
-  Button,
-  Form,
-  Input,
-  Row,
-  Col,
-} from "antd";
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
   AdminPaginationBar,
   ProductAttributesModal,
   ProductAttributesTable,
@@ -16,9 +12,11 @@ import {
 
 import "./productattributes.scss";
 import { productattributesApi } from "api/Admin";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const ProductAttributes = () => {
+  const isMobile = useIsMobileViewport(768);
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
@@ -26,6 +24,7 @@ const ProductAttributes = () => {
 
   const [open, setOpen] = useState(false);
   const [editProductAttributes, setEditProductAttributes] = useState(null);
+  const [mobileDetailItem, setMobileDetailItem] = useState(null);
   const [workSomeThing, setWorkSomeThing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm();
@@ -70,7 +69,7 @@ const ProductAttributes = () => {
       setOpen(false);
       form.resetFields();
       setEditProductAttributes(null);
-      setWorkSomeThing([!workSomeThing]);
+      setWorkSomeThing((prev) => !prev);
     } catch (error) {
       message.error("Lỗi khi lưu Thuộc tính sản phẩm!");
     }
@@ -80,7 +79,7 @@ const ProductAttributes = () => {
     try {
       await productattributesApi.delete(id);
       message.success("Xóa thuộc tính thành công!");
-      setWorkSomeThing([!workSomeThing]);
+      setWorkSomeThing((prev) => !prev);
     } catch (error) {
       message.error("Không thể xóa thuộc tính!");
     }
@@ -109,6 +108,7 @@ const ProductAttributes = () => {
 
   const handleSearch = (value) => {
     setSearchText(value);
+    setCurrentPage(1);
   };
 
   const filteredAttributes = productattributes.filter((item) =>
@@ -122,27 +122,17 @@ const ProductAttributes = () => {
           <h2 className="page-title">Thuộc tính sản phẩm</h2>
         </div>
 
-        <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} sm={14} md={16} lg={18}>
-            <Input
-              placeholder="Tìm kiếm thuộc tính sản phẩm..."
-              prefix={<SearchOutlined />}
-              className="search-input"
-              onChange={(e) => handleSearch(e.target.value)}
-              allowClear
-            />
-          </Col>
-          <Col xs={24} sm={10} md={8} lg={6} className="add-button-container">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setOpen(true)}
-              className="add-btn"
-            >
-              Thêm thuộc tính
-            </Button>
-          </Col>
-        </Row>
+        <AdminPageToolbar
+          searchValue={searchText}
+          onSearchChange={handleSearch}
+          searchPlaceholder="Tìm kiếm thuộc tính sản phẩm..."
+          actionLabel="Thêm thuộc tính"
+          onAction={() => {
+            setEditProductAttributes(null);
+            form.resetFields();
+            setOpen(true);
+          }}
+        />
 
         <ProductAttributesModal
           open={open}
@@ -152,12 +142,50 @@ const ProductAttributes = () => {
           editProductAttributes={editProductAttributes}
           handleResetForm={handleResetForm}
         />
-        
-        <ProductAttributesTable
-          productattributes={filteredAttributes}
-          loading={loading}
-          handleEditData={handleEditData}
-          handleDelete={handleDelete}
+
+        {isMobile ? (
+          <AdminMobileList
+            items={filteredAttributes}
+            loading={loading}
+            emptyText="Không có thuộc tính sản phẩm nào phù hợp."
+            hint="Chạm vào thuộc tính để xem chi tiết, chỉnh sửa hoặc xóa."
+            onItemClick={setMobileDetailItem}
+            renderLeading={() => (
+              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                <SlidersHorizontal className="w-4 h-4 text-[#475569]" aria-hidden="true" />
+              </div>
+            )}
+            renderTitle={(item) => item.name}
+            renderSubtitle={(item) => `Mã thuộc tính: #${item.id}`}
+          />
+        ) : (
+          <ProductAttributesTable
+            productattributes={filteredAttributes}
+            loading={loading}
+            handleEditData={handleEditData}
+            handleDelete={handleDelete}
+          />
+        )}
+
+        <AdminMobileSheet
+          open={Boolean(mobileDetailItem)}
+          onClose={() => setMobileDetailItem(null)}
+          code={mobileDetailItem?.id}
+          badge={{ label: "Thuộc tính", color: "purple" }}
+          title={mobileDetailItem?.name}
+          fields={[
+            { label: "Mã thuộc tính", value: mobileDetailItem?.id ? `#${mobileDetailItem.id}` : "—", mono: true },
+            { label: "Tên thuộc tính", value: mobileDetailItem?.name || "—" },
+            {
+              label: "Mô tả",
+              value: mobileDetailItem?.description || "Chưa có mô tả",
+              fullWidth: true,
+              hidden: !mobileDetailItem?.description,
+            },
+          ]}
+          onEdit={mobileDetailItem ? () => handleEditData(mobileDetailItem) : null}
+          onDelete={mobileDetailItem ? () => handleDelete(mobileDetailItem.id) : null}
+          deleteTitle={`Xóa thuộc tính "${mobileDetailItem?.name}"?`}
         />
         
         <AdminPaginationBar

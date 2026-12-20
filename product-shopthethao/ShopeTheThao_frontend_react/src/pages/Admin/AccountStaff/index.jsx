@@ -17,10 +17,14 @@ import {
   EnvironmentOutlined,
   PhoneOutlined,
   PlusOutlined,
-  SearchOutlined,
 } from "@ant-design/icons";
-import { Users, UserCheck, ShieldCheck, Lock } from "lucide-react";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import { Users, UserCheck, ShieldCheck, Lock, Unlock, Shield } from "lucide-react";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { accountsUserApi, accountsstaffApi, lockreasonsApi, rolesApi } from "api/Admin";
@@ -43,7 +47,7 @@ import ErrorBoundary from "antd/es/alert/ErrorBoundary";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const AccountStaff = () => {
-  const isMobile = useIsMobileViewport(640);
+  const isMobile = useIsMobileViewport(768);
   const navigate = useNavigate();
   const [pagination, setPagination] = useState({
     totalItems: 0,
@@ -58,6 +62,7 @@ const AccountStaff = () => {
   });
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [mobileDetailStaff, setMobileDetailStaff] = useState(null);
 
   const [modalState, setModalState] = useState({
     open: false,
@@ -412,6 +417,13 @@ const AccountStaff = () => {
     }
   };
 
+  const storedRoles = getStoredRoles();
+  const canEditStaff = canPerformAction(storedRoles, ADMIN_ACTIONS.STAFF_EDIT);
+  const canDeleteStaff = canPerformAction(storedRoles, ADMIN_ACTIONS.STAFF_DELETE);
+  const canLockStaff = canPerformAction(storedRoles, ADMIN_ACTIONS.STAFF_LOCK);
+  const canChangeRoleStaff =
+    isAdmin && canPerformAction(storedRoles, ADMIN_ACTIONS.STAFF_CHANGE_ROLE);
+
   // Add header style configuration
   const columns = [
     {
@@ -520,17 +532,11 @@ const AccountStaff = () => {
       ],
     },
     ...(() => {
-      const roles = getStoredRoles();
       const actionCol = ActionColumn(handleEditData, handleDelete, {
-        canEdit: canPerformAction(roles, ADMIN_ACTIONS.STAFF_EDIT),
-        canDelete: canPerformAction(roles, ADMIN_ACTIONS.STAFF_DELETE),
-        onToggleLock: canPerformAction(roles, ADMIN_ACTIONS.STAFF_LOCK)
-          ? handleToggleLock
-          : undefined,
-        onChangeRole:
-          isAdmin && canPerformAction(roles, ADMIN_ACTIONS.STAFF_CHANGE_ROLE)
-            ? (record) => setRoleTarget(record)
-            : undefined,
+        canEdit: canEditStaff,
+        canDelete: canDeleteStaff,
+        onToggleLock: canLockStaff ? handleToggleLock : undefined,
+        onChangeRole: canChangeRoleStaff ? (record) => setRoleTarget(record) : undefined,
         isMobile,
       });
       return actionCol ? [{ ...actionCol, fixed: "right" }] : [];
@@ -561,19 +567,9 @@ const AccountStaff = () => {
     <ErrorBoundary fallback={<div>Đã xảy ra lỗi. Vui lòng thử lại.</div>}>
       <div className="size-page">
         <div className="content-wrapper">
-          <Row justify="space-between" align="middle" className="header-container">
+          <div className="mb-3">
             <h2 className="page-title">Quản lý nhân viên</h2>
-            <Space wrap>
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => setModalState((prev) => ({ ...prev, open: true }))}
-                className="add-btn"
-              >
-                Thêm nhân viên
-              </Button>
-            </Space>
-          </Row>
+          </div>
 
           <AccountStaffModal
             open={modalState.open}
@@ -660,29 +656,22 @@ const AccountStaff = () => {
             </Col>
           </Row>
 
-          <Row gutter={[16, 16]} className="header-actions" align="middle">
-            <Col xs={24} sm={16} md={17} lg={18}>
-              <Input
-                placeholder="Tìm kiếm theo tên, email, số điện thoại, chức vụ..."
-                prefix={<SearchOutlined />}
-                value={searchText}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="search-input"
-                allowClear
-              />
-            </Col>
-            <Col xs={24} sm={8} md={7} lg={6}>
+          <AdminPageToolbar
+            searchValue={searchText}
+            onSearchChange={handleSearch}
+            searchPlaceholder="Tìm theo tên, email, SĐT, chức vụ..."
+            extra={
               <Select
                 value={roleFilter}
                 onChange={(val) => {
                   setRoleFilter(val);
                   setPagination((prev) => ({ ...prev, currentPage: 1 }));
                 }}
-                style={{ width: "100%" }}
+                className="w-full sm:w-[210px] !h-[42px]"
                 placeholder="Lọc theo chức vụ"
               >
                 <Select.Option value="ALL">
-                  Tất cả chức vụ nhân sự ({roleFilter === "ALL" ? pagination.totalItems : "tất cả"})
+                  Tất cả chức vụ ({roleFilter === "ALL" ? pagination.totalItems : "tất cả"})
                 </Select.Option>
                 {availableRoles
                   .filter(
@@ -700,19 +689,152 @@ const AccountStaff = () => {
                     );
                   })}
               </Select>
-            </Col>
-          </Row>
+            }
+            actionLabel="Thêm nhân viên"
+            actionIcon={<PlusOutlined />}
+            onAction={() => setModalState((prev) => ({ ...prev, open: true }))}
+          />
 
-          <div className="table-container">
-            <Table
-              rowKey="id"
+          {isMobile ? (
+            <AdminMobileList
+              items={getFilteredStaff()}
               loading={staffState.loading}
-              dataSource={getFilteredStaff()}
-              columns={columns}
-              pagination={false}
-              scroll={{ x: 1300 }}
+              emptyText="Không có nhân sự nào phù hợp."
+              hint="Chạm vào nhân viên để xem chức vụ, đổi vai trò, khóa hoặc sửa."
+              onItemClick={setMobileDetailStaff}
+              renderLeading={(record) => (
+                <UserAvatar
+                  src={record.image}
+                  name={record.fullname || record.id}
+                  size={42}
+                />
+              )}
+              renderTitle={(record) => record.fullname || "Chưa cập nhật"}
+              renderSubtitle={(record) => record.email || record.id}
+              renderMeta={(record) => (
+                <>
+                  <AccountStatusTag status={record.status} />
+                  {Array.isArray(record.roles) &&
+                    record.roles.slice(0, 2).map((role) => {
+                      const meta = getRoleMeta(role.name);
+                      return (
+                        <Tag key={role.id} color={meta.color} className="!m-0 !text-[10.5px]">
+                          {meta.label}
+                        </Tag>
+                      );
+                    })}
+                </>
+              )}
             />
-          </div>
+          ) : (
+            <div className="table-container">
+              <Table
+                rowKey="id"
+                loading={staffState.loading}
+                dataSource={getFilteredStaff()}
+                columns={columns}
+                pagination={false}
+                scroll={{ x: 1300 }}
+              />
+            </div>
+          )}
+
+          <AdminMobileSheet
+            open={Boolean(mobileDetailStaff)}
+            onClose={() => setMobileDetailStaff(null)}
+            code={mobileDetailStaff?.id}
+            badge={
+              mobileDetailStaff ? (
+                <AccountStatusTag status={mobileDetailStaff.status} />
+              ) : null
+            }
+            title={mobileDetailStaff?.fullname || "Chưa cập nhật"}
+            subtitle={mobileDetailStaff?.email || undefined}
+            fields={[
+              { label: "Số điện thoại", value: mobileDetailStaff?.phone || "Chưa cập nhật", mono: true },
+              {
+                label: "Xác thực",
+                value: mobileDetailStaff ? (
+                  <AccountVerifiedTag verified={Boolean(mobileDetailStaff.verified)} />
+                ) : (
+                  "—"
+                ),
+              },
+              {
+                label: "Vai trò / Chức vụ",
+                value:
+                  Array.isArray(mobileDetailStaff?.roles) && mobileDetailStaff.roles.length > 0 ? (
+                    <div className="flex flex-wrap gap-1 mt-0.5">
+                      {mobileDetailStaff.roles.map((r) => {
+                        const meta = getRoleMeta(r.name);
+                        return (
+                          <Tag key={r.id} color={meta.color} className="!m-0 !text-[11px]">
+                            {meta.label}
+                          </Tag>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    "Chưa có"
+                  ),
+                fullWidth: true,
+              },
+              {
+                label: "Địa chỉ",
+                value: mobileDetailStaff?.address || "Chưa cập nhật",
+                fullWidth: true,
+              },
+            ]}
+            extraActions={
+              mobileDetailStaff ? (
+                <>
+                  {canChangeRoleStaff && (
+                    <Button
+                      icon={<Shield className="w-4 h-4" />}
+                      onClick={() => {
+                        const target = mobileDetailStaff;
+                        setMobileDetailStaff(null);
+                        setRoleTarget(target);
+                      }}
+                      className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+                    >
+                      Vai trò
+                    </Button>
+                  )}
+                  {canLockStaff && (
+                    <Button
+                      icon={
+                        mobileDetailStaff.status === 1 ? (
+                          <Lock className="w-4 h-4" />
+                        ) : (
+                          <Unlock className="w-4 h-4" />
+                        )
+                      }
+                      onClick={() => {
+                        const target = mobileDetailStaff;
+                        setMobileDetailStaff(null);
+                        handleToggleLock(target);
+                      }}
+                      className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+                    >
+                      {mobileDetailStaff.status === 1 ? "Khóa" : "Mở"}
+                    </Button>
+                  )}
+                </>
+              ) : null
+            }
+            onEdit={
+              mobileDetailStaff && canEditStaff
+                ? () => handleEditData(mobileDetailStaff)
+                : null
+            }
+            onDelete={
+              mobileDetailStaff && canDeleteStaff
+                ? () => handleDelete(mobileDetailStaff.id)
+                : null
+            }
+            deleteTitle={`Xóa nhân viên "${mobileDetailStaff?.fullname || mobileDetailStaff?.id}"?`}
+          />
 
           <AdminPaginationBar
             totalPages={totalPages}

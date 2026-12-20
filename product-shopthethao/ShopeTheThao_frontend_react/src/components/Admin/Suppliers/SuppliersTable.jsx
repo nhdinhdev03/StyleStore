@@ -14,6 +14,7 @@ const SuppliersTable = ({
   setCurrentPage,
   pageSize,
   handlePageSizeChange,
+  showPagination = true,
 }) => {
   const columns = [
     {
@@ -84,15 +85,17 @@ const SuppliersTable = ({
           scroll={{ x: 960 }}
         />
       </div>
-      <AdminPaginationBar
-        totalPages={totalPages}
-        totalItems={totalItems}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        pageSize={pageSize}
-        handlePageSizeChange={handlePageSizeChange}
-        itemLabel="nhà cung cấp"
-      />
+      {showPagination && (
+        <AdminPaginationBar
+          totalPages={totalPages}
+          totalItems={totalItems}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          pageSize={pageSize}
+          handlePageSizeChange={handlePageSizeChange}
+          itemLabel="nhà cung cấp"
+        />
+      )}
     </>
   );
 };

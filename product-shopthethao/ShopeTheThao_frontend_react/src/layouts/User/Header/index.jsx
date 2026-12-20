@@ -339,9 +339,9 @@ const Header = ({ onMobileMenuToggle }) => {
             : ""
         }`}
       >
-        <div className="ss-container !px-2.5 sm:!px-6 h-[56px] lg:h-[64px] grid grid-cols-[auto_1fr_auto] lg:flex lg:items-center gap-1 sm:gap-4 lg:gap-8 xl:gap-10">
-          {/* LEFT ZONE (Mobile Hamburger + Search / Desktop Nav Links after Logo) */}
-          <div className="flex items-center gap-1 lg:gap-6 min-w-0 lg:order-2">
+        <div className="ss-container !px-2.5 sm:!px-6 h-[56px] lg:h-[64px] grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-4 lg:gap-6">
+          {/* NAV ZONE (Mobile Hamburger + Search on left / Desktop Nav strictly dead-center) */}
+          <div className="flex items-center lg:justify-center gap-1 lg:gap-6 min-w-0 lg:order-2">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
@@ -568,7 +568,7 @@ const Header = ({ onMobileMenuToggle }) => {
           </div>
 
           {/* BRAND LOGO (Left-aligned on Desktop, Centered on Mobile) */}
-          <div className="flex items-center justify-center lg:justify-start lg:order-1 shrink-0">
+          <div className="flex items-center justify-center lg:justify-self-start lg:order-1 shrink-0">
             <Link
               to={ROUTES.HOME}
               onClick={handleBrandLogoClick}
@@ -585,7 +585,7 @@ const Header = ({ onMobileMenuToggle }) => {
           </div>
 
           {/* RIGHT ZONE: Search Pill (Desktop Solid) + Wishlist + Account + Bag */}
-          <div className="flex items-center justify-end gap-0.5 sm:gap-1.5 min-w-0 lg:order-3 lg:ml-auto shrink-0">
+          <div className="flex items-center justify-end lg:justify-self-end gap-0.5 sm:gap-1.5 min-w-0 lg:order-3 shrink-0">
             {/* Desktop Inline Search Pill (Gymshark collection/scrolled feel) */}
             {!isOverlayDark && !scrolled && (
               <button

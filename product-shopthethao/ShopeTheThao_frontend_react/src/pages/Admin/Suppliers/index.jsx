@@ -1,15 +1,26 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Button, message, Modal, Form, Row, Col, Input } from "antd";
-import { PlusOutlined, SearchOutlined, ReloadOutlined } from "@ant-design/icons";
+import { Button, message, Modal, Form } from "antd";
+import { ReloadOutlined } from "@ant-design/icons";
+import { Truck } from "lucide-react";
 import { suppliersApi } from "api/Admin";
 import "./suppliers.scss";
-import { SupplierForm, SuppliersTable } from "components/Admin";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+  SupplierForm,
+  SuppliersTable,
+} from "components/Admin";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const Suppliers = () => {
+  const isMobile = useIsMobileViewport(768);
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [editSupplier, setEditSupplier] = useState(null);
+  const [mobileDetailSupplier, setMobileDetailSupplier] = useState(null);
   const [searchInput, setSearchInput] = useState("");
   const [searchText, setSearchText] = useState("");
   const [suppliers, setSuppliers] = useState([]);
@@ -131,56 +142,31 @@ const Suppliers = () => {
   return (
     <div className="suppliers-page">
       <div className="content-wrapper">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            marginBottom: 16,
-          }}
-        >
-          <div>
-            <h2 className="page-title" style={{ marginBottom: 4 }}>
-              Quản lý Nhà cung cấp
-            </h2>
-            <p style={{ margin: 0, fontSize: 13, color: "#71717a" }}>
-              Tổng cộng <strong>{totalItems}</strong> đối tác cung ứng hàng hóa trong hệ thống
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="mb-3">
+          <h2 className="page-title" style={{ marginBottom: 4 }}>
+            Quản lý Nhà cung cấp
+          </h2>
+          <p style={{ margin: 0, fontSize: 13, color: "#71717a" }}>
+            Tổng cộng <strong>{totalItems}</strong> đối tác cung ứng hàng hóa trong hệ thống
+          </p>
+        </div>
+
+        <AdminPageToolbar
+          searchValue={searchInput}
+          onSearchChange={handleSearchChange}
+          searchPlaceholder="Tìm theo ID, tên nhà cung cấp, email, SĐT, địa chỉ..."
+          extra={
             <Button
               icon={<ReloadOutlined />}
               onClick={() => setRefreshTick((t) => t + 1)}
+              className="!h-[42px] !rounded-lg"
             >
               Làm mới
             </Button>
-          </div>
-        </div>
-
-        <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} sm={14} md={16} lg={18}>
-            <Input
-              placeholder="Tìm kiếm theo ID, tên nhà cung cấp, email, điện thoại, địa chỉ..."
-              prefix={<SearchOutlined />}
-              className="search-input"
-              onChange={(e) => handleSearchChange(e.target.value)}
-              value={searchInput}
-              allowClear
-            />
-          </Col>
-          <Col xs={24} sm={10} md={8} lg={6} className="add-button-container">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={handleAddNew}
-              className="add-btn"
-            >
-              Thêm Nhà cung cấp
-            </Button>
-          </Col>
-        </Row>
+          }
+          actionLabel="Thêm nhà cung cấp"
+          onAction={handleAddNew}
+        />
 
         <Modal
           title={
@@ -199,17 +185,66 @@ const Suppliers = () => {
           <SupplierForm form={form} />
         </Modal>
 
-        <SuppliersTable
-          loading={loading}
-          suppliers={suppliers}
-          handleEditData={handleEditData}
-          handleDelete={handleDelete}
+        {isMobile ? (
+          <AdminMobileList
+            items={suppliers}
+            loading={loading}
+            emptyText="Không có nhà cung cấp nào phù hợp."
+            hint="Chạm vào nhà cung cấp để xem liên hệ, chỉnh sửa hoặc xóa."
+            onItemClick={setMobileDetailSupplier}
+            renderLeading={() => (
+              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                <Truck className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              </div>
+            )}
+            renderTitle={(item) => item.name}
+            renderSubtitle={(item) =>
+              `#${item.id}${item.phoneNumber ? ` · ${item.phoneNumber}` : ""}`
+            }
+            renderMeta={(item) =>
+              item.email ? (
+                <span className="text-[11px] text-[#64748B] truncate max-w-[220px]">
+                  {item.email}
+                </span>
+              ) : null
+            }
+          />
+        ) : (
+          <SuppliersTable
+            loading={loading}
+            suppliers={suppliers}
+            handleEditData={handleEditData}
+            handleDelete={handleDelete}
+            showPagination={false}
+          />
+        )}
+
+        <AdminMobileSheet
+          open={Boolean(mobileDetailSupplier)}
+          onClose={() => setMobileDetailSupplier(null)}
+          code={mobileDetailSupplier?.id}
+          badge={{ label: "Nhà cung cấp", color: "cyan" }}
+          title={mobileDetailSupplier?.name}
+          subtitle={mobileDetailSupplier?.email || undefined}
+          fields={[
+            { label: "Mã NCC", value: mobileDetailSupplier?.id ? `#${mobileDetailSupplier.id}` : "—", mono: true },
+            { label: "Số điện thoại", value: mobileDetailSupplier?.phoneNumber || "—", mono: true },
+            { label: "Email", value: mobileDetailSupplier?.email || "—", fullWidth: true },
+            { label: "Địa chỉ", value: mobileDetailSupplier?.address || "—", fullWidth: true },
+          ]}
+          onEdit={mobileDetailSupplier ? () => handleEditData(mobileDetailSupplier) : null}
+          onDelete={mobileDetailSupplier ? () => handleDelete(mobileDetailSupplier.id) : null}
+          deleteTitle={`Xóa nhà cung cấp "${mobileDetailSupplier?.name}"?`}
+        />
+
+        <AdminPaginationBar
           totalPages={totalPages}
           totalItems={totalItems}
           currentPage={currentPage}
           setCurrentPage={setCurrentPage}
           pageSize={pageSize}
           handlePageSizeChange={handlePageSizeChange}
+          itemLabel="nhà cung cấp"
         />
       </div>
     </div>

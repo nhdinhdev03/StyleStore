@@ -17,7 +17,7 @@ import {
   Col,
   Tabs,
 } from "antd";
-import { SearchOutlined, ReloadOutlined } from "@ant-design/icons";
+import { ReloadOutlined } from "@ant-design/icons";
 import {
   Megaphone,
   Plus,
@@ -41,7 +41,12 @@ import announcementsApi from "api/Admin/Announcements/announcementsApi";
 import uploadApi from "api/service/uploadApi";
 import AnnouncementStage, { hasBuiltInCloseControl } from "components/common/AnnouncementStage";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
 import {
@@ -99,7 +104,7 @@ const looksLikeFullHtmlDoc = (text = "") =>
   /<!DOCTYPE|<html\b|<style\b|<script\b/i.test(String(text || ""));
 
 const AdminAnnouncements = () => {
-  const isMobile = useIsMobileViewport(640);
+  const isMobile = useIsMobileViewport(768);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -109,6 +114,7 @@ const AdminAnnouncements = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
+  const [mobileDetailItem, setMobileDetailItem] = useState(null);
   const [activeCodeTab, setActiveCodeTab] = useState("html");
 
   const [searchText, setSearchText] = useState("");
@@ -654,31 +660,16 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
   return (
     <div className="flex flex-col gap-5 min-w-0">
       {/* Header */}
-      <div className="header-container !mb-0">
-        <div>
-          <h1 className="page-title flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(11,19,36,0.28)]">
-              <Megaphone className="w-[18px] h-[18px]" />
-            </span>
-            <span>Thông báo toàn trang &amp; Chào mừng Dịp lễ</span>
-          </h1>
-          <p className="text-xs text-ink-muted mt-1.5 m-0">
-            Tùy chỉnh popup trang trí Tết, lễ hội hoặc import trọn bộ code HTML + CSS + JavaScript (pháo hoa, lì xì, tuyết rơi, hiệu ứng tương tác) với khung hiển thị lớn.
-          </p>
-        </div>
-
-        <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={fetchAnnouncements} loading={loading}>
-            Làm mới
-          </Button>
-          <Button
-            type="primary"
-            icon={<Plus className="w-4 h-4" />}
-            onClick={openCreateModal}
-          >
-            Tạo thông báo mới
-          </Button>
-        </Space>
+      <div className="mb-0">
+        <h1 className="page-title flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-xl bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(11,19,36,0.28)]">
+            <Megaphone className="w-[18px] h-[18px]" />
+          </span>
+          <span>Thông báo toàn trang &amp; Chào mừng Dịp lễ</span>
+        </h1>
+        <p className="text-xs text-ink-muted mt-1.5 m-0">
+          Tùy chỉnh popup trang trí Tết, lễ hội hoặc import trọn bộ code HTML + CSS + JavaScript (pháo hoa, lì xì, tuyết rơi, hiệu ứng tương tác) với khung hiển thị lớn.
+        </p>
       </div>
 
       {/* 4 KPI Stat Cards */}
@@ -732,55 +723,189 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          allowClear
-          prefix={<SearchOutlined className="text-ink-muted" />}
-          placeholder="Tìm theo tên chiến dịch, tiêu đề, lời chúc..."
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          className="w-full sm:w-80"
-        />
-        <Select
-          value={statusFilter}
-          onChange={setStatusFilter}
-          className="w-44"
-          options={[
-            { value: "ALL", label: "Tất cả trạng thái" },
-            { value: "LIVE", label: "Đang hiển thị" },
-            { value: "SCHEDULED", label: "Đã lên lịch" },
-            { value: "INACTIVE", label: "Đang tắt" },
-            { value: "EXPIRED", label: "Hết hạn" },
-          ]}
-        />
-        <Select
-          value={modeFilter}
-          onChange={setModeFilter}
-          className="w-52"
-          options={[
-            { value: "ALL", label: "Tất cả chế độ" },
-            { value: "TEMPLATE", label: "Mẫu thiết kế sẵn" },
-            { value: "CUSTOM_CODE", label: "Import Code HTML/CSS/JS" },
-          ]}
-        />
-      </div>
+      {/* Unified Filter & Action Toolbar */}
+      <AdminPageToolbar
+        className="!mb-0"
+        searchValue={searchText}
+        onSearchChange={setSearchText}
+        searchPlaceholder="Tìm theo tên chiến dịch, tiêu đề, lời chúc..."
+        extra={
+          <>
+            <Select
+              value={statusFilter}
+              onChange={setStatusFilter}
+              className="w-[155px] !h-[42px]"
+              options={[
+                { value: "ALL", label: "Tất cả trạng thái" },
+                { value: "LIVE", label: "Đang hiển thị" },
+                { value: "SCHEDULED", label: "Đã lên lịch" },
+                { value: "INACTIVE", label: "Đang tắt" },
+                { value: "EXPIRED", label: "Hết hạn" },
+              ]}
+            />
+            <Select
+              value={modeFilter}
+              onChange={setModeFilter}
+              className="w-[170px] !h-[42px]"
+              options={[
+                { value: "ALL", label: "Tất cả chế độ" },
+                { value: "TEMPLATE", label: "Mẫu thiết kế sẵn" },
+                { value: "CUSTOM_CODE", label: "Import HTML/CSS/JS" },
+              ]}
+            />
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={fetchAnnouncements}
+              loading={loading}
+              className="!h-[42px] !rounded-lg"
+            >
+              Làm mới
+            </Button>
+          </>
+        }
+        actionLabel="Tạo thông báo mới"
+        actionIcon={<Plus className="w-4 h-4" />}
+        onAction={openCreateModal}
+      />
 
-      {/* Table */}
-      <div className="table-container">
-        <Table
-          rowKey="id"
-          columns={columns}
-          dataSource={paginatedData}
+      {/* Mobile List vs Desktop Table */}
+      {isMobile ? (
+        <AdminMobileList
+          items={paginatedData}
           loading={loading}
-          pagination={false}
-          scroll={{ x: 1020 }}
-          locale={{
-            emptyText:
-              "Chưa có thông báo sự kiện nào. Nhấn 'Tạo thông báo mới' để thiết kế thông báo Tết / dịp lễ hoặc import code HTML/CSS/JS.",
+          emptyText="Chưa có thông báo sự kiện nào phù hợp."
+          hint="Chạm vào thông báo để xem trước, bật/tắt, chỉnh sửa hoặc xóa."
+          onItemClick={setMobileDetailItem}
+          renderLeading={(record) => (
+            <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+              {record.renderMode === "CUSTOM_CODE" ? (
+                <Code2 className="w-4 h-4 text-[#7C3AED]" aria-hidden="true" />
+              ) : (
+                <Megaphone className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              )}
+            </div>
+          )}
+          renderTitle={(record) => record.name}
+          renderSubtitle={(record) =>
+            `${SCOPE_LABELS[record.displayScope] || record.displayScope} · ${FREQ_LABELS[record.displayFrequency] || record.displayFrequency}`
+          }
+          renderMeta={(record) => {
+            const st = getAnnouncementStatus(record);
+            return (
+              <>
+                <Tag color={st.color} className="!m-0 !text-[10.5px]">
+                  {st.label}
+                </Tag>
+                <Tag color={record.renderMode === "CUSTOM_CODE" ? "purple" : "gold"} className="!m-0 !text-[10.5px]">
+                  {record.renderMode === "CUSTOM_CODE" ? "HTML/CSS/JS" : "Mẫu sẵn"}
+                </Tag>
+              </>
+            );
           }}
         />
-      </div>
+      ) : (
+        <div className="table-container">
+          <Table
+            rowKey="id"
+            columns={columns}
+            dataSource={paginatedData}
+            loading={loading}
+            pagination={false}
+            scroll={{ x: 1020 }}
+            locale={{
+              emptyText:
+                "Chưa có thông báo sự kiện nào. Nhấn 'Tạo thông báo mới' để thiết kế thông báo Tết / dịp lễ hoặc import code HTML/CSS/JS.",
+            }}
+          />
+        </div>
+      )}
+
+      <AdminMobileSheet
+        open={Boolean(mobileDetailItem)}
+        onClose={() => setMobileDetailItem(null)}
+        code={mobileDetailItem?.id}
+        badge={
+          mobileDetailItem ? (
+            <Tag color={getAnnouncementStatus(mobileDetailItem).color} className="!m-0 !text-[11px]">
+              {getAnnouncementStatus(mobileDetailItem).label}
+            </Tag>
+          ) : null
+        }
+        title={mobileDetailItem?.name}
+        subtitle={
+          mobileDetailItem?.renderMode === "TEMPLATE" ? mobileDetailItem?.title : "Chế độ Import HTML/CSS/JS"
+        }
+        fields={[
+          {
+            label: "Phạm vi hiển thị",
+            value: mobileDetailItem
+              ? SCOPE_LABELS[mobileDetailItem.displayScope] || mobileDetailItem.displayScope
+              : "—",
+          },
+          {
+            label: "Tần suất",
+            value: mobileDetailItem
+              ? FREQ_LABELS[mobileDetailItem.displayFrequency] || mobileDetailItem.displayFrequency
+              : "—",
+          },
+          {
+            label: "Kích thước khung",
+            value: mobileDetailItem
+              ? SIZE_SHORT_LABELS[mobileDetailItem.popupSize || "LARGE"] || "Lớn"
+              : "—",
+          },
+          {
+            label: "Ưu tiên",
+            value: mobileDetailItem ? `#${mobileDetailItem.priority ?? 10}` : "—",
+            mono: true,
+          },
+          {
+            label: "Lịch hiển thị",
+            value:
+              mobileDetailItem && (mobileDetailItem.startsAt || mobileDetailItem.endsAt)
+                ? `${mobileDetailItem.startsAt ? dayjs(mobileDetailItem.startsAt).format("DD/MM/YYYY HH:mm") : "Ngay lập tức"} → ${
+                    mobileDetailItem.endsAt ? dayjs(mobileDetailItem.endsAt).format("DD/MM/YYYY HH:mm") : "Không giới hạn"
+                  }`
+                : "Luôn hiệu lực khi bật",
+            fullWidth: true,
+          },
+        ]}
+        extraActions={
+          mobileDetailItem ? (
+            <Button
+              icon={<Eye className="w-4 h-4" />}
+              onClick={() => {
+                const target = mobileDetailItem;
+                setMobileDetailItem(null);
+                setPreviewItem(target);
+              }}
+              className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+            >
+              Xem trước
+            </Button>
+          ) : null
+        }
+        onEdit={mobileDetailItem ? () => openEditModal(mobileDetailItem) : null}
+        onDelete={mobileDetailItem ? () => handleDelete(mobileDetailItem.id) : null}
+        deleteTitle={`Xóa thông báo "${mobileDetailItem?.name}"?`}
+      >
+        {mobileDetailItem && (
+          <div className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+            <div>
+              <p className="text-[13px] font-bold text-[#0B1324] m-0">Bật hiển thị trên web</p>
+              <p className="text-[11.5px] text-[#64748B] m-0">Tắt hoặc bật tức thì không cần mở form sửa</p>
+            </div>
+            <Switch
+              checked={Boolean(mobileDetailItem.isActive)}
+              loading={togglingId === mobileDetailItem.id}
+              onChange={async (checked) => {
+                await handleToggleRow(mobileDetailItem, checked);
+                setMobileDetailItem((prev) => (prev ? { ...prev, isActive: checked } : prev));
+              }}
+            />
+          </div>
+        )}
+      </AdminMobileSheet>
       <AdminPaginationBar
         currentPage={currentPage}
         totalPages={totalPages}

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Table,
-  Input,
   Button,
   Tag,
   Space,
@@ -13,7 +12,7 @@ import {
   Empty,
   message,
 } from "antd";
-import { SearchOutlined, ReloadOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
+import { ReloadOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
 import { RotateCcw, Trash2, ShieldAlert } from "lucide-react";
 import dayjs from "dayjs";
 import trashApi from "api/Admin/Trash/trashApi";
@@ -22,7 +21,13 @@ import { useShop } from "context/ShopContext";
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { matchesVietnamese } from "utils/vietnameseSearch";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
 
 const MODULE_TABS = [
@@ -75,6 +80,7 @@ const renderPreviousStatusTag = (module, prevStatus) => {
 };
 
 const AdminTrash = () => {
+  const isMobile = useIsMobileViewport(768);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
@@ -89,6 +95,7 @@ const AdminTrash = () => {
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState(null);
   const [searchText, setSearchText] = useState("");
+  const [mobileDetailTrash, setMobileDetailTrash] = useState(null);
 
   const isAdmin = useMemo(() => {
     const roles =
@@ -372,23 +379,11 @@ const AdminTrash = () => {
 
   return (
     <div className="flex flex-col gap-4 min-w-0">
-      <div className="header-container !mb-0">
-        <div>
-          <h1 className="page-title">
-            Thùng rác hệ thống
-          </h1>
-          <p className="text-xs text-ink-muted mt-1 m-0">
-            Xem lại và khôi phục các bản ghi đã xóa mềm về đúng trạng thái trước đó mà không làm mất lịch sử liên kết.
-          </p>
-        </div>
-
-        <Button
-          onClick={fetchTrash}
-          loading={loading}
-          icon={<ReloadOutlined />}
-        >
-          Làm mới
-        </Button>
+      <div className="mb-0">
+        <h1 className="page-title">Thùng rác hệ thống</h1>
+        <p className="text-xs text-ink-muted mt-1 m-0">
+          Xem lại và khôi phục các bản ghi đã xóa mềm về đúng trạng thái trước đó mà không làm mất lịch sử liên kết.
+        </p>
       </div>
 
       <Tabs
@@ -398,38 +393,159 @@ const AdminTrash = () => {
         size="small"
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Input
-          placeholder="Tìm kiếm theo tên, mã, người xóa (hỗ trợ tiếng Việt không dấu)..."
-          prefix={<SearchOutlined />}
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          allowClear
-          className="search-input w-full sm:max-w-[420px]"
-        />
-        <span className="text-xs text-ink-muted tabular-nums">
-          Đang hiển thị <strong className="text-ink">{filteredItems.length}</strong> bản ghi đã xóa
-        </span>
-      </div>
+      <AdminPageToolbar
+        className="!mb-0"
+        searchValue={searchText}
+        onSearchChange={setSearchText}
+        searchPlaceholder="Tìm theo tên, mã, người xóa (tiếng Việt không dấu)..."
+        extra={
+          <>
+            <span className="text-xs text-ink-muted tabular-nums">
+              <strong className="text-ink">{filteredItems.length}</strong> bản ghi
+            </span>
+            <Button
+              onClick={fetchTrash}
+              loading={loading}
+              icon={<ReloadOutlined />}
+              className="!h-[42px] !rounded-lg"
+            >
+              Làm mới
+            </Button>
+          </>
+        }
+      />
 
-      <div className="table-container">
-        <Table
-          rowKey={(record) => `${record.module}-${record.id}`}
-          columns={columns}
-          dataSource={paginatedData}
+      {isMobile ? (
+        <AdminMobileList
+          items={paginatedData}
           loading={loading}
-          scroll={{ x: 1020 }}
-          pagination={false}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Thùng rác trống — chưa có bản ghi nào bị xóa mềm."
-              />
-            ),
-          }}
+          emptyText="Thùng rác trống — chưa có bản ghi nào bị xóa mềm."
+          hint="Chạm vào bản ghi để xem thông tin, khôi phục hoặc xóa vĩnh viễn."
+          getKey={(record) => `${record.module}-${record.id}`}
+          onItemClick={setMobileDetailTrash}
+          renderLeading={() => (
+            <div className="w-10 h-10 rounded-lg bg-[#FEF2F2] border border-[#FECACA] flex items-center justify-center shrink-0">
+              <Trash2 className="w-4 h-4 text-[#B91C1C]" aria-hidden="true" />
+            </div>
+          )}
+          renderTitle={(record) => record.title || "Không có tiêu đề"}
+          renderSubtitle={(record) =>
+            `#${record.id}${record.deletedAt ? ` · ${dayjs(record.deletedAt).format("HH:mm DD/MM/YY")}` : ""}`
+          }
+          renderMeta={(record) => (
+            <>
+              <Tag color={MODULE_COLOR_MAP[record.module] || "default"} className="!m-0 !text-[10.5px]">
+                {record.moduleLabel}
+              </Tag>
+              {renderPreviousStatusTag(record.module, record.previousStatus)}
+            </>
+          )}
         />
-      </div>
+      ) : (
+        <div className="table-container">
+          <Table
+            rowKey={(record) => `${record.module}-${record.id}`}
+            columns={columns}
+            dataSource={paginatedData}
+            loading={loading}
+            scroll={{ x: 1020 }}
+            pagination={false}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="Thùng rác trống — chưa có bản ghi nào bị xóa mềm."
+                />
+              ),
+            }}
+          />
+        </div>
+      )}
+
+      <AdminMobileSheet
+        open={Boolean(mobileDetailTrash)}
+        onClose={() => setMobileDetailTrash(null)}
+        code={mobileDetailTrash?.id}
+        badge={
+          mobileDetailTrash ? (
+            <Tag color={MODULE_COLOR_MAP[mobileDetailTrash.module] || "default"} className="!m-0 !text-[11px]">
+              {mobileDetailTrash.moduleLabel}
+            </Tag>
+          ) : null
+        }
+        title={mobileDetailTrash?.title || "Không có tiêu đề"}
+        subtitle={mobileDetailTrash?.subtitle || undefined}
+        fields={[
+          {
+            label: "Trạng thái trước xóa",
+            value: mobileDetailTrash
+              ? renderPreviousStatusTag(mobileDetailTrash.module, mobileDetailTrash.previousStatus)
+              : "—",
+          },
+          {
+            label: "Người xóa",
+            value: mobileDetailTrash?.deletedBy || "Hệ thống",
+            mono: true,
+          },
+          {
+            label: "Thời gian xóa",
+            value: mobileDetailTrash?.deletedAt
+              ? dayjs(mobileDetailTrash.deletedAt).format("HH:mm:ss DD/MM/YYYY")
+              : "—",
+            mono: true,
+            fullWidth: true,
+          },
+        ]}
+        footerContent={
+          mobileDetailTrash ? (
+            <div className="flex items-center gap-2 w-full">
+              <Popconfirm
+                title="Khôi phục bản ghi?"
+                description="Dữ liệu sẽ được khôi phục về đúng trạng thái trước khi xóa."
+                okText="Khôi phục"
+                cancelText="Hủy"
+                onConfirm={async () => {
+                  const target = mobileDetailTrash;
+                  await handleRestore(target);
+                  setMobileDetailTrash(null);
+                }}
+              >
+                <Button
+                  type="primary"
+                  icon={<RotateCcw size={15} />}
+                  loading={busyKey === `${mobileDetailTrash.module}-${mobileDetailTrash.id}`}
+                  className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                >
+                  Khôi phục
+                </Button>
+              </Popconfirm>
+              {isAdmin && (
+                <Popconfirm
+                  title="Xóa vĩnh viễn?"
+                  description="Bản ghi sẽ bị xóa vĩnh viễn khỏi cơ sở dữ liệu!"
+                  okText="Xóa vĩnh viễn"
+                  cancelText="Hủy"
+                  okButtonProps={{ danger: true }}
+                  onConfirm={async () => {
+                    const target = mobileDetailTrash;
+                    await handlePermanentDelete(target);
+                    setMobileDetailTrash(null);
+                  }}
+                >
+                  <Button
+                    danger
+                    icon={<Trash2 size={15} />}
+                    loading={busyKey === `${mobileDetailTrash.module}-${mobileDetailTrash.id}`}
+                    className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+                  >
+                    Xóa hẳn
+                  </Button>
+                </Popconfirm>
+              )}
+            </div>
+          ) : null
+        }
+      />
 
       <AdminPaginationBar
         totalPages={totalPages}

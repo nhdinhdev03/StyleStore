@@ -15,7 +15,7 @@ import {
   Row,
   Col,
 } from "antd";
-import { SearchOutlined, ReloadOutlined } from "@ant-design/icons";
+import { ReloadOutlined } from "@ant-design/icons";
 import {
   Ticket,
   Plus,
@@ -31,8 +31,14 @@ import {
 import dayjs from "dayjs";
 import vouchersApi from "api/Admin/Vouchers/vouchersApi";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import useClientPagination from "hooks/useClientPagination";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { useShop, formatVND } from "context/ShopContext";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
@@ -129,6 +135,7 @@ const generateRandomCode = () => {
 };
 
 const AdminVouchers = () => {
+  const isMobile = useIsMobileViewport(768);
   const { refreshCatalog } = useShop();
   const roles = getStoredRoles();
   const canWrite = canPerformAction(roles, ADMIN_ACTIONS.VOUCHERS_WRITE);
@@ -139,6 +146,7 @@ const AdminVouchers = () => {
   const [submitting, setSubmitting] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingVoucher, setEditingVoucher] = useState(null);
+  const [mobileDetailVoucher, setMobileDetailVoucher] = useState(null);
   const [copiedCode, setCopiedCode] = useState(null);
 
   const [searchText, setSearchText] = useState("");
@@ -501,27 +509,11 @@ const AdminVouchers = () => {
     <div className="size-page">
       <div className="content-wrapper flex flex-col gap-5 min-w-0">
         {/* Header */}
-        <div className="header-container">
-          <div>
-            <h2 className="page-title !mb-1">Quản lý Mã giảm giá (Voucher)</h2>
-            <p className="text-xs text-ink-muted m-0">
-              Tạo linh hoạt chương trình ưu đãi cho ngày lễ, Flash Sale theo số tiền cố định (₫) hoặc phần trăm (%) cùng khung giờ hiệu lực chính xác.
-            </p>
-          </div>
-          <Space wrap>
-            <Button icon={<ReloadOutlined />} onClick={fetchVouchers} loading={loading}>
-              Làm mới
-            </Button>
-            {canWrite && (
-              <Button
-                type="primary"
-                icon={<Plus size={15} strokeWidth={2.2} />}
-                onClick={handleOpenCreate}
-              >
-                Tạo Voucher mới
-              </Button>
-            )}
-          </Space>
+        <div className="mb-1">
+          <h2 className="page-title !mb-1">Quản lý Mã giảm giá (Voucher)</h2>
+          <p className="text-xs text-ink-muted m-0">
+            Tạo linh hoạt chương trình ưu đãi cho ngày lễ, Flash Sale theo số tiền cố định (₫) hoặc phần trăm (%) cùng khung giờ hiệu lực chính xác.
+          </p>
         </div>
 
         {/* KPI Strip */}
@@ -546,64 +538,197 @@ const AdminVouchers = () => {
           ))}
         </div>
 
-        {/* Filter Bar */}
-        <Row gutter={[12, 12]}>
-          <Col xs={24} md={10}>
-            <Input
-              placeholder="Tìm theo mã voucher (VD: TET, NOEL, SPORT10)..."
-              prefix={<SearchOutlined />}
-              value={searchText}
-              onChange={(e) => {
-                setSearchText(e.target.value);
-                resetPage();
-              }}
-              allowClear
-            />
-          </Col>
-          <Col xs={12} md={7}>
-            <Select
-              style={{ width: "100%" }}
-              value={statusFilter}
-              onChange={(val) => {
-                setStatusFilter(val);
-                resetPage();
-              }}
-              options={[
-                { value: "ALL", label: "Tất cả trạng thái" },
-                { value: "ACTIVE", label: "Đang hoạt động" },
-                { value: "UPCOMING", label: "Sắp diễn ra" },
-                { value: "ENDED", label: "Đã hết hạn / Hết lượt" },
-              ]}
-            />
-          </Col>
-          <Col xs={12} md={7}>
-            <Select
-              style={{ width: "100%" }}
-              value={typeFilter}
-              onChange={(val) => {
-                setTypeFilter(val);
-                resetPage();
-              }}
-              options={[
-                { value: "ALL", label: "Tất cả loại giảm" },
-                { value: "AMOUNT", label: "Giảm tiền cố định (₫)" },
-                { value: "PERCENT", label: "Giảm theo phần trăm (%)" },
-              ]}
-            />
-          </Col>
-        </Row>
+        {/* Unified Toolbar */}
+        <AdminPageToolbar
+          className="!mb-0"
+          searchValue={searchText}
+          onSearchChange={(val) => {
+            setSearchText(val);
+            resetPage();
+          }}
+          searchPlaceholder="Tìm theo mã voucher (VD: TET, NOEL, SPORT10)..."
+          extra={
+            <>
+              <Select
+                className="w-[155px] !h-[42px]"
+                value={statusFilter}
+                onChange={(val) => {
+                  setStatusFilter(val);
+                  resetPage();
+                }}
+                options={[
+                  { value: "ALL", label: "Tất cả trạng thái" },
+                  { value: "ACTIVE", label: "Đang hoạt động" },
+                  { value: "UPCOMING", label: "Sắp diễn ra" },
+                  { value: "ENDED", label: "Hết hạn / Hết lượt" },
+                ]}
+              />
+              <Select
+                className="w-[155px] !h-[42px]"
+                value={typeFilter}
+                onChange={(val) => {
+                  setTypeFilter(val);
+                  resetPage();
+                }}
+                options={[
+                  { value: "ALL", label: "Tất cả loại giảm" },
+                  { value: "AMOUNT", label: "Tiền cố định (₫)" },
+                  { value: "PERCENT", label: "Phần trăm (%)" },
+                ]}
+              />
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={fetchVouchers}
+                loading={loading}
+                className="!h-[42px] !rounded-lg"
+              >
+                Làm mới
+              </Button>
+            </>
+          }
+          actionLabel={canWrite ? "Tạo Voucher mới" : undefined}
+          actionIcon={<Plus size={15} strokeWidth={2.2} />}
+          onAction={canWrite ? handleOpenCreate : undefined}
+        />
 
-        {/* Table */}
-        <div className="table-container">
-          <Table
-            rowKey="id"
-            columns={columns}
-            dataSource={paginatedData}
+        {/* Mobile List vs Desktop Table */}
+        {isMobile ? (
+          <AdminMobileList
+            items={paginatedData}
             loading={loading}
-            pagination={false}
-            scroll={{ x: 1080 }}
+            emptyText="Chưa có mã giảm giá nào phù hợp."
+            hint="Chạm vào mã voucher để sao chép, xem chi tiết hoặc chỉnh sửa."
+            onItemClick={setMobileDetailVoucher}
+            renderLeading={(record) => {
+              const isPercent = String(record.discountType).toUpperCase() === "PERCENT";
+              return (
+                <div className="min-w-[54px] h-11 px-2 rounded-lg bg-[#0B1324] text-white flex items-center justify-center shrink-0">
+                  <span className="font-mono text-[11px] font-bold">
+                    {isPercent ? `-${Number(record.discountValue)}%` : `${Math.round(Number(record.discountValue) / 1000)}K`}
+                  </span>
+                </div>
+              );
+            }}
+            renderTitle={(record) => record.code}
+            renderSubtitle={(record) => {
+              const used = Number(record.usedCount || 0);
+              const limit = record.usageLimit;
+              return `Đã dùng: ${used}/${limit ?? "∞"} · Đơn tối thiểu ${Number(record.minOrderAmount) > 0 ? formatVND(record.minOrderAmount) : "0₫"}`;
+            }}
+            renderMeta={(record) => {
+              const st = getVoucherStatus(record);
+              return (
+                <>
+                  <Tag color={st.color} className="!m-0 !text-[10.5px] !font-semibold">
+                    {st.label}
+                  </Tag>
+                  {record.endsAt && (
+                    <span className="text-[11px] font-mono text-[#64748B]">
+                      HSD: {dayjs(record.endsAt).format("DD/MM/YY")}
+                    </span>
+                  )}
+                </>
+              );
+            }}
           />
-        </div>
+        ) : (
+          <div className="table-container">
+            <Table
+              rowKey="id"
+              columns={columns}
+              dataSource={paginatedData}
+              loading={loading}
+              pagination={false}
+              scroll={{ x: 1080 }}
+            />
+          </div>
+        )}
+
+        <AdminMobileSheet
+          open={Boolean(mobileDetailVoucher)}
+          onClose={() => setMobileDetailVoucher(null)}
+          code={mobileDetailVoucher?.id}
+          badge={
+            mobileDetailVoucher ? (
+              <Tag color={getVoucherStatus(mobileDetailVoucher).color} className="!m-0 !text-[11px] !font-semibold">
+                {getVoucherStatus(mobileDetailVoucher).label}
+              </Tag>
+            ) : null
+          }
+          title={mobileDetailVoucher?.code}
+          subtitle={
+            mobileDetailVoucher
+              ? String(mobileDetailVoucher.discountType).toUpperCase() === "PERCENT"
+                ? `Giảm ${Number(mobileDetailVoucher.discountValue)}% theo giá trị đơn hàng`
+                : `Giảm trực tiếp ${formatVND(mobileDetailVoucher.discountValue)}`
+              : undefined
+          }
+          fields={[
+            {
+              label: "Mức giảm",
+              value: mobileDetailVoucher
+                ? String(mobileDetailVoucher.discountType).toUpperCase() === "PERCENT"
+                  ? `-${Number(mobileDetailVoucher.discountValue)}%`
+                  : `-${formatVND(mobileDetailVoucher.discountValue)}`
+                : "—",
+              mono: true,
+              valueClassName: "text-[#b83b23]",
+            },
+            {
+              label: "Giảm tối đa",
+              value:
+                mobileDetailVoucher &&
+                String(mobileDetailVoucher.discountType).toUpperCase() === "PERCENT" &&
+                Number(mobileDetailVoucher.maxDiscount) > 0
+                  ? formatVND(mobileDetailVoucher.maxDiscount)
+                  : "Không giới hạn",
+              mono: true,
+            },
+            {
+              label: "Đơn tối thiểu",
+              value:
+                Number(mobileDetailVoucher?.minOrderAmount) > 0
+                  ? formatVND(mobileDetailVoucher.minOrderAmount)
+                  : "Mọi đơn (0₫)",
+              mono: true,
+            },
+            {
+              label: "Lượt sử dụng",
+              value: mobileDetailVoucher
+                ? `${Number(mobileDetailVoucher.usedCount || 0).toLocaleString("vi-VN")} / ${
+                    mobileDetailVoucher.usageLimit
+                      ? Number(mobileDetailVoucher.usageLimit).toLocaleString("vi-VN")
+                      : "∞"
+                  }`
+                : "—",
+              mono: true,
+            },
+            {
+              label: "Thời gian hiệu lực",
+              value: mobileDetailVoucher
+                ? `${mobileDetailVoucher.startsAt ? dayjs(mobileDetailVoucher.startsAt).format("DD/MM/YYYY HH:mm") : "—"} → ${
+                    mobileDetailVoucher.endsAt ? dayjs(mobileDetailVoucher.endsAt).format("DD/MM/YYYY HH:mm") : "—"
+                  }`
+                : "—",
+              mono: true,
+              fullWidth: true,
+            },
+          ]}
+          extraActions={
+            mobileDetailVoucher ? (
+              <Button
+                icon={copiedCode === mobileDetailVoucher.code ? <Check size={15} /> : <Copy size={15} />}
+                onClick={() => handleCopyCode(mobileDetailVoucher.code)}
+                className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+              >
+                Sao chép
+              </Button>
+            ) : null
+          }
+          onEdit={mobileDetailVoucher && canWrite ? () => handleOpenEdit(mobileDetailVoucher) : null}
+          onDelete={mobileDetailVoucher && canDelete ? () => handleDelete(mobileDetailVoucher.id) : null}
+          deleteTitle={`Xóa mã giảm giá ${mobileDetailVoucher?.code}?`}
+        />
 
         {/* Unified Admin Pagination */}
         <AdminPaginationBar

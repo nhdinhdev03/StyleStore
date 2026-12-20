@@ -1,15 +1,20 @@
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Table, Tag, Select, message, Input, Row, Col, Space, Tooltip } from "antd";
-import { SearchOutlined } from "@ant-design/icons";
-import { Eye, Printer } from "lucide-react";
+import { Button, Table, Tag, Select, message, Space, Tooltip } from "antd";
+import { Eye, Printer, ShoppingBag } from "lucide-react";
 import dayjs from "dayjs";
 import { getUploadImageUrl } from "config/env";
 import detailedInvoicesAPI from "api/Admin/DetailedInvoices/detailedInvoicesAPI";
 import invoicesApi from "api/Admin/Invoices/InvoicesApi";
 import "./detailedInvoices.scss";
-import AdminPaginationBar from "components/Admin/common/AdminPaginationBar";
+import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
+  AdminPaginationBar,
+} from "components/Admin";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const ORDER_STATUS_TAG = {
@@ -20,6 +25,7 @@ const ORDER_STATUS_TAG = {
 };
 
 const Detailed_Invoices = () => {
+  const isMobile = useIsMobileViewport(768);
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [detailedInvoices, setDetailedInvoices] = useState([]);
@@ -28,6 +34,7 @@ const Detailed_Invoices = () => {
   const [pageSize, setPageSize] = useState(10);
   const [searchText, setSearchText] = useState(() => searchParams.get("orderId") || "");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
+  const [mobileDetailLine, setMobileDetailLine] = useState(null);
 
   // Full invoice view / print modal state
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
@@ -346,42 +353,183 @@ const Detailed_Invoices = () => {
           </Tag>
         </div>
 
-        <Row gutter={[12, 12]} className="header-actions">
-          <Col xs={24} md={18}>
-            <Input
-              placeholder="Tìm theo mã đơn (#INV...), tên khách hàng, SĐT, sản phẩm, SKU, size..."
-              prefix={<SearchOutlined />}
-              value={searchText}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="search-input"
-              allowClear
-            />
-          </Col>
-          <Col xs={24} md={6}>
+        <AdminPageToolbar
+          searchValue={searchText}
+          onSearchChange={handleSearch}
+          searchPlaceholder="Tìm theo mã đơn (#INV...), khách hàng, SĐT, sản phẩm, SKU, size..."
+          extra={
             <Select
               value={paymentFilter}
               onChange={setPaymentFilter}
-              style={{ width: "100%" }}
+              className="w-full sm:w-[205px] !h-[42px]"
               size="large"
             >
               <Select.Option value="ALL">Tất cả thanh toán</Select.Option>
-              <Select.Option value="COD">Thanh toán COD / Tiền mặt</Select.Option>
+              <Select.Option value="COD">COD / Tiền mặt</Select.Option>
               <Select.Option value="ONLINE">Chuyển khoản / Trực tuyến</Select.Option>
             </Select>
-          </Col>
-        </Row>
+          }
+        />
 
-        <div className="table-container">
-          <Table
-            columns={columns}
-            dataSource={getFilteredInvoiceDetails()}
-            rowKey="id"
+        {isMobile ? (
+          <AdminMobileList
+            items={getFilteredInvoiceDetails()}
             loading={loading}
-            pagination={false}
-            scroll={{ x: 1320 }}
-            className="detailed-invoices-table"
+            emptyText="Không có dòng hóa đơn nào phù hợp."
+            hint="Chạm vào dòng sản phẩm để xem đầy đủ thông tin và in hóa đơn A4."
+            onItemClick={setMobileDetailLine}
+            renderLeading={(record) => {
+              const imgUrl = record.product?.images?.[0]?.imageUrl;
+              return (
+                <div className="w-11 h-12 rounded-lg overflow-hidden bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                  {imgUrl ? (
+                    <img
+                      src={getUploadImageUrl(imgUrl)}
+                      alt={record.productName || "SP"}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <ShoppingBag className="w-4 h-4 text-[#94A3B8]" aria-hidden="true" />
+                  )}
+                </div>
+              );
+            }}
+            renderTitle={(record) => record.productName || record.product?.name || "Sản phẩm"}
+            renderSubtitle={(record) => {
+              const idVal = record.invoiceId || record.invoice?.id;
+              return `${idVal ? `#INV-${String(idVal).padStart(5, "0")}` : `#${record.id}`} · ${record.customerName || "Khách hàng"}`;
+            }}
+            renderMeta={(record) => {
+              const statusMeta = ORDER_STATUS_TAG[record.orderStatus];
+              const lineTotal = Math.round(Number(record.unitPrice || 0) * Number(record.quantity || 0));
+              return (
+                <>
+                  <span className="text-[12px] font-mono font-bold text-[#0B1324] tabular-nums">
+                    {`${new Intl.NumberFormat("vi-VN").format(lineTotal)}₫`}
+                  </span>
+                  <Tag color="green" className="!m-0 !text-[10.5px] !font-mono">
+                    ×{record.quantity}
+                  </Tag>
+                  {statusMeta && (
+                    <Tag color={statusMeta.color} className="!m-0 !text-[10.5px]">
+                      {statusMeta.label}
+                    </Tag>
+                  )}
+                </>
+              );
+            }}
           />
-        </div>
+        ) : (
+          <div className="table-container">
+            <Table
+              columns={columns}
+              dataSource={getFilteredInvoiceDetails()}
+              rowKey="id"
+              loading={loading}
+              pagination={false}
+              scroll={{ x: 1320 }}
+              className="detailed-invoices-table"
+            />
+          </div>
+        )}
+
+        <AdminMobileSheet
+          open={Boolean(mobileDetailLine)}
+          onClose={() => setMobileDetailLine(null)}
+          code={
+            mobileDetailLine
+              ? mobileDetailLine.invoiceId || mobileDetailLine.invoice?.id
+                ? `INV-${String(mobileDetailLine.invoiceId || mobileDetailLine.invoice?.id).padStart(5, "0")}`
+                : `${mobileDetailLine.id}`
+              : ""
+          }
+          badge={
+            mobileDetailLine && ORDER_STATUS_TAG[mobileDetailLine.orderStatus]
+              ? ORDER_STATUS_TAG[mobileDetailLine.orderStatus]
+              : undefined
+          }
+          title={mobileDetailLine?.productName || mobileDetailLine?.product?.name}
+          subtitle={
+            mobileDetailLine
+              ? `${mobileDetailLine.customerName || "Khách hàng"}${mobileDetailLine.customerPhone ? ` · ${mobileDetailLine.customerPhone}` : ""}`
+              : undefined
+          }
+          fields={[
+            {
+              label: "Biến thể",
+              value: mobileDetailLine
+                ? [mobileDetailLine.sizeName || mobileDetailLine.size?.name, mobileDetailLine.colorName]
+                    .filter(Boolean)
+                    .join(" · ") || "Tiêu chuẩn"
+                : "—",
+            },
+            {
+              label: "Số lượng",
+              value: mobileDetailLine ? `×${mobileDetailLine.quantity}` : "—",
+              mono: true,
+            },
+            {
+              label: "Đơn giá",
+              value: mobileDetailLine
+                ? `${new Intl.NumberFormat("vi-VN").format(Math.round(Number(mobileDetailLine.unitPrice || 0)))}₫`
+                : "—",
+              mono: true,
+            },
+            {
+              label: "Thành tiền",
+              value: mobileDetailLine
+                ? `${new Intl.NumberFormat("vi-VN").format(
+                    Math.round(Number(mobileDetailLine.unitPrice || 0) * Number(mobileDetailLine.quantity || 0))
+                  )}₫`
+                : "—",
+              mono: true,
+              valueClassName: "text-[#b83b23]",
+            },
+            {
+              label: "Thanh toán",
+              value:
+                mobileDetailLine?.paymentMethod ||
+                mobileDetailLine?.invoice?.paymentMethod ||
+                "COD",
+            },
+            {
+              label: "Ngày đặt",
+              value: mobileDetailLine?.orderDate
+                ? dayjs(mobileDetailLine.orderDate).format("DD/MM/YYYY HH:mm")
+                : "—",
+            },
+          ]}
+          footerContent={
+            mobileDetailLine ? (
+              <div className="flex items-center gap-2 w-full">
+                <Button
+                  icon={<Eye size={15} />}
+                  onClick={() => {
+                    const target = mobileDetailLine;
+                    setMobileDetailLine(null);
+                    openInvoicePreview(target, false);
+                  }}
+                  className="flex-1 !h-[42px] !rounded-lg !font-semibold"
+                >
+                  Xem hóa đơn
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<Printer size={15} />}
+                  onClick={() => {
+                    const target = mobileDetailLine;
+                    setMobileDetailLine(null);
+                    openInvoicePreview(target, true);
+                  }}
+                  className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                >
+                  In A4
+                </Button>
+              </div>
+            ) : null
+          }
+        />
 
         <AdminPaginationBar
           totalPages={totalPages}

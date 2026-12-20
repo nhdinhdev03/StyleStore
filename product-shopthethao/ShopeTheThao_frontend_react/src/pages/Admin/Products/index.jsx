@@ -1,32 +1,37 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
-  Button,
   Form,
   Modal,
   message,
   Table,
-  Row,
-  Col,
-  Input,
 } from "antd";
-import { PlusOutlined, EditOutlined, SearchOutlined } from "@ant-design/icons";
+import { PlusOutlined, EditOutlined } from "@ant-design/icons";
+import { ChevronRight, Package } from "lucide-react";
 
 import uploadApi from "api/service/uploadApi";
 import axiosClient from "api/global/axiosClient";
 import brandsApi from "api/Admin/Brands/Brands";
 import { useCategories, useSizes } from "hooks";
-import { useShop } from "context/ShopContext";
+import { useShop, formatVND } from "context/ShopContext";
 import { productsApi } from "api/Admin";
 import "../index.scss";
-import { AdminPaginationBar, ProductColumns, ProductForm } from "components/Admin";
+import {
+  AdminPageToolbar,
+  AdminPaginationBar,
+  ProductColumns,
+  ProductForm,
+} from "components/Admin";
+import ProductMobileDetailDrawer from "components/Admin/Products/ProductMobileDetailDrawer";
+import { getUploadImageUrl } from "config/env";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import "./Products.scss"; // Updated import for the CSS
 
 const Products = () => {
-  const isMobile = useIsMobileViewport(640);
+  const isMobile = useIsMobileViewport(768);
   const [open, setOpen] = useState(false);
+  const [mobileDetailProduct, setMobileDetailProduct] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
@@ -511,34 +516,22 @@ const Products = () => {
           <h2 className="page-title">Quản lý Sản phẩm</h2>
         </div>
 
-        <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} sm={canCreateProduct ? 14 : 24} md={canCreateProduct ? 16 : 24} lg={canCreateProduct ? 18 : 24}>
-            <Input
-              placeholder="Tìm kiếm sản phẩm theo tên, mô tả, tên danh mục..."
-              prefix={<SearchOutlined />}
-              className="search-input"
-              onChange={(e) => handleSearch(e.target.value)}
-              allowClear
-            />
-          </Col>
-          {canCreateProduct && (
-            <Col xs={24} sm={10} md={8} lg={6} className="add-button-container">
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => {
+        <AdminPageToolbar
+          searchValue={searchText}
+          onSearchChange={handleSearch}
+          searchPlaceholder="Tìm kiếm sản phẩm theo tên, mô tả, tên danh mục..."
+          actionLabel={canCreateProduct ? "Thêm sản phẩm" : undefined}
+          onAction={
+            canCreateProduct
+              ? () => {
                   setOpen(true);
                   setTimeout(() => {
                     form.setFieldsValue({ sizes: [] });
                   }, 0);
-                }}
-                className="add-btn"
-              >
-                Thêm sản phẩm
-              </Button>
-            </Col>
-          )}
-        </Row>
+                }
+              : undefined
+          }
+        />
 
         <Modal
           title={
@@ -616,19 +609,128 @@ const Products = () => {
           </Modal>
         </Modal>
 
-        <div className="table-container">
-          <Table
-            pagination={false}
-            columns={columns}
-            loading={loading}
-            scroll={{ x: 1460 }}
-            dataSource={products.map((product, index) => ({
-              ...product,
-              key: product.id ?? `product-${index}`,
-              totalQuantity: calculateTotalQuantity(product.sizes),
-            }))}
-          />
-        </div>
+        {isMobile ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-[12px] text-[#64748B] m-0 px-0.5">
+              Chạm vào sản phẩm để xem chi tiết, chỉnh sửa hoặc xóa.
+            </p>
+            {loading ? (
+              <div className="py-10 text-center text-sm text-[#64748B] bg-white border border-[#E2E8F0] rounded-xl">
+                Đang tải danh sách sản phẩm...
+              </div>
+            ) : products.length === 0 ? (
+              <div className="py-10 text-center text-sm text-[#64748B] bg-white border border-[#E2E8F0] rounded-xl">
+                Không có sản phẩm nào phù hợp.
+              </div>
+            ) : (
+              <div className="bg-white border border-[#E2E8F0] rounded-xl divide-y divide-[#E2E8F0] overflow-hidden">
+                {products.map((product, index) => {
+                  const stock = calculateTotalQuantity(product.sizes || []);
+                  const effectiveStock =
+                    Array.isArray(product.sizes) && product.sizes.length > 0
+                      ? stock
+                      : Math.max(0, Number(product.quantity || 0));
+                  const sizePrices = Array.isArray(product.sizes)
+                    ? product.sizes
+                        .map((s) => Number(s.price ?? 0))
+                        .filter((p) => p > 0)
+                    : [];
+                  const minPrice =
+                    sizePrices.length > 0
+                      ? Math.min(...sizePrices)
+                      : Number(product.price || 0);
+                  const hasRange =
+                    sizePrices.length > 1 &&
+                    Math.max(...sizePrices) > minPrice;
+                  const firstImage = product.images?.[0]?.imageUrl;
+                  const available =
+                    effectiveStock > 0 && product.status !== false;
+
+                  return (
+                    <button
+                      key={product.id ?? `product-m-${index}`}
+                      type="button"
+                      onClick={() => setMobileDetailProduct(product)}
+                      className="w-full p-3 flex items-center gap-3 text-left bg-white hover:bg-[#F8FAFC] active:bg-[#F1F5F9] border-0 cursor-pointer transition-colors"
+                    >
+                      <div className="w-12 h-14 rounded-lg overflow-hidden bg-[#F1F5F9] border border-[#E2E8F0] shrink-0 flex items-center justify-center">
+                        {firstImage ? (
+                          <img
+                            src={getUploadImageUrl(firstImage)}
+                            alt={product.name || "Sản phẩm"}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <Package
+                            className="w-5 h-5 text-[#94A3B8]"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[13.5px] font-bold text-[#0B1324] leading-snug line-clamp-2 m-0">
+                          {product.name || "Không có tên sản phẩm"}
+                        </p>
+                        <p className="text-[11.5px] text-[#64748B] truncate m-0 mt-0.5">
+                          #{product.id}
+                          {product.categorie?.name
+                            ? ` · ${product.categorie.name}`
+                            : ""}
+                          {product.brand?.name ? ` · ${product.brand.name}` : ""}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-[12.5px] font-mono font-bold text-[#0B1324] tabular-nums">
+                            {hasRange ? `Từ ${formatVND(minPrice)}` : formatVND(minPrice)}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-bold ${
+                              available
+                                ? "bg-[#ECFDF5] text-[#047857]"
+                                : "bg-[#FEF2F2] text-[#B91C1C]"
+                            }`}
+                          >
+                            {available ? `Còn ${effectiveStock}` : "Hết hàng"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <ChevronRight
+                        className="w-4 h-4 text-[#94A3B8] shrink-0"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="table-container">
+            <Table
+              pagination={false}
+              columns={columns}
+              loading={loading}
+              scroll={{ x: 1460 }}
+              dataSource={products.map((product, index) => ({
+                ...product,
+                key: product.id ?? `product-${index}`,
+                totalQuantity: calculateTotalQuantity(product.sizes),
+              }))}
+            />
+          </div>
+        )}
+
+        <ProductMobileDetailDrawer
+          product={mobileDetailProduct}
+          open={Boolean(mobileDetailProduct)}
+          onClose={() => setMobileDetailProduct(null)}
+          onEdit={handleEditData}
+          onDelete={handleDelete}
+          canEdit={canEditProduct}
+          canDelete={canDeleteProduct}
+        />
 
         <AdminPaginationBar
           totalPages={totalPages}

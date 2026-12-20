@@ -1,18 +1,24 @@
 import React, { useState } from "react";
-import { Button, Form, Row, message, Input, Col } from "antd";
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { Form, message } from "antd";
+import { FolderOpen } from "lucide-react";
 import "..//index.scss";
 import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
   AdminPaginationBar,
   CategoryTable,
   CategoryModal,
 } from "components/Admin";
 import useCategories from "hooks/useCategories";
+import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const Categories = () => {
+  const isMobile = useIsMobileViewport(768);
   const [open, setOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
+  const [mobileDetailCategory, setMobileDetailCategory] = useState(null);
   const [form] = Form.useForm();
 
 
@@ -81,27 +87,17 @@ const Categories = () => {
           <h2 className="page-title">Quản lý danh mục</h2>
         </div>
 
-        <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} sm={14} md={16} lg={18}>
-            <Input
-              placeholder="Tìm kiếm danh mục theo tên..."
-              prefix={<SearchOutlined />}
-              className="search-input"
-              onChange={(e) => handleSearch(e.target.value)}
-              allowClear
-            />
-          </Col>
-          <Col xs={24} sm={10} md={8} lg={6} className="add-button-container">
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setOpen(true)}
-              className="add-btn"
-            >
-              Thêm danh mục
-            </Button>
-          </Col>
-        </Row>
+        <AdminPageToolbar
+          searchValue={searchText}
+          onSearchChange={handleSearch}
+          searchPlaceholder="Tìm kiếm danh mục theo tên, slug, mô tả..."
+          actionLabel="Thêm danh mục"
+          onAction={() => {
+            setEditingCategory(null);
+            form.resetFields();
+            setOpen(true);
+          }}
+        />
 
         <CategoryModal
           open={open}
@@ -111,12 +107,55 @@ const Categories = () => {
           handleResetForm={() => form.resetFields()}
           editingCategory={editingCategory}
         />
-        
-        <CategoryTable
-          categories={filteredCategories}
-          loading={loading}
-          handleEditData={handleEditData}
-          handleDelete={deleteCategory}
+
+        {isMobile ? (
+          <AdminMobileList
+            items={filteredCategories}
+            loading={loading}
+            emptyText="Không có danh mục nào phù hợp."
+            hint="Chạm vào danh mục để xem chi tiết, chỉnh sửa hoặc xóa."
+            onItemClick={setMobileDetailCategory}
+            renderLeading={() => (
+              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                <FolderOpen className="w-4 h-4 text-[#475569]" aria-hidden="true" />
+              </div>
+            )}
+            renderTitle={(item) => item.name}
+            renderSubtitle={(item) =>
+              `#${item.id}${item.slug ? ` · ${item.slug}` : ""}`
+            }
+            renderMeta={(item) =>
+              item.description ? (
+                <span className="text-[11px] text-[#64748B] truncate max-w-[200px]">
+                  {item.description}
+                </span>
+              ) : null
+            }
+          />
+        ) : (
+          <CategoryTable
+            categories={filteredCategories}
+            loading={loading}
+            handleEditData={handleEditData}
+            handleDelete={deleteCategory}
+          />
+        )}
+
+        <AdminMobileSheet
+          open={Boolean(mobileDetailCategory)}
+          onClose={() => setMobileDetailCategory(null)}
+          code={mobileDetailCategory?.id}
+          badge={{ label: "Danh mục", color: "blue" }}
+          title={mobileDetailCategory?.name}
+          subtitle={mobileDetailCategory?.slug ? `Slug: ${mobileDetailCategory.slug}` : undefined}
+          fields={[
+            { label: "Mã danh mục", value: mobileDetailCategory?.id ? `#${mobileDetailCategory.id}` : "—", mono: true },
+            { label: "Đường dẫn (Slug)", value: mobileDetailCategory?.slug || "—", mono: true },
+            { label: "Mô tả", value: mobileDetailCategory?.description || "Chưa có mô tả", fullWidth: true },
+          ]}
+          onEdit={mobileDetailCategory ? () => handleEditData(mobileDetailCategory) : null}
+          onDelete={mobileDetailCategory ? () => deleteCategory(mobileDetailCategory.id) : null}
+          deleteTitle={`Xóa danh mục "${mobileDetailCategory?.name}"?`}
         />
 
         <AdminPaginationBar

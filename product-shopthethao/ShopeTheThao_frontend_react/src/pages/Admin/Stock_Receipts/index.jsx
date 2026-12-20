@@ -1,23 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Table,
-  message,
-  Button,
-  Row,
-  Modal,
-  Form,
-  Col,
-  Input,
-  Tag,
-} from "antd";
-import { Plus } from "lucide-react";
-import { SearchOutlined, ReloadOutlined } from "@ant-design/icons";
+import { Table, message, Button, Row, Modal, Form, Col, Tag } from "antd";
+import { FileText, Plus, Printer } from "lucide-react";
+import { ReloadOutlined } from "@ant-design/icons";
 import { productsApi, suppliersApi, stock_ReceiptsAPi } from "api/Admin";
 import "./stock_receipts.scss";
 import brandsApi from "api/Admin/Brands/Brands";
 import dayjs from "dayjs";
 import { useShop, formatVND } from "context/ShopContext";
 import {
+  AdminMobileList,
+  AdminMobileSheet,
+  AdminPageToolbar,
   AdminPaginationBar,
   PrintReceiptModal,
   StockReceiptForm,
@@ -44,13 +37,15 @@ const computeReceiptTotals = (receipt) => {
 };
 
 const Stock_Receipts = () => {
-  const isMobile = useIsMobileViewport(640);
+  const isMobile = useIsMobileViewport(768);
   const printRef = useRef(null);
   const searchTimerRef = useRef(null);
   const { refreshCatalog } = useShop();
 
   const [printModalVisible, setPrintModalVisible] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
+  const [mobileDetailReceipt, setMobileDetailReceipt] = useState(null);
+  const [searchInput, setSearchInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -273,8 +268,9 @@ const Stock_Receipts = () => {
     }
   };
 
-  const handleSearch = (e) => {
-    const searchValue = e.target.value.trim();
+  const handleSearch = (value) => {
+    setSearchInput(value);
+    const searchValue = String(value || "").trim();
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     searchTimerRef.current = setTimeout(() => {
       setSearchText(searchValue);
@@ -441,32 +437,13 @@ const Stock_Receipts = () => {
   return (
     <div className="stock-receipts-page">
       <div className="content-wrapper">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            marginBottom: 16,
-          }}
-        >
-          <div>
-            <h2 className="page-title" style={{ marginBottom: 4 }}>
-              Quản lý Phiếu nhập kho
-            </h2>
-            <p style={{ margin: 0, fontSize: 13, color: "#71717a" }}>
-              Theo dõi chứng từ nhập hàng, đơn giá nhập và tổng giá trị theo nhà cung cấp & thương hiệu
-            </p>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={() => setRefreshTick((t) => t + 1)}
-            >
-              Làm mới
-            </Button>
-          </div>
+        <div className="mb-3">
+          <h2 className="page-title" style={{ marginBottom: 4 }}>
+            Quản lý Phiếu nhập kho
+          </h2>
+          <p style={{ margin: 0, fontSize: 13, color: "#71717a" }}>
+            Theo dõi chứng từ nhập hàng, đơn giá nhập và tổng giá trị theo nhà cung cấp &amp; thương hiệu
+          </p>
         </div>
 
         {/* Summary KPI Strip */}
@@ -544,29 +521,23 @@ const Stock_Receipts = () => {
           </Col>
         </Row>
 
-        <Row gutter={[16, 16]} className="header-actions">
-          <Col xs={24} sm={14} md={16} lg={18}>
-            <Form.Item style={{ marginBottom: 0 }}>
-              <Input
-                placeholder="Tìm theo mã phiếu, nhà cung cấp, thương hiệu, tên sản phẩm, ngày (dd/MM/yyyy)..."
-                allowClear
-                prefix={<SearchOutlined />}
-                onChange={handleSearch}
-                className="search-input"
-              />
-            </Form.Item>
-          </Col>
-          <Col xs={24} sm={10} md={8} lg={6} className="add-button-container">
+        <AdminPageToolbar
+          searchValue={searchInput}
+          onSearchChange={handleSearch}
+          searchPlaceholder="Tìm mã phiếu, nhà cung cấp, thương hiệu, sản phẩm, ngày..."
+          extra={
             <Button
-              type="primary"
-              icon={<Plus size={16} strokeWidth={2.2} />}
-              onClick={handleAddNew}
-              className="add-btn"
+              icon={<ReloadOutlined />}
+              onClick={() => setRefreshTick((t) => t + 1)}
+              className="!h-[42px] !rounded-lg"
             >
-              Nhập Phiếu Mới
+              Làm mới
             </Button>
-          </Col>
-        </Row>
+          }
+          actionLabel="Nhập phiếu mới"
+          actionIcon={<Plus size={16} strokeWidth={2.2} />}
+          onAction={handleAddNew}
+        />
 
         <Modal
           title={editMode ? `Cập nhật Phiếu nhập kho #${editMode.id}` : "Tạo Phiếu nhập kho mới"}
@@ -599,13 +570,9 @@ const Stock_Receipts = () => {
           printRef={printRef}
         />
 
-        <div className="table-container">
-          <Table
-            columns={columns}
-            pagination={false}
-            loading={loading}
-            scroll={{ x: 1340 }}
-            dataSource={stockReceipts.map((receipt) => {
+        {isMobile ? (
+          <AdminMobileList
+            items={stockReceipts.map((receipt) => {
               const { totalQty, totalValue } = computeReceiptTotals(receipt);
               return {
                 ...receipt,
@@ -614,8 +581,160 @@ const Stock_Receipts = () => {
                 computedTotalValue: totalValue,
               };
             })}
+            loading={loading}
+            emptyText="Không có phiếu nhập kho nào phù hợp."
+            hint="Chạm vào phiếu nhập để xem chi tiết SKU, in phiếu hoặc thao tác."
+            onItemClick={setMobileDetailReceipt}
+            renderLeading={() => (
+              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                <FileText className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              </div>
+            )}
+            renderTitle={(r) => `PNK-${String(r.id).padStart(4, "0")} · ${r.supplierName || "—"}`}
+            renderSubtitle={(r) =>
+              `${r.orderDate ? dayjs(r.orderDate).format("DD/MM/YYYY") : "—"} · ${r.computedTotalQty} SP`
+            }
+            renderMeta={(r) => (
+              <>
+                <span className="text-[12px] font-mono font-bold text-[#b83b23] tabular-nums">
+                  {formatVND(r.computedTotalValue)}
+                </span>
+                {r.brandName && (
+                  <Tag className="!m-0 !text-[10.5px] !rounded">{r.brandName}</Tag>
+                )}
+              </>
+            )}
           />
-        </div>
+        ) : (
+          <div className="table-container">
+            <Table
+              columns={columns}
+              pagination={false}
+              loading={loading}
+              scroll={{ x: 1340 }}
+              dataSource={stockReceipts.map((receipt) => {
+                const { totalQty, totalValue } = computeReceiptTotals(receipt);
+                return {
+                  ...receipt,
+                  key: receipt.id,
+                  computedTotalQty: totalQty,
+                  computedTotalValue: totalValue,
+                };
+              })}
+            />
+          </div>
+        )}
+
+        <AdminMobileSheet
+          open={Boolean(mobileDetailReceipt)}
+          onClose={() => setMobileDetailReceipt(null)}
+          code={
+            mobileDetailReceipt
+              ? `PNK-${String(mobileDetailReceipt.id).padStart(4, "0")}`
+              : ""
+          }
+          badge={
+            mobileDetailReceipt?.brandName
+              ? { label: mobileDetailReceipt.brandName, color: "default" }
+              : { label: "Phiếu nhập", color: "blue" }
+          }
+          title={mobileDetailReceipt?.supplierName || "Phiếu nhập kho"}
+          subtitle={
+            mobileDetailReceipt
+              ? `Ngày nhập: ${mobileDetailReceipt.orderDate ? dayjs(mobileDetailReceipt.orderDate).format("DD/MM/YYYY") : "—"}`
+              : undefined
+          }
+          fields={[
+            {
+              label: "Tổng SL nhập",
+              value: mobileDetailReceipt
+                ? `${mobileDetailReceipt.computedTotalQty.toLocaleString("vi-VN")} SP`
+                : "—",
+              mono: true,
+            },
+            {
+              label: "Tổng giá trị",
+              value: mobileDetailReceipt
+                ? formatVND(mobileDetailReceipt.computedTotalValue)
+                : "—",
+              mono: true,
+              valueClassName: "text-[#b83b23]",
+            },
+            {
+              label: "Người lập",
+              value:
+                mobileDetailReceipt?.createdByName ||
+                mobileDetailReceipt?.createdById ||
+                "Hệ thống",
+              fullWidth: true,
+            },
+            {
+              label: "Ghi chú",
+              value: mobileDetailReceipt?.note || "—",
+              fullWidth: true,
+              hidden: !mobileDetailReceipt?.note,
+            },
+          ]}
+          extraActions={
+            <Button
+              icon={<Printer className="w-4 h-4" />}
+              onClick={() => {
+                const target = mobileDetailReceipt;
+                setMobileDetailReceipt(null);
+                handleViewReceipt(target);
+              }}
+              className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+            >
+              In phiếu
+            </Button>
+          }
+          onEdit={
+            mobileDetailReceipt && canEditReceipt
+              ? () => handleEdit(mobileDetailReceipt)
+              : null
+          }
+          onDelete={
+            mobileDetailReceipt && canDeleteReceipt
+              ? () => handleDelete(mobileDetailReceipt.id)
+              : null
+          }
+          deleteTitle={
+            mobileDetailReceipt
+              ? `Xóa phiếu PNK-${String(mobileDetailReceipt.id).padStart(4, "0")}?`
+              : "Xóa phiếu nhập?"
+          }
+        >
+          {Array.isArray(mobileDetailReceipt?.receiptProducts) &&
+            mobileDetailReceipt.receiptProducts.length > 0 && (
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#64748B] m-0 mb-2">
+                  Chi tiết biến thể ({mobileDetailReceipt.receiptProducts.length})
+                </p>
+                <div className="rounded-lg border border-[#E2E8F0] divide-y divide-[#E2E8F0] overflow-hidden">
+                  {mobileDetailReceipt.receiptProducts.map((p, idx) => (
+                    <div
+                      key={`${p.variantId || p.productId || idx}`}
+                      className="p-2.5 bg-white flex items-start justify-between gap-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12.5px] font-semibold text-[#0B1324] m-0 leading-snug">
+                          {p.productName}
+                        </p>
+                        {(p.sizeName || p.colorName || p.sku) && (
+                          <p className="text-[11px] font-mono text-[#64748B] m-0 mt-0.5">
+                            {[p.sizeName, p.colorName, p.sku].filter(Boolean).join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-[12px] font-mono font-semibold text-[#334155] whitespace-nowrap shrink-0 tabular-nums">
+                        {p.quantity} × {formatVND(p.price)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+        </AdminMobileSheet>
 
         <AdminPaginationBar
           totalPages={totalPages}
