@@ -71,7 +71,7 @@ public class WebSecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    @Value("${app.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://192.168.1.21:3000,capacitor://localhost,ionic://localhost}")
+    @Value("${app.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://192.168.1.69:3000,http://192.168.1.21:3000,capacitor://localhost,ionic://localhost}")
     private String allowedOriginsProperty;
 
     @Bean

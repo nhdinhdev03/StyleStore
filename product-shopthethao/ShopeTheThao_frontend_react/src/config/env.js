@@ -7,9 +7,13 @@ function resolveApiBaseUrl() {
     const isConfiguredLocal =
       parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
     const isPageLocal = pageHost === "localhost" || pageHost === "127.0.0.1";
-    // When accessed from another device over LAN (e.g. http://192.168.1.21:3000),
-    // automatically point API & /api/upload image URLs at the same host instead of the visitor's own localhost.
+    // When accessed from another device over LAN during Vite dev (e.g. http://192.168.1.69:3000),
+    // route /api through the Vite dev proxy on the same origin/port 3000 so phones never hit
+    // port 8081 firewall/CORS issues.
     if (isConfiguredLocal && pageHost && !isPageLocal) {
+      if (import.meta.env.DEV) {
+        return `${window.location.origin}/api`;
+      }
       parsed.hostname = pageHost;
       return parsed.toString().replace(/\/+$/, "");
     }
