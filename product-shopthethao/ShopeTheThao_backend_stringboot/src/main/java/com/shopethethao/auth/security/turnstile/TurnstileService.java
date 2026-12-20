@@ -34,7 +34,8 @@ public class TurnstileService {
     public static final String SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
     public static final String SITE_ENTRY_ACTION = "site_entry";
     private static final int MAX_TOKEN_LENGTH = 2048;
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(4);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(8);
     private static final String HMAC_ALGO = "HmacSHA256";
 
     private final String siteKey;
@@ -79,7 +80,7 @@ public class TurnstileService {
         this.clearanceTtlMinutes = clearanceTtlMinutes > 0 ? clearanceTtlMinutes : 30;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(REQUEST_TIMEOUT)
+                .connectTimeout(CONNECT_TIMEOUT)
                 .build();
         this.siteverifyCaller = customCaller != null ? customCaller : this::defaultPostForm;
     }
@@ -117,19 +118,23 @@ public class TurnstileService {
         StringBuilder form = new StringBuilder();
         form.append("secret=").append(encode(secret));
         form.append("&response=").append(encode(trimmed));
-        if (remoteIp != null && !remoteIp.trim().isEmpty()) {
-            form.append("&remoteip=").append(encode(remoteIp.trim()));
+        String publicIp = filterPublicClientIp(remoteIp);
+        if (!publicIp.isEmpty()) {
+            form.append("&remoteip=").append(encode(publicIp));
         }
 
         Map<String, Object> result;
+        long startedAt = System.currentTimeMillis();
         try {
             String body = siteverifyCaller.postForm(form.toString());
+            logger.debug("Turnstile siteverify completed in {} ms", System.currentTimeMillis() - startedAt);
             if (body == null || body.isBlank()) {
                 return new ClearanceResult(false, null, 0L, "Không nhận được phản hồi xác minh từ Cloudflare.");
             }
             result = objectMapper.readValue(body, new TypeReference<Map<String, Object>>() {});
         } catch (Exception ex) {
-            logger.warn("Turnstile siteverify request failed: {}", ex.getClass().getSimpleName());
+            logger.warn("Turnstile siteverify request failed after {} ms: {}",
+                    System.currentTimeMillis() - startedAt, ex.getClass().getSimpleName());
             return new ClearanceResult(false, null, 0L, "Không thể xác minh bảo mật lúc này. Vui lòng thử lại.");
         }
 
@@ -222,6 +227,21 @@ public class TurnstileService {
             throw new IllegalStateException("siteverify HTTP " + resp.statusCode());
         }
         return resp.body();
+    }
+
+    private static String filterPublicClientIp(String remoteIp) {
+        if (remoteIp == null) {
+            return "";
+        }
+        String ip = remoteIp.trim();
+        if (ip.isEmpty()
+                || "127.0.0.1".equals(ip)
+                || "::1".equals(ip)
+                || "0:0:0:0:0:0:0:1".equals(ip)
+                || "localhost".equalsIgnoreCase(ip)) {
+            return "";
+        }
+        return ip;
     }
 
     private static String encode(String value) {

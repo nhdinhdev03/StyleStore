@@ -7,34 +7,85 @@ const STORAGE_KEY = "ss_human_clearance";
 const TURNSTILE_SCRIPT_SRC =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const BYPASS_PATHS = ["/oauth2/redirect"];
+const SCRIPT_TIMEOUT_MS = 10000;
+const FETCH_TIMEOUT_MS = 8000;
+const SLOW_HINT_DELAY_MS = 6000;
 
 let turnstileScriptPromise = null;
 
+function fetchWithTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() =>
+    clearTimeout(timer),
+  );
+}
+
 function loadTurnstileScript() {
-  if (typeof window === "undefined")
+  if (typeof window === "undefined") {
     return Promise.reject(new Error("No window"));
+  }
   if (window.turnstile && typeof window.turnstile.render === "function") {
     return Promise.resolve(window.turnstile);
   }
   if (turnstileScriptPromise) return turnstileScriptPromise;
 
   turnstileScriptPromise = new Promise((resolve, reject) => {
+    let settled = false;
+    const finishResolve = (api) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      resolve(api);
+    };
+    const finishReject = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      turnstileScriptPromise = null;
+      reject(err);
+    };
+
+    const timeoutId = setTimeout(() => {
+      finishReject(
+        new Error(
+          "Tải tiện ích xác minh Cloudflare quá lâu. Vui lòng kiểm tra mạng hoặc tắt trình chặn quảng cáo và thử lại.",
+        ),
+      );
+    }, SCRIPT_TIMEOUT_MS);
+
     const existing = document.querySelector(
       `script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]`,
     );
     if (existing) {
-      existing.addEventListener("load", () => resolve(window.turnstile), {
-        once: true,
-      });
-      existing.addEventListener(
-        "error",
-        () => {
-          turnstileScriptPromise = null;
-          reject(new Error("Không thể tải Cloudflare Turnstile."));
-        },
-        { once: true },
-      );
-      return;
+      if (window.turnstile && typeof window.turnstile.render === "function") {
+        finishResolve(window.turnstile);
+        return;
+      }
+      if (existing.dataset.ssFailed === "1") {
+        existing.remove();
+      } else {
+        existing.addEventListener(
+          "load",
+          () => {
+            if (window.turnstile && typeof window.turnstile.render === "function") {
+              finishResolve(window.turnstile);
+            } else {
+              finishReject(new Error("Cloudflare Turnstile chưa sẵn sàng."));
+            }
+          },
+          { once: true },
+        );
+        existing.addEventListener(
+          "error",
+          () => {
+            existing.dataset.ssFailed = "1";
+            finishReject(new Error("Không thể tải Cloudflare Turnstile."));
+          },
+          { once: true },
+        );
+        return;
+      }
     }
 
     const script = document.createElement("script");
@@ -42,16 +93,17 @@ function loadTurnstileScript() {
     script.async = true;
     script.defer = true;
     script.onload = () => {
-      if (window.turnstile) {
-        resolve(window.turnstile);
+      if (window.turnstile && typeof window.turnstile.render === "function") {
+        finishResolve(window.turnstile);
       } else {
-        turnstileScriptPromise = null;
-        reject(new Error("Cloudflare Turnstile chưa sẵn sàng."));
+        finishReject(new Error("Cloudflare Turnstile chưa sẵn sàng."));
       }
     };
     script.onerror = () => {
-      turnstileScriptPromise = null;
-      reject(new Error("Không thể kết nối tới dịch vụ xác minh Cloudflare."));
+      script.dataset.ssFailed = "1";
+      finishReject(
+        new Error("Không thể kết nối tới dịch vụ xác minh Cloudflare."),
+      );
     };
     document.head.appendChild(script);
   });
@@ -61,7 +113,9 @@ function loadTurnstileScript() {
 
 function readCachedClearance() {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    // Prefer localStorage so 30-min verified sessions persist across tabs; fall back to sessionStorage
+    const raw =
+      localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (
@@ -73,6 +127,7 @@ function readCachedClearance() {
     ) {
       return parsed;
     }
+    clearClearance();
   } catch {
     // Ignore storage error
   }
@@ -80,8 +135,14 @@ function readCachedClearance() {
 }
 
 function saveClearance(token, expiresAt) {
+  const serialized = JSON.stringify({ token, expiresAt });
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ token, expiresAt }));
+    localStorage.setItem(STORAGE_KEY, serialized);
+  } catch {
+    // Fallback below
+  }
+  try {
+    sessionStorage.setItem(STORAGE_KEY, serialized);
   } catch {
     // Ignore storage error
   }
@@ -89,10 +150,31 @@ function saveClearance(token, expiresAt) {
 
 function clearClearance() {
   try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage error
+  }
+  try {
     sessionStorage.removeItem(STORAGE_KEY);
   } catch {
     // Ignore storage error
   }
+}
+
+function formatTurnstileError(code) {
+  const raw = code ? String(code) : "";
+  if (raw.startsWith("110")) {
+    return `Tên miền chưa khớp cấu hình Cloudflare Turnstile (mã ${raw}). Vui lòng kiểm tra Domain allowlist.`;
+  }
+  if (raw.startsWith("200") || raw.startsWith("300")) {
+    return `Trình duyệt hoặc mạng đang chặn quá trình xác minh (mã ${raw}). Vui lòng tắt AdBlock/VPN hoặc bấm Thử lại.`;
+  }
+  if (raw.startsWith("600")) {
+    return `Xác minh bảo mật chưa hoàn tất (mã ${raw}). Vui lòng bấm Thử lại.`;
+  }
+  return raw
+    ? `Không thể hoàn tất xác minh bảo mật (mã ${raw}). Vui lòng thử lại.`
+    : "Không thể hoàn tất xác minh bảo mật. Vui lòng thử lại.";
 }
 
 function shouldBypassPath() {
@@ -112,17 +194,32 @@ const SecurityGate = ({ children }) => {
   const [action, setAction] = useState("site_entry");
   const [widgetReady, setWidgetReady] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [isSlow, setIsSlow] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [renderAttempt, setRenderAttempt] = useState(0);
   const containerRef = useRef(null);
   const widgetIdRef = useRef(null);
+  const handleTokenRef = useRef(null);
 
   const loadConfig = useCallback(async () => {
     setErrorMsg("");
-    try {
-      const res = await fetch(`${API_BASE_URL}/security/turnstile/config`, {
-        method: "GET",
-        headers: { Accept: "application/json" },
+    setIsSlow(false);
+
+    // Preload Turnstile script in parallel when site key is already known at build time
+    if (TURNSTILE_SITE_KEY) {
+      loadTurnstileScript().catch(() => {
+        // Error surfaced cleanly once challenge phase renders
       });
+    }
+
+    try {
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/security/turnstile/config`,
+        {
+          method: "GET",
+          headers: { Accept: "application/json" },
+        },
+      );
       if (!res.ok) {
         if (TURNSTILE_SITE_KEY) {
           setSiteKey(TURNSTILE_SITE_KEY);
@@ -166,8 +263,8 @@ const SecurityGate = ({ children }) => {
 
     const cached = readCachedClearance();
     if (cached) {
-      // Silently verify cached clearance token with backend so forged sessionStorage is rejected
-      fetch(`${API_BASE_URL}/security/turnstile/status`, {
+      // Silently verify cached clearance token with backend so forged storage is rejected
+      fetchWithTimeout(`${API_BASE_URL}/security/turnstile/status`, {
         method: "GET",
         headers: {
           Accept: "application/json",
@@ -191,32 +288,47 @@ const SecurityGate = ({ children }) => {
     loadConfig();
   }, [loadConfig]);
 
+  useEffect(() => {
+    if (phase === "passed" || errorMsg) {
+      setIsSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setIsSlow(true), SLOW_HINT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [phase, errorMsg]);
+
   const resetWidget = useCallback(() => {
     setErrorMsg("");
     setVerifying(false);
+    setIsSlow(false);
     if (window.turnstile && widgetIdRef.current !== null) {
       try {
         window.turnstile.reset(widgetIdRef.current);
+        return;
       } catch {
-        // Ignore reset failure
+        // Fall through to full re-render
       }
-    } else {
-      loadConfig();
     }
+    setRenderAttempt((n) => n + 1);
+    loadConfig();
   }, [loadConfig]);
 
   const handleToken = useCallback(async (token) => {
     setVerifying(true);
     setErrorMsg("");
+    setIsSlow(false);
     try {
-      const res = await fetch(`${API_BASE_URL}/security/turnstile/verify`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/security/turnstile/verify`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({ "cf-turnstile-response": token }),
         },
-        body: JSON.stringify({ "cf-turnstile-response": token }),
-      });
+      );
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.verified) {
         if (data.clearanceToken && data.expiresAt) {
@@ -234,14 +346,20 @@ const SecurityGate = ({ children }) => {
       if (window.turnstile && widgetIdRef.current !== null) {
         window.turnstile.reset(widgetIdRef.current);
       }
-    } catch {
+    } catch (err) {
       setVerifying(false);
-      setErrorMsg("Không thể gửi xác minh tới máy chủ. Vui lòng thử lại.");
+      setErrorMsg(
+        err?.name === "AbortError"
+          ? "Máy chủ xác minh phản hồi chậm. Vui lòng bấm Thử lại."
+          : "Không thể gửi xác minh tới máy chủ. Vui lòng thử lại.",
+      );
       if (window.turnstile && widgetIdRef.current !== null) {
         window.turnstile.reset(widgetIdRef.current);
       }
     }
   }, []);
+
+  handleTokenRef.current = handleToken;
 
   useEffect(() => {
     if (phase !== "challenge" || !siteKey) return;
@@ -265,23 +383,32 @@ const SecurityGate = ({ children }) => {
           theme: "light",
           language: "vi",
           size: "normal",
-          callback: (token) => handleToken(token),
+          retry: "auto",
+          "retry-interval": 2500,
+          "refresh-expired": "auto",
+          callback: (token) => handleTokenRef.current?.(token),
           "expired-callback": () => {
-            setErrorMsg("Phiên xác minh đã hết hạn. Vui lòng xác minh lại.");
+            setErrorMsg("Phiên xác minh đã hết hạn. Đang làm mới...");
             if (widgetIdRef.current !== null) {
               turnstile.reset(widgetIdRef.current);
             }
           },
-          "error-callback": () => {
+          "timeout-callback": () => {
+            setIsSlow(false);
             setErrorMsg(
-              "Không thể hoàn tất xác minh bảo mật. Vui lòng thử lại.",
+              "Cloudflare xác minh quá thời gian chờ. Vui lòng bấm Thử lại.",
             );
+          },
+          "error-callback": (errorCode) => {
+            setIsSlow(false);
+            setErrorMsg(formatTurnstileError(errorCode));
           },
         });
         setWidgetReady(true);
       })
       .catch((err) => {
         if (!cancelled) {
+          setIsSlow(false);
           setErrorMsg(
             err?.message || "Không thể tải tiện ích xác minh Cloudflare.",
           );
@@ -299,7 +426,7 @@ const SecurityGate = ({ children }) => {
         widgetIdRef.current = null;
       }
     };
-  }, [phase, siteKey, action, handleToken]);
+  }, [phase, siteKey, action, renderAttempt]);
 
   if (phase === "passed") {
     return children;
@@ -403,6 +530,22 @@ const SecurityGate = ({ children }) => {
                 {verifying && (
                   <div className="text-sm font-medium text-[var(--ss-success)]">
                     Đang xác thực kết quả bảo mật với máy chủ...
+                  </div>
+                )}
+
+                {isSlow && !verifying && !errorMsg && (
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3.5 py-2.5 text-xs text-ink-secondary">
+                    <span className="flex-1 min-w-[160px]">
+                      Xác minh đang lâu hơn bình thường (mạng chậm, VPN hoặc trình chặn quảng cáo có thể gây treo).
+                    </span>
+                    <button
+                      type="button"
+                      onClick={resetWidget}
+                      className="inline-flex items-center gap-1 rounded-sm border border-line bg-canvas px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-ink cursor-pointer"
+                    >
+                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                      Tải lại
+                    </button>
                   </div>
                 )}
 
