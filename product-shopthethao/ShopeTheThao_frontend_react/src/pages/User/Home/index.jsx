@@ -228,16 +228,20 @@ const HomeIndex = () => {
     }, {});
 
     if (categories.length > 0) {
-      return categories.slice(0, 4).map((cat) => {
-        const sample = activeProducts.find((p) => p.category === cat.name);
-        return {
-          id: cat.id,
-          name: cat.name,
-          description: cat.description,
-          count: counts[cat.name] || 0,
-          image: sample?.thumbnail || null,
-        };
-      });
+      const populated = categories
+        .map((cat) => {
+          const sample = activeProducts.find((p) => p.category === cat.name);
+          return {
+            id: cat.id,
+            name: cat.name,
+            description: cat.description,
+            count: counts[cat.name] || 0,
+            image: sample?.thumbnail || null,
+          };
+        })
+        .sort((a, b) => b.count - a.count || Number(b.id) - Number(a.id));
+      const withProducts = populated.filter((c) => c.count > 0);
+      return (withProducts.length > 0 ? withProducts : populated).slice(0, 4);
     }
 
     return Object.entries(counts)
