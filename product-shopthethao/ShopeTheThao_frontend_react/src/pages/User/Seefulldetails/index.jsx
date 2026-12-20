@@ -61,6 +61,13 @@ const SHOE_SIZE_GUIDE = [
   { eu: "44", footCm: "27.3 – 28.0 cm", us: "10" },
 ];
 
+const getShortSizeLabel = (variant) => {
+  const raw = String(variant?.sizeName || variant?.name || "").trim();
+  if (!raw) return "";
+  const parts = raw.split(/\s*[·•]\s*/);
+  return parts[0]?.trim() || raw;
+};
+
 const Seefulldetails = () => {
   const { productId } = useParams();
   const navigate = useNavigate();
@@ -274,6 +281,20 @@ const Seefulldetails = () => {
   }
 
   const variants = product.sizeVariants || [];
+  const displayedVariants =
+    distinctColors.length > 1 && selectedVariant?.colorId !== null && selectedVariant?.colorId !== undefined
+      ? variants.filter((v) => String(v.colorId) === String(selectedVariant.colorId))
+      : variants;
+  const hasLongSizeLabels = displayedVariants.some((v) => getShortSizeLabel(v).length > 6);
+  const singleColorInfo =
+    distinctColors.length === 1
+      ? distinctColors[0]
+      : selectedVariant?.colorName
+        ? {
+            colorName: selectedVariant.colorName,
+            colorHex: selectedVariant.colorHex || "#1f2937",
+          }
+        : null;
   const activeStock = selectedVariant
     ? Number(selectedVariant.quantity ?? 0)
     : Number(product.stock ?? product.quantity ?? 0);
@@ -422,7 +443,7 @@ const Seefulldetails = () => {
             </div>
 
             <div>
-              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.5rem] font-extrabold text-[#0A0A0A] leading-[0.98] m-0">
+              <h1 className="ss-athletic-heading text-[1.45rem] xs:text-[1.6rem] sm:text-[2.2rem] lg:text-[2.5rem] font-extrabold text-[#0A0A0A] leading-[1.12] sm:leading-[1.02] m-0">
                 {product.name}
               </h1>
 
@@ -457,24 +478,24 @@ const Seefulldetails = () => {
             </div>
 
             {/* Price & Stock */}
-            <div className="flex flex-wrap items-baseline justify-between gap-3 pb-4 border-b border-[#E5E5E5]">
-              <div className="flex items-baseline gap-2.5">
-                <span className="text-2xl sm:text-[1.75rem] font-mono font-extrabold text-[#0A0A0A] tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E5E5E5]">
+              <div className="flex flex-wrap items-baseline gap-2 sm:gap-2.5">
+                <span className="text-[1.35rem] sm:text-[1.75rem] font-mono font-extrabold text-[#0A0A0A] tabular-nums">
                   {formatVND(activePrice)}
                 </span>
                 {hasDiscount && (
                   <>
-                    <span className="text-sm font-mono text-[#71717A] line-through tabular-nums">
+                    <span className="text-xs sm:text-sm font-mono text-[#71717A] line-through tabular-nums">
                       {formatVND(activeCompareAt)}
                     </span>
-                    <span className="px-2 py-0.5 rounded-[2px] bg-[#C8102E] text-white text-[11.5px] font-mono font-bold tracking-[0.04em]">
+                    <span className="px-2 py-0.5 rounded-[2px] bg-[#C8102E] text-white text-[11px] font-mono font-bold tracking-[0.04em]">
                       -{activeDiscountPct}%
                     </span>
                   </>
                 )}
               </div>
 
-              <div className="text-[12.5px] font-bold uppercase tracking-[0.06em]">
+              <div className="text-[11.5px] sm:text-[12.5px] font-bold uppercase tracking-[0.05em] whitespace-nowrap">
                 {isOutOfStock ? (
                   <span className="inline-flex items-center gap-1 text-[#C8102E]">
                     <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -552,39 +573,61 @@ const Seefulldetails = () => {
               </div>
             )}
 
-            {/* 4-Column Architectural Size Matrix + Size Guide */}
-            {variants.length > 0 && (
+            {/* Compact Responsive Size Matrix + Size Guide */}
+            {displayedVariants.length > 0 && (
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <span className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-[#525252]">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[12px] sm:text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#525252] shrink-0">
                     Chọn kích cỡ
-                    {selectedVariant && (
-                      <span className="ml-2 font-mono font-semibold text-[#0A0A0A] normal-case">
-                        · {selectedVariant.name} (còn {selectedVariant.quantity})
-                      </span>
-                    )}
                   </span>
                   <button
                     type="button"
                     onClick={() => setSizeGuideOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] border border-[#E5E5E5] text-[12.5px] font-bold uppercase tracking-[0.05em] text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F5F5F5] bg-white cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] border border-[#E5E5E5] text-[11.5px] sm:text-[12px] font-bold uppercase tracking-[0.05em] text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F5F5F5] bg-white cursor-pointer transition-colors shrink-0 whitespace-nowrap"
                   >
                     <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Bảng size</span>
                   </button>
                 </div>
 
+                {(singleColorInfo || selectedVariant) && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-[#525252] mb-2.5">
+                    {distinctColors.length <= 1 && singleColorInfo?.colorName && (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#0A0A0A]">
+                        <span
+                          className="w-3 h-3 rounded-[2px] border border-black/20 shrink-0"
+                          style={{ backgroundColor: singleColorInfo.colorHex || "#1f2937" }}
+                          aria-hidden="true"
+                        />
+                        <span>{singleColorInfo.colorName}</span>
+                      </span>
+                    )}
+                    {selectedVariant && (
+                      <span className="font-mono text-[#0A0A0A]">
+                        {distinctColors.length <= 1 && singleColorInfo?.colorName ? "· " : ""}
+                        Size <strong>{getShortSizeLabel(selectedVariant)}</strong>{" "}
+                        <span className="text-[#525252]">(còn {selectedVariant.quantity})</span>
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 <div
-                  className="flex flex-wrap gap-2"
+                  className={
+                    hasLongSizeLabels
+                      ? "flex flex-wrap gap-2"
+                      : "grid grid-cols-4 sm:grid-cols-5 gap-2"
+                  }
                   role="radiogroup"
                   aria-label="Chọn kích cỡ sản phẩm"
                 >
-                  {variants.map((variant) => {
+                  {displayedVariants.map((variant) => {
                     const isSelected =
                       (selectedVariant?.productSizeId &&
                         selectedVariant.productSizeId === variant.productSizeId) ||
                       selectedVariant?.name === variant.name;
                     const soldOut = variant.quantity <= 0;
+                    const shortLabel = getShortSizeLabel(variant);
                     return (
                       <button
                         key={variant.productSizeId || variant.name}
@@ -592,29 +635,22 @@ const Seefulldetails = () => {
                         role="radio"
                         aria-checked={isSelected}
                         disabled={soldOut}
+                        title={variant.name}
                         onClick={() => {
                           setSelectedVariant(variant);
                           setQuantity(1);
                         }}
                         className={[
-                          "inline-flex items-center justify-center gap-2 min-w-[58px] min-h-[46px] px-4 rounded-[2px] text-[13.5px] font-mono font-bold border whitespace-nowrap transition-colors duration-fast cursor-pointer",
+                          "inline-flex items-center justify-center min-h-[44px] sm:min-h-[46px] px-2 sm:px-3 rounded-md text-[13px] sm:text-[13.5px] font-mono font-bold border whitespace-nowrap transition-colors duration-fast cursor-pointer",
+                          hasLongSizeLabels ? "px-3.5" : "w-full",
                           isSelected
-                            ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
+                            ? "bg-[#0A0A0A] text-white border-[#0A0A0A] shadow-sm"
                             : soldOut
-                            ? "bg-[#F5F5F5] text-[#A1A1AA] border-[#E5E5E5] line-through cursor-not-allowed"
-                            : "bg-white text-[#0A0A0A] border-[#D4D4D4] hover:border-[#0A0A0A]",
+                              ? "bg-[#F5F5F5] text-[#A1A1AA] border-[#E5E5E5] line-through cursor-not-allowed"
+                              : "bg-white text-[#0A0A0A] border-[#D4D4D4] hover:border-[#0A0A0A]",
                         ].join(" ")}
                       >
-                        {variant.colorHex && distinctColors.length <= 1 && (
-                          <span
-                            className={`w-3 h-3 rounded-[1px] border shrink-0 ${
-                              isSelected ? "border-white/60" : "border-black/25"
-                            }`}
-                            style={{ backgroundColor: variant.colorHex }}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>{variant.name}</span>
+                        <span>{shortLabel}</span>
                       </button>
                     );
                   })}
@@ -622,20 +658,20 @@ const Seefulldetails = () => {
               </div>
             )}
 
-            {/* Qty Stepper + Full-Width 52px Add to Bag + Wishlist + Buy Now */}
+            {/* Qty Stepper + Full-Width Add to Bag + Wishlist + Buy Now */}
             <div ref={actionsRef} className="flex flex-col gap-2.5 pt-1">
-              <div className="flex items-center gap-2">
-                <div className="inline-flex items-center border border-[#D4D4D4] rounded-[2px] bg-white h-[52px] shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="inline-flex items-center border border-[#D4D4D4] rounded-[2px] bg-white h-[46px] sm:h-[52px] shrink-0">
                   <button
                     type="button"
                     disabled={quantity <= 1}
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     aria-label="Giảm số lượng"
-                    className="w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
+                    className="w-8 sm:w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
                   >
-                    <Minus className="w-4 h-4" aria-hidden="true" />
+                    <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
                   </button>
-                  <span className="w-9 text-center text-sm font-mono font-bold tabular-nums select-none">
+                  <span className="w-7 sm:w-9 text-center text-[13px] sm:text-sm font-mono font-bold tabular-nums select-none">
                     {quantity}
                   </span>
                   <button
@@ -645,9 +681,9 @@ const Seefulldetails = () => {
                       setQuantity((q) => Math.min(Math.max(1, activeStock), q + 1))
                     }
                     aria-label="Tăng số lượng"
-                    className="w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
+                    className="w-8 sm:w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
                   >
-                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -656,8 +692,8 @@ const Seefulldetails = () => {
                   size="lg"
                   disabled={isOutOfStock}
                   onClick={handleAddToCart}
-                  leftIcon={<ShoppingBag className="w-4 h-4" />}
-                  className="flex-1 min-w-0 !h-[52px] !rounded-[2px] !bg-[#0A0A0A] !text-white hover:!bg-[#262626] uppercase tracking-[0.08em] font-bold"
+                  leftIcon={<ShoppingBag className="w-4 h-4 shrink-0" />}
+                  className="flex-1 min-w-0 !h-[46px] sm:!h-[52px] !px-2.5 sm:!px-5 !text-[12px] xs:!text-[12.5px] sm:!text-[14px] !rounded-[2px] !bg-[#0A0A0A] !text-white hover:!bg-[#262626] uppercase tracking-[0.04em] sm:tracking-[0.08em] font-bold whitespace-nowrap"
                 >
                   {isOutOfStock ? "Tạm hết hàng" : "Thêm vào giỏ"}
                 </Button>
@@ -667,14 +703,14 @@ const Seefulldetails = () => {
                   onClick={() => toggleWishlist(product)}
                   aria-label={liked ? "Bỏ yêu thích sản phẩm" : "Lưu vào yêu thích"}
                   aria-pressed={liked}
-                  className={`w-[52px] h-[52px] rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                  className={`w-[46px] h-[46px] sm:w-[52px] sm:h-[52px] rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                     liked
                       ? "bg-[#C8102E] border-[#C8102E] text-white"
                       : "bg-white border-[#D4D4D4] text-[#0A0A0A] hover:border-[#0A0A0A]"
                   }`}
                 >
                   <Heart
-                    className={`w-5 h-5 ${liked ? "fill-current" : ""}`}
+                    className={`w-[18px] h-[18px] sm:w-5 sm:h-5 ${liked ? "fill-current" : ""}`}
                     aria-hidden="true"
                   />
                 </button>
@@ -1109,7 +1145,7 @@ const Seefulldetails = () => {
             <div className="min-w-0 flex-1">
               <p className="text-[12.5px] text-[#525252] truncate m-0">
                 {product.name}
-                {selectedVariant?.name ? ` · ${selectedVariant.name}` : ""}
+                {selectedVariant ? ` · ${getShortSizeLabel(selectedVariant)}` : ""}
               </p>
               <p className="text-sm font-mono font-extrabold text-[#0A0A0A] ss-price m-0">
                 {formatVND(activePrice)}
