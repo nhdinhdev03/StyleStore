@@ -326,8 +326,10 @@ const HomeIndex = () => {
           2. SLIM MONOCHROME 4-PILLAR TRUST BAR (Zero Card Box)
          ================================================================ */}
       <section
-        className={`bg-[#F5F5F5] border-b border-[#E5E5E5] ${
-          heroSlides.length === 0 && !heroLoading ? "pt-16 sm:pt-20" : ""
+        className={`bg-[#F5F5F5] border-y border-[#E5E5E5] ${
+          heroSlides.length === 0 && !heroLoading
+            ? "mt-16 sm:mt-20"
+            : "mt-4 sm:mt-6 lg:mt-8"
         }`}
         aria-label="Cam kết dịch vụ"
       >
