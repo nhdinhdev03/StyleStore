@@ -8,7 +8,7 @@ import useCountdown from "hooks/useCountdown";
 import { ROUTES, sanitizeRedirectPath } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 import GoogleSignInButton from "../Google/GoogleSignInButton";
-import { AUTH_PANEL_TRANSITION, AuthStepIndicator } from "../AuthShared";
+import { AUTH_PANEL_TRANSITION, AuthStepIndicator, OtpSpamHint } from "../AuthShared";
 
 const RegisterForm = ({
   onLoginClick,
@@ -281,6 +281,8 @@ const RegisterForm = ({
             >
               {loading ? "Đang xác thực..." : "Hoàn tất & Vào trang chủ"}
             </Button>
+
+            <OtpSpamHint delayMs={10000} />
 
             <div className="flex items-center justify-between text-xs text-ink-muted pt-1">
               <span>Chưa nhận được mã?</span>

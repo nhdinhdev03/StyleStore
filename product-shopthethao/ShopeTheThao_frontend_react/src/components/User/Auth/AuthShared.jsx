@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Check } from "lucide-react";
+import { Check, Info } from "lucide-react";
 import { ROUTES } from "constants/routeConstants";
 import { BrandLogo } from "components/ui";
 
@@ -54,6 +54,45 @@ export const SovereigntyMark = ({ variant = "light", className = "" }) => {
       <VietnamStarIcon className="w-3.5 h-3.5" />
       <span>Hoang Sa, Truong Sa belong to Viet Nam.</span>
     </div>
+  );
+};
+
+/**
+ * Subtle high-contrast notice reminding users to check Spam/Junk if OTP email isn't in Inbox.
+ * Appears smoothly after `delayMs` (default 10s) so users who receive email promptly aren't interrupted.
+ */
+export const OtpSpamHint = ({ className = "", delayMs = 10000, resetKey = 0 }) => {
+  const [visible, setVisible] = useState(delayMs <= 0);
+
+  useEffect(() => {
+    if (delayMs <= 0) {
+      setVisible(true);
+      return undefined;
+    }
+    setVisible(false);
+    const timer = setTimeout(() => setVisible(true), delayMs);
+    return () => clearTimeout(timer);
+  }, [delayMs, resetKey]);
+
+  if (!visible) return null;
+
+  return (
+    <motion.div
+      role="note"
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      className={`flex items-start gap-2 px-3 py-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[12px] leading-relaxed text-[#92400E] ${className}`}
+    >
+      <Info className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" aria-hidden="true" />
+      <span>
+        Nếu chưa thấy mã trong{" "}
+        <strong className="font-semibold text-[#78350F]">Hộp thư chính</strong>, vui
+        lòng kiểm tra thêm mục{" "}
+        <strong className="font-semibold text-[#78350F]">Thư rác (Spam / Junk)</strong>{" "}
+        hoặc <strong className="font-semibold text-[#78350F]">Quảng cáo</strong>.
+      </span>
+    </motion.div>
   );
 };
 

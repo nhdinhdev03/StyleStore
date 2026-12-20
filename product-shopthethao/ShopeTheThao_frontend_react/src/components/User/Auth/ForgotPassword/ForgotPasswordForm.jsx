@@ -5,7 +5,7 @@ import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import useCountdown from "hooks/useCountdown";
 import { Input, Button } from "components/ui";
-import { AUTH_PANEL_TRANSITION, AuthStepIndicator } from "../AuthShared";
+import { AUTH_PANEL_TRANSITION, AuthStepIndicator, OtpSpamHint } from "../AuthShared";
 
 const ForgotPasswordForm = ({
   forgotPasswordEmail,
@@ -260,6 +260,8 @@ const ForgotPasswordForm = ({
             >
               {loading ? "Đang cập nhật..." : "Xác nhận đặt lại mật khẩu"}
             </Button>
+
+            <OtpSpamHint delayMs={10000} />
 
             <div className="flex items-center justify-between text-xs text-ink-muted pt-1">
               <span>Chưa nhận được mã OTP?</span>

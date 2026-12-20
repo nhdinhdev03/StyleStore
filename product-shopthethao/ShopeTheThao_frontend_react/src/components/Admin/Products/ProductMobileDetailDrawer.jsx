@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Button, Drawer, Image, Popconfirm, Tag } from "antd";
 import {
+  ChevronDown,
+  ChevronUp,
   Edit3,
   ExternalLink,
   Package,
@@ -44,12 +46,20 @@ const ProductMobileDetailDrawer = ({
   canEdit = false,
   canDelete = false,
 }) => {
+  const [showAllVariants, setShowAllVariants] = useState(false);
+
+  useEffect(() => {
+    setShowAllVariants(false);
+  }, [product?.id, open]);
+
   if (!product) return null;
 
   const totalStock = resolveTotalStock(product);
   const isAvailable = totalStock > 0 && product.status !== false;
   const images = Array.isArray(product.images) ? product.images : [];
   const variants = Array.isArray(product.sizes) ? product.sizes : [];
+  const visibleVariants = showAllVariants ? variants : variants.slice(0, 4);
+  const hiddenVariantCount = Math.max(0, variants.length - 4);
 
   return (
     <Drawer
@@ -215,7 +225,7 @@ const ProductMobileDetailDrawer = ({
           </p>
           {variants.length > 0 ? (
             <div className="flex flex-col gap-2">
-              {variants.map((v, idx) => {
+              {visibleVariants.map((v, idx) => {
                 const qty = Math.max(0, Number(v.quantity ?? 0));
                 const price = Number(v.price ?? product.price ?? 0);
                 const compareAt = Number(v.compareAtPrice ?? 0);
@@ -266,6 +276,25 @@ const ProductMobileDetailDrawer = ({
                   </div>
                 );
               })}
+              {hiddenVariantCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllVariants((prev) => !prev)}
+                  className="w-full py-2.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  {showAllVariants ? (
+                    <>
+                      <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                      <span>Thu gọn</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                      <span>Xem thêm {hiddenVariantCount} biến thể</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           ) : (
             <p className="text-xs text-[#64748B] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3 m-0">

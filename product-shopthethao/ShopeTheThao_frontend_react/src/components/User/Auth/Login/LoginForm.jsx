@@ -24,6 +24,7 @@ import {
   AUTH_PANEL_TRANSITION,
   AuthBrandLockup,
   SovereigntyMark,
+  OtpSpamHint,
 } from "../AuthShared";
 
 const MODE_EDITORIAL_COPY = {
@@ -721,6 +722,8 @@ const LoginForm = () => {
                             ? "Đang xác thực..."
                             : "Xác thực & Đăng nhập"}
                         </Button>
+
+                        <OtpSpamHint delayMs={10000} />
 
                         <div className="flex items-center justify-between text-xs text-ink-muted">
                           <span>Chưa nhận được mã?</span>

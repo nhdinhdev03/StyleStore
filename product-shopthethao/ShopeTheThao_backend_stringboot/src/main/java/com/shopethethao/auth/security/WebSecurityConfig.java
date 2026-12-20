@@ -128,7 +128,8 @@ public class WebSecurityConfig {
 
                 // Authenticated customer + staff endpoints (fine-grained ownership checked in controllers)
                 auth.requestMatchers("/api/accounts/me", "/api/account-addresses/**", "/users/me").authenticated();
-                auth.requestMatchers(HttpMethod.POST, "/api/comment/*/reply", "/api/upload/from-url").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers(HttpMethod.POST, "/api/comment/*/reply").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers(HttpMethod.POST, "/api/upload/from-url").hasAnyRole("ADMIN", "MANAGER", "STAFF");
                 auth.requestMatchers(HttpMethod.POST, "/api/invoice", "/api/comment", "/api/upload", "/api/upload/**").authenticated();
                 auth.requestMatchers(HttpMethod.GET, "/api/invoice/my-orders", "/api/invoice/get/**").authenticated();
                 auth.requestMatchers(HttpMethod.PUT, "/api/invoice/*/status", "/api/upload/**").authenticated();
@@ -157,7 +158,9 @@ public class WebSecurityConfig {
                         "/api/accounts/**",
                         "/api/accountStaff/**",
                         "/api/lockreasons/**").hasAnyRole("ADMIN", "MANAGER");
-                auth.requestMatchers(HttpMethod.PUT, "/api/comment/**").hasAnyRole("ADMIN", "MANAGER");
+                // ADMIN & MANAGER only: edit stock receipts, moderate comments
+                auth.requestMatchers(HttpMethod.PUT, "/api/comment/**", "/api/stockReceipts/**", "/api/receiptproduct/**").hasAnyRole("ADMIN", "MANAGER");
+                // ADMIN, MANAGER & STAFF: create/edit catalog products, categories, brands, sizes, attributes, images, suppliers
                 auth.requestMatchers(HttpMethod.POST,
                         "/api/products", "/api/products/**",
                         "/api/categories", "/api/categories/**",
@@ -169,7 +172,7 @@ public class WebSecurityConfig {
                         "/api/productattributes", "/api/productattributes/**",
                         "/api/productattributemappings", "/api/productattributemappings/**",
                         "/api/productimages", "/api/productimages/**",
-                        "/api/suppliers", "/api/suppliers/**").hasAnyRole("ADMIN", "MANAGER");
+                        "/api/suppliers", "/api/suppliers/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
                 auth.requestMatchers(HttpMethod.PUT,
                         "/api/products/**",
                         "/api/categories/**",
@@ -181,9 +184,7 @@ public class WebSecurityConfig {
                         "/api/productattributes/**",
                         "/api/productattributemappings/**",
                         "/api/productimages/**",
-                        "/api/suppliers/**",
-                        "/api/stockReceipts/**",
-                        "/api/receiptproduct/**").hasAnyRole("ADMIN", "MANAGER");
+                        "/api/suppliers/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
                 auth.requestMatchers(HttpMethod.DELETE,
                         "/api/products/**",
                         "/api/categories/**",

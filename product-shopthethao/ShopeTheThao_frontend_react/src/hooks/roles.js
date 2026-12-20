@@ -4,7 +4,7 @@ import { ADMIN_ROUTES } from "constants/routeConstants";
  * 4 Core System Roles (aligned 1-to-1 with ProductShop.dbo.Roles):
  * 1. ADMIN   — Quản trị viên hệ thống (Full control)
  * 2. MANAGER — Quản lý vận hành (Operations, Catalog, Orders, Customers, Staff — no Roles/OTP/Trash)
- * 3. STAFF   — Nhân viên cửa hàng (Orders, Invoices, Read-only Products/Stock, Create/Print Stock Receipts, Read-only Comments)
+ * 3. STAFF   — Nhân viên cửa hàng (Orders, Invoices, Create/Edit Products & Catalog, Stock Receipts, Read-only Comments)
  * 4. USER    — Tài khoản người dùng (Storefront only)
  */
 export const ROLES = {
@@ -58,11 +58,11 @@ export const ROLE_META = {
     label: "Nhân viên cửa hàng",
     color: "blue",
     group: "admin",
-    description: "Xử lý đơn hàng, in hóa đơn A4, tra cứu sản phẩm/tồn kho và lập phiếu nhập kho (không được xóa dữ liệu hay truy cập hệ thống).",
+    description: "Xử lý đơn hàng, in hóa đơn A4, thêm/cập nhật sản phẩm, danh mục, thuộc tính, thương hiệu, kích thước, nhà cung cấp và lập phiếu nhập kho (không được xóa dữ liệu hay truy cập hệ thống).",
     scopes: [
       "Bảng điều khiển (đơn hàng & cảnh báo tồn kho)",
-      "Tra cứu Sản phẩm & Tồn kho theo size (chỉ xem)",
-      "Lập & In Phiếu nhập kho (không được sửa/xóa)",
+      "Thêm & cập nhật Sản phẩm, Danh mục, Thương hiệu, Kích thước, Thuộc tính & Nhà cung cấp",
+      "Quản lý Tồn kho theo size, Lập & In Phiếu nhập kho (không được xóa dữ liệu)",
       "Xử lý Đơn hàng, In Chi tiết hóa đơn A4 & Thông báo Dịp lễ",
       "Xem Bình luận & Lịch sử đăng nhập cá nhân",
     ],
@@ -112,7 +112,12 @@ export const ROLE_ALLOWED_ADMIN_ROUTES = {
   [ROLES.STAFF]: [
     ADMIN_ROUTES.PORTAL,
     ADMIN_ROUTES.CATALOG.PRODUCTS,
+    ADMIN_ROUTES.CATALOG.CATEGORIES,
+    ADMIN_ROUTES.CATALOG.ATTRIBUTES,
     ADMIN_ROUTES.CATALOG.PRODUCT_SIZES,
+    ADMIN_ROUTES.INVENTORY.SIZES,
+    ADMIN_ROUTES.INVENTORY.BRANDS,
+    ADMIN_ROUTES.INVENTORY.SUPPLIERS,
     ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS,
     ADMIN_ROUTES.INVOICES.LIST,
     ADMIN_ROUTES.INVOICES.DETAILS,
@@ -177,6 +182,10 @@ export const ROLE_ALLOWED_ACTIONS = {
     ADMIN_ACTIONS.COMMENTS_DELETE,
   ],
   [ROLES.STAFF]: [
+    ADMIN_ACTIONS.PRODUCTS_CREATE,
+    ADMIN_ACTIONS.PRODUCTS_EDIT,
+    ADMIN_ACTIONS.CATALOG_META_WRITE,
+    ADMIN_ACTIONS.SUPPLIERS_WRITE,
     ADMIN_ACTIONS.STOCK_RECEIPTS_CREATE,
     ADMIN_ACTIONS.ORDERS_UPDATE_STATUS,
   ],
@@ -205,7 +214,7 @@ export const ROLE_ROUTES = {
 export const ROLE_PERMISSIONS = {
   [ROLES.ADMIN]: ["all", "access_admin"],
   [ROLES.MANAGER]: ["manage_orders", "manage_users", "manage_products", "view_reports", "access_admin"],
-  [ROLES.STAFF]: ["process_orders", "view_products", "view_inventory", "access_admin"],
+  [ROLES.STAFF]: ["process_orders", "manage_products", "view_products", "view_inventory", "access_admin"],
   [ROLES.USER]: ["view_products", "place_orders"],
 };
 

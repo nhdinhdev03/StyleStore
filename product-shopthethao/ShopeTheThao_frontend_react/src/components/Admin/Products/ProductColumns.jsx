@@ -1,9 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import { Tooltip, Space, Image } from "antd";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Badge } from "components/ui";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { getUploadImageUrl } from "config/env";
 import { formatVND } from "context/ShopContext";
+
+const COLLAPSED_VARIANT_LIMIT = 3;
 
 const resolveTotalStock = (record) => {
   if (Array.isArray(record?.sizes) && record.sizes.length > 0) {
@@ -24,6 +27,129 @@ const resolvePriceDisplay = (record) => {
   return formatVND(record?.price || 0);
 };
 
+const VariantSummaryCell = ({ sizes, record }) => {
+  const [expanded, setExpanded] = useState(false);
+
+  if (!Array.isArray(sizes) || sizes.length === 0) {
+    return (
+      <span className="text-xs font-mono text-ink-muted whitespace-nowrap">
+        Mặc định · {resolveTotalStock(record)} SP · {formatVND(record.price || 0)}
+      </span>
+    );
+  }
+
+  const colorMap = new Map();
+  sizes.forEach((s) => {
+    if (s.color?.id !== undefined && s.color?.id !== null) {
+      const k = String(s.color.id);
+      if (!colorMap.has(k)) {
+        colorMap.set(k, {
+          name: s.color.name || "",
+          hex: s.color.hexCode || "#111827",
+        });
+      }
+    }
+  });
+  const distinctColors = Array.from(colorMap.values());
+  const visibleSizes = expanded ? sizes : sizes.slice(0, COLLAPSED_VARIANT_LIMIT);
+  const hiddenCount = Math.max(0, sizes.length - COLLAPSED_VARIANT_LIMIT);
+
+  return (
+    <div className="flex flex-col gap-1.5 min-w-0">
+      {/* Compact overview line */}
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
+        <span className="font-mono font-bold text-[#0B1324] bg-[#EEF2F6] px-1.5 py-0.5 rounded">
+          {sizes.length} biến thể
+        </span>
+        {distinctColors.length > 0 && (
+          <span className="inline-flex items-center gap-1 bg-[#F8FAFC] border border-[#E2E8F0] px-1.5 py-0.5 rounded">
+            <span className="inline-flex items-center -space-x-1">
+              {distinctColors.slice(0, 5).map((col, idx) => (
+                <span
+                  key={`${col.name}-${idx}`}
+                  title={col.name}
+                  className="w-2.5 h-2.5 rounded-full border border-white ring-1 ring-black/15 shrink-0"
+                  style={{ backgroundColor: col.hex }}
+                />
+              ))}
+            </span>
+            <span className="font-medium text-ink-secondary">
+              {distinctColors.length} màu
+            </span>
+          </span>
+        )}
+      </div>
+
+      {/* Preview rows (collapsed = 3 rows max; expanded = scrollable compact list) */}
+      <div
+        className={`flex flex-col gap-1 ${
+          expanded && sizes.length > 6 ? "max-h-[240px] overflow-y-auto pr-1 ss-scrollbar" : ""
+        }`}
+      >
+        {visibleSizes.map((size, index) => (
+          <div
+            key={size.id || index}
+            className="flex items-center justify-between gap-2 text-[11.5px] font-mono tabular-nums leading-snug py-1 px-2 rounded-md bg-[#F8FAFC] border border-[#E8EDF4]"
+          >
+            <div className="flex items-center gap-1.5 min-w-0 truncate">
+              {size.color?.hexCode && (
+                <span
+                  className="w-2 h-2 rounded-full border border-black/15 shrink-0"
+                  style={{ backgroundColor: size.color.hexCode }}
+                  title={size.color.name || ""}
+                />
+              )}
+              <strong className="text-ink truncate">
+                {size.size?.name || "Size"}
+                {size.color?.name ? ` · ${size.color.name}` : ""}
+              </strong>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+              <span
+                className={
+                  Number(size.quantity ?? 0) <= 0
+                    ? "text-[#DC2626] font-semibold"
+                    : "text-ink-muted"
+                }
+              >
+                {size.quantity} SP
+              </span>
+              <span className="text-[#CBD5E1]">|</span>
+              <span className="font-semibold text-ink">
+                {formatVND(size.price ?? record.price ?? 0)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Inline Expand / Collapse Toggle */}
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setExpanded((prev) => !prev);
+          }}
+          className="w-fit inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11.5px] font-semibold text-[#1D4ED8] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] transition-colors cursor-pointer"
+        >
+          {expanded ? (
+            <>
+              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Thu gọn</span>
+            </>
+          ) : (
+            <>
+              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Xem thêm {hiddenCount} biến thể</span>
+            </>
+          )}
+        </button>
+      )}
+    </div>
+  );
+};
+
 const ProductColumns = (handleEditData, handleDelete, options = {}) => {
   const actionCol = ActionColumn(handleEditData, handleDelete, options);
   return [
@@ -31,18 +157,18 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
     title: "ID",
     dataIndex: "id",
     key: "id",
-    width: 68,
+    width: 64,
   },
   {
     title: "Tên sản phẩm",
     dataIndex: "name",
     key: "name",
-    width: 190,
+    width: 210,
     render: (text) => (
       <Tooltip title={text || "Không có tên"} placement="top">
         <span className="ellipsis-text font-semibold">
-          {text?.length > 35
-            ? `${text.substring(0, 32)}...`
+          {text?.length > 42
+            ? `${text.substring(0, 39)}...`
             : text || "Không có tên sản phẩm"}
         </span>
       </Tooltip>
@@ -51,7 +177,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
   {
     title: "Tổng tồn kho",
     key: "quantity",
-    width: 115,
+    width: 108,
     align: "right",
     render: (_, record) => (
       <span className="font-mono font-bold tabular-nums">
@@ -84,7 +210,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
   {
     title: "Trạng thái",
     key: "status",
-    width: 115,
+    width: 112,
     render: (_, record) => {
       const stock = resolveTotalStock(record);
       const active = stock > 0 && record.status !== false;
@@ -99,30 +225,43 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
     title: "Ảnh sản phẩm",
     dataIndex: "images",
     key: "images",
-    width: 184,
-    render: (_, record) => (
-      <Space size={6}>
-        {record.images && record.images.length > 0 ? (
-          record.images.slice(0, 3).map((image, index) => (
-            <Image
-              key={index}
-              width={50}
-              height={50}
-              style={{ objectFit: "cover", borderRadius: 6 }}
-              src={getUploadImageUrl(image.imageUrl)}
-              alt={record.name || "Ảnh sản phẩm"}
-            />
-          ))
-        ) : (
-          <span className="text-xs text-ink-muted">Chưa có ảnh</span>
-        )}
-      </Space>
-    ),
+    width: 196,
+    render: (_, record) => {
+      const imgs = Array.isArray(record?.images) ? record.images : [];
+      const extraCount = Math.max(0, imgs.length - 3);
+      return (
+        <Space size={6} wrap={false}>
+          {imgs.length > 0 ? (
+            <>
+              {imgs.slice(0, 3).map((image, index) => (
+                <Image
+                  key={index}
+                  width={46}
+                  height={46}
+                  style={{ objectFit: "cover", borderRadius: 6 }}
+                  src={getUploadImageUrl(image.imageUrl)}
+                  alt={record.name || "Ảnh sản phẩm"}
+                />
+              ))}
+              {extraCount > 0 && (
+                <Tooltip title={`Tổng ${imgs.length} hình ảnh`}>
+                  <span className="w-[34px] h-[46px] rounded-md bg-[#F1F5F9] border border-[#CBD5E1] text-[11px] font-mono font-bold text-[#334155] inline-flex items-center justify-center shrink-0">
+                    +{extraCount}
+                  </span>
+                </Tooltip>
+              )}
+            </>
+          ) : (
+            <span className="text-xs text-ink-muted">Chưa có ảnh</span>
+          )}
+        </Space>
+      );
+    },
   },
   {
     title: "Giá hiển thị",
     key: "price",
-    width: 195,
+    width: 185,
     align: "right",
     render: (_, record) => (
       <span className="font-mono font-bold text-[13px] ss-price whitespace-nowrap block">
@@ -134,38 +273,8 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
     title: "Biến thể (Size · Màu · Tồn · Giá)",
     dataIndex: "sizes",
     key: "sizes",
-    width: 310,
-    render: (sizes, record) =>
-      Array.isArray(sizes) && sizes.length > 0 ? (
-        <div className="flex flex-col gap-1.5 min-w-0">
-          {sizes.map((size, index) => (
-            <div
-              key={size.id || index}
-              className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs font-mono tabular-nums leading-snug py-1 px-2 rounded-md bg-[#F8FAFC] border border-[#E8EDF4]"
-            >
-              <strong className="text-ink whitespace-nowrap">
-                {size.size?.name || "Size"}
-                {size.color?.name ? ` (${size.color.name})` : ""}
-              </strong>
-              <span className="text-ink-muted whitespace-nowrap">
-                · {size.quantity} SP
-              </span>
-              <span className="font-semibold text-ink whitespace-nowrap">
-                · {formatVND(size.price ?? record.price ?? 0)}
-              </span>
-              {size.compareAtPrice > (size.price ?? 0) && (
-                <span className="line-through text-ink-muted text-[11px] whitespace-nowrap">
-                  {formatVND(size.compareAtPrice)}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <span className="text-xs font-mono text-ink-muted whitespace-nowrap">
-          Mặc định · {resolveTotalStock(record)} SP · {formatVND(record.price || 0)}
-        </span>
-      ),
+    width: 315,
+    render: (sizes, record) => <VariantSummaryCell sizes={sizes} record={record} />,
   },
   ...(actionCol ? [{ ...actionCol, fixed: "right" }] : []),
 ];

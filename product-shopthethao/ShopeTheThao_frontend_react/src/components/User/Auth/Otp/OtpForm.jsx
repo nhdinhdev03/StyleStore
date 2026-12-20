@@ -10,6 +10,7 @@ import { Input, Button } from "components/ui";
 import {
   AUTH_PANEL_TRANSITION,
   AuthBrandLockup,
+  OtpSpamHint,
   SovereigntyMark,
 } from "../AuthShared";
 
@@ -274,7 +275,9 @@ const OtpForm = () => {
               </Button>
             </form>
 
-            <div className="mt-6 pt-5 border-t border-[#E2E8F0] flex flex-col gap-3">
+            <OtpSpamHint className="mt-4" delayMs={10000} />
+
+            <div className="mt-5 pt-5 border-t border-[#E2E8F0] flex flex-col gap-3">
               <p className="text-xs font-medium text-ink-secondary m-0">
                 Chưa nhận được mã? Nhập email để gửi lại mã mới:
               </p>
