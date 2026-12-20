@@ -197,7 +197,7 @@ export const SearchBar = ({
                 <button
                   type="button"
                   onClick={() => executeSearch(debouncedQuery)}
-                  className="mt-2 text-xs font-semibold text-accent hover:underline bg-transparent border-0"
+                  className="mt-2 text-xs font-semibold text-accent hover:opacity-75 bg-transparent border-0 cursor-pointer"
                 >
                   Tìm trên toàn bộ danh mục
                 </button>

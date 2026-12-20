@@ -78,7 +78,7 @@ export const Modal = ({
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className={[
-              "relative z-10 w-[95vw] sm:w-full bg-surface text-ink rounded-lg border border-line shadow-ss-lg",
+              "relative z-10 w-[95vw] sm:w-full bg-surface text-ink rounded-[var(--ss-radius-md,4px)] border border-line shadow-ss-lg",
               "max-h-[90dvh] flex flex-col overflow-hidden outline-none",
               SIZE_MAX[size] || SIZE_MAX.md,
               className,
@@ -101,7 +101,7 @@ export const Modal = ({
                     type="button"
                     onClick={onClose}
                     aria-label="Đóng hộp thoại"
-                    className="inline-flex items-center justify-center w-9 h-9 -mr-1.5 rounded-sm text-ink-secondary hover:text-ink hover:bg-surface-subtle bg-transparent border-0 transition-colors"
+                    className="inline-flex items-center justify-center w-9 h-9 -mr-1.5 rounded-[var(--ss-control-radius,4px)] text-ink-secondary hover:text-ink hover:bg-surface-subtle bg-transparent border-0 transition-colors cursor-pointer"
                   >
                     <X className="w-5 h-5" aria-hidden="true" />
                   </button>

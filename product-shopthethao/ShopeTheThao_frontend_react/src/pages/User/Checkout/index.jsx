@@ -15,6 +15,7 @@ import {
   UserCheck,
   MapPin,
   Plus,
+  Trash2,
 } from "lucide-react";
 import { useShop, formatVND, formatVoucherShort } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
@@ -104,6 +105,7 @@ const Checkout = () => {
     cartTotals,
     applyCoupon,
     removeCoupon,
+    removeFromCart,
     revalidateAppliedCoupon,
     submitOrder,
   } = useShop();
@@ -622,17 +624,17 @@ const Checkout = () => {
       });
 
     return (
-      <div className="bg-canvas min-h-[70dvh] py-6 sm:py-12">
-        <div className="ss-container-narrow max-w-xl px-3.5 sm:px-6">
-          <div className="bg-white border border-[#0B1324]/[0.08] rounded-2xl p-5 sm:p-8 text-center shadow-[0_14px_40px_-18px_rgba(11,19,36,0.16)]">
-            <div className="w-14 h-14 mx-auto rounded-full bg-[var(--ss-success-bg)] text-[var(--ss-success)] flex items-center justify-center mb-3.5">
-              <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
+      <div className="bg-white min-h-[70dvh] py-8 sm:py-14">
+        <div className="ss-container-narrow max-w-xl px-4 sm:px-6">
+          <div className="bg-white border border-[#0A0A0A] p-6 sm:p-10 text-center">
+            <div className="w-12 h-12 mx-auto rounded-[2px] bg-[#0A0A0A] text-white flex items-center justify-center mb-4">
+              <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
             </div>
-            <p className="text-xs font-mono uppercase tracking-[0.14em] text-[var(--ss-success)] font-semibold m-0">
+            <p className="text-[12.5px] font-mono uppercase tracking-[0.18em] text-[#15803D] font-bold m-0">
               Đặt hàng thành công
             </p>
-            <h1 className="text-xl sm:text-3xl font-display font-extrabold text-ink mt-1.5 leading-tight">
-              Cảm ơn bạn đã đặt hàng tại StyleStore
+            <h1 className="ss-athletic-heading text-2xl sm:text-4xl font-extrabold text-[#0A0A0A] mt-2 leading-none m-0">
+              Cảm Ơn Bạn Đã Đặt Hàng
             </h1>
             <p className="text-xs sm:text-sm text-ink-secondary mt-2 leading-relaxed">
               Đơn hàng của bạn đã được hệ thống ghi nhận và đang chờ xác nhận xuất kho.
@@ -720,28 +722,28 @@ const Checkout = () => {
   const errorEntries = Object.entries(errors).filter(([, msg]) => Boolean(msg));
 
   return (
-    <div className="bg-canvas min-h-[75dvh] pb-28 lg:pb-16">
+    <div className="bg-white min-h-[75dvh] pb-28 lg:pb-16">
       {/* Header & Step Progress */}
-      <div className="bg-gradient-to-b from-[#F8FAFC] to-white border-b border-line">
-        <div className="ss-container py-6">
+      <div className="bg-white border-b border-[#E5E5E5]">
+        <div className="ss-container py-6 sm:py-8">
           <Breadcrumb
             items={[
               { label: "Trang chủ", to: ROUTES.HOME },
               { label: "Giỏ hàng", to: ROUTES.USER.CART },
               { label: "Thanh toán" },
             ]}
-            className="pt-0 pb-2"
+            className="pt-0 pb-3"
           />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink">
-              Thanh toán an toàn
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-[#0A0A0A] leading-none m-0">
+              Thanh Toán An Toàn
             </h1>
-            <ol className="flex items-center gap-2 text-xs font-medium">
-              <li className="text-ink-muted">1. Giỏ hàng</li>
-              <li aria-hidden="true" className="text-line-strong">/</li>
-              <li className="font-bold text-ink">2. Giao hàng & Thanh toán</li>
-              <li aria-hidden="true" className="text-line-strong">/</li>
-              <li className="text-ink-muted">3. Hoàn tất</li>
+            <ol className="flex items-center gap-2 text-[12.5px] font-mono uppercase tracking-[0.06em]">
+              <li className="text-[#71717A]">1. Giỏ hàng</li>
+              <li aria-hidden="true" className="text-[#D4D4D4]">/</li>
+              <li className="font-bold text-[#0A0A0A]">2. Giao hàng & Thanh toán</li>
+              <li aria-hidden="true" className="text-[#D4D4D4]">/</li>
+              <li className="text-[#71717A]">3. Hoàn tất</li>
             </ol>
           </div>
         </div>
@@ -765,7 +767,7 @@ const Checkout = () => {
                 <li key={field}>
                   <a
                     href={`#checkout-${field}`}
-                    className="underline hover:text-[var(--ss-danger)]"
+                    className="font-medium hover:text-[var(--ss-danger)] no-underline"
                   >
                     {msg}
                   </a>
@@ -809,10 +811,10 @@ const Checkout = () => {
           {/* Left: Shipping & Payment Form */}
           <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6">
             {/* Shipping Info */}
-            <section className="p-5 sm:p-7 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)] flex flex-col gap-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-display font-bold text-ink">
-                  1. Thông tin giao hàng
+            <section className="p-5 sm:p-7 bg-white border border-[#E5E5E5] flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E5E5]">
+                <h2 className="ss-athletic-heading text-xl font-extrabold text-[#0A0A0A] m-0 leading-none">
+                  1. Thông Tin Giao Hàng
                 </h2>
                 {profileSynced && (
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ss-success)] bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] px-2.5 py-1 rounded-full">
@@ -831,7 +833,7 @@ const Checkout = () => {
                     </span>
                     <Link
                       to={ROUTES.USER.PROFILE}
-                      className="text-xs font-medium text-brand hover:underline"
+                      className="text-xs font-semibold text-[#0A0A0A] hover:text-[#525252] no-underline transition-colors"
                     >
                       Quản lý sổ địa chỉ
                     </Link>
@@ -861,12 +863,12 @@ const Checkout = () => {
                               {addr.recipientName}
                             </span>
                             {addr.isDefault && (
-                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--ss-success-bg)] text-[var(--ss-success)] shrink-0">
+                              <span className="text-[11.5px] font-semibold px-1.5 py-0.5 rounded-full bg-[var(--ss-success-bg)] text-[var(--ss-success)] shrink-0">
                                 Mặc định
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] font-mono text-ink-muted">
+                          <span className="text-[12.5px] font-mono text-ink-muted">
                             {addr.phone}
                           </span>
                           <span className="text-xs text-ink-secondary line-clamp-1 flex items-center gap-1">
@@ -970,9 +972,9 @@ const Checkout = () => {
             </section>
 
             {/* Shipping Method */}
-            <section className="p-5 sm:p-7 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)] flex flex-col gap-4">
-              <h2 className="text-lg font-display font-bold text-ink">
-                2. Phương thức vận chuyển
+            <section className="p-5 sm:p-7 bg-white border border-[#E5E5E5] flex flex-col gap-4">
+              <h2 className="ss-athletic-heading text-xl font-extrabold text-[#0A0A0A] m-0 leading-none">
+                2. Phương Thức Vận Chuyển
               </h2>
               <RadioGroup
                 name="shippingMethod"
@@ -994,9 +996,9 @@ const Checkout = () => {
             </section>
 
             {/* Payment Method */}
-            <section className="p-5 sm:p-7 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)] flex flex-col gap-4">
-              <h2 className="text-lg font-display font-bold text-ink">
-                3. Phương thức thanh toán
+            <section className="p-5 sm:p-7 bg-white border border-[#E5E5E5] flex flex-col gap-4">
+              <h2 className="ss-athletic-heading text-xl font-extrabold text-[#0A0A0A] m-0 leading-none">
+                3. Phương Thức Thanh Toán
               </h2>
               <RadioGroup
                 name="paymentMethod"
@@ -1008,10 +1010,10 @@ const Checkout = () => {
           </div>
 
           {/* Right: Order Summary */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-[88px] p-5 sm:p-6 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_12px_32px_-16px_rgba(11,19,36,0.12)] flex flex-col gap-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-display font-bold text-ink">
-                Đơn hàng ({itemsToOrder.length} sản phẩm)
+          <aside className="lg:col-span-5 lg:sticky lg:top-[84px] p-5 sm:p-6 bg-[#F5F5F5] border border-[#E5E5E5] flex flex-col gap-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[#D4D4D4]">
+              <h2 className="ss-athletic-heading text-xl font-extrabold text-[#0A0A0A] m-0 leading-none">
+                Đơn Hàng ({itemsToOrder.length} SP)
               </h2>
               <Link
                 to={ROUTES.USER.CART}
@@ -1028,13 +1030,13 @@ const Checkout = () => {
                   key={item.cartKey}
                   className="py-3 first:pt-0 flex items-center gap-3"
                 >
-                  <div className="relative w-14 h-16 rounded-[8px] overflow-hidden bg-surface-subtle border border-line-subtle shrink-0">
+                  <div className="relative w-14 aspect-[4/5] rounded-none overflow-hidden bg-[#F4F2EE] shrink-0">
                     <ProductImage
                       src={item.image}
                       alt={item.name}
                       className="w-full h-full object-cover"
                     />
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-bl-xs bg-brand text-ink-inverse text-[10px] font-mono font-bold inline-flex items-center justify-center">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-[#0A0A0A] text-white text-[11.5px] font-mono font-bold inline-flex items-center justify-center">
                       {item.quantity}
                     </span>
                   </div>
@@ -1046,9 +1048,21 @@ const Checkout = () => {
                       Size {item.size} × {item.quantity}
                     </p>
                   </div>
-                  <span className="text-sm font-mono font-bold text-ink tabular-nums shrink-0">
-                    {formatVND(item.price * item.quantity)}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-sm font-mono font-bold text-[#0A0A0A] tabular-nums whitespace-nowrap">
+                      {formatVND(item.price * item.quantity)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => removeFromCart(item.cartKey)}
+                      aria-label={`Xóa ${item.name} khỏi đơn hàng`}
+                      title="Xóa sản phẩm"
+                      className="inline-flex items-center justify-center w-8 h-8 rounded-[2px] border border-[#D4D4D4] bg-white text-[#71717A] hover:text-[#C8102E] hover:border-[#C8102E] hover:bg-[#FDF2F4] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -1076,7 +1090,7 @@ const Checkout = () => {
                           <Tag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           {appliedCoupon.code} ({formatVoucherShort(appliedCoupon)})
                         </span>
-                        <p className="text-[11px] text-ink-secondary truncate m-0 mt-0.5">
+                        <p className="text-[12.5px] text-ink-secondary truncate m-0 mt-0.5">
                           {appliedCoupon.label}
                         </p>
                       </div>
@@ -1108,7 +1122,7 @@ const Checkout = () => {
                     )}
                   </div>
                   {!cartTotals.couponEligible && cartTotals.couponWarning && (
-                    <p role="status" className="text-[11px] text-amber-700 m-0">
+                    <p role="status" className="text-[12.5px] text-amber-700 m-0">
                       {cartTotals.couponWarning}
                     </p>
                   )}
@@ -1129,9 +1143,9 @@ const Checkout = () => {
                           handleApplyVoucher(couponInput);
                         }
                       }}
-                      placeholder="Nhập mã voucher của bạn..."
+                      placeholder="Nhập mã voucher..."
                       aria-label="Mã giảm giá"
-                      className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded-[10px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-brand focus:bg-white transition-all"
+                      className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-white border border-[#D4D4D4] rounded-[2px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-[#0A0A0A] transition-colors"
                     />
                     <Button
                       type="button"
@@ -1145,11 +1159,11 @@ const Checkout = () => {
                     </Button>
                   </div>
                   {couponError && (
-                    <p role="alert" className="text-[11px] text-[var(--ss-danger)] m-0">
+                    <p role="alert" className="text-[12.5px] text-[var(--ss-danger)] m-0">
                       {couponError}
                     </p>
                   )}
-                  <p className="text-[11px] text-ink-muted m-0">
+                  <p className="text-[12.5px] text-ink-muted m-0">
                     Mỗi đơn hàng áp dụng 1 mã · Mỗi tài khoản chỉ dùng mỗi mã 1 lần.
                   </p>
                 </div>
@@ -1196,15 +1210,16 @@ const Checkout = () => {
 
             <Button
               type="submit"
-              variant="accent"
+              variant="primary"
               size="lg"
               fullWidth
               loading={submitting}
+              className="!rounded-[2px] !h-[52px] !bg-[#0A0A0A] !text-white hover:!bg-[#262626] uppercase tracking-[0.08em] font-bold"
             >
               {submitting ? "Đang xác nhận đơn hàng..." : "Xác nhận đặt hàng"}
             </Button>
 
-            <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink-muted">
+            <p className="flex items-center justify-center gap-1.5 text-[12.5px] text-ink-muted">
               <ShieldCheck
                 className="w-3.5 h-3.5 text-[var(--ss-success)] shrink-0"
                 aria-hidden="true"
@@ -1216,23 +1231,23 @@ const Checkout = () => {
       </div>
 
       {/* Sticky Mobile Place-Order Bar */}
-      <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0B1324]/[0.1] px-4 pt-3 ss-safe-bottom shadow-[0_-10px_30px_-12px_rgba(11,19,36,0.18)]">
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0A0A0A]/15 px-4 pt-3 ss-safe-bottom">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] text-ink-muted m-0">
+            <p className="text-[12.5px] text-[#525252] m-0">
               Tổng thanh toán ({itemsToOrder.length} SP)
             </p>
-            <p className="text-base font-mono font-extrabold text-accent ss-price m-0">
+            <p className="text-base font-mono font-extrabold text-[#0A0A0A] ss-price m-0">
               {formatVND(cartTotals.total)}
             </p>
           </div>
           <Button
             type="submit"
             form="checkout-form"
-            variant="accent"
+            variant="primary"
             size="md"
             loading={submitting}
-            className="shrink-0 font-bold"
+            className="shrink-0 !rounded-[2px] !bg-[#0A0A0A] !text-white font-bold uppercase tracking-[0.04em]"
           >
             {submitting ? "Đang xử lý..." : "Đặt hàng ngay"}
           </Button>

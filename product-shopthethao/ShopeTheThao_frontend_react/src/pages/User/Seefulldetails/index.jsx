@@ -17,6 +17,7 @@ import {
   Ruler,
   Headphones,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import { toast as message } from "components/ui/Toast";
 import axiosClient from "api/global/axiosClient";
 import {
@@ -89,6 +90,7 @@ const Seefulldetails = () => {
   const [commentSubmitting, setCommentSubmitting] = useState(false);
 
   const actionsRef = useRef(null);
+  const tabsRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -219,6 +221,30 @@ const Seefulldetails = () => {
     return Array.from(map.values());
   }, [product?.sizeVariants]);
 
+  const rootComments = useMemo(
+    () => comments.filter((c) => !c.parentId),
+    [comments]
+  );
+
+  const ratingStats = useMemo(() => {
+    const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    let sum = 0;
+    let total = 0;
+    rootComments.forEach((c) => {
+      const r = Math.round(Number(c.rating) || 0);
+      if (r >= 1 && r <= 5) {
+        counts[r] += 1;
+        sum += r;
+        total += 1;
+      }
+    });
+    return {
+      avg: total > 0 ? sum / total : 0,
+      total,
+      counts,
+    };
+  }, [rootComments]);
+
   if (loading) {
     return <DetailSkeleton />;
   }
@@ -327,10 +353,17 @@ const Seefulldetails = () => {
     }
   };
 
+  const jumpToReviews = () => {
+    setActiveTab("reviews");
+    requestAnimationFrame(() => {
+      tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   return (
-    <div className="bg-canvas pb-24 lg:pb-16">
-      {/* Breadcrumb Strip */}
-      <div className="bg-surface border-b border-line-subtle">
+    <div className="bg-white pb-28 lg:pb-16">
+      {/* Crisp Minimal Breadcrumb Strip */}
+      <div className="bg-white border-b border-[#E5E5E5]">
         <div className="ss-container">
           <Breadcrumb
             items={[
@@ -347,19 +380,22 @@ const Seefulldetails = () => {
       </div>
 
       {/* Main Product Section */}
-      <section className="ss-container pt-6 sm:pt-10">
+      <section className="ss-container pt-5 sm:pt-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* Gallery */}
+          {/* Gallery Mosaic (Desktop 2-up 4:5 / Mobile Swipe + Progress Bar) */}
           <div className="lg:col-span-7">
             <ProductGallery images={galleryImages} productName={product.name} />
           </div>
 
-          {/* Purchase Panel */}
-          <div className="lg:col-span-5 lg:sticky lg:top-[88px] flex flex-col gap-5 bg-white border border-[#0B1324]/[0.08] rounded-2xl p-5 sm:p-7 shadow-[0_14px_38px_-18px_rgba(11,19,36,0.12)]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Flat Architectural Sticky Buy Box */}
+          <div className="lg:col-span-5 lg:sticky lg:top-[84px] flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E5E5]">
               <div className="flex items-center gap-2">
-                <Badge tone="neutral">{product.category}</Badge>
-                <span className="text-xs font-mono text-ink-muted">
+                <span className="text-[11.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#525252]">
+                  {product.brand || "StyleStore"} · {product.category}
+                </span>
+                <span className="text-[#D4D4D4]">/</span>
+                <span className="text-[11.5px] font-mono text-[#71717A]">
                   SKU: {activeSku}
                 </span>
               </div>
@@ -367,69 +403,95 @@ const Seefulldetails = () => {
                 type="button"
                 onClick={handleShare}
                 aria-label="Chia sẻ sản phẩm"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-ink bg-transparent border-0"
+                className="inline-flex items-center gap-1.5 text-[12.5px] font-bold uppercase tracking-[0.06em] text-[#525252] hover:text-[#0A0A0A] bg-transparent border-0 cursor-pointer"
               >
-                <Share2 className="w-4 h-4" aria-hidden="true" />
+                <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Chia sẻ</span>
               </button>
             </div>
 
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                {product.brand || "StyleStore"}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink mt-1 leading-tight">
+              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.5rem] font-extrabold text-[#0A0A0A] leading-[0.98] m-0">
                 {product.name}
               </h1>
+
+              {/* Inline Rating Jump Link */}
+              {ratingStats.total > 0 && (
+                <button
+                  type="button"
+                  onClick={jumpToReviews}
+                  className="inline-flex items-center gap-1.5 mt-2 bg-transparent border-0 p-0 cursor-pointer group"
+                >
+                  <span className="inline-flex items-center gap-0.5 text-[#0A0A0A]">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star
+                        key={s}
+                        className={`w-3.5 h-3.5 ${
+                          s <= Math.round(ratingStats.avg)
+                            ? "fill-[#0A0A0A] text-[#0A0A0A]"
+                            : "text-[#D4D4D4]"
+                        }`}
+                        aria-hidden="true"
+                      />
+                    ))}
+                  </span>
+                  <span className="text-xs font-mono font-bold text-[#0A0A0A] tabular-nums">
+                    {ratingStats.avg.toFixed(1)}
+                  </span>
+                  <span className="text-xs text-[#525252] group-hover:text-[#0A0A0A] transition-colors">
+                    ({ratingStats.total} đánh giá)
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Price & Stock */}
-            <div className="flex flex-wrap items-baseline justify-between gap-3 pb-4 border-b border-line-subtle">
-              <div className="flex items-baseline gap-3">
-                <span className="text-2xl sm:text-3xl font-mono font-bold text-ink tabular-nums">
+            <div className="flex flex-wrap items-baseline justify-between gap-3 pb-4 border-b border-[#E5E5E5]">
+              <div className="flex items-baseline gap-2.5">
+                <span className="text-2xl sm:text-[1.75rem] font-mono font-extrabold text-[#0A0A0A] tabular-nums">
                   {formatVND(activePrice)}
                 </span>
                 {hasDiscount && (
                   <>
-                    <span className="text-sm font-mono text-ink-muted line-through tabular-nums">
+                    <span className="text-sm font-mono text-[#71717A] line-through tabular-nums">
                       {formatVND(activeCompareAt)}
                     </span>
-                    <Badge tone="accent" size="xs">
+                    <span className="px-2 py-0.5 rounded-[2px] bg-[#C8102E] text-white text-[11.5px] font-mono font-bold tracking-[0.04em]">
                       -{activeDiscountPct}%
-                    </Badge>
+                    </span>
                   </>
                 )}
               </div>
 
-              <div className="text-xs font-semibold">
+              <div className="text-[12.5px] font-bold uppercase tracking-[0.06em]">
                 {isOutOfStock ? (
-                  <span className="inline-flex items-center gap-1 text-[var(--ss-danger)]">
-                    <XCircle className="w-4 h-4" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1 text-[#C8102E]">
+                    <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                     Hết hàng
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[var(--ss-success)]">
-                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                    Còn {activeStock} sản phẩm
+                  <span className="inline-flex items-center gap-1 text-[#0A0A0A]">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D]" aria-hidden="true" />
+                    Còn {activeStock} SP
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Color Swatches Row (when multiple colors exist) */}
+            {/* Color Swatches Row (Gymshark Square Double-Border Style) */}
             {distinctColors.length > 1 && (
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold uppercase tracking-[0.06em] text-ink-secondary">
+                  <span className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-[#525252]">
                     Màu sắc
                   </span>
                   {selectedVariant?.colorName && (
-                    <span className="text-xs font-semibold text-ink">
+                    <span className="text-xs font-bold text-[#0A0A0A]">
                       {selectedVariant.colorName}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {distinctColors.map((col) => {
                     const isActive =
                       String(selectedVariant?.colorId) === String(col.colorId);
@@ -460,14 +522,14 @@ const Seefulldetails = () => {
                         }}
                         aria-label={`Chọn màu ${col.colorName}`}
                         aria-pressed={isActive}
-                        className={`inline-flex items-center gap-2 px-3 min-h-[38px] rounded-full border text-xs font-semibold transition-all cursor-pointer ${
+                        className={`inline-flex items-center gap-2 px-2.5 min-h-[38px] rounded-[2px] border text-[12.5px] font-bold uppercase tracking-[0.04em] transition-colors cursor-pointer ${
                           isActive
-                            ? "border-brand bg-brand-soft text-ink ring-1 ring-brand/25"
-                            : "border-line bg-surface text-ink-secondary hover:border-brand"
+                            ? "border-[#0A0A0A] bg-[#F5F5F5] text-[#0A0A0A] ring-1 ring-[#0A0A0A] ring-offset-1"
+                            : "border-[#D4D4D4] bg-white text-[#525252] hover:border-[#0A0A0A]"
                         }`}
                       >
                         <span
-                          className="w-4 h-4 rounded-full border border-black/20 shrink-0"
+                          className="w-4 h-4 rounded-[1px] border border-black/20 shrink-0"
                           style={{ backgroundColor: col.colorHex }}
                           aria-hidden="true"
                         />
@@ -479,14 +541,14 @@ const Seefulldetails = () => {
               </div>
             )}
 
-            {/* Size Variant Selector + Size Guide Trigger */}
+            {/* 4-Column Architectural Size Matrix + Size Guide */}
             {variants.length > 0 && (
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <span className="text-xs font-bold uppercase tracking-[0.06em] text-ink-secondary">
+                  <span className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-[#525252]">
                     Chọn kích cỡ
                     {selectedVariant && (
-                      <span className="ml-2 font-mono font-normal text-ink-muted normal-case">
+                      <span className="ml-2 font-mono font-semibold text-[#0A0A0A] normal-case">
                         · {selectedVariant.name} (còn {selectedVariant.quantity})
                       </span>
                     )}
@@ -494,14 +556,18 @@ const Seefulldetails = () => {
                   <button
                     type="button"
                     onClick={() => setSizeGuideOpen(true)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-ink underline underline-offset-4 hover:text-accent bg-transparent border-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] border border-[#E5E5E5] text-[12.5px] font-bold uppercase tracking-[0.05em] text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F5F5F5] bg-white cursor-pointer transition-colors"
                   >
                     <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Hướng dẫn chọn size</span>
+                    <span>Bảng size</span>
                   </button>
                 </div>
 
-                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Chọn kích cỡ sản phẩm">
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="radiogroup"
+                  aria-label="Chọn kích cỡ sản phẩm"
+                >
                   {variants.map((variant) => {
                     const isSelected =
                       (selectedVariant?.productSizeId &&
@@ -520,17 +586,19 @@ const Seefulldetails = () => {
                           setQuantity(1);
                         }}
                         className={[
-                          "inline-flex items-center justify-center gap-2 min-w-[50px] min-h-[42px] sm:min-h-[44px] px-3.5 rounded-[10px] text-xs sm:text-sm font-mono font-semibold border whitespace-nowrap transition-all duration-fast cursor-pointer",
+                          "inline-flex items-center justify-center gap-2 min-w-[58px] min-h-[46px] px-4 rounded-[2px] text-[13.5px] font-mono font-bold border whitespace-nowrap transition-colors duration-fast cursor-pointer",
                           isSelected
-                            ? "bg-[#0B1324] text-white border-[#0B1324] shadow-[0_6px_16px_-6px_rgba(11,19,36,0.45)]"
+                            ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
                             : soldOut
-                            ? "bg-surface-subtle text-ink-muted border-line-subtle line-through opacity-50 cursor-not-allowed"
-                            : "bg-white text-ink border-[#CBD5E1] hover:border-[#0B1324]",
+                            ? "bg-[#F5F5F5] text-[#A1A1AA] border-[#E5E5E5] line-through cursor-not-allowed"
+                            : "bg-white text-[#0A0A0A] border-[#D4D4D4] hover:border-[#0A0A0A]",
                         ].join(" ")}
                       >
-                        {variant.colorHex && (
+                        {variant.colorHex && distinctColors.length <= 1 && (
                           <span
-                            className="w-3 h-3 rounded-full border border-black/20 shrink-0"
+                            className={`w-3 h-3 rounded-[1px] border shrink-0 ${
+                              isSelected ? "border-white/60" : "border-black/25"
+                            }`}
                             style={{ backgroundColor: variant.colorHex }}
                             aria-hidden="true"
                           />
@@ -543,21 +611,20 @@ const Seefulldetails = () => {
               </div>
             )}
 
-            {/* Responsive Quantity + Add-to-Cart + Wishlist + Buy-Now (zero text wrapping across 320px–2560px) */}
-            <div ref={actionsRef} className="flex flex-col gap-3 pt-1">
-              <div className="flex flex-wrap md:flex-nowrap lg:flex-wrap xl:flex-nowrap items-center gap-2.5 sm:gap-3">
-                {/* Quantity Stepper */}
-                <div className="order-1 inline-flex items-center border border-[#CBD5E1] rounded-[12px] bg-white h-[48px] sm:h-[50px] shrink-0 overflow-hidden">
+            {/* Qty Stepper + Full-Width 52px Add to Bag + Wishlist + Buy Now */}
+            <div ref={actionsRef} className="flex flex-col gap-2.5 pt-1">
+              <div className="flex items-center gap-2">
+                <div className="inline-flex items-center border border-[#D4D4D4] rounded-[2px] bg-white h-[52px] shrink-0">
                   <button
                     type="button"
                     disabled={quantity <= 1}
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     aria-label="Giảm số lượng"
-                    className="w-10 sm:w-11 h-full inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 transition-colors cursor-pointer"
+                    className="w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
                   >
                     <Minus className="w-4 h-4" aria-hidden="true" />
                   </button>
-                  <span className="w-9 sm:w-10 text-center text-sm font-mono font-bold tabular-nums select-none">
+                  <span className="w-9 text-center text-sm font-mono font-bold tabular-nums select-none">
                     {quantity}
                   </span>
                   <button
@@ -567,91 +634,97 @@ const Seefulldetails = () => {
                       setQuantity((q) => Math.min(Math.max(1, activeStock), q + 1))
                     }
                     aria-label="Tăng số lượng"
-                    className="w-10 sm:w-11 h-full inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 transition-colors cursor-pointer"
+                    className="w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
                   >
                     <Plus className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
 
-                {/* Wishlist Button: pairs cleanly with Stepper on Mobile & 1024px; icon-only right cap on Tablet & >=1280px */}
+                <Button
+                  variant="primary"
+                  size="lg"
+                  disabled={isOutOfStock}
+                  onClick={handleAddToCart}
+                  leftIcon={<ShoppingBag className="w-4 h-4" />}
+                  className="flex-1 min-w-0 !h-[52px] !rounded-[2px] !bg-[#0A0A0A] !text-white hover:!bg-[#262626] uppercase tracking-[0.08em] font-bold"
+                >
+                  {isOutOfStock ? "Tạm hết hàng" : "Thêm vào giỏ"}
+                </Button>
+
                 <button
                   type="button"
                   onClick={() => toggleWishlist(product)}
                   aria-label={liked ? "Bỏ yêu thích sản phẩm" : "Lưu vào yêu thích"}
                   aria-pressed={liked}
-                  className={`order-2 md:order-3 lg:order-2 xl:order-3 flex-1 md:flex-none lg:flex-1 xl:flex-none md:w-[50px] lg:w-auto xl:w-[50px] h-[48px] sm:h-[50px] px-3.5 md:px-0 lg:px-3.5 xl:px-0 rounded-[12px] border inline-flex items-center justify-center gap-2 shrink-0 transition-all cursor-pointer ${
+                  className={`w-[52px] h-[52px] rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                     liked
-                      ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent shadow-ss-xs"
-                      : "bg-white border-[#CBD5E1] text-ink hover:border-[#0B1324]"
+                      ? "bg-[#C8102E] border-[#C8102E] text-white"
+                      : "bg-white border-[#D4D4D4] text-[#0A0A0A] hover:border-[#0A0A0A]"
                   }`}
                 >
-                  <Heart className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
-                  <span className="md:hidden lg:inline xl:hidden text-xs font-semibold whitespace-nowrap">
-                    {liked ? "Đã yêu thích" : "Yêu thích"}
-                  </span>
+                  <Heart
+                    className={`w-5 h-5 ${liked ? "fill-current" : ""}`}
+                    aria-hidden="true"
+                  />
                 </button>
-
-                {/* Add to Cart Button: full-width 1-line CTA on Mobile/1024px, flex-1 1-line CTA on Tablet/>=1280px */}
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  disabled={isOutOfStock}
-                  onClick={handleAddToCart}
-                  leftIcon={<ShoppingBag className="w-4 h-4" />}
-                  className="order-3 md:order-2 lg:order-3 xl:order-2 w-full md:w-auto lg:w-full xl:w-auto md:flex-1 lg:flex-none xl:flex-1 min-w-0 !px-4 uppercase tracking-[0.04em] font-bold border-[#0B1324] text-[#0B1324] hover:bg-[#0B1324] hover:text-white"
-                >
-                  {isOutOfStock ? "Tạm hết hàng" : "Thêm vào giỏ"}
-                </Button>
               </div>
 
               <Button
-                variant="primary"
+                variant="secondary"
                 size="lg"
                 fullWidth
                 disabled={isOutOfStock}
                 onClick={handleBuyNow}
-                className="uppercase tracking-[0.06em] font-bold"
+                className="!h-[48px] !rounded-[2px] !border-[#0A0A0A] !text-[#0A0A0A] hover:!bg-[#0A0A0A] hover:!text-white uppercase tracking-[0.08em] font-bold"
               >
                 Mua ngay
               </Button>
             </div>
 
+            {/* Subtle Info Callout Strip */}
+            <div className="bg-[#F5F5F5] px-4 py-3 text-xs text-[#525252] flex items-center gap-2.5 border-l-2 border-[#0A0A0A]">
+              <Truck className="w-4 h-4 text-[#0A0A0A] shrink-0" aria-hidden="true" />
+              <span>
+                Freeship tự động cho đơn từ <strong className="text-[#0A0A0A]">500.000₫</strong> · Giao nhanh 1–4 ngày toàn quốc.
+              </span>
+            </div>
+
             {/* 4-Pillar Trust Strip */}
-            <div className="grid grid-cols-2 gap-3 pt-4 border-t border-line-subtle text-xs text-ink-secondary">
+            <div className="grid grid-cols-2 gap-y-2.5 gap-x-4 pt-3 border-t border-[#E5E5E5] text-[13.5px] text-[#525252]">
               <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
-                <span>Freeship đơn từ 500K</span>
+                <RotateCcw className="w-4 h-4 text-[#0A0A0A] shrink-0" aria-hidden="true" />
+                <span>Đổi size 30 ngày</span>
               </div>
               <div className="flex items-center gap-2">
-                <RotateCcw className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
-                <span>Đổi size tận nhà 30 ngày</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <ShieldCheck className="w-4 h-4 text-[#0A0A0A] shrink-0" aria-hidden="true" />
                 <span>Chính hãng 100%</span>
               </div>
               <div className="flex items-center gap-2">
-                <Headphones className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
-                <span>Tư vấn 1900 6868</span>
+                <Truck className="w-4 h-4 text-[#0A0A0A] shrink-0" aria-hidden="true" />
+                <span>COD toàn quốc</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Headphones className="w-4 h-4 text-[#0A0A0A] shrink-0" aria-hidden="true" />
+                <span>Hỗ trợ 1900 6868</span>
               </div>
             </div>
           </div>
         </div>
 
         {/* ================================================================
-            PRODUCT TABS (DESCRIPTION, SPECS, SHIPPING, REAL COMMENTS)
+            FLAT ARCHITECTURAL TABS (DESCRIPTION, SPECS, SHIPPING, REVIEWS)
            ================================================================ */}
-        <div className="mt-12 bg-white border border-[#0B1324]/[0.08] rounded-2xl overflow-hidden shadow-[0_12px_32px_-18px_rgba(11,19,36,0.1)]">
+        <div ref={tabsRef} className="mt-14 pt-2 border-t border-[#E5E5E5]">
           <div
             role="tablist"
             aria-label="Thông tin chi tiết sản phẩm"
-            className="flex overflow-x-auto ss-no-scrollbar border-b border-line bg-surface-subtle/60"
+            className="flex overflow-x-auto ss-no-scrollbar border-b border-[#E5E5E5] gap-6 sm:gap-9"
           >
             {[
               { id: "description", label: "Mô tả sản phẩm" },
               { id: "specs", label: "Thông số & Kích cỡ" },
               { id: "policy", label: "Vận chuyển & Đổi trả" },
-              { id: "reviews", label: `Bình luận (${comments.filter((c) => !c.parentId).length})` },
+              { id: "reviews", label: `Đánh giá (${rootComments.length})` },
             ].map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -661,19 +734,25 @@ const Seefulldetails = () => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-5 sm:px-6 min-h-[48px] text-sm font-semibold whitespace-nowrap border-0 border-b-2 transition-colors bg-transparent ${
-                    active
-                      ? "border-brand text-ink bg-surface"
-                      : "border-transparent text-ink-secondary hover:text-ink"
+                  className={`relative py-4 text-[13.5px] font-bold uppercase tracking-[0.08em] whitespace-nowrap border-0 bg-transparent cursor-pointer transition-colors ${
+                    active ? "text-[#0A0A0A]" : "text-[#71717A] hover:text-[#0A0A0A]"
                   }`}
                 >
                   {tab.label}
+                  {active && (
+                    <motion.span
+                      layoutId="pdp-tab-underline"
+                      transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[#0A0A0A]"
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
 
-          <div className="p-6 sm:p-8">
+          <div className="py-8">
             {activeTab === "description" && (
               <div className="max-w-3xl flex flex-col gap-4 text-sm sm:text-base text-ink-secondary leading-relaxed">
                 <p>
@@ -778,9 +857,60 @@ const Seefulldetails = () => {
             )}
 
             {activeTab === "reviews" && (
-              <div className="max-w-3xl flex flex-col gap-6">
+              <div className="max-w-4xl flex flex-col gap-8">
+                {/* Real DB Ratings Histogram (Gymshark Reviews Breakdown) */}
+                {ratingStats.total > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 p-5 bg-[#F5F5F5] border border-[#E5E5E5]">
+                    <div className="sm:col-span-4 flex flex-col items-start sm:items-center justify-center sm:border-r border-[#E5E5E5] sm:pr-6">
+                      <span className="ss-athletic-heading text-5xl font-extrabold text-[#0A0A0A] leading-none tabular-nums">
+                        {ratingStats.avg.toFixed(1)}
+                      </span>
+                      <div className="flex items-center gap-0.5 mt-2">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star
+                            key={s}
+                            className={`w-4 h-4 ${
+                              s <= Math.round(ratingStats.avg)
+                                ? "fill-[#0A0A0A] text-[#0A0A0A]"
+                                : "text-[#D4D4D4]"
+                            }`}
+                            aria-hidden="true"
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[12.5px] font-mono uppercase tracking-[0.06em] text-[#525252] mt-1.5 tabular-nums">
+                        {ratingStats.total} đánh giá
+                      </span>
+                    </div>
+                    <div className="sm:col-span-8 flex flex-col gap-2 justify-center">
+                      {[5, 4, 3, 2, 1].map((starVal) => {
+                        const count = ratingStats.counts[starVal] || 0;
+                        const pct = ratingStats.total
+                          ? Math.round((count / ratingStats.total) * 100)
+                          : 0;
+                        return (
+                          <div key={starVal} className="flex items-center gap-3 text-xs font-mono">
+                            <span className="w-8 text-[#0A0A0A] font-bold tabular-nums">
+                              {starVal} ★
+                            </span>
+                            <div className="flex-1 h-1.5 bg-[#E5E5E5] overflow-hidden">
+                              <div
+                                className="h-full bg-[#0A0A0A] transition-all duration-base"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="w-8 text-right text-[#71717A] tabular-nums">
+                              {count}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Comment composer */}
-                <form onSubmit={handlePostComment} className="flex flex-col gap-3 p-4 rounded-md bg-canvas border border-line">
+                <form onSubmit={handlePostComment} className="flex flex-col gap-3 p-5 bg-white border border-[#E5E5E5]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-[0.05em] text-ink-secondary">
                       Mức độ hài lòng
@@ -891,19 +1021,19 @@ const Seefulldetails = () => {
 
                               {/* Official StyleStore Replies */}
                               {replies.length > 0 && (
-                                <div className="mt-3 pl-3.5 border-l-2 border-[#C81E2B]/50 flex flex-col gap-2">
+                                <div className="mt-3 pl-3.5 border-l-2 border-[#0A0A0A] flex flex-col gap-2">
                                   {replies.map((reply) => (
                                     <div
                                       key={reply.id}
-                                      className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]"
+                                      className="p-3.5 bg-[#F5F5F5] border border-[#E5E5E5]"
                                     >
                                       <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#0B1324] text-white text-[11px] font-semibold">
-                                          <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[#FB7185]" aria-hidden="true" />
-                                          <span>Phản hồi từ StyleStore</span>
+                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] bg-[#0A0A0A] text-white text-[11.5px] font-bold uppercase tracking-[0.06em]">
+                                          <ShieldCheck className="w-3 h-3 shrink-0 text-white" aria-hidden="true" />
+                                          <span>StyleStore</span>
                                         </span>
                                         {reply.createdAt && (
-                                          <span className="text-[11px] font-mono text-ink-muted">
+                                          <span className="text-[12.5px] font-mono text-ink-muted">
                                             {new Date(reply.createdAt).toLocaleDateString("vi-VN")}
                                           </span>
                                         )}
@@ -931,24 +1061,24 @@ const Seefulldetails = () => {
             RELATED PRODUCTS
            ================================================================ */}
         {relatedProducts.length > 0 && (
-          <section className="mt-14">
+          <section className="mt-14 pt-12 border-t border-[#E5E5E5]">
             <div className="flex items-end justify-between gap-4 mb-6">
               <div>
-                <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-accent font-semibold">
+                <p className="text-[11.5px] font-mono uppercase tracking-[0.18em] text-[#525252] font-bold m-0">
                   Gợi ý tương tự
                 </p>
-                <h2 className="text-xl sm:text-2xl font-display font-extrabold text-ink mt-1">
-                  Sản phẩm liên quan
+                <h2 className="ss-athletic-heading text-2xl sm:text-3xl font-extrabold text-[#0A0A0A] mt-1 m-0 leading-none">
+                  Sản Phẩm Liên Quan
                 </h2>
               </div>
               <Link
                 to={`/products?category=${encodeURIComponent(product.category)}`}
-                className="text-xs font-semibold text-ink-secondary hover:text-ink"
+                className="ss-link-underline text-[13.5px] font-bold uppercase tracking-[0.06em] text-[#0A0A0A] no-underline"
               >
-                Xem cùng danh mục →
+                Xem cùng danh mục
               </Link>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               {relatedProducts.map((item) => (
                 <ProductCard
                   key={item.id}
@@ -963,25 +1093,25 @@ const Seefulldetails = () => {
 
       {/* Sticky Mobile Purchase Bar */}
       {showStickyBar && (
-        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0B1324]/[0.1] px-3.5 sm:px-5 pt-3 ss-safe-bottom shadow-[0_-10px_30px_-12px_rgba(11,19,36,0.18)]">
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0A0A0A]/15 px-3.5 sm:px-5 pt-3 ss-safe-bottom">
           <div className="flex items-center justify-between gap-2.5 sm:gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] text-ink-muted truncate m-0">
+              <p className="text-[12.5px] text-[#525252] truncate m-0">
                 {product.name}
                 {selectedVariant?.name ? ` · ${selectedVariant.name}` : ""}
               </p>
-              <p className="text-sm sm:text-base font-mono font-extrabold text-ink ss-price m-0">
+              <p className="text-sm font-mono font-extrabold text-[#0A0A0A] ss-price m-0">
                 {formatVND(activePrice)}
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <Button
                 variant="secondary"
                 size="sm"
                 disabled={isOutOfStock}
                 onClick={handleAddToCart}
                 leftIcon={<ShoppingBag className="w-3.5 h-3.5" />}
-                className="!px-3 border-[#0B1324] text-[#0B1324]"
+                className="!px-3 !min-h-[42px] !rounded-[2px] !border-[#0A0A0A] !text-[#0A0A0A] whitespace-nowrap"
               >
                 <span>Thêm giỏ</span>
               </Button>
@@ -990,7 +1120,7 @@ const Seefulldetails = () => {
                 size="sm"
                 disabled={isOutOfStock}
                 onClick={handleBuyNow}
-                className="!px-4 font-bold"
+                className="!px-4 !min-h-[42px] !rounded-[2px] !bg-[#0A0A0A] !text-white font-bold uppercase tracking-[0.04em] whitespace-nowrap"
               >
                 Mua ngay
               </Button>

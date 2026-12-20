@@ -53,7 +53,7 @@ export const Pagination = ({
             disabled={safeCurrent <= 1}
             onClick={() => onPageChange?.(safeCurrent - 1)}
             aria-label="Trang trước"
-            className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] px-2.5 rounded-sm border border-line bg-surface text-ink hover:border-brand disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] px-2.5 rounded-[var(--ss-control-radius,4px)] border border-line bg-surface text-ink hover:border-brand disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -74,7 +74,7 @@ export const Pagination = ({
                 aria-current={p === safeCurrent ? "page" : undefined}
                 onClick={() => onPageChange?.(p)}
                 className={[
-                  "inline-flex items-center justify-center min-w-[40px] min-h-[40px] px-3 rounded-sm text-sm font-medium tabular-nums border transition-colors",
+                  "inline-flex items-center justify-center min-w-[40px] min-h-[40px] px-3 rounded-[var(--ss-control-radius,4px)] text-sm font-mono font-bold tabular-nums border transition-colors cursor-pointer",
                   p === safeCurrent
                     ? "bg-brand text-ink-inverse border-brand"
                     : "bg-surface text-ink border-line hover:border-brand",
@@ -90,7 +90,7 @@ export const Pagination = ({
             disabled={safeCurrent >= totalPages}
             onClick={() => onPageChange?.(safeCurrent + 1)}
             aria-label="Trang sau"
-            className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] px-2.5 rounded-sm border border-line bg-surface text-ink hover:border-brand disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] px-2.5 rounded-[var(--ss-control-radius,4px)] border border-line bg-surface text-ink hover:border-brand disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>

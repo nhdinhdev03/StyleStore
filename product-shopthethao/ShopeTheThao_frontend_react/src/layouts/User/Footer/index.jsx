@@ -1,6 +1,15 @@
-import React from "react";
-import { Link, useLocation } from "react-router-dom";
-import { Mail, Phone, MapPin, ArrowUpRight, ShieldCheck, Truck, RotateCcw } from "lucide-react";
+import React, { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  ArrowUp,
+  ChevronDown,
+  Mail,
+  MapPin,
+  Phone,
+  RotateCcw,
+  ShieldCheck,
+  Truck,
+} from "lucide-react";
 import { ROUTES } from "constants/routeConstants";
 import { BrandLogo } from "components/ui";
 import { SovereigntyMark } from "components/User/Auth/AuthShared";
@@ -8,10 +17,54 @@ import { useShop } from "context/ShopContext";
 
 const PAYMENT_BADGES = ["COD", "VNPay QR", "Visa", "Mastercard", "MoMo"];
 
+const FooterColumn = ({ id, title, links, openId, setOpenId }) => {
+  const isOpen = openId === id;
+  return (
+    <div className="border-b border-[#E5E5E5] md:border-b-0">
+      <button
+        type="button"
+        onClick={() => setOpenId(isOpen ? null : id)}
+        aria-expanded={isOpen}
+        className="w-full md:pointer-events-none flex items-center justify-between py-4 md:py-0 md:mb-4 bg-transparent border-0 text-left cursor-pointer md:cursor-default"
+      >
+        <h3 className="text-[13.5px] font-bold uppercase tracking-[0.1em] text-[#0A0A0A] m-0">
+          {title}
+        </h3>
+        <ChevronDown
+          className={`w-4 h-4 md:hidden text-ink-secondary transition-transform duration-fast ${
+            isOpen ? "rotate-180" : ""
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+      <ul
+        className={`${
+          isOpen ? "flex pb-4" : "hidden md:flex"
+        } flex-col gap-2.5 text-[14px] text-[#525252] m-0 p-0 list-none`}
+      >
+        {links.map((item) => (
+          <li key={item.to + item.label}>
+            <Link
+              to={item.to}
+              className="hover:text-[#0A0A0A] transition-colors no-underline"
+            >
+              {item.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 const Footer = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { categories } = useShop();
   const topCategories = categories.slice(0, 6);
+
+  const [openCol, setOpenCol] = useState(null);
+  const [signupEmail, setSignupEmail] = useState("");
 
   const handleFooterLogoClick = () => {
     window.scrollTo({
@@ -21,227 +74,197 @@ const Footer = () => {
     });
   };
 
-  return (
-    <footer className="relative bg-[#070D19] text-ink-inverse mt-auto overflow-hidden">
-      {/* Top Signature Obsidian-to-Crimson Hairline */}
-      <div
-        className="h-[3px] w-full bg-gradient-to-r from-[#0B1324] via-[#C81E2B] to-[#0B1324]"
-        aria-hidden="true"
-      />
-      {/* Subtle Ambient Corner Glow */}
-      <div
-        className="pointer-events-none absolute -top-24 right-0 w-96 h-96 rounded-full opacity-50"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(225,45,57,0.14) 0%, transparent 70%)",
-        }}
-        aria-hidden="true"
-      />
+  const handleClubSignup = (e) => {
+    e.preventDefault();
+    navigate(ROUTES.AUTH.LOGIN, {
+      state: {
+        activeTab: "register",
+        prefillEmail: signupEmail.trim(),
+      },
+    });
+  };
 
-      {/* Flagship Membership Strip */}
-      <div className="relative z-10 border-b border-white/10">
-        <div className="ss-container py-10 sm:py-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <p className="inline-flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#FB7185] m-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#E12D39]" aria-hidden="true" />
-              StyleStore Club · Thành viên chính hãng
-            </p>
-            <h2 className="text-xl sm:text-2xl font-display font-extrabold text-white mt-2 tracking-[-0.025em]">
-              Đăng ký nhanh bằng Email OTP hoặc Google để nhận ưu đãi & lưu sổ địa chỉ giao hàng
-            </h2>
+  return (
+    <footer className="bg-[#F7F7F7] text-[#0A0A0A] mt-auto border-t border-[#E5E5E5]">
+      {/* Mobile Back to Top Strip (Gymshark signature utility) */}
+      <div className="md:hidden border-b border-[#E5E5E5]">
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          className="w-full py-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-[#0A0A0A] bg-transparent border-0 cursor-pointer"
+        >
+          <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Về đầu trang</span>
+        </button>
+      </div>
+
+      {/* Main Directory + Inline StyleStore Club Signup */}
+      <div className="ss-container py-10 md:py-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+          {/* Left: 3 Structured Columns (Accordion on Mobile) */}
+          <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-3 md:gap-8">
+            <FooterColumn
+              id="help"
+              title="Hỗ trợ"
+              openId={openCol}
+              setOpenId={setOpenCol}
+              links={[
+                { label: "Theo dõi đơn hàng", to: ROUTES.USER.ORDERS },
+                { label: "Chính sách vận chuyển", to: "/policy/shipping" },
+                { label: "Đổi size & Hoàn trả 30 ngày", to: "/policy/returns" },
+                { label: "Chính sách bảo mật", to: "/policy/privacy" },
+                { label: "Liên hệ & Hỗ trợ", to: "/contact" },
+              ]}
+            />
+            <FooterColumn
+              id="account"
+              title="Tài khoản"
+              openId={openCol}
+              setOpenId={setOpenCol}
+              links={[
+                { label: "Đăng nhập", to: ROUTES.AUTH.LOGIN },
+                { label: "Đăng ký thành viên", to: ROUTES.AUTH.LOGIN },
+                { label: "Hồ sơ & Sổ địa chỉ", to: ROUTES.USER.PROFILE },
+                { label: "Sản phẩm yêu thích", to: ROUTES.USER.WISHLIST },
+                { label: "Lịch sử mua hàng", to: ROUTES.USER.ORDERHISTORY },
+              ]}
+            />
+            <FooterColumn
+              id="shop"
+              title="Khám phá"
+              openId={openCol}
+              setOpenId={setOpenCol}
+              links={[
+                { label: "Tất cả sản phẩm", to: "/products" },
+                { label: "Hàng mới về", to: "/products?sort=newest" },
+                { label: "Bán chạy nhất", to: "/products?sort=bestseller" },
+                ...topCategories.slice(0, 3).map((cat) => ({
+                  label: cat.name,
+                  to: `/products?category=${encodeURIComponent(cat.name)}`,
+                })),
+                { label: "Về StyleStore", to: "/about" },
+              ]}
+            />
           </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              to={ROUTES.AUTH.LOGIN}
-              state={{ activeTab: "register" }}
-              className="inline-flex items-center gap-2 min-h-[48px] px-6 rounded-[12px] bg-white text-[#0B1324] text-sm font-bold shadow-[0_8px_24px_-8px_rgba(255,255,255,0.3)] hover:bg-[#E12D39] hover:text-white transition-all duration-fast"
-            >
-              <span>Tham gia miễn phí</span>
-              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/products"
-              className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-[12px] border border-white/20 bg-white/[0.05] text-white text-sm font-semibold hover:bg-white/15 transition-all duration-fast"
-            >
-              <span>Mua sắm ngay</span>
-            </Link>
+
+          {/* Right: StyleStore Club Inline Signup + Contact Utility */}
+          <div className="lg:col-span-5 flex flex-col gap-5">
+            <div>
+              <p className="text-[12.5px] font-bold uppercase tracking-[0.14em] text-accent m-0">
+                StyleStore Club
+              </p>
+              <h2 className="ss-athletic-heading text-2xl sm:text-3xl text-[#0A0A0A] mt-1 m-0">
+                Nhận ưu đãi & drop hàng mới sớm nhất
+              </h2>
+              <p className="text-xs sm:text-[14px] text-[#525252] mt-1.5 leading-relaxed">
+                Đăng ký tài khoản miễn phí bằng Email OTP hoặc Google để lưu kích cỡ và nhận mã giảm giá độc quyền.
+              </p>
+            </div>
+
+            <form onSubmit={handleClubSignup} className="flex gap-2">
+              <input
+                type="email"
+                value={signupEmail}
+                onChange={(e) => setSignupEmail(e.target.value)}
+                placeholder="Nhập email của bạn..."
+                aria-label="Email đăng ký thành viên"
+                className="flex-1 min-w-0 h-11 px-3.5 rounded-[2px] bg-white border border-[#D4D4D4] text-sm text-[#0A0A0A] placeholder:text-[#71717A] focus:outline-none focus:border-[#0A0A0A] transition-colors"
+              />
+              <button
+                type="submit"
+                className="h-11 px-5 rounded-[2px] bg-[#0A0A0A] text-white text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#262626] transition-colors shrink-0 cursor-pointer border-0"
+              >
+                Tham gia
+              </button>
+            </form>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <a
+                href="tel:19006868"
+                className="flex items-center gap-2.5 p-3 bg-white border border-[#E5E5E5] hover:border-[#0A0A0A] transition-colors rounded-[2px]"
+              >
+                <Phone className="w-4 h-4 text-[#0A0A0A] shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <span className="block text-[11.5px] uppercase tracking-[0.08em] text-[#71717A] font-semibold">
+                    Hotline 08:00 – 21:00
+                  </span>
+                  <span className="block text-xs font-mono font-bold text-[#0A0A0A]">
+                    1900 6868
+                  </span>
+                </div>
+              </a>
+              <a
+                href="mailto:support@stylestore.vn"
+                className="flex items-center gap-2.5 p-3 bg-white border border-[#E5E5E5] hover:border-[#0A0A0A] transition-colors rounded-[2px]"
+              >
+                <Mail className="w-4 h-4 text-[#0A0A0A] shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <span className="block text-[11.5px] uppercase tracking-[0.08em] text-[#71717A] font-semibold">
+                    Hỗ trợ Email
+                  </span>
+                  <span className="block text-xs font-semibold text-[#0A0A0A] truncate">
+                    support@stylestore.vn
+                  </span>
+                </div>
+              </a>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Main 4-Column Flagship Directory */}
-      <div className="ss-container py-12 lg:py-16">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
-          {/* Column 1: Brand & Contact */}
-          <div className="lg:col-span-4 flex flex-col gap-4">
-            <Link
-              to={ROUTES.HOME}
-              onClick={handleFooterLogoClick}
-              aria-label="StyleStore - Về trang chủ"
-              className="inline-flex items-center group w-fit"
-            >
-              <BrandLogo size="md" variant="dark" />
-            </Link>
-            <p className="text-sm text-[var(--ss-text-inverse-muted)] leading-relaxed max-w-sm">
-              Hệ thống thời trang và trang bị thể thao chính hãng dành cho chạy bộ, gym và phong cách sống năng động hiện đại tại Việt Nam.
-            </p>
-            <ul className="flex flex-col gap-2.5 text-sm text-[var(--ss-text-inverse-muted)] pt-1 m-0 p-0 list-none">
-              <li className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 mt-1 shrink-0 text-white/70" aria-hidden="true" />
-                <span>128 Nguyễn Huệ, Phường Sài Gòn, Thành phố Hồ Chí Minh</span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 shrink-0 text-white/70" aria-hidden="true" />
-                <a href="tel:19006868" className="hover:text-white transition-colors font-mono">
-                  1900 6868 (08:00 – 21:00)
-                </a>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 shrink-0 text-white/70" aria-hidden="true" />
-                <a href="mailto:support@stylestore.vn" className="hover:text-white transition-colors">
-                  support@stylestore.vn
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 2: Categories */}
-          <div className="lg:col-span-3">
-            <h3 className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-white mb-4">
-              Danh mục sản phẩm
-            </h3>
-            <ul className="flex flex-col gap-2.5 text-sm text-[var(--ss-text-inverse-muted)] m-0 p-0 list-none">
-              <li>
-                <Link to="/products" className="hover:text-white transition-colors">
-                  Tất cả sản phẩm
-                </Link>
-              </li>
-              <li>
-                <Link to="/products?sort=newest" className="hover:text-white transition-colors">
-                  Hàng mới về
-                </Link>
-              </li>
-              {topCategories.map((cat) => (
-                <li key={cat.id}>
-                  <Link
-                    to={`/products?category=${encodeURIComponent(cat.name)}`}
-                    className="hover:text-white transition-colors"
-                  >
-                    {cat.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Column 3: Policies & Support */}
-          <div className="lg:col-span-3">
-            <h3 className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-white mb-4">
-              Hỗ trợ & Chính sách
-            </h3>
-            <ul className="flex flex-col gap-2.5 text-sm text-[var(--ss-text-inverse-muted)] m-0 p-0 list-none">
-              <li>
-                <Link to="/policy/shipping" className="hover:text-white transition-colors">
-                  Chính sách vận chuyển
-                </Link>
-              </li>
-              <li>
-                <Link to="/policy/returns" className="hover:text-white transition-colors">
-                  Chính sách đổi trả 30 ngày
-                </Link>
-              </li>
-              <li>
-                <Link to="/policy/privacy" className="hover:text-white transition-colors">
-                  Chính sách bảo mật thông tin
-                </Link>
-              </li>
-              <li>
-                <Link to="/about" className="hover:text-white transition-colors">
-                  Câu chuyện StyleStore
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="hover:text-white transition-colors">
-                  Liên hệ & Góp ý
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 4: Customer Account & Payment Badges */}
-          <div className="lg:col-span-2 flex flex-col gap-6">
-            <div>
-              <h3 className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-white mb-4">
-                Tài khoản
-              </h3>
-              <ul className="flex flex-col gap-2.5 text-sm text-[var(--ss-text-inverse-muted)] m-0 p-0 list-none">
-                <li>
-                  <Link to={ROUTES.USER.PROFILE} className="hover:text-white transition-colors">
-                    Hồ sơ & Địa chỉ
-                  </Link>
-                </li>
-                <li>
-                  <Link to={ROUTES.USER.CART} className="hover:text-white transition-colors">
-                    Giỏ hàng
-                  </Link>
-                </li>
-                <li>
-                  <Link to={ROUTES.USER.WISHLIST} className="hover:text-white transition-colors">
-                    Sản phẩm yêu thích
-                  </Link>
-                </li>
-                <li>
-                  <Link to={ROUTES.USER.ORDERS} className="hover:text-white transition-colors">
-                    Theo dõi đơn hàng
-                  </Link>
-                </li>
-                <li>
-                  <Link to={ROUTES.USER.ORDERHISTORY} className="hover:text-white transition-colors">
-                    Lịch sử mua hàng
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-[10px] font-mono font-bold uppercase tracking-[0.12em] text-white/60 mb-2.5">
-                Phương thức thanh toán
-              </p>
-              <div className="flex flex-wrap gap-1.5">
+      {/* Bottom Legal, Brand, Payments & Sovereignty Row */}
+      <div className="border-t border-[#E5E5E5] bg-white">
+        <div className="ss-container py-6 flex flex-col gap-5">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
+              <Link
+                to={ROUTES.HOME}
+                onClick={handleFooterLogoClick}
+                aria-label="StyleStore - Về trang chủ"
+                className="inline-flex items-center group"
+              >
+                <BrandLogo size="sm" variant="light" monochrome />
+              </Link>
+              <span className="hidden sm:inline-block w-px h-4 bg-[#E5E5E5]" aria-hidden="true" />
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
                 {PAYMENT_BADGES.map((method) => (
                   <span
                     key={method}
-                    className="px-2 py-1 rounded-xs border border-white/15 bg-white/[0.05] text-[10px] font-mono font-semibold text-white/85"
+                    className="px-2 py-1 rounded-[2px] border border-[#E5E5E5] bg-[#F7F7F7] text-[11.5px] font-mono font-semibold text-[#525252]"
                   >
                     {method}
                   </span>
                 ))}
               </div>
             </div>
-          </div>
-        </div>
-      </div>
 
-      {/* Bottom Legal, Sovereignty & Trust Strip */}
-      <div className="relative z-10 border-t border-white/10">
-        <div className="ss-container py-5 flex flex-col md:flex-row items-center justify-between gap-4 md:pr-16 text-xs text-[var(--ss-text-inverse-muted)]">
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
-            <p className="m-0">© {new Date().getFullYear()} StyleStore Vietnam. Bảo lưu mọi quyền.</p>
-            <SovereigntyMark variant="dark" className="!py-1 !px-3 !text-[11px]" />
+            <div className="flex flex-wrap items-center justify-center gap-4 text-[12.5px] font-semibold text-[#525252]">
+              <span className="inline-flex items-center gap-1">
+                <Truck className="w-3.5 h-3.5 text-[#0A0A0A]" aria-hidden="true" />
+                Freeship đơn từ 500K
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <RotateCcw className="w-3.5 h-3.5 text-[#0A0A0A]" aria-hidden="true" />
+                Đổi size 30 ngày
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#0A0A0A]" aria-hidden="true" />
+                Chính hãng 100%
+              </span>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] font-mono opacity-85">
-            <span className="inline-flex items-center gap-1">
-              <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-              Freeship đơn từ 500K
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              Đổi size 30 ngày
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              100% chính hãng
-            </span>
+
+          <div className="pt-4 border-t border-[#F0F0F0] flex flex-col md:flex-row items-center justify-between gap-3 md:pr-14 text-xs text-[#71717A]">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
+              <p className="m-0">
+                © {new Date().getFullYear()} StyleStore Vietnam. Bảo lưu mọi quyền.
+              </p>
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
+                128 Nguyễn Huệ, TP. Hồ Chí Minh
+              </span>
+            </div>
+            <SovereigntyMark variant="light" className="!py-1 !px-3 !text-[12.5px]" />
           </div>
         </div>
       </div>

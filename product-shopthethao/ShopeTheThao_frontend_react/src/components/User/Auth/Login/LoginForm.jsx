@@ -778,6 +778,7 @@ const LoginForm = () => {
                   transition={AUTH_PANEL_TRANSITION}
                 >
                   <RegisterForm
+                    initialEmail={location.state?.prefillEmail || ""}
                     onLoginClick={() => setMode("login")}
                     redirectTo={savedRedirect}
                     onAuthSuccessStart={() => {

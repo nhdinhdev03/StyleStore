@@ -19,18 +19,18 @@ import { ROUTES } from "constants/routeConstants";
 import { Breadcrumb, Button, Input, TextArea } from "components/ui";
 
 export const AboutPage = () => (
-  <div className="bg-canvas pb-16">
-    <div className="bg-surface border-b border-line">
-      <div className="ss-container py-8 sm:py-12">
+  <div className="bg-white pb-16">
+    <div className="bg-white border-b border-[#E5E5E5]">
+      <div className="ss-container py-10 sm:py-14">
         <Breadcrumb
           items={[{ label: "Trang chủ", to: ROUTES.HOME }, { label: "Giới thiệu" }]}
           className="pt-0 pb-3"
         />
-        <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-accent font-semibold">
+        <p className="text-[12.5px] font-mono uppercase tracking-[0.2em] text-[#C8102E] font-bold m-0">
           Về StyleStore
         </p>
-        <h1 className="text-3xl sm:text-4xl font-editorial font-semibold text-ink mt-1.5 max-w-2xl leading-tight">
-          Trang bị thể thao chuẩn mực cho thế hệ vận động hiện đại.
+        <h1 className="ss-athletic-heading text-4xl sm:text-5xl font-extrabold text-[#0A0A0A] mt-2 max-w-2xl leading-[0.96] m-0">
+          Trang Bị Thể Thao Chuẩn Mực Cho Thế Hệ Vận Động Hiện Đại.
         </h1>
         <p className="text-base text-ink-secondary mt-4 max-w-2xl leading-relaxed">
           StyleStore được xây dựng với mục tiêu đơn giản hóa hành trình chọn mua trang phục, giày chạy bộ và phụ kiện thể thao chính hãng tại Việt Nam — tập trung vào chất lượng thực tế, thông tin minh bạch và trải nghiệm mua sắm tinh gọn.
@@ -62,8 +62,8 @@ export const AboutPage = () => (
             desc: "Bảo vệ thông tin tài khoản và đơn hàng với xác thực hiện đại và kiểm tra tồn kho trực tiếp.",
           },
         ].map(({ Icon, title, desc }) => (
-          <div key={title} className="p-6 rounded-md bg-surface border border-line">
-            <div className="w-10 h-10 rounded-sm bg-brand-soft text-brand flex items-center justify-center mb-4">
+          <div key={title} className="p-6 bg-[#F5F5F5] border border-[#E5E5E5]">
+            <div className="w-10 h-10 rounded-[2px] bg-[#0A0A0A] text-white flex items-center justify-center mb-4">
               <Icon className="w-5 h-5" aria-hidden="true" />
             </div>
             <h2 className="text-base font-display font-bold text-ink">{title}</h2>
@@ -72,18 +72,18 @@ export const AboutPage = () => (
         ))}
       </div>
 
-      <div className="mt-10 p-8 sm:p-10 rounded-md bg-surface-dark text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="mt-10 p-8 sm:p-12 bg-[#0A0A0A] text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h2 className="text-2xl font-display font-bold text-white">
-            Sẵn sàng nâng cấp trang bị tập luyện của bạn?
+          <h2 className="ss-athletic-heading text-3xl font-extrabold text-white m-0 leading-none">
+            Sẵn Sàng Nâng Cấp Trang Bị Tập Luyện?
           </h2>
-          <p className="text-sm text-[var(--ss-text-inverse-muted)] mt-1.5">
+          <p className="text-sm text-white/75 mt-2 m-0">
             Khám phá toàn bộ danh mục sản phẩm chính hãng đang sẵn kho.
           </p>
         </div>
         <Link
           to="/products"
-          className="inline-flex items-center gap-2 min-h-[46px] px-6 rounded-sm bg-white text-brand text-sm font-semibold hover:bg-surface-subtle transition-colors w-fit shrink-0"
+          className="inline-flex items-center gap-2 min-h-[46px] px-7 rounded-[2px] bg-white text-[#0A0A0A] text-[13.5px] font-bold uppercase tracking-[0.08em] hover:bg-[#E5E5E5] transition-colors w-fit shrink-0 no-underline"
         >
           <span>Khám phá cửa hàng</span>
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -136,8 +136,8 @@ export const ContactPage = () => {
             items={[{ label: "Trang chủ", to: ROUTES.HOME }, { label: "Liên hệ" }]}
             className="pt-0 pb-2"
           />
-          <h1 className="text-3xl font-editorial font-semibold text-ink">
-            Liên hệ & Hỗ trợ khách hàng
+          <h1 className="ss-athletic-heading text-4xl font-extrabold text-[#0A0A0A] leading-none m-0">
+            Liên Hệ & Hỗ Trợ Khách Hàng
           </h1>
           <p className="text-sm text-ink-secondary mt-1.5">
             Đội ngũ tư vấn sản phẩm và hỗ trợ đơn hàng luôn sẵn sàng phản hồi.
@@ -310,7 +310,7 @@ export const PolicyPage = () => {
             ]}
             className="pt-0 pb-2"
           />
-          <h1 className="text-3xl font-editorial font-semibold text-ink">
+          <h1 className="ss-athletic-heading text-4xl font-extrabold text-[#0A0A0A] leading-none m-0">
             {policy.title}
           </h1>
         </div>

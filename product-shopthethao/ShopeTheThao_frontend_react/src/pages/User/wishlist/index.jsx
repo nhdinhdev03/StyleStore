@@ -42,24 +42,24 @@ function Wishlist() {
   }, [wishlistItems, searchText, sortBy]);
 
   return (
-    <div className="bg-canvas min-h-[70dvh] pb-16">
-      <div className="bg-surface border-b border-line">
-        <div className="ss-container py-6">
+    <div className="bg-white min-h-[70dvh] pb-16">
+      <div className="bg-white border-b border-[#E5E5E5]">
+        <div className="ss-container py-6 sm:py-8">
           <Breadcrumb
             items={[
               { label: "Trang chủ", to: ROUTES.HOME },
               { label: "Danh sách yêu thích" },
             ]}
-            className="pt-0 pb-2"
+            className="pt-0 pb-3"
           />
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink">
-                Danh sách yêu thích
+              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-[#0A0A0A] leading-none m-0">
+                Danh Sách Yêu Thích
               </h1>
-              <p className="text-sm text-ink-secondary mt-1 tabular-nums">
-                {wishlistItems.length} sản phẩm đã lưu để xem lại sau
+              <p className="text-[13.5px] font-mono uppercase tracking-[0.06em] text-[#71717A] mt-2 tabular-nums m-0">
+                {wishlistItems.length} sản phẩm đã lưu
               </p>
             </div>
 
@@ -129,7 +129,7 @@ function Wishlist() {
             }
           />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {filteredItems.map((item) => (
               <ProductCard
                 key={item.id}

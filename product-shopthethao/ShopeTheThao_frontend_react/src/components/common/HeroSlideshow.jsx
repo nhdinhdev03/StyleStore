@@ -68,6 +68,7 @@ const HeroSlideshow = ({
   previewDevice = "desktop", // "desktop" | "tablet" | "mobile"
   autoPlay = true,
   className = "",
+  onActiveSlideChange,
 }) => {
   const isBrowserMobile = useIsMobileViewport(640);
   const effectiveMobile = previewMode
@@ -96,6 +97,12 @@ const HeroSlideshow = ({
       setSlideState([0, 1]);
     }
   }, [safeSlides.length, activeIndex]);
+
+  useEffect(() => {
+    if (onActiveSlideChange && slide) {
+      onActiveSlideChange(slide, safeIndex);
+    }
+  }, [onActiveSlideChange, slide, safeIndex]);
 
   const durationMs = Math.min(
     15000,
@@ -216,7 +223,7 @@ const HeroSlideshow = ({
     String(slide.accentColor || "").trim()
   )
     ? slide.accentColor.trim()
-    : "#E12D39";
+    : "#C8102E";
 
   const bgMotion = getBackgroundMotionProps(
     slide.transitionEffect,
@@ -231,20 +238,20 @@ const HeroSlideshow = ({
       : previewDevice === "tablet"
       ? "min-h-[420px]"
       : "min-h-[340px] sm:min-h-[380px]"
-    : "min-h-[500px] sm:min-h-[580px] lg:min-h-[650px]";
+    : "min-h-[540px] sm:min-h-[640px] lg:min-h-[82vh] max-h-[860px]";
 
   const renderCta = (label, url, isPrimary) => {
     if (!label) return null;
     const baseClasses = isPrimary
       ? isLightTheme
-        ? "group inline-flex items-center justify-center gap-2 rounded-[12px] bg-white text-[#0B1324] font-bold shadow-[0_12px_30px_-8px_rgba(0,0,0,0.35)] hover:bg-[#E12D39] hover:text-white transition-all duration-fast no-underline"
-        : "group inline-flex items-center justify-center gap-2 rounded-[12px] bg-[#0B1324] text-white font-bold shadow-[0_12px_28px_-10px_rgba(11,19,36,0.45)] hover:bg-[#E12D39] transition-all duration-fast no-underline"
+        ? "group inline-flex items-center justify-center gap-2 rounded-[2px] bg-white text-[#0A0A0A] font-bold uppercase tracking-[0.08em] hover:bg-[#E5E5E5] transition-colors duration-fast no-underline"
+        : "group inline-flex items-center justify-center gap-2 rounded-[2px] bg-[#0A0A0A] text-white font-bold uppercase tracking-[0.08em] hover:bg-[#262626] transition-colors duration-fast no-underline"
       : isLightTheme
-      ? "inline-flex items-center justify-center gap-2 rounded-[12px] bg-[#070D19]/55 backdrop-blur-md text-white font-semibold border border-white/25 hover:bg-white/15 transition-all duration-fast no-underline"
-      : "inline-flex items-center justify-center gap-2 rounded-[12px] bg-white/85 backdrop-blur-md text-[#0B1324] font-semibold border border-[#0B1324]/20 hover:bg-white transition-all duration-fast no-underline";
+      ? "inline-flex items-center justify-center gap-2 rounded-[2px] bg-transparent text-white font-bold uppercase tracking-[0.08em] border border-white/75 hover:bg-white hover:text-[#0A0A0A] transition-colors duration-fast no-underline"
+      : "inline-flex items-center justify-center gap-2 rounded-[2px] bg-white/80 text-[#0A0A0A] font-bold uppercase tracking-[0.08em] border border-[#0A0A0A]/40 hover:bg-[#0A0A0A] hover:text-white hover:border-[#0A0A0A] transition-colors duration-fast no-underline";
     const sizeClasses = previewMode
-      ? "min-h-[40px] px-4 text-xs"
-      : "min-h-[46px] sm:min-h-[50px] px-5 sm:px-7 text-xs sm:text-sm";
+      ? "min-h-[38px] px-4 text-[12.5px]"
+      : "min-h-[46px] sm:min-h-[50px] px-6 sm:px-8 text-[13.5px] sm:text-[14px]";
 
     const content = (
       <>
@@ -292,8 +299,8 @@ const HeroSlideshow = ({
       <>
         <div
           className={`${
-            previewMode ? "w-12 h-14" : "w-16 h-20"
-          } rounded-xl overflow-hidden bg-surface-subtle shrink-0`}
+            previewMode ? "w-12 h-15" : "w-16 h-20"
+          } rounded-none overflow-hidden bg-[#F4F2EE] shrink-0`}
         >
           <ProductImage
             src={spotlightProduct.thumbnail}
@@ -303,36 +310,36 @@ const HeroSlideshow = ({
         </div>
         <div className="flex-1 min-w-0 text-left">
           <p
-            className="text-[10px] font-mono font-bold uppercase tracking-[0.14em] m-0 truncate"
+            className="text-[11.5px] font-mono font-bold uppercase tracking-[0.14em] m-0 truncate"
             style={{ color: accentColor }}
           >
-            Đang sẵn kho · {spotlightProduct.brand || "StyleStore"}
+            Sẵn kho · {spotlightProduct.brand || "StyleStore"}
           </p>
           <p
             className={`${
-              previewMode ? "text-xs" : "text-sm"
-            } font-display font-bold text-ink line-clamp-1 mt-0.5 m-0`}
+              previewMode ? "text-xs" : "text-[14px]"
+            } font-bold text-[#0A0A0A] line-clamp-1 mt-0.5 m-0`}
           >
             {spotlightProduct.name}
           </p>
           <p
             className={`${
-              previewMode ? "text-xs" : "text-sm"
-            } font-mono font-bold text-ink mt-1 ss-price m-0`}
+              previewMode ? "text-xs" : "text-[14px]"
+            } font-mono font-bold text-[#0A0A0A] mt-1 ss-price m-0`}
           >
             {spotlightProduct.hasPriceRange
               ? `Từ ${formatVND(getDiscountedPrice(spotlightProduct))}`
               : formatVND(getDiscountedPrice(spotlightProduct))}
           </p>
         </div>
-        <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 group-hover:bg-[#C81E2B] transition-colors">
+        <span className="w-8 h-8 rounded-[2px] bg-[#0A0A0A] text-white inline-flex items-center justify-center shrink-0 group-hover:bg-[#C8102E] transition-colors">
           <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
         </span>
       </>
     );
 
     const cardClass =
-      "group w-full max-w-sm bg-white/95 backdrop-blur-xl text-ink border border-white/40 rounded-2xl p-3 sm:p-4 flex items-center gap-3 sm:gap-3.5 shadow-[0_24px_56px_-12px_rgba(6,11,21,0.45)] hover:-translate-y-0.5 hover:bg-white transition-all duration-base no-underline";
+      "group w-full max-w-[340px] bg-white/95 backdrop-blur-md text-[#0A0A0A] border border-[#0A0A0A]/10 rounded-[2px] p-2.5 sm:p-3 flex items-center gap-3 hover:bg-white transition-colors duration-fast no-underline";
 
     if (previewMode) {
       return <div className={cardClass}>{cardInner}</div>;
@@ -348,7 +355,7 @@ const HeroSlideshow = ({
   return (
     <section
       className={`relative overflow-hidden outline-none ${
-        isLightTheme ? "bg-[#060B15] text-white" : "bg-[#F4F6FA] text-[#0B1324]"
+        isLightTheme ? "bg-[#0A0A0A] text-white" : "bg-[#F4F2EE] text-[#0A0A0A]"
       } ${className}`.trim()}
       aria-roledescription="carousel"
       aria-label="Bộ sưu tập nổi bật StyleStore"
@@ -363,9 +370,9 @@ const HeroSlideshow = ({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <div className={`relative ${stageHeightClass} flex items-center`}>
+      <div className={`relative ${stageHeightClass} flex items-end`}>
         {/* Background Layer with Smooth Overlapping Crossfade / Ken Burns / Slide */}
-        <div className="absolute inset-0 overflow-hidden bg-[#060B15]">
+        <div className="absolute inset-0 overflow-hidden bg-[#0A0A0A]">
           <AnimatePresence initial={false}>
             <motion.div
               key={`${slide.id ?? safeIndex}-${resolvedImage}`}
@@ -412,26 +419,37 @@ const HeroSlideshow = ({
             />
           )}
 
-          {/* Subtle Bottom Vignette for Clean Pagination Readability */}
+          {/* Bottom Vignette for Crisp Gymshark Editorial Contrast */}
           <div
-            className="absolute inset-x-0 bottom-0 h-28 pointer-events-none"
+            className="absolute inset-x-0 bottom-0 h-60 pointer-events-none"
             style={{
               background: isLightTheme
-                ? "linear-gradient(to top, rgba(6,11,21,0.72), transparent)"
-                : "linear-gradient(to top, rgba(248,250,252,0.7), transparent)",
+                ? "linear-gradient(to top, rgba(10,10,10,0.82) 0%, rgba(10,10,10,0.34) 55%, transparent 100%)"
+                : "linear-gradient(to top, rgba(244,242,238,0.88) 0%, rgba(244,242,238,0.28) 55%, transparent 100%)",
             }}
             aria-hidden="true"
           />
+          {/* Top Scrim for Transparent Fixed Header Readability */}
+          {!previewMode && isLightTheme && (
+            <div
+              className="absolute inset-x-0 top-0 h-28 pointer-events-none"
+              style={{
+                background:
+                  "linear-gradient(to bottom, rgba(10,10,10,0.52) 0%, transparent 100%)",
+              }}
+              aria-hidden="true"
+            />
+          )}
         </div>
 
-        {/* Foreground Message & Spotlight */}
+        {/* Foreground Message & Spotlight (Bottom-Anchored Editorial Composition) */}
         <div
           className={`relative z-10 w-full ${
             previewMode
               ? effectiveCompact
-                ? "px-5 pt-10 pb-16"
-                : "px-8 sm:px-12 pt-10 pb-16"
-              : "ss-container pt-12 pb-20 sm:py-16 lg:py-20"
+                ? "px-5 pt-16 pb-14"
+                : "px-8 sm:px-12 pt-16 pb-14"
+              : "ss-container pt-28 pb-16 sm:pb-16 lg:pb-20"
           }`}
         >
           <div
@@ -473,14 +491,12 @@ const HeroSlideshow = ({
                 >
                   {slide.eyebrow && (
                     <span
-                      className={`inline-flex items-center gap-2 w-fit px-3.5 py-1.5 rounded-full backdrop-blur-md border text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-[0.16em] ${
-                        isLightTheme
-                          ? "bg-[#070D19]/60 border-white/20 text-white/95"
-                          : "bg-white/80 border-[#0B1324]/15 text-[#0B1324]"
+                      className={`inline-flex items-center gap-2 w-fit text-[11.5px] sm:text-[12.5px] font-mono font-bold uppercase tracking-[0.2em] ${
+                        isLightTheme ? "text-white/90" : "text-[#0A0A0A]/80"
                       }`}
                     >
                       <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        className="w-4 h-[2px] shrink-0"
                         style={{ backgroundColor: accentColor }}
                       />
                       <span>{slide.eyebrow}</span>
@@ -488,22 +504,22 @@ const HeroSlideshow = ({
                   )}
 
                   <h1
-                    className={`font-display font-extrabold tracking-[-0.036em] leading-[1.06] m-0 ${
-                      isLightTheme ? "text-white" : "text-[#0B1324]"
+                    className={`ss-athletic-heading font-extrabold leading-[0.95] m-0 ${
+                      isLightTheme ? "text-white" : "text-[#0A0A0A]"
                     }`}
                     style={{
                       fontSize: previewMode
                         ? effectiveMobile
-                          ? "1.7rem"
-                          : "2.15rem"
-                        : "var(--ss-text-hero)",
+                          ? "2rem"
+                          : "2.65rem"
+                        : "clamp(2.5rem, 6vw, 5.15rem)",
                     }}
                   >
                     {slide.headline || "Tiêu đề banner"}
                     {slide.accentLine && (
                       <span
                         className={`block mt-1 ${
-                          isLightTheme ? "text-white/85" : "text-[#0B1324]/80"
+                          isLightTheme ? "text-white/85" : "text-[#0A0A0A]/75"
                         }`}
                       >
                         {slide.accentLine}
@@ -515,10 +531,10 @@ const HeroSlideshow = ({
                     <p
                       className={`${
                         previewMode
-                          ? "text-xs sm:text-[13px] max-w-lg"
-                          : "text-sm sm:text-base lg:text-lg max-w-xl"
+                          ? "text-xs sm:text-[14px] max-w-lg"
+                          : "text-sm sm:text-[15px] max-w-lg"
                       } leading-relaxed m-0 ${
-                        isLightTheme ? "text-white/80" : "text-[#334155]"
+                        isLightTheme ? "text-white/82" : "text-[#3F3F46]"
                       }`}
                     >
                       {slide.subtitle}
@@ -556,7 +572,7 @@ const HeroSlideshow = ({
               <div
                 className={
                   !effectiveCompact
-                    ? "lg:col-span-5 lg:flex lg:justify-end"
+                    ? "lg:col-span-5 lg:flex lg:justify-end lg:pb-8"
                     : "flex justify-start"
                 }
               >
@@ -566,14 +582,14 @@ const HeroSlideshow = ({
           </div>
         </div>
 
-        {/* Prev / Next Arrows */}
+        {/* Prev / Next Minimal Controls */}
         {slideCount > 1 && (
           <>
             <button
               type="button"
               onClick={goPrev}
               aria-label="Banner trước"
-              className="hidden sm:inline-flex absolute left-3 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-[#070D19]/50 hover:bg-[#070D19]/80 text-white border border-white/20 backdrop-blur-md items-center justify-center transition-all cursor-pointer"
+              className="hidden sm:inline-flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-[2px] bg-[#0A0A0A]/45 hover:bg-[#0A0A0A] text-white border border-white/25 backdrop-blur-sm items-center justify-center transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -581,20 +597,19 @@ const HeroSlideshow = ({
               type="button"
               onClick={goNext}
               aria-label="Banner tiếp theo"
-              className="hidden sm:inline-flex absolute right-3 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-[#070D19]/50 hover:bg-[#070D19]/80 text-white border border-white/20 backdrop-blur-md items-center justify-center transition-all cursor-pointer"
+              className="hidden sm:inline-flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-[2px] bg-[#0A0A0A]/45 hover:bg-[#0A0A0A] text-white border border-white/25 backdrop-blur-sm items-center justify-center transition-colors cursor-pointer"
             >
               <ChevronRight className="w-5 h-5" aria-hidden="true" />
             </button>
           </>
         )}
 
-        {/* Bottom-Center Counter, Animated Progress Dots & Pause Toggle */}
+        {/* Bottom-Right Minimal Hairline Counter, Progress Segments & Pause Toggle */}
         {slideCount > 1 && (
-          <div className="absolute bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#070D19]/65 backdrop-blur-md border border-white/15">
-            <span className="text-[10px] font-mono font-bold text-white/85 tabular-nums">
-              {formatCounter(safeIndex + 1)}/{formatCounter(slideCount)}
+          <div className="absolute bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 lg:right-10 z-20 flex items-center gap-3 px-3 py-1.5 rounded-[2px] bg-[#0A0A0A]/55 backdrop-blur-md border border-white/15">
+            <span className="text-[11.5px] font-mono font-bold text-white/90 tabular-nums tracking-[0.06em]">
+              {formatCounter(safeIndex + 1)} / {formatCounter(slideCount)}
             </span>
-            <span className="w-px h-3 bg-white/20" aria-hidden="true" />
             <div className="flex items-center gap-1.5">
               {safeSlides.map((s, idx) => {
                 const active = idx === safeIndex;
@@ -605,10 +620,10 @@ const HeroSlideshow = ({
                     onClick={() => goTo(idx)}
                     aria-label={`Chuyển đến banner ${idx + 1}`}
                     aria-current={active ? "true" : undefined}
-                    className={`relative h-2 rounded-full border-0 overflow-hidden transition-all cursor-pointer p-0 ${
+                    className={`relative h-[2px] border-0 overflow-hidden transition-all cursor-pointer p-0 ${
                       active
-                        ? "w-8 bg-white/30"
-                        : "w-2 bg-white/40 hover:bg-white/75"
+                        ? "w-10 bg-white/30"
+                        : "w-4 bg-white/35 hover:bg-white/75"
                     }`}
                   >
                     {active && (
@@ -624,19 +639,18 @@ const HeroSlideshow = ({
                           transformOrigin: "left center",
                           backgroundColor: "#FFFFFF",
                         }}
-                        className="absolute inset-0 rounded-full block"
+                        className="absolute inset-0 block"
                       />
                     )}
                   </button>
                 );
               })}
             </div>
-            <span className="w-px h-3 bg-white/20" aria-hidden="true" />
             <button
               type="button"
               onClick={() => setPaused((p) => !p)}
               aria-label={paused ? "Tiếp tục chạy banner" : "Tạm dừng banner"}
-              className="w-6 h-6 inline-flex items-center justify-center rounded-full text-white/85 hover:text-white bg-transparent border-0 cursor-pointer p-0"
+              className="w-6 h-6 inline-flex items-center justify-center text-white/85 hover:text-white bg-transparent border-0 cursor-pointer p-0"
             >
               {paused ? (
                 <Play className="w-3 h-3" aria-hidden="true" />

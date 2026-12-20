@@ -132,23 +132,23 @@ const Ordershistory = () => {
   );
 
   return (
-    <div className="bg-canvas min-h-[70dvh] pb-16">
-      <div className="bg-surface border-b border-line">
-        <div className="ss-container py-6">
+    <div className="bg-white min-h-[70dvh] pb-16">
+      <div className="bg-white border-b border-[#E5E5E5]">
+        <div className="ss-container py-6 sm:py-8">
           <Breadcrumb
             items={[
               { label: "Trang chủ", to: ROUTES.HOME },
               { label: "Lịch sử mua hàng" },
             ]}
-            className="pt-0 pb-2"
+            className="pt-0 pb-3"
           />
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-editorial font-semibold text-ink">
-                Lịch sử mua hàng
+              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-[#0A0A0A] leading-none m-0">
+                Lịch Sử Mua Hàng
               </h1>
-              <p className="text-sm text-ink-secondary mt-1">
+              <p className="text-sm text-[#525252] mt-2 m-0">
                 Tổng hợp toàn bộ giao dịch theo mốc thời gian
               </p>
             </div>
@@ -156,7 +156,7 @@ const Ordershistory = () => {
             {isAuthenticated && (
               <div className="flex items-center gap-6">
                 <div>
-                  <span className="block text-[11px] uppercase tracking-[0.06em] text-ink-muted">
+                  <span className="block text-[12.5px] uppercase tracking-[0.06em] text-ink-muted">
                     Tổng đơn
                   </span>
                   <span className="text-xl font-mono font-bold text-ink tabular-nums">
@@ -164,7 +164,7 @@ const Ordershistory = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[11px] uppercase tracking-[0.06em] text-ink-muted">
+                  <span className="block text-[12.5px] uppercase tracking-[0.06em] text-ink-muted">
                     Đã hoàn thành
                   </span>
                   <span className="text-xl font-mono font-bold text-[var(--ss-success)] tabular-nums">
@@ -172,7 +172,7 @@ const Ordershistory = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[11px] uppercase tracking-[0.06em] text-ink-muted">
+                  <span className="block text-[12.5px] uppercase tracking-[0.06em] text-ink-muted">
                     Tổng chi tiêu
                   </span>
                   <span className="text-xl font-mono font-bold text-accent tabular-nums">
@@ -270,7 +270,7 @@ const Ordershistory = () => {
                 <h2 className="text-xs font-mono font-bold uppercase tracking-[0.1em] text-ink-muted mb-3">
                   {monthLabel} ({monthList.length})
                 </h2>
-                <div className="bg-surface border border-line rounded-md divide-y divide-line-subtle">
+                <div className="bg-white border border-[#E5E5E5] divide-y divide-[#E5E5E5]">
                   {monthList.map((order) => (
                     <div
                       key={order.invoiceId || order.id}

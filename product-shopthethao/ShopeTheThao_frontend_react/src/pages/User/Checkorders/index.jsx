@@ -252,22 +252,22 @@ function Checkorders() {
   };
 
   return (
-    <div className="bg-canvas min-h-[70dvh] pb-16">
-      <div className="bg-surface border-b border-line">
-        <div className="ss-container py-6">
+    <div className="bg-white min-h-[70dvh] pb-16">
+      <div className="bg-white border-b border-[#E5E5E5]">
+        <div className="ss-container py-6 sm:py-8">
           <Breadcrumb
             items={[
               { label: "Trang chủ", to: ROUTES.HOME },
               { label: "Theo dõi đơn hàng" },
             ]}
-            className="pt-0 pb-2"
+            className="pt-0 pb-3"
           />
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-editorial font-semibold text-ink">
-                Đơn hàng của tôi
+              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-[#0A0A0A] leading-none m-0">
+                Đơn Hàng Của Tôi
               </h1>
-              <p className="text-sm text-ink-secondary mt-1">
+              <p className="text-sm text-[#525252] mt-2 m-0">
                 Theo dõi trạng thái xử lý và vận chuyển theo thời gian thực
               </p>
             </div>
@@ -366,7 +366,7 @@ function Checkorders() {
               return (
                 <article
                   key={orderCode}
-                  className="bg-surface border border-line rounded-md p-5 flex flex-col gap-4"
+                  className="bg-white border border-[#E5E5E5] p-5 flex flex-col gap-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line-subtle">
                     <div className="flex flex-wrap items-center gap-3">
@@ -399,7 +399,7 @@ function Checkorders() {
 
                     <div className="flex flex-wrap items-center gap-3 shrink-0">
                       <div className="text-left sm:text-right mr-1">
-                        <span className="block text-[11px] text-ink-muted">Tổng tiền</span>
+                        <span className="block text-[12.5px] text-ink-muted">Tổng tiền</span>
                         <span className="text-base font-mono font-extrabold text-accent tabular-nums">
                           {formatVND(order.totalAmount)}
                         </span>

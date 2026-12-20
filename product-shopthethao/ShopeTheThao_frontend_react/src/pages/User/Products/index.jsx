@@ -331,9 +331,9 @@ const Products = () => {
   };
 
   return (
-    <div className="bg-canvas min-h-[70dvh] pb-16">
-      {/* Top Header Strip */}
-      <div className="bg-gradient-to-b from-[#F8FAFC] to-white border-b border-line">
+    <div className="bg-white min-h-[70dvh] pb-16">
+      {/* Crisp Monochrome Collection Intro */}
+      <div className="bg-white border-b border-[#E5E5E5]">
         <div className="ss-container py-6 sm:py-8">
           <Breadcrumb
             items={[
@@ -343,22 +343,22 @@ const Products = () => {
                 ? [{ label: selectedCategories[0] }]
                 : []),
             ]}
-            className="pt-0 pb-2"
+            className="pt-0 pb-3"
           />
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-ink">
+              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-[#0A0A0A] leading-[0.96] m-0">
                 {pageHeading}
               </h1>
-              <p className="text-sm text-ink-secondary mt-1 tabular-nums">
+              <p className="text-[13.5px] font-mono text-[#71717A] mt-2 tabular-nums uppercase tracking-[0.06em] m-0">
                 {catalogLoading
-                  ? "Đang tải danh mục sản phẩm..."
-                  : `Tìm thấy ${filteredProducts.length} sản phẩm phù hợp`}
+                  ? "Đang tải danh mục..."
+                  : `${filteredProducts.length} sản phẩm`}
               </p>
             </div>
 
-            {/* Toolbar Controls */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            {/* Sharp Toolbar Controls */}
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
                 size="sm"
@@ -368,22 +368,22 @@ const Products = () => {
               >
                 Bộ lọc
                 {activeFilterChips.length > 0 && (
-                  <span className="ml-1 px-1.5 py-0.5 text-[11px] font-mono rounded-full bg-brand text-ink-inverse">
+                  <span className="ml-1 px-1.5 py-0.5 text-[11.5px] font-mono rounded-[2px] bg-[#0A0A0A] text-white">
                     {activeFilterChips.length}
                   </span>
                 )}
               </Button>
 
-              <div className="inline-flex items-center rounded-xl border border-line bg-white p-1 shadow-[0_1px_2px_rgba(11,19,36,0.04)]">
+              <div className="inline-flex items-center rounded-[2px] border border-[#D4D4D4] bg-white p-0.5">
                 <button
                   type="button"
                   onClick={() => setViewMode("grid")}
                   aria-label="Hiển thị dạng lưới"
                   aria-pressed={viewMode === "grid"}
-                  className={`w-9 h-9 inline-flex items-center justify-center rounded-lg border-0 transition-all ${
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-[2px] border-0 transition-colors cursor-pointer ${
                     viewMode === "grid"
-                      ? "bg-[#0B1324] text-white shadow-sm"
-                      : "bg-transparent text-ink-secondary hover:text-ink"
+                      ? "bg-[#0A0A0A] text-white"
+                      : "bg-transparent text-[#525252] hover:text-[#0A0A0A]"
                   }`}
                 >
                   <LayoutGrid className="w-4 h-4" aria-hidden="true" />
@@ -393,10 +393,10 @@ const Products = () => {
                   onClick={() => setViewMode("list")}
                   aria-label="Hiển thị dạng danh sách"
                   aria-pressed={viewMode === "list"}
-                  className={`w-9 h-9 inline-flex items-center justify-center rounded-lg border-0 transition-all ${
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-[2px] border-0 transition-colors cursor-pointer ${
                     viewMode === "list"
-                      ? "bg-[#0B1324] text-white shadow-sm"
-                      : "bg-transparent text-ink-secondary hover:text-ink"
+                      ? "bg-[#0A0A0A] text-white"
+                      : "bg-transparent text-[#525252] hover:text-[#0A0A0A]"
                   }`}
                 >
                   <List className="w-4 h-4" aria-hidden="true" />
@@ -409,7 +409,7 @@ const Products = () => {
                   aria-label="Sắp xếp sản phẩm"
                   value={sortOption}
                   onChange={(e) => handleSortChange(e.target.value)}
-                  className="h-11 py-0 pl-3.5 pr-9 rounded-xl border border-[#CBD5E1] bg-white text-xs sm:text-sm font-semibold text-ink shadow-[0_1px_2px_rgba(11,19,36,0.04)] focus:border-brand focus:ring-4 focus:ring-brand/10 focus:outline-none cursor-pointer transition-all"
+                  className="h-10 py-0 pl-3 pr-8 rounded-[2px] border border-[#D4D4D4] bg-white text-[13.5px] font-bold uppercase tracking-[0.04em] text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none cursor-pointer transition-colors"
                 >
                   <option value="default">Sắp xếp: Mặc định</option>
                   <option value="newest">Mới nhất</option>
@@ -422,12 +422,12 @@ const Products = () => {
             </div>
           </div>
 
-          {/* Horizontal Category Quick-Filter Chips (ICONDENIM Pattern) */}
+          {/* Sharp Horizontal Category Quick-Filter Chips */}
           {categoryFacets.length > 0 && (
             <div
               role="navigation"
               aria-label="Lọc nhanh theo danh mục"
-              className="flex items-center gap-2 overflow-x-auto ss-no-scrollbar pt-5 mt-5 border-t border-line-subtle"
+              className="flex items-center gap-1.5 overflow-x-auto ss-no-scrollbar pt-5 mt-5 border-t border-[#E5E5E5]"
             >
               <button
                 type="button"
@@ -436,21 +436,21 @@ const Products = () => {
                     next.delete("category");
                   })
                 }
-                className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-full text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-[2px] text-[12.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border transition-colors cursor-pointer ${
                   selectedCategories.length === 0
-                    ? "bg-brand text-white border-brand"
-                    : "bg-surface text-ink-secondary border-line hover:border-brand hover:text-ink"
+                    ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
+                    : "bg-white text-[#525252] border-[#D4D4D4] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
                 }`}
               >
                 <span>Tất cả</span>
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
+                  className={`text-[11.5px] font-mono tabular-nums ${
                     selectedCategories.length === 0
-                      ? "bg-white/20 text-white"
-                      : "bg-surface-subtle text-ink-muted"
+                      ? "text-white/75"
+                      : "text-[#71717A]"
                   }`}
                 >
-                  {activeProducts.length}
+                  ({activeProducts.length})
                 </span>
               </button>
               {categoryFacets.map((cat) => {
@@ -467,21 +467,19 @@ const Products = () => {
                         if (!isSelected) next.append("category", cat.name);
                       })
                     }
-                    className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-[2px] text-[12.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-brand text-white border-brand"
-                        : "bg-surface text-ink-secondary border-line hover:border-brand hover:text-ink"
+                        ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
+                        : "bg-white text-[#525252] border-[#D4D4D4] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
                     }`}
                   >
                     <span>{cat.name}</span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full ${
-                        isSelected
-                          ? "bg-white/20 text-white"
-                          : "bg-surface-subtle text-ink-muted"
+                      className={`text-[11.5px] font-mono tabular-nums ${
+                        isSelected ? "text-white/75" : "text-[#71717A]"
                       }`}
                     >
-                      {cat.count}
+                      ({cat.count})
                     </span>
                   </button>
                 );
@@ -491,30 +489,30 @@ const Products = () => {
 
           {/* Active Filter Chips */}
           {activeFilterChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-3.5 mt-3.5 border-t border-line-subtle">
-              <span className="text-xs font-medium text-ink-muted mr-1">
-                Đang áp dụng:
+            <div className="flex flex-wrap items-center gap-2 pt-3.5 mt-3.5 border-t border-[#E5E5E5]">
+              <span className="text-[12.5px] font-mono uppercase tracking-[0.06em] text-[#71717A] mr-1">
+                Đang lọc:
               </span>
               {activeFilterChips.map((chip) => (
                 <span
                   key={chip.key}
-                  className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-surface-subtle border border-line text-xs font-semibold text-ink"
+                  className="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-[2px] bg-[#F5F5F5] border border-[#E5E5E5] text-[12.5px] font-semibold text-[#0A0A0A]"
                 >
                   <span>{chip.label}</span>
                   <button
                     type="button"
                     onClick={chip.onRemove}
                     aria-label={`Bỏ bộ lọc ${chip.label}`}
-                    className="w-5 h-5 inline-flex items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-surface-muted bg-transparent border-0"
+                    className="w-5 h-5 inline-flex items-center justify-center rounded-[2px] text-[#525252] hover:text-[#0A0A0A] hover:bg-[#E5E5E5] bg-transparent border-0 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    <X className="w-3 h-3" aria-hidden="true" />
                   </button>
                 </span>
               ))}
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="text-xs font-semibold text-accent hover:underline ml-1 bg-transparent border-0"
+                className="text-[12.5px] font-bold uppercase tracking-[0.06em] text-[#C8102E] hover:opacity-75 ml-1 bg-transparent border-0 cursor-pointer"
               >
                 Xóa tất cả
               </button>
@@ -526,20 +524,20 @@ const Products = () => {
       {/* Main Content Area */}
       <div className="ss-container pt-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Desktop Filter Sidebar */}
+          {/* Desktop Flat Architectural Filter Sidebar */}
           <aside
             aria-label="Bộ lọc sản phẩm"
-            className="hidden lg:block lg:col-span-3 sticky top-[92px] bg-white border border-[#0B1324]/[0.08] rounded-2xl p-5 shadow-[0_10px_30px_-18px_rgba(11,19,36,0.12)]"
+            className="hidden lg:block lg:col-span-3 xl:col-span-2 sticky top-[88px] pr-2"
           >
             <FilterPanel {...filterPanelProps} />
           </aside>
 
           {/* Product Results */}
-          <div className="lg:col-span-9 min-w-0">
+          <div className="lg:col-span-9 xl:col-span-10 min-w-0">
             {catalogLoading ? (
               <ProductGridSkeleton
-                count={9}
-                colsClass="grid-cols-2 md:grid-cols-3"
+                count={12}
+                colsClass="grid-cols-2 md:grid-cols-3 xl:grid-cols-4"
               />
             ) : catalogError ? (
               <ErrorState
@@ -561,18 +559,18 @@ const Products = () => {
             ) : (
               <>
                 {viewMode === "grid" ? (
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
+                  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                     {paginatedProducts.map((product, idx) => (
                       <ProductCard
                         key={product.id}
                         product={product}
-                        priority={idx < 3}
+                        priority={idx < 4}
                         onQuickView={setQuickViewProduct}
                       />
                     ))}
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-3">
                     {paginatedProducts.map((product) => (
                       <ProductCard
                         key={product.id}
@@ -590,7 +588,7 @@ const Products = () => {
                   totalItems={filteredProducts.length}
                   pageSize={PAGE_SIZE}
                   onPageChange={handlePageChange}
-                  className="mt-8 border-t border-line-subtle"
+                  className="mt-10 border-t border-[#E5E5E5]"
                 />
               </>
             )}

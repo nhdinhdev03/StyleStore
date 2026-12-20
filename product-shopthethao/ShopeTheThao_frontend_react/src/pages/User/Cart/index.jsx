@@ -124,27 +124,27 @@ function Cart() {
   };
 
   return (
-    <div className={`bg-canvas min-h-[70dvh] ${cartItems.length > 0 ? "pb-28 lg:pb-16" : "pb-16"}`}>
-      <div className="bg-gradient-to-b from-[#F8FAFC] to-white border-b border-line">
-        <div className="ss-container py-6">
+    <div className={`bg-white min-h-[70dvh] ${cartItems.length > 0 ? "pb-28 lg:pb-16" : "pb-16"}`}>
+      <div className="bg-white border-b border-[#E5E5E5]">
+        <div className="ss-container py-6 sm:py-8">
           <Breadcrumb
             items={[
               { label: "Trang chủ", to: ROUTES.HOME },
               { label: "Giỏ hàng" },
             ]}
-            className="pt-0 pb-2"
+            className="pt-0 pb-3"
           />
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="text-xl sm:text-3xl font-display font-extrabold text-ink flex items-center gap-2.5 flex-wrap">
-                <span>Giỏ hàng của bạn</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#0B1324] text-white text-xs sm:text-sm font-mono font-bold tabular-nums">
+              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-[#0A0A0A] flex items-center gap-3 flex-wrap leading-none m-0">
+                <span>Giỏ Hàng</span>
+                <span className="px-2.5 py-1 rounded-[2px] bg-[#0A0A0A] text-white text-xs font-mono font-bold tabular-nums tracking-[0.04em]">
                   {cartCount} SP
                 </span>
               </h1>
-              <p className="text-xs sm:text-sm text-ink-secondary mt-1 tabular-nums">
+              <p className="text-[13.5px] font-mono text-[#71717A] mt-2 tabular-nums uppercase tracking-[0.05em] m-0">
                 {cartItems.length > 0
-                  ? `${cartCount} sản phẩm (${cartItems.length} mẫu) · Đã chọn ${selectedQuantity} sản phẩm để thanh toán`
+                  ? `${cartCount} sản phẩm (${cartItems.length} mẫu) · Đã chọn ${selectedQuantity} SP thanh toán`
                   : "Chưa có sản phẩm nào trong giỏ hàng"}
               </p>
             </div>
@@ -179,27 +179,27 @@ function Cart() {
             {/* Left: Cart Items */}
             <div className="lg:col-span-8 flex flex-col gap-4">
               {/* Free shipping bar */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_6px_20px_-14px_rgba(11,19,36,0.12)]">
-                <div className="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm font-medium text-ink leading-relaxed">
-                  <Truck className="w-4 h-4 text-accent shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+              <div className="p-4 sm:p-5 bg-[#F5F5F5] border border-[#E5E5E5]">
+                <div className="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm font-medium text-[#0A0A0A] leading-relaxed">
+                  <Truck className="w-4 h-4 text-[#0A0A0A] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
                   {cartTotals.amountToFreeShipping > 0 ? (
                     <span>
                       Mua thêm{" "}
-                      <strong className="font-mono text-accent">
+                      <strong className="font-mono text-[#C8102E]">
                         {formatVND(cartTotals.amountToFreeShipping)}
                       </strong>{" "}
                       để được <strong>Miễn phí vận chuyển</strong>
                     </span>
                   ) : (
-                    <span className="text-[var(--ss-success)] font-semibold">
-                      Chúc mừng! Đơn hàng của bạn được miễn phí vận chuyển toàn quốc.
+                    <span className="text-[#15803D] font-bold">
+                      Đơn hàng của bạn đủ điều kiện miễn phí vận chuyển toàn quốc.
                     </span>
                   )}
                 </div>
-                <div className="w-full h-1.5 bg-surface-muted rounded-full mt-2.5 overflow-hidden">
+                <div className="w-full h-[3px] bg-[#D4D4D4] mt-3 overflow-hidden">
                   <div
                     className={`h-full w-full origin-left transition-transform duration-base ease-editorial ${
-                      cartTotals.amountToFreeShipping === 0 ? "bg-[#047857]" : "bg-[#0B1324]"
+                      cartTotals.amountToFreeShipping === 0 ? "bg-[#15803D]" : "bg-[#0A0A0A]"
                     }`}
                     style={{ transform: `scaleX(${freeShipProgress / 100})` }}
                   />
@@ -207,26 +207,26 @@ function Cart() {
               </div>
 
               {/* Select all bar */}
-              <div className="px-4 py-3 rounded-2xl bg-white border border-[#0B1324]/[0.08] flex items-center justify-between gap-3">
+              <div className="px-4 py-3 bg-white border border-[#E5E5E5] flex items-center justify-between gap-3">
                 <Checkbox
                   checked={allSelected}
                   onChange={(e) => toggleSelectAllCart(e.target.checked)}
                   label={`Chọn tất cả (${cartCount} sản phẩm)`}
                 />
-                <span className="text-xs text-ink-muted hidden sm:inline">
-                  Tồn kho sẽ được xác thực lại tại bước đặt hàng
+                <span className="text-xs text-[#71717A] hidden sm:inline">
+                  Tồn kho được xác thực tại bước đặt hàng
                 </span>
               </div>
 
               {/* Items List */}
-              <div className="bg-white border border-[#0B1324]/[0.08] rounded-2xl divide-y divide-line-subtle overflow-hidden shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)]">
+              <div className="bg-white border border-[#E5E5E5] divide-y divide-[#E5E5E5]">
                 {cartItems.map((item) => {
                   const isChecked = selectedCartKeys.includes(item.cartKey);
                   return (
                     <div
                       key={item.cartKey}
-                      className={`p-3.5 sm:p-5 flex flex-col sm:flex-row gap-3 sm:gap-4 transition-colors ${
-                        isChecked ? "bg-white" : "bg-[#F8FAFC]/75 opacity-80"
+                      className={`p-4 sm:p-5 flex flex-col sm:flex-row gap-3 sm:gap-4 transition-colors ${
+                        isChecked ? "bg-white" : "bg-[#FAFAFA] opacity-75"
                       }`}
                     >
                       <div className="flex items-start gap-2.5 sm:gap-3.5 flex-1 min-w-0">
@@ -240,7 +240,7 @@ function Cart() {
 
                         <Link
                           to={ROUTES.SHOP.DETAILS(item.productId || item.id)}
-                          className="w-[72px] h-[88px] sm:w-24 sm:h-28 rounded-[10px] overflow-hidden bg-surface-subtle border border-line-subtle shrink-0"
+                          className="w-[74px] aspect-[4/5] sm:w-24 rounded-none overflow-hidden bg-[#F4F2EE] shrink-0"
                         >
                           <ProductImage
                             src={item.image}
@@ -250,7 +250,7 @@ function Cart() {
                         </Link>
 
                         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                          <p className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-ink-muted truncate m-0">
+                          <p className="text-[12px] font-mono uppercase tracking-[0.06em] text-ink-muted truncate m-0">
                             {item.brand || "StyleStore"} · {item.sku}
                           </p>
                           <Link
@@ -260,11 +260,11 @@ function Cart() {
                             {item.name}
                           </Link>
                           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-ink-secondary">
-                            <span className="px-2 py-0.5 rounded-[6px] bg-surface-subtle border border-line-subtle font-mono text-[11px]">
+                            <span className="px-2 py-0.5 rounded-[6px] bg-surface-subtle border border-line-subtle font-mono text-[12.5px]">
                               Size {item.size}
                             </span>
                             {item.stock > 0 && (
-                              <span className="text-[11px] text-ink-muted">
+                              <span className="text-[12.5px] text-ink-muted">
                                 Kho còn {item.stock}
                               </span>
                             )}
@@ -287,7 +287,7 @@ function Cart() {
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <div className="inline-flex items-center border border-[#CBD5E1] rounded-[10px] bg-white overflow-hidden">
+                          <div className="inline-flex items-center border border-[#D4D4D4] rounded-[2px] bg-white overflow-hidden">
                             <button
                               type="button"
                               disabled={item.quantity <= 1}
@@ -295,7 +295,7 @@ function Cart() {
                                 updateCartQuantity(item.cartKey, item.quantity - 1)
                               }
                               aria-label="Giảm số lượng"
-                              className="w-9 h-9 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 cursor-pointer"
+                              className="w-9 h-9 inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 cursor-pointer"
                             >
                               <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -309,7 +309,7 @@ function Cart() {
                                 updateCartQuantity(item.cartKey, item.quantity + 1)
                               }
                               aria-label="Tăng số lượng"
-                              className="w-9 h-9 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-35 bg-transparent border-0 cursor-pointer"
+                              className="w-9 h-9 inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -319,7 +319,7 @@ function Cart() {
                             type="button"
                             onClick={() => setConfirmTarget(item.cartKey)}
                             aria-label={`Xóa ${item.name} khỏi giỏ hàng`}
-                            className="w-9 h-9 inline-flex items-center justify-center rounded-[10px] border border-[#CBD5E1] text-ink-muted hover:text-[var(--ss-danger)] hover:border-[var(--ss-danger-border)] hover:bg-[var(--ss-danger-bg)] bg-white transition-colors cursor-pointer"
+                            className="w-9 h-9 inline-flex items-center justify-center rounded-[2px] border border-[#D4D4D4] text-[#71717A] hover:text-[#C8102E] hover:border-[#C8102E] bg-white transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
@@ -334,9 +334,9 @@ function Cart() {
             {/* Right: Voucher & Order Summary */}
             <aside className="lg:col-span-4 lg:sticky lg:top-[88px] flex flex-col gap-4">
               {/* Voucher Box */}
-              <div className="p-5 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_8px_24px_-16px_rgba(11,19,36,0.1)]">
-                <h2 className="text-sm font-display font-bold text-ink flex items-center gap-2 mb-3">
-                  <Tag className="w-4 h-4 text-accent" aria-hidden="true" />
+              <div className="p-5 bg-[#F5F5F5] border border-[#E5E5E5]">
+                <h2 className="text-[13.5px] font-bold uppercase tracking-[0.12em] text-[#0A0A0A] flex items-center gap-2 mb-3 m-0">
+                  <Tag className="w-4 h-4 text-[#0A0A0A]" aria-hidden="true" />
                   <span>Mã ưu đãi</span>
                 </h2>
 
@@ -360,7 +360,7 @@ function Cart() {
                           >
                             {appliedCoupon.code} ({formatVoucherShort(appliedCoupon)})
                           </p>
-                          <p className="text-[11px] text-ink-secondary truncate m-0 mt-0.5">
+                          <p className="text-[12.5px] text-ink-secondary truncate m-0 mt-0.5">
                             {appliedCoupon.label}
                           </p>
                         </div>
@@ -413,9 +413,9 @@ function Cart() {
                           setCouponInput(e.target.value);
                           if (couponError) setCouponError("");
                         }}
-                        placeholder="Nhập mã voucher của bạn..."
+                        placeholder="Nhập mã voucher..."
                         aria-label="Mã giảm giá"
-                        className="flex-1 min-w-0 min-h-[42px] px-3.5 text-sm bg-[#F8FAFC] border border-[#CBD5E1] rounded-[10px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-brand focus:bg-white transition-all"
+                        className="flex-1 min-w-0 min-h-[42px] px-3 text-sm bg-white border border-[#D4D4D4] rounded-[2px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-[#0A0A0A] transition-colors"
                       />
                       <Button
                         type="submit"
@@ -432,7 +432,7 @@ function Cart() {
                         {couponError}
                       </p>
                     )}
-                    <p className="text-[11px] text-ink-muted mt-2 m-0">
+                    <p className="text-[12.5px] text-ink-muted mt-2 m-0">
                       Mỗi đơn hàng áp dụng 1 mã · Mỗi tài khoản chỉ sử dụng mỗi mã 1 lần.
                     </p>
                   </>
@@ -440,9 +440,9 @@ function Cart() {
               </div>
 
               {/* Totals Box */}
-              <div className="p-5 rounded-2xl bg-white border border-[#0B1324]/[0.08] shadow-[0_10px_28px_-16px_rgba(11,19,36,0.12)] flex flex-col gap-4">
-                <h2 className="text-base font-display font-bold text-ink">
-                  Tóm tắt đơn hàng
+              <div className="p-5 bg-white border border-[#0A0A0A] flex flex-col gap-4">
+                <h2 className="ss-athletic-heading text-xl font-extrabold text-[#0A0A0A] m-0 leading-none">
+                  Tóm Tắt Đơn Hàng
                 </h2>
 
                 <dl className="flex flex-col gap-2.5 text-sm">
@@ -489,12 +489,13 @@ function Cart() {
 
                 <div className="flex flex-col gap-2.5 pt-1">
                   <Button
-                    variant="accent"
+                    variant="primary"
                     size="lg"
                     fullWidth
                     disabled={selectedCartItems.length === 0}
                     onClick={handleProceedCheckout}
                     rightIcon={<ArrowRight className="w-4 h-4" />}
+                    className="!rounded-[2px] !h-[50px] !bg-[#0A0A0A] !text-white hover:!bg-[#262626] uppercase tracking-[0.08em] font-bold"
                   >
                     Tiến hành thanh toán
                   </Button>
@@ -502,6 +503,7 @@ function Cart() {
                     variant="secondary"
                     fullWidth
                     onClick={() => navigate("/products")}
+                    className="!rounded-[2px] uppercase tracking-[0.06em]"
                   >
                     Tiếp tục mua sắm
                   </Button>
@@ -519,23 +521,23 @@ function Cart() {
 
       {/* Sticky Mobile Checkout Bar */}
       {cartItems.length > 0 && (
-        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0B1324]/[0.1] px-3.5 pt-2.5 ss-safe-bottom shadow-[0_-10px_30px_-12px_rgba(11,19,36,0.18)]">
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0A0A0A]/15 px-3.5 pt-2.5 ss-safe-bottom">
           <div className="flex items-center justify-between gap-2.5">
             <div className="min-w-0">
-              <p className="text-[11px] text-ink-muted m-0 truncate">
+              <p className="text-[12.5px] text-[#525252] m-0 truncate">
                 Tổng thanh toán ({selectedQuantity} SP)
               </p>
-              <p className="text-base font-mono font-extrabold text-accent ss-price m-0 tabular-nums">
+              <p className="text-base font-mono font-extrabold text-[#0A0A0A] ss-price m-0 tabular-nums">
                 {formatVND(cartTotals.total)}
               </p>
             </div>
             <Button
-              variant="accent"
+              variant="primary"
               size="md"
               disabled={selectedCartItems.length === 0}
               onClick={handleProceedCheckout}
               rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
-              className="shrink-0 font-bold whitespace-nowrap"
+              className="shrink-0 !rounded-[2px] !bg-[#0A0A0A] !text-white font-bold uppercase tracking-[0.04em] whitespace-nowrap"
             >
               Thanh toán ({selectedQuantity})
             </Button>

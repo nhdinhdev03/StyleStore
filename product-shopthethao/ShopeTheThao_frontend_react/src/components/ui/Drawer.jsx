@@ -99,7 +99,7 @@ export const Drawer = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Đóng"
-                className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-sm text-ink-secondary hover:text-ink hover:bg-surface-subtle bg-transparent border-0"
+                className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-[var(--ss-control-radius,4px)] text-ink-secondary hover:text-ink hover:bg-surface-subtle bg-transparent border-0 cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>

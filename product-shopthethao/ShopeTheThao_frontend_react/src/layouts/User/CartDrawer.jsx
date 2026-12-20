@@ -54,13 +54,13 @@ const CartDrawer = () => {
       open={cartDrawerOpen}
       onClose={() => setCartDrawerOpen(false)}
       placement="right"
-      widthClass="w-full max-w-[400px]"
-      title={`Giỏ hàng (${cartCount} SP)`}
+      widthClass="w-full max-w-[420px]"
+      title={`Giỏ hàng của bạn (${cartCount})`}
       subtitle={
         amountToFreeShip > 0 && cartItems.length > 0
-          ? `Mua thêm ${formatVND(amountToFreeShip)} để được miễn phí vận chuyển`
+          ? `Thêm ${formatVND(amountToFreeShip)} để miễn phí vận chuyển`
           : cartItems.length > 0
-          ? "Đơn hàng đã đạt điều kiện miễn phí vận chuyển toàn quốc"
+          ? "Đã mở khóa miễn phí vận chuyển toàn quốc"
           : "Chưa có sản phẩm nào"
       }
       footer={
@@ -70,7 +70,7 @@ const CartDrawer = () => {
               <span className="text-ink-secondary">
                 Tạm tính ({cartCount} sản phẩm)
               </span>
-              <span className="text-base font-mono font-extrabold text-ink ss-price tabular-nums">
+              <span className="text-base font-mono font-extrabold text-[#0A0A0A] ss-price tabular-nums">
                 {formatVND(displaySubtotal)}
               </span>
             </div>
@@ -90,8 +90,8 @@ const CartDrawer = () => {
                   </span>
                 </div>
                 {cartTotals.discountAmount > 0 && (
-                  <div className="flex items-center justify-between text-sm pt-1.5 border-t border-line-subtle">
-                    <span className="font-semibold text-ink">Còn lại</span>
+                  <div className="flex items-center justify-between text-sm pt-2 border-t border-[#E5E5E5]">
+                    <span className="font-bold text-[#0A0A0A]">Còn lại</span>
                     <span className="text-base font-mono font-extrabold text-accent ss-price tabular-nums">
                       {formatVND(cartTotals.afterDiscount)}
                     </span>
@@ -105,7 +105,7 @@ const CartDrawer = () => {
                 size="md"
                 fullWidth
                 onClick={() => handleGoTo(ROUTES.USER.CART)}
-                className="!px-2.5 text-xs sm:text-sm whitespace-nowrap"
+                className="!px-2.5 uppercase tracking-[0.06em] text-xs font-bold whitespace-nowrap"
               >
                 Xem giỏ hàng
               </Button>
@@ -115,7 +115,7 @@ const CartDrawer = () => {
                 fullWidth
                 onClick={() => handleGoTo(ROUTES.USER.CHECKOUT)}
                 rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
-                className="!px-2.5 text-xs sm:text-sm whitespace-nowrap"
+                className="!px-2.5 uppercase tracking-[0.06em] text-xs font-bold whitespace-nowrap"
               >
                 Thanh toán
               </Button>
@@ -126,6 +126,7 @@ const CartDrawer = () => {
             variant="primary"
             fullWidth
             onClick={() => handleGoTo("/products")}
+            className="uppercase tracking-[0.06em] font-bold"
           >
             Khám phá sản phẩm
           </Button>
@@ -133,61 +134,57 @@ const CartDrawer = () => {
       }
     >
       {cartItems.length === 0 ? (
-        <div className="flex flex-col items-center justify-center text-center py-16">
-          <div className="w-14 h-14 rounded-full bg-surface-subtle text-ink-muted flex items-center justify-center mb-4">
-            <ShoppingBag className="w-6 h-6" aria-hidden="true" />
+        <div className="flex flex-col items-center justify-center text-center py-20">
+          <div className="w-14 h-14 rounded-full bg-[#F5F5F5] text-ink-muted flex items-center justify-center mb-4">
+            <ShoppingBag className="w-6 h-6 stroke-[1.6]" aria-hidden="true" />
           </div>
-          <h3 className="text-base font-display font-bold text-ink">
-            Giỏ hàng của bạn đang trống
+          <h3 className="ss-athletic-heading text-xl text-[#0A0A0A]">
+            Giỏ hàng đang trống
           </h3>
           <p className="text-sm text-ink-secondary mt-1.5 max-w-xs">
             Thêm giày chạy bộ, trang phục tập luyện hoặc phụ kiện yêu thích vào giỏ để bắt đầu.
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
-          {/* Gamified Free Shipping + Voucher Progress */}
-          <div className="p-3 rounded-[12px] bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col gap-2">
-            <div className="flex items-center gap-2 text-xs font-medium text-ink leading-snug">
-              <Truck className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+        <div className="flex flex-col gap-5">
+          {/* Free Shipping Progress Hairline */}
+          <div className="p-3.5 bg-[#F5F5F5] border border-[#E5E5E5] flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#0A0A0A] leading-snug">
+              <Truck className="w-4 h-4 shrink-0" aria-hidden="true" />
               {amountToFreeShip > 0 ? (
                 <span>
                   Mua thêm{" "}
-                  <strong className="font-mono text-accent">
-                    {formatVND(amountToFreeShip)}
-                  </strong>{" "}
-                  để <strong>Freeship toàn quốc</strong>
+                  <strong className="font-mono">{formatVND(amountToFreeShip)}</strong> để{" "}
+                  <strong>Freeship toàn quốc</strong>
                 </span>
               ) : (
-                <span className="text-[var(--ss-success)] font-semibold">
+                <span className="text-[var(--ss-success)] font-bold">
                   Đã mở khóa Miễn phí vận chuyển toàn quốc!
                 </span>
               )}
             </div>
-            <div className="w-full h-1.5 bg-line rounded-full overflow-hidden">
+            <div className="w-full h-1 bg-[#DEDEDE] overflow-hidden">
               <div
                 className={`h-full w-full origin-left transition-transform duration-base ease-editorial ${
-                  amountToFreeShip === 0
-                    ? "bg-[var(--ss-success)]"
-                    : "bg-brand"
+                  amountToFreeShip === 0 ? "bg-[var(--ss-success)]" : "bg-[#0A0A0A]"
                 }`}
                 style={{ transform: `scaleX(${freeShipProgress / 100})` }}
               />
             </div>
           </div>
 
-          <ul className="flex flex-col divide-y divide-line-subtle m-0 p-0 list-none">
+          <ul className="flex flex-col divide-y divide-[#EFEFEF] m-0 p-0 list-none">
             {cartItems.map((item) => (
-              <li key={item.cartKey} className="py-3.5 first:pt-0 flex gap-3">
+              <li key={item.cartKey} className="py-4 first:pt-0 flex gap-3.5">
                 <Link
                   to={ROUTES.SHOP.DETAILS(item.productId || item.id)}
                   onClick={() => setCartDrawerOpen(false)}
-                  className="w-[72px] h-[88px] sm:w-20 sm:h-24 rounded-[10px] overflow-hidden bg-surface-subtle border border-line-subtle shrink-0"
+                  className="w-[76px] h-[96px] sm:w-20 sm:h-[100px] overflow-hidden bg-[#F4F2EE] shrink-0"
                 >
                   <ProductImage
                     src={item.image}
                     alt={item.name}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover object-top"
                   />
                 </Link>
 
@@ -197,16 +194,16 @@ const CartDrawer = () => {
                       <Link
                         to={ROUTES.SHOP.DETAILS(item.productId || item.id)}
                         onClick={() => setCartDrawerOpen(false)}
-                        className="text-[13px] sm:text-sm font-semibold text-ink hover:text-accent line-clamp-2 leading-snug"
+                        className="text-[14px] font-semibold text-[#0A0A0A] hover:text-[#525252] transition-colors line-clamp-2 leading-snug no-underline"
                       >
                         {item.name}
                       </Link>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                        <span className="px-1.5 py-0.5 rounded-[5px] bg-[#F1F5F9] text-ink-secondary font-mono text-[10.5px] font-semibold">
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <span className="text-[12.5px] font-mono text-ink-secondary">
                           Size {item.size}
                         </span>
-                        <span className="text-[11px] font-mono text-ink-muted tabular-nums">
-                          {formatVND(item.price)} / SP
+                        <span className="text-[12.5px] font-mono text-ink-muted tabular-nums">
+                          {formatVND(item.price)}
                         </span>
                       </div>
                     </div>
@@ -214,14 +211,14 @@ const CartDrawer = () => {
                       type="button"
                       onClick={() => removeFromCart(item.cartKey)}
                       aria-label={`Xóa ${item.name} khỏi giỏ hàng`}
-                      className="w-7 h-7 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-xs text-ink-muted hover:text-[var(--ss-danger)] hover:bg-[var(--ss-danger-bg)] bg-transparent border-0 shrink-0 cursor-pointer"
+                      className="w-7 h-7 inline-flex items-center justify-center text-ink-muted hover:text-[var(--ss-danger)] bg-transparent border-0 shrink-0 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <div className="inline-flex items-center border border-[#CBD5E1] rounded-[9px] bg-white overflow-hidden shrink-0">
+                    <div className="inline-flex items-center border border-[#D4D4D4] bg-white shrink-0">
                       <button
                         type="button"
                         disabled={item.quantity <= 1}
@@ -229,11 +226,11 @@ const CartDrawer = () => {
                           updateCartQuantity(item.cartKey, item.quantity - 1)
                         }
                         aria-label="Giảm số lượng"
-                        className="w-7 h-7 sm:w-8 sm:h-8 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0 cursor-pointer"
+                        className="w-7 h-7 inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-35 bg-transparent border-0 cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
-                      <span className="w-7 sm:w-8 text-center text-xs font-mono font-bold tabular-nums">
+                      <span className="w-7 text-center text-xs font-mono font-bold tabular-nums">
                         {item.quantity}
                       </span>
                       <button
@@ -243,13 +240,13 @@ const CartDrawer = () => {
                           updateCartQuantity(item.cartKey, item.quantity + 1)
                         }
                         aria-label="Tăng số lượng"
-                        className="w-7 h-7 sm:w-8 sm:h-8 inline-flex items-center justify-center text-ink hover:bg-surface-subtle disabled:opacity-40 bg-transparent border-0 cursor-pointer"
+                        className="w-7 h-7 inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-35 bg-transparent border-0 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </div>
 
-                    <span className="text-[13px] sm:text-sm font-mono font-extrabold text-ink tabular-nums ss-price whitespace-nowrap">
+                    <span className="text-[14px] font-mono font-bold text-[#0A0A0A] tabular-nums ss-price whitespace-nowrap">
                       {formatVND(item.price * item.quantity)}
                     </span>
                   </div>

@@ -19,7 +19,7 @@ export const ProductCard = ({
 }) => {
   const { addToCart, isInWishlist, toggleWishlist } = useShop();
   const [hovered, setHovered] = useState(false);
-  const [justAdded, setJustAdded] = useState(false);
+  const [justAddedKey, setJustAddedKey] = useState(null); // "__default__" | variant key
   const [justLiked, setJustLiked] = useState(false);
   const [selectedColorId, setSelectedColorId] = useState(null);
   const timerRef = useRef(null);
@@ -32,7 +32,7 @@ export const ProductCard = ({
     };
   }, []);
 
-  // Extract distinct colors from real backend sizeVariants
+  // Distinct colorways from real backend variants
   const colorSwatches = useMemo(() => {
     if (!product?.sizeVariants || !Array.isArray(product.sizeVariants)) return [];
     const seen = new Map();
@@ -42,8 +42,8 @@ export const ProductCard = ({
         if (!seen.has(key)) {
           seen.set(key, {
             colorId: v.colorId,
-            colorName: v.colorName || "Màu tiêu chuẩn",
-            colorHex: v.colorHex || "#1f2937",
+            colorName: v.colorName || "Tiêu chuẩn",
+            colorHex: v.colorHex || "#171717",
             firstVariant: v,
           });
         }
@@ -53,6 +53,27 @@ export const ProductCard = ({
   }, [product?.sizeVariants]);
 
   const activeColorId = selectedColorId ?? colorSwatches[0]?.colorId ?? null;
+  const activeColorName = useMemo(() => {
+    const found = colorSwatches.find((s) => String(s.colorId) === String(activeColorId));
+    return found?.colorName || "";
+  }, [colorSwatches, activeColorId]);
+
+  // Size variants scoped to active color for true 1-click Quick-Add size matrix
+  const quickAddSizes = useMemo(() => {
+    if (!Array.isArray(product?.sizeVariants) || product.sizeVariants.length === 0) return [];
+    const scoped =
+      activeColorId !== null
+        ? product.sizeVariants.filter((v) => String(v.colorId) === String(activeColorId))
+        : product.sizeVariants;
+    const dedup = new Map();
+    (scoped.length > 0 ? scoped : product.sizeVariants).forEach((v) => {
+      const k = String(v.name || v.sizeId || v.productSizeId);
+      if (!dedup.has(k) || v.quantity > dedup.get(k).quantity) {
+        dedup.set(k, v);
+      }
+    });
+    return Array.from(dedup.values()).slice(0, 6);
+  }, [product?.sizeVariants, activeColorId]);
 
   const displayImages = useMemo(() => {
     if (!product) return [];
@@ -75,6 +96,7 @@ export const ProductCard = ({
   const stockCount = Number(product.stock ?? product.quantity ?? 0);
   const isOutOfStock = stockCount <= 0 || product.status === false;
   const liked = isInWishlist(product.id);
+  const justAdded = Boolean(justAddedKey);
 
   const primaryImg = displayImages[0] || product.thumbnail || product.images?.[0] || "";
   const secondaryImg =
@@ -86,16 +108,19 @@ export const ProductCard = ({
       resolveProductImage(secondaryImg) !== resolveProductImage(primaryImg)
   );
 
-  const handleQuickAdd = (e) => {
+  const handleQuickAdd = (e, explicitVariant = null) => {
     e.preventDefault();
     e.stopPropagation();
     if (isOutOfStock) return;
     const matchedVariant =
-      activeColorId !== null
+      explicitVariant ||
+      (activeColorId !== null
         ? product.sizeVariants?.find(
             (v) => String(v.colorId) === String(activeColorId) && v.quantity > 0
           )
-        : null;
+        : null);
+    if (explicitVariant && explicitVariant.quantity <= 0) return;
+
     addToCart(product, {
       quantity: 1,
       variantId: matchedVariant?.variantId ?? matchedVariant?.productSizeId,
@@ -103,9 +128,12 @@ export const ProductCard = ({
       colorId: matchedVariant?.colorId ?? activeColorId,
       selectedSize: matchedVariant?.name,
     });
-    setJustAdded(true);
+    const addedId = explicitVariant
+      ? String(explicitVariant.productSizeId || explicitVariant.name)
+      : "__default__";
+    setJustAddedKey(addedId);
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setJustAdded(false), 1500);
+    timerRef.current = setTimeout(() => setJustAddedKey(null), 1300);
   };
 
   const handleToggleWishlist = (e) => {
@@ -126,24 +154,25 @@ export const ProductCard = ({
     onQuickView?.(product);
   };
 
+  // List Layout (Sharp Editorial Row)
   if (layout === "list") {
     return (
       <article
-        className={`group flex flex-col sm:flex-row gap-4 sm:gap-6 p-4 sm:p-5 bg-surface border border-line rounded-2xl hover:border-brand/40 hover:shadow-[0_14px_34px_-16px_rgba(11,19,36,0.14)] transition-all duration-base ${className}`}
+        className={`group flex flex-col sm:flex-row gap-4 sm:gap-6 p-4 bg-white border border-[#E5E5E5] hover:border-[#0A0A0A] transition-colors duration-fast ${className}`}
       >
         <Link
           to={detailUrl}
-          className="relative w-full sm:w-44 aspect-[3/4] rounded-xl overflow-hidden bg-surface-subtle shrink-0"
+          className="relative w-full sm:w-40 aspect-[4/5] overflow-hidden bg-[#F4F2EE] shrink-0"
         >
           <ProductImage
             src={primaryImg}
             fallbackSrcs={product.images?.slice(1)}
             alt={product.name}
             loading={priority ? "eager" : "lazy"}
-            className="w-full h-full object-cover object-top transition-transform duration-slow ease-editorial group-hover:scale-[1.06]"
+            className="w-full h-full object-cover object-top transition-transform duration-slow ease-editorial group-hover:scale-[1.04]"
           />
           {hasDiscount && (
-            <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 text-[10.5px] font-mono font-bold bg-accent text-white rounded-full shadow-sm">
+            <span className="absolute bottom-2 left-2 px-2 py-0.5 text-[11.5px] font-mono font-bold bg-white text-accent uppercase tracking-[0.04em]">
               -{discountPct}%
             </span>
           )}
@@ -152,18 +181,19 @@ export const ProductCard = ({
         <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.08em] text-ink-muted">
+              <span className="text-[12.5px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
                 {product.brand || product.category || "StyleStore"}
+                {activeColorName ? ` · ${activeColorName}` : ""}
               </span>
               {product.rating > 0 && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary tabular-nums">
-                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink tabular-nums">
+                  <Star className="w-3 h-3 fill-[#0A0A0A] text-[#0A0A0A]" aria-hidden="true" />
                   {Number(product.rating).toFixed(1)}
                 </span>
               )}
             </div>
-            <Link to={detailUrl} className="block mt-1">
-              <h3 className="text-base font-display font-bold text-ink group-hover:text-accent transition-colors line-clamp-2">
+            <Link to={detailUrl} className="block mt-1 no-underline">
+              <h3 className="text-base font-bold text-[#0A0A0A] group-hover:text-[#525252] transition-colors line-clamp-2 m-0">
                 {product.name}
               </h3>
             </Link>
@@ -173,7 +203,7 @@ export const ProductCard = ({
               </p>
             )}
             {colorSwatches.length > 0 && (
-              <div className="flex items-center gap-2 mt-3">
+              <div className="flex items-center gap-1.5 mt-3">
                 {colorSwatches.slice(0, 6).map((sw) => {
                   const isActive = String(activeColorId) === String(sw.colorId);
                   return (
@@ -186,14 +216,12 @@ export const ProductCard = ({
                         e.preventDefault();
                         setSelectedColorId(sw.colorId);
                       }}
-                      className={`w-5 h-5 rounded-full border p-0.5 transition-all cursor-pointer ${
-                        isActive
-                          ? "border-brand ring-1 ring-brand ring-offset-1"
-                          : "border-line-strong hover:border-brand"
+                      className={`w-5 h-5 p-0.5 border bg-white cursor-pointer transition-all ${
+                        isActive ? "border-[#0A0A0A]" : "border-[#D4D4D4] hover:border-[#0A0A0A]"
                       }`}
                     >
                       <span
-                        className="block w-full h-full rounded-full border border-black/10"
+                        className="block w-full h-full border border-black/10"
                         style={{ backgroundColor: sw.colorHex }}
                       />
                     </button>
@@ -203,20 +231,15 @@ export const ProductCard = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line-subtle">
-            <div className="flex items-baseline gap-2.5">
-              <span className="text-lg font-mono font-bold text-ink tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#EFEFEF]">
+            <div className="flex items-baseline gap-2">
+              <span className="text-base font-mono font-bold text-[#0A0A0A] tabular-nums">
                 {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
               </span>
               {hasDiscount && (
-                <>
-                  <span className="text-xs font-mono text-ink-muted line-through tabular-nums">
-                    {formatVND(compareAtPrice)}
-                  </span>
-                  <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-accent text-white rounded-xs">
-                    -{discountPct}%
-                  </span>
-                </>
+                <span className="text-xs font-mono text-accent line-through tabular-nums">
+                  {formatVND(compareAtPrice)}
+                </span>
               )}
             </div>
 
@@ -226,10 +249,10 @@ export const ProductCard = ({
                 onClick={handleToggleWishlist}
                 aria-label={liked ? `Bỏ yêu thích ${product.name}` : `Yêu thích ${product.name}`}
                 aria-pressed={liked}
-                className={`inline-flex items-center justify-center w-10 h-10 rounded-[10px] border transition-colors shrink-0 cursor-pointer ${
+                className={`inline-flex items-center justify-center w-10 h-10 rounded-[2px] border transition-colors shrink-0 cursor-pointer ${
                   liked
-                    ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent"
-                    : "bg-surface border-line text-ink-secondary hover:border-brand hover:text-ink"
+                    ? "bg-[#0A0A0A] border-[#0A0A0A] text-white"
+                    : "bg-white border-[#D4D4D4] text-[#0A0A0A] hover:border-[#0A0A0A]"
                 }`}
               >
                 <Heart className={`w-4 h-4 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
@@ -239,7 +262,7 @@ export const ProductCard = ({
                   type="button"
                   onClick={handleOpenQuickView}
                   aria-label={`Xem nhanh ${product.name}`}
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-[10px] border border-line bg-surface text-ink-secondary hover:border-brand hover:text-ink transition-colors shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-[2px] border border-[#D4D4D4] bg-white text-[#0A0A0A] hover:border-[#0A0A0A] transition-colors shrink-0 cursor-pointer"
                 >
                   <Eye className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -247,8 +270,8 @@ export const ProductCard = ({
               <button
                 type="button"
                 disabled={isOutOfStock}
-                onClick={handleQuickAdd}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[40px] px-4 rounded-[10px] text-xs font-semibold whitespace-nowrap bg-[#0B1324] text-white border border-[#0B1324] hover:bg-brand-hover disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                onClick={(e) => handleQuickAdd(e)}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[40px] px-5 rounded-[2px] text-xs font-bold uppercase tracking-[0.06em] whitespace-nowrap bg-[#0A0A0A] text-white border border-[#0A0A0A] hover:bg-[#262626] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {justAdded ? (
                   <>
@@ -259,8 +282,8 @@ export const ProductCard = ({
                   "Hết hàng"
                 ) : (
                   <>
-                    <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                    Thêm vào giỏ
+                    <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                    Thêm giỏ
                   </>
                 )}
               </button>
@@ -271,14 +294,15 @@ export const ProductCard = ({
     );
   }
 
+  // Flagship Grid Card (Gymshark++ Sharp 4:5 Portrait + Zero-Clip Floating Size Matrix)
   return (
     <article
-      className={`group ss-card-lift flex flex-col bg-surface ${className}`}
+      className={`group flex flex-col bg-transparent ${className}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      {/* 3:4 Portrait Flagship Studio Image Stage */}
-      <div className="relative aspect-[3/4] w-full bg-[#F3F5F8] rounded-2xl overflow-hidden border border-[#0B1324]/[0.06] shadow-[0_2px_8px_rgba(11,19,36,0.03)] group-hover:shadow-[0_18px_36px_-18px_rgba(11,19,36,0.2)] transition-shadow duration-base">
+      {/* Sharp 0px 4:5 Studio Image Frame */}
+      <div className="relative aspect-[4/5] w-full bg-[#F4F2EE] overflow-hidden">
         <Link to={detailUrl} className="block w-full h-full" aria-label={product.name}>
           <ProductImage
             key={primaryImg}
@@ -290,7 +314,7 @@ export const ProductCard = ({
             className={`w-full h-full object-cover object-top transition-transform duration-slow ease-editorial ${
               selectedColorId !== null ? "ss-img-fade" : ""
             } ${
-              isOutOfStock ? "opacity-60 grayscale-[35%]" : "group-hover:scale-[1.06]"
+              isOutOfStock ? "opacity-65 grayscale-[30%]" : "group-hover:scale-[1.03]"
             }`}
           />
           {hasSecondary && !isOutOfStock && (
@@ -305,137 +329,144 @@ export const ProductCard = ({
           )}
         </Link>
 
-        {/* Top-left Crisp Flagship Pill Badges */}
-        <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5 pointer-events-none">
-          {hasDiscount && (
-            <span className="px-2.5 py-0.5 text-[10px] font-mono font-bold bg-[#C81E2B] text-white rounded-full tracking-wide shadow-[0_4px_12px_-2px_rgba(200,30,43,0.45)]">
-              -{discountPct}%
-            </span>
-          )}
-          {product.isNew && !isOutOfStock && (
-            <span className="px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-[0.08em] bg-[#0B1324]/90 backdrop-blur-sm text-white rounded-full">
-              Mới
-            </span>
-          )}
-          {isOutOfStock && (
-            <span className="px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] bg-[#0B1324]/80 backdrop-blur-sm text-white rounded-full">
-              Hết hàng
-            </span>
-          )}
-        </div>
-
-        {/* Top-right Wishlist Heart */}
+        {/* Top-Right Minimal Wishlist Heart */}
         <button
           type="button"
           onClick={handleToggleWishlist}
           aria-label={liked ? `Bỏ yêu thích ${product.name}` : `Lưu ${product.name} vào yêu thích`}
           aria-pressed={liked}
-          className={`absolute top-3 right-3 inline-flex items-center justify-center w-9 h-9 rounded-full border transition-all duration-fast active:scale-90 cursor-pointer ${
+          className={`absolute top-2.5 right-2.5 inline-flex items-center justify-center w-9 h-9 md:w-8 md:h-8 rounded-full border-0 transition-all duration-fast active:scale-90 cursor-pointer ${
             justLiked ? "ss-heart-pop" : ""
           } ${
             liked
-              ? "bg-[#C81E2B] text-white border-[#C81E2B] shadow-[0_6px_14px_-4px_rgba(200,30,43,0.5)]"
-              : "bg-white/90 backdrop-blur-md text-ink border-[#0B1324]/[0.08] shadow-[0_2px_8px_rgba(11,19,36,0.08)] hover:border-brand hover:bg-white"
+              ? "bg-[#0A0A0A] text-white"
+              : "bg-white/90 backdrop-blur-sm text-[#0A0A0A] hover:bg-white"
           }`}
         >
-          <Heart className={`w-4 h-4 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
+          <Heart className={`w-4 h-4 stroke-[1.8] ${liked ? "fill-current" : ""}`} aria-hidden="true" />
         </button>
 
-        {/* Desktop Hover Floating Obsidian Glass Action Dock (Quick Add + Quick View) */}
+        {/* Bottom-Left Crisp Sharp Status Tag (lifts cleanly above Quick-Add bar on hover) */}
         <div
-          className={`hidden md:flex items-center gap-1.5 absolute bottom-3 left-1/2 -translate-x-1/2 p-1.5 rounded-full bg-[#070D19]/[0.88] backdrop-blur-md border border-white/15 shadow-[0_14px_30px_-8px_rgba(7,13,25,0.55)] transition-all duration-base ease-editorial ${
-            hovered || justAdded
-              ? "opacity-100 translate-y-0"
-              : "opacity-0 translate-y-2.5 pointer-events-none"
+          className={`absolute left-2.5 flex flex-col items-start gap-1 pointer-events-none transition-all duration-200 ${
+            hovered && !isOutOfStock ? "md:bottom-[76px] bottom-2.5" : "bottom-2.5"
           }`}
         >
-          <button
-            type="button"
-            disabled={isOutOfStock}
-            onClick={handleQuickAdd}
-            title={isOutOfStock ? "Hết hàng" : "Thêm nhanh vào giỏ"}
-            aria-label={
-              isOutOfStock
-                ? `${product.name} đã hết hàng`
-                : `Thêm ${product.name} vào giỏ hàng`
-            }
-            className={[
-              "inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-semibold border-0 transition-all active:scale-95 whitespace-nowrap cursor-pointer",
-              justAdded
-                ? "bg-[#047857] text-white ss-added-pulse"
-                : isOutOfStock
-                ? "bg-white/10 text-white/50 cursor-not-allowed"
-                : "bg-white text-[#0B1324] hover:bg-[#E12D39] hover:text-white",
-            ].join(" ")}
-          >
-            {justAdded ? (
-              <>
-                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Đã thêm</span>
-              </>
-            ) : (
-              <>
-                <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{isOutOfStock ? "Hết hàng" : "Thêm giỏ"}</span>
-              </>
-            )}
-          </button>
-          {onQuickView && (
-            <button
-              type="button"
-              onClick={handleOpenQuickView}
-              title="Xem nhanh"
-              aria-label={`Xem nhanh ${product.name}`}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/10 text-white hover:bg-white/20 border-0 transition-colors cursor-pointer"
-            >
-              <Eye className="w-4 h-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Clean Minimal Metadata Stack */}
-      <div className="flex flex-col flex-1 pt-3 pb-1 gap-1.5">
-        {/* Brand + Rating/Stock Row */}
-        <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-          <span className="font-mono font-semibold uppercase tracking-[0.06em] truncate">
-            {product.brand || product.category || "StyleStore"}
-          </span>
-          {product.rating > 0 ? (
-            <span className="inline-flex items-center gap-0.5 font-medium text-ink-secondary tabular-nums shrink-0">
-              <Star className="w-3 h-3 fill-amber-500 text-amber-500" aria-hidden="true" />
-              {Number(product.rating).toFixed(1)}
+          {isOutOfStock ? (
+            <span className="px-2 py-0.5 text-[11.5px] font-bold uppercase tracking-[0.06em] bg-white text-[#0A0A0A]">
+              Hết hàng
+            </span>
+          ) : hasDiscount ? (
+            <span className="px-2 py-0.5 text-[11.5px] font-mono font-bold uppercase tracking-[0.04em] bg-white text-accent">
+              -{discountPct}%
+            </span>
+          ) : product.isNew ? (
+            <span className="px-2 py-0.5 text-[11.5px] font-bold uppercase tracking-[0.08em] bg-white text-[#0A0A0A]">
+              Mới
             </span>
           ) : null}
         </div>
 
-        {/* Product Title */}
-        <Link to={detailUrl} className="block">
-          <h3 className="text-[13px] sm:text-sm font-display font-semibold text-ink leading-snug line-clamp-2 group-hover:text-accent transition-colors m-0">
-            {product.name}
-          </h3>
-        </Link>
+        {/* Desktop Hover Frosted Quick-Add Size Matrix (never clips image frame!) */}
+        {!isOutOfStock && (
+          <div
+            className={`hidden md:flex flex-col gap-1.5 absolute inset-x-0 bottom-0 p-2 bg-white/95 backdrop-blur-md border-t border-black/10 transition-all duration-200 ease-editorial ${
+              hovered || justAdded
+                ? "opacity-100 translate-y-0"
+                : "opacity-0 translate-y-3 pointer-events-none"
+            }`}
+          >
+            {quickAddSizes.length > 0 ? (
+              <>
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#525252]">
+                    Thêm nhanh kích cỡ
+                  </span>
+                  {onQuickView && (
+                    <button
+                      type="button"
+                      onClick={handleOpenQuickView}
+                      aria-label={`Xem nhanh ${product.name}`}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-bold uppercase tracking-[0.04em] text-[#0A0A0A] hover:text-accent bg-transparent border-0 p-0 cursor-pointer"
+                    >
+                      <Eye className="w-3 h-3" aria-hidden="true" />
+                      <span>Xem</span>
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {quickAddSizes.map((variant) => {
+                    const soldOut = Number(variant.quantity) <= 0;
+                    const vKey = String(variant.productSizeId || variant.name);
+                    const wasAdded = justAddedKey === vKey;
+                    const displayLabel =
+                      colorSwatches.length > 0 && variant.name?.includes("·")
+                        ? variant.name.split("·")[0].trim()
+                        : variant.name;
+                    return (
+                      <button
+                        key={vKey}
+                        type="button"
+                        disabled={soldOut}
+                        onClick={(e) => handleQuickAdd(e, variant)}
+                        className={`min-h-[30px] min-w-[40px] px-2.5 py-1 text-[12px] font-mono font-bold border rounded-[2px] transition-colors whitespace-nowrap flex-1 max-w-full cursor-pointer ${
+                          wasAdded
+                            ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
+                            : soldOut
+                            ? "bg-[#F5F5F5] border-[#EAEAEA] text-[#A3A3A3] line-through cursor-not-allowed"
+                            : "bg-white border-[#D4D4D4] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:border-[#0A0A0A] hover:text-white"
+                        }`}
+                      >
+                        {wasAdded ? "✓" : displayLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => handleQuickAdd(e)}
+                  className={`flex-1 h-9 rounded-[2px] text-[12.5px] font-bold uppercase tracking-[0.06em] border-0 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    justAdded
+                      ? "bg-[var(--ss-success)] text-white"
+                      : "bg-[#0A0A0A] text-white hover:bg-[#262626]"
+                  }`}
+                >
+                  {justAdded ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Đã thêm</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Thêm giỏ</span>
+                    </>
+                  )}
+                </button>
+                {onQuickView && (
+                  <button
+                    type="button"
+                    onClick={handleOpenQuickView}
+                    aria-label={`Xem nhanh ${product.name}`}
+                    className="w-9 h-9 rounded-[2px] border border-[#D4D4D4] bg-white text-[#0A0A0A] hover:border-[#0A0A0A] inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
-        {/* Price Row (ICONDENIM high-contrast hierarchy) */}
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-0.5">
-          <span className="text-sm sm:text-[15px] font-mono font-bold text-ink ss-price leading-tight">
-            {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
-          </span>
-          {hasDiscount && (
-            <>
-              <span className="text-[11px] font-mono text-ink-muted line-through ss-price">
-                {formatVND(compareAtPrice)}
-              </span>
-              <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-accent text-white rounded-xs leading-none">
-                -{discountPct}%
-              </span>
-            </>
-          )}
-        </div>
-
-        {/* Real Variant Color Swatch Dots (click to swap preview photo) */}
+      {/* Gymshark-Inspired Left-Aligned Clean Metadata Stack */}
+      <div className="flex flex-col flex-1 pt-2.5 gap-1">
+        {/* Square 0px Color Swatches with Crisp Double Border Active State */}
         {colorSwatches.length > 0 && (
-          <div className="flex items-center gap-1.5 pt-1">
+          <div className="flex items-center gap-1.5 pb-1">
             {colorSwatches.slice(0, 5).map((sw) => {
               const isActive = String(activeColorId) === String(sw.colorId);
               return (
@@ -450,46 +481,76 @@ export const ProductCard = ({
                     e.stopPropagation();
                     setSelectedColorId(sw.colorId);
                   }}
-                  className={`w-5 h-5 rounded-full p-0.5 border transition-all cursor-pointer bg-surface ${
-                    isActive
-                      ? "border-brand ring-1 ring-brand/30"
-                      : "border-line hover:border-brand/60"
+                  className={`w-[18px] h-[18px] p-[2px] border transition-colors cursor-pointer bg-white ${
+                    isActive ? "border-[#0A0A0A]" : "border-transparent hover:border-[#A3A3A3]"
                   }`}
                 >
                   <span
-                    className="block w-full h-full rounded-full border border-black/15"
+                    className="block w-full h-full border border-black/15"
                     style={{ backgroundColor: sw.colorHex }}
                   />
                 </button>
               );
             })}
             {colorSwatches.length > 5 && (
-              <span className="text-[10px] font-mono font-semibold text-ink-muted pl-0.5">
+              <span className="text-[12px] font-mono text-ink-muted pl-0.5">
                 +{colorSwatches.length - 5}
               </span>
             )}
           </div>
         )}
 
-        {/* Mobile / Touch Clear 1-Tap Add-to-Cart Button (never covers product photo, never wraps) */}
+        {/* Title + Inline Rating Baseline */}
+        <div className="flex items-start justify-between gap-2">
+          <Link to={detailUrl} className="block min-w-0 flex-1 no-underline">
+            <h3 className="text-[14.5px] sm:text-[15.5px] font-semibold text-[#0A0A0A] leading-snug line-clamp-2 group-hover:text-[#525252] transition-colors m-0">
+              {product.name}
+            </h3>
+          </Link>
+          {product.rating > 0 && (
+            <span className="inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#0A0A0A] tabular-nums shrink-0 mt-0.5">
+              <Star className="w-3.5 h-3.5 fill-[#0A0A0A] text-[#0A0A0A]" aria-hidden="true" />
+              {Number(product.rating).toFixed(1)}
+            </span>
+          )}
+        </div>
+
+        {/* Brand / Category · Active Colorway Line */}
+        <p className="text-[13.5px] text-[#525252] truncate m-0">
+          {product.brand || product.category || "StyleStore"}
+          {activeColorName ? ` · ${activeColorName}` : product.category && product.brand ? ` · ${product.category}` : ""}
+        </p>
+
+        {/* Price Row (Bold Black + Tactical Crimson Strikethrough) */}
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-0.5">
+          <span className="text-[15px] sm:text-[16px] font-mono font-bold text-[#0A0A0A] ss-price leading-tight">
+            {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
+          </span>
+          {hasDiscount && (
+            <span className="text-[13px] font-mono text-accent line-through ss-price">
+              {formatVND(compareAtPrice)}
+            </span>
+          )}
+        </div>
+
+        {/* Mobile / Touch Clear 1-Tap Add Button */}
         <div className="md:hidden pt-2 mt-auto">
           <button
             type="button"
             disabled={isOutOfStock}
-            onClick={handleQuickAdd}
+            onClick={(e) => handleQuickAdd(e)}
             aria-label={
               isOutOfStock
                 ? `${product.name} đã hết hàng`
                 : `Thêm ${product.name} vào giỏ hàng`
             }
-            className={[
-              "w-full min-h-[38px] px-2.5 rounded-[10px] border text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer",
+            className={`w-full min-h-[42px] px-3 rounded-[2px] border text-[12.5px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors active:scale-[0.98] cursor-pointer ${
               justAdded
-                ? "bg-[#047857] border-[#047857] text-white ss-added-pulse"
+                ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
                 : isOutOfStock
-                ? "bg-surface-subtle border-line text-ink-muted cursor-not-allowed"
-                : "bg-[#0B1324] border-[#0B1324] text-white hover:bg-[#1B2A4A]",
-            ].join(" ")}
+                ? "bg-[#F5F5F5] border-[#E5E5E5] text-[#A3A3A3] cursor-not-allowed"
+                : "bg-[#0A0A0A] border-[#0A0A0A] text-white"
+            }`}
           >
             {justAdded ? (
               <>

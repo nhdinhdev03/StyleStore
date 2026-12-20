@@ -16,19 +16,45 @@ import {
   UserCircle,
   ArrowRight,
   MapPin,
-  Flame,
+  Pause,
+  Play,
+  TrendingUp,
 } from "lucide-react";
 import { useShop, formatVND, getDiscountedPrice } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES, ADMIN_ROUTES } from "constants/routeConstants";
-import { Drawer, Dropdown, SearchBar, Button, Avatar, ProductImage, BrandLogo } from "components/ui";
+import { matchesVietnamese } from "utils/vietnameseSearch";
+import {
+  Drawer,
+  Dropdown,
+  SearchBar,
+  Button,
+  Avatar,
+  ProductImage,
+  BrandLogo,
+} from "components/ui";
 import { isAdminOrStaff } from "utils/roleManager";
+
+const ANNOUNCEMENTS = [
+  { text: "Miễn phí vận chuyển toàn quốc cho đơn hàng từ 500.000₫", to: "/products" },
+  { text: "Đổi size tận nhà miễn phí trong 30 ngày · Cam kết chính hãng 100%", to: "/policy/returns" },
+  { text: "Hàng mới về mùa giải 2026 — Khám phá bộ sưu tập ngay", to: "/products?sort=newest" },
+];
 
 const PRICE_QUICK_LINKS = [
   { label: "Dưới 500.000₫", to: "/products?maxPrice=500000" },
   { label: "500.000₫ – 1.500.000₫", to: "/products?minPrice=500000&maxPrice=1500000" },
   { label: "1.500.000₫ – 3.000.000₫", to: "/products?minPrice=1500000&maxPrice=3000000" },
   { label: "Trên 3.000.000₫", to: "/products?minPrice=3000000" },
+];
+
+const TRENDING_SEARCHES = [
+  "Giày chạy bộ",
+  "Áo thể thao",
+  "Quần tập gym",
+  "Vớ cổ cao",
+  "Nike",
+  "Adidas",
 ];
 
 const Header = ({ onMobileMenuToggle }) => {
@@ -39,14 +65,50 @@ const Header = ({ onMobileMenuToggle }) => {
   const { user, roles, isAuthenticated, logout } = useAuth();
 
   const [scrolled, setScrolled] = useState(false);
+  const [heroTheme, setHeroTheme] = useState("none"); // "dark" | "light" | "none"
+  const [tickerOpen, setTickerOpen] = useState(true);
+  const [tickerIdx, setTickerIdx] = useState(0);
+  const [tickerPaused, setTickerPaused] = useState(false);
+
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
+  const [overlayQuery, setOverlayQuery] = useState("");
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [brandMenuOpen, setBrandMenuOpen] = useState(false);
   const [cartPop, setCartPop] = useState(false);
   const [wishlistPop, setWishlistPop] = useState(false);
+
   const prevCartCountRef = useRef(cartCount);
   const prevWishlistCountRef = useRef(wishlistCount);
+  const searchInputRef = useRef(null);
+
+  // Sync hero overlay theme from Home page (zero mid-scroll unreadable state)
+  useEffect(() => {
+    const syncHeroTheme = () => {
+      if (location.pathname !== ROUTES.HOME) {
+        setHeroTheme("none");
+        return;
+      }
+      const attr = document.documentElement.dataset.storeHero || "none";
+      setHeroTheme(attr);
+    };
+    syncHeroTheme();
+    const observer = new MutationObserver(syncHeroTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-store-hero"],
+    });
+    return () => observer.disconnect();
+  }, [location.pathname]);
+
+  // Rotate single calm top announcement strip
+  useEffect(() => {
+    if (!tickerOpen || tickerPaused) return undefined;
+    const timer = setInterval(() => {
+      setTickerIdx((prev) => (prev + 1) % ANNOUNCEMENTS.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [tickerOpen, tickerPaused]);
 
   useEffect(() => {
     if (cartCount > prevCartCountRef.current) {
@@ -71,7 +133,8 @@ const Header = ({ onMobileMenuToggle }) => {
   const canAccessAdmin = useMemo(() => isAdminOrStaff(roles), [roles]);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -88,12 +151,16 @@ const Header = ({ onMobileMenuToggle }) => {
   }, [mobileNavOpen, onMobileMenuToggle]);
 
   useEffect(() => {
-    if (!searchOverlayOpen) return;
+    if (!searchOverlayOpen) return undefined;
+    const timer = setTimeout(() => searchInputRef.current?.focus(), 60);
     const onKey = (e) => {
       if (e.key === "Escape") setSearchOverlayOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [searchOverlayOpen]);
 
   const handleLogout = async () => {
@@ -106,11 +173,11 @@ const Header = ({ onMobileMenuToggle }) => {
     setSearchOverlayOpen(false);
     setMegaMenuOpen(false);
     setBrandMenuOpen(false);
-    if (location.pathname === ROUTES.HOME) {
-      window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
-    } else {
-      window.scrollTo({ top: 0, left: 0 });
-    }
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: location.pathname === ROUTES.HOME ? "smooth" : "auto",
+    });
   };
 
   const featuredCategories = useMemo(() => categories.slice(0, 8), [categories]);
@@ -127,7 +194,31 @@ const Header = ({ onMobileMenuToggle }) => {
     [products]
   );
 
-  // Mutually exclusive active navigation key — guarantees at most ONE header underline at any time
+  const searchPreviewProducts = useMemo(() => {
+    const active = products.filter((p) => p.status !== false);
+    const q = overlayQuery.trim();
+    if (!q) return active.slice(0, 4);
+    return active
+      .filter((p) => matchesVietnamese(q, p.name, p.category, p.brand, p.description))
+      .slice(0, 4);
+  }, [products, overlayQuery]);
+
+  const handleOverlaySearchSubmit = (e) => {
+    e?.preventDefault?.();
+    const clean = overlayQuery.trim();
+    if (!clean) return;
+    setSearchOverlayOpen(false);
+    navigate(ROUTES.SHOP.SEARCH(clean));
+  };
+
+  const isOverlayDark =
+    location.pathname === ROUTES.HOME &&
+    heroTheme === "dark" &&
+    !scrolled &&
+    !megaMenuOpen &&
+    !brandMenuOpen &&
+    !searchOverlayOpen;
+
   const activeNavKey = useMemo(() => {
     const path = location.pathname;
     const params = new URLSearchParams(location.search);
@@ -153,538 +244,686 @@ const Header = ({ onMobileMenuToggle }) => {
 
   const getNavItemClass = (key, { accent = false, isButton = false } = {}) => {
     const isActive = activeNavKey === key;
+    const baseText = isOverlayDark
+      ? isActive
+        ? "text-white"
+        : accent
+        ? "text-[#FF5A6E] hover:text-white"
+        : "text-white/85 hover:text-white"
+      : isActive
+      ? accent
+        ? "text-accent"
+        : "text-ink"
+      : accent
+      ? "text-accent hover:text-accent-hover"
+      : "text-ink-secondary hover:text-ink";
+
+    const barColor = isOverlayDark
+      ? "after:bg-white"
+      : accent
+      ? "after:bg-accent"
+      : "after:bg-ink";
+
     return [
-      "relative inline-flex items-center gap-1 px-1 h-[64px] text-[13px] uppercase transition-colors duration-fast whitespace-nowrap",
-      accent
-        ? "font-bold tracking-[0.05em]"
-        : "font-semibold tracking-[0.04em]",
-      isButton ? "bg-transparent border-0 cursor-pointer" : "",
+      "relative inline-flex items-center gap-1 h-[64px] text-[13.5px] uppercase tracking-[0.08em] font-bold transition-colors duration-fast whitespace-nowrap",
+      isButton ? "bg-transparent border-0 cursor-pointer p-0" : "",
       "after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:origin-center after:transition-transform after:duration-base",
-      accent ? "after:bg-accent" : "after:bg-brand",
-      isActive
-        ? `${accent ? "text-accent" : "text-ink"} after:scale-x-100`
-        : `${
-            accent
-              ? "text-accent/90 hover:text-accent-hover"
-              : "text-ink-secondary hover:text-ink"
-          } after:scale-x-0`,
+      barColor,
+      baseText,
+      isActive ? "after:scale-x-100" : "after:scale-x-0 hover:after:scale-x-100",
     ]
       .filter(Boolean)
       .join(" ");
   };
 
+  const iconBtnClass = isOverlayDark
+    ? "text-white hover:bg-white/15"
+    : "text-ink hover:bg-surface-subtle";
+
+  const announcement = ANNOUNCEMENTS[tickerIdx];
+
   return (
-    <header
-      className={`sticky top-0 z-header w-full bg-white/90 backdrop-blur-lg transition-[box-shadow,border-color,background-color] duration-base ${
-        scrolled
-          ? "border-b border-[#0B1324]/[0.09] shadow-[0_8px_28px_-14px_rgba(11,19,36,0.14)]"
-          : "border-b border-[#0B1324]/[0.06]"
-      }`}
-    >
-      {/* Single-Row Flagship Header (64px Desktop / 58px Mobile) */}
-      <div className="ss-container !px-2.5 sm:!px-6 h-[58px] sm:h-[64px] flex items-center justify-between gap-1.5 sm:gap-3">
-        {/* Left: Mobile Drawer Trigger + Brand Lockup */}
-        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Mở menu điều hướng"
-            aria-expanded={mobileNavOpen}
-            className="lg:hidden inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 -ml-1 rounded-sm text-ink hover:bg-surface-subtle bg-transparent border-0 shrink-0 cursor-pointer"
-          >
-            <Menu className="w-5 h-5" aria-hidden="true" />
-          </button>
-
-          <Link
-            to={ROUTES.HOME}
-            onClick={handleBrandLogoClick}
-            aria-label="StyleStore - Về trang chủ"
-            className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-xs min-w-0"
-          >
-            <BrandLogo size="md" variant="light" subtitle="Athletic Studio" compactMobile />
-          </Link>
-        </div>
-
-        {/* Center: Flagship Single-Line Desktop Navigation */}
-        <nav
-          aria-label="Điều hướng chính"
-          className="hidden lg:flex items-center gap-7 shrink-0"
-        >
-          {/* Full-Width Mega Menu Trigger */}
-          <div
-            className="static"
-            onMouseEnter={() => {
-              setMegaMenuOpen(true);
-              setBrandMenuOpen(false);
-            }}
-            onMouseLeave={() => setMegaMenuOpen(false)}
-          >
-            <button
-              type="button"
-              aria-expanded={megaMenuOpen}
-              aria-haspopup="true"
-              onClick={() => setMegaMenuOpen((v) => !v)}
-              className={getNavItemClass("products", { isButton: true })}
+    <div className={location.pathname === ROUTES.HOME && heroTheme === "dark" ? "relative z-header" : "sticky top-0 z-header"}>
+      {/* 1. Single Calm Rotating Announcement Strip (Gymshark refined) */}
+      {tickerOpen && (
+        <div className="bg-[#0A0A0A] text-white h-[34px] border-b border-white/10 relative z-20">
+          <div className="ss-container h-full flex items-center justify-center relative px-16">
+            <Link
+              to={announcement.to}
+              className="text-[12.5px] sm:text-[13px] font-medium tracking-[0.02em] text-white/95 hover:text-white/75 truncate transition-colors no-underline"
             >
-              <span>Sản phẩm</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-fast ${
-                  megaMenuOpen ? "rotate-180" : ""
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-
-            {/* Full-Width Editorial Mega Menu Panel */}
-            {megaMenuOpen && (
-              <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-white/95 backdrop-blur-xl border-t border-b border-line shadow-[0_24px_56px_-18px_rgba(11,19,36,0.18)]">
-                <div className="ss-container py-7">
-                  <div className="grid grid-cols-12 gap-8">
-                    {/* Left 8 cols: 3 structured link columns */}
-                    <div className="col-span-8 grid grid-cols-3 gap-6">
-                      <div>
-                        <p className="text-[11px] font-mono font-bold uppercase tracking-[0.12em] text-ink pb-2.5 mb-3 border-b border-line-subtle">
-                          Danh mục sản phẩm
-                        </p>
-                        <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
-                          <li>
-                            <Link
-                              to="/products"
-                              onClick={() => setMegaMenuOpen(false)}
-                              className="inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-ink hover:text-accent transition-colors"
-                            >
-                              Tất cả sản phẩm
-                              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                            </Link>
-                          </li>
-                          {featuredCategories.map((cat) => (
-                            <li key={cat.id}>
-                              <Link
-                                to={`/products?category=${encodeURIComponent(cat.name)}`}
-                                onClick={() => setMegaMenuOpen(false)}
-                                className="block py-1 text-sm text-ink-secondary hover:text-ink hover:translate-x-0.5 transition-all"
-                              >
-                                {cat.name}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div>
-                        <p className="text-[11px] font-mono font-bold uppercase tracking-[0.12em] text-ink pb-2.5 mb-3 border-b border-line-subtle">
-                          Thương hiệu chính hãng
-                        </p>
-                        <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
-                          {featuredBrands.map((brandName) => (
-                            <li key={brandName}>
-                              <Link
-                                to={`/products?brand=${encodeURIComponent(brandName)}`}
-                                onClick={() => setMegaMenuOpen(false)}
-                                className="block py-1 text-sm text-ink-secondary hover:text-ink hover:translate-x-0.5 transition-all"
-                              >
-                                {brandName}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div>
-                        <p className="text-[11px] font-mono font-bold uppercase tracking-[0.12em] text-ink pb-2.5 mb-3 border-b border-line-subtle">
-                          Chọn nhanh theo ngân sách
-                        </p>
-                        <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
-                          {PRICE_QUICK_LINKS.map((item) => (
-                            <li key={item.to}>
-                              <Link
-                                to={item.to}
-                                onClick={() => setMegaMenuOpen(false)}
-                                className="block py-1 text-sm text-ink-secondary hover:text-ink hover:translate-x-0.5 transition-all"
-                              >
-                                {item.label}
-                              </Link>
-                            </li>
-                          ))}
-                          <li className="pt-2">
-                            <Link
-                              to="/products?inStock=1"
-                              onClick={() => setMegaMenuOpen(false)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-[var(--ss-success-bg)] text-[var(--ss-success)] text-xs font-semibold"
-                            >
-                              Chỉ xem hàng sẵn kho
-                            </Link>
-                          </li>
-                        </ul>
-                      </div>
-                    </div>
-
-                    {/* Right 4 cols: 2 Stacked Editorial Spotlight Cards */}
-                    <div className="col-span-4 flex flex-col gap-3">
-                      <p className="text-[11px] font-mono font-bold uppercase tracking-[0.12em] text-ink-muted">
-                        Tiêu điểm nổi bật
-                      </p>
-                      {megaMenuSpotlights.map((item) => (
-                        <Link
-                          key={item.id}
-                          to={ROUTES.SHOP.DETAILS(item.id)}
-                          onClick={() => setMegaMenuOpen(false)}
-                          className="group flex items-center gap-3.5 p-2.5 rounded-xl border border-line bg-[#F8FAFC] hover:border-brand hover:bg-white hover:shadow-ss-sm transition-all"
-                        >
-                          <div className="w-16 h-20 rounded-lg overflow-hidden bg-surface-subtle shrink-0">
-                            <ProductImage
-                              src={item.thumbnail}
-                              alt={item.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-slow"
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-mono uppercase tracking-[0.1em] text-accent font-semibold">
-                              {item.brand || item.category}
-                            </span>
-                            <p className="text-sm font-display font-bold text-ink line-clamp-1 group-hover:text-accent transition-colors mt-0.5">
-                              {item.name}
-                            </p>
-                            <p className="text-xs font-mono font-bold text-ink-secondary mt-1 tabular-nums">
-                              {formatVND(getDiscountedPrice(item))}
-                            </p>
-                          </div>
-                          <ChevronRight
-                            className="w-4 h-4 text-ink-muted group-hover:text-ink shrink-0"
-                            aria-hidden="true"
-                          />
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <Link
-            to="/products?sort=newest"
-            className={getNavItemClass("newest")}
-          >
-            <span>Hàng Mới</span>
-            <span className="px-1.5 py-0.5 -mt-3 rounded-xs bg-accent text-white text-[9px] font-mono font-bold leading-none">
-              NEW
-            </span>
-          </Link>
-
-          <Link
-            to="/products?sort=bestseller"
-            className={getNavItemClass("bestseller")}
-          >
-            Bán Chạy
-          </Link>
-
-          {/* Brands Dropdown */}
-          <div
-            className="relative"
-            onMouseEnter={() => {
-              setBrandMenuOpen(true);
-              setMegaMenuOpen(false);
-            }}
-            onMouseLeave={() => setBrandMenuOpen(false)}
-          >
-            <button
-              type="button"
-              aria-expanded={brandMenuOpen}
-              aria-haspopup="true"
-              onClick={() => setBrandMenuOpen((v) => !v)}
-              className={getNavItemClass("brands", { isButton: true })}
-            >
-              <span>Thương Hiệu</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-fast ${
-                  brandMenuOpen ? "rotate-180" : ""
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-            {brandMenuOpen && (
-              <div className="ss-dropdown-enter absolute left-0 top-full pt-1.5 z-dropdown">
-                <div className="w-60 bg-white/95 backdrop-blur-xl border border-line rounded-2xl shadow-[0_20px_48px_-14px_rgba(11,19,36,0.18)] p-2.5">
-                  <ul className="flex flex-col gap-0.5 m-0 p-0 list-none">
-                    {featuredBrands.map((brandName) => (
-                      <li key={brandName}>
-                        <Link
-                          to={`/products?brand=${encodeURIComponent(brandName)}`}
-                          onClick={() => setBrandMenuOpen(false)}
-                          className="flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium text-ink hover:bg-surface-subtle transition-colors"
-                        >
-                          <span>{brandName}</span>
-                          <ChevronRight className="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <Link
-            to="/products?sort=price-asc"
-            className={getNavItemClass("outlet", { accent: true })}
-          >
-            <Flame className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>OUTLET</span>
-          </Link>
-
-          <Link to="/about" className={getNavItemClass("about")}>
-            Về StyleStore
-          </Link>
-        </nav>
-
-        {/* Right: Clean Monochrome Utility Cluster */}
-        <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
-          {/* Search Overlay Trigger */}
-          <button
-            type="button"
-            onClick={() => setSearchOverlayOpen((v) => !v)}
-            aria-label={searchOverlayOpen ? "Đóng tìm kiếm" : "Mở tìm kiếm sản phẩm"}
-            aria-expanded={searchOverlayOpen}
-            className="inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle bg-transparent border-0 transition-colors cursor-pointer"
-          >
-            {searchOverlayOpen ? (
-              <X className="w-5 h-5" aria-hidden="true" />
-            ) : (
-              <Search className="w-5 h-5" aria-hidden="true" />
-            )}
-          </button>
-
-          {/* Wishlist (shown directly on >= 640px; always available inside Account Menu & Mobile Drawer on small phones) */}
-          <Link
-            to={ROUTES.USER.WISHLIST}
-            aria-label={`Danh sách yêu thích (${wishlistCount} sản phẩm)`}
-            className="hidden sm:inline-flex relative items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle transition-colors"
-          >
-            <Heart className="w-5 h-5" aria-hidden="true" />
-            {wishlistCount > 0 && (
-              <span
-                aria-hidden="true"
-                className={`absolute top-1.5 right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-brand text-ink-inverse text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums ring-2 ring-white ${
-                  wishlistPop ? "ss-pop-badge" : ""
-                }`}
+              {announcement.text}
+            </Link>
+            <div className="absolute right-2 sm:right-6 flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setTickerPaused((p) => !p)}
+                aria-label={tickerPaused ? "Tiếp tục thông báo" : "Tạm dừng thông báo"}
+                className="w-6 h-6 inline-flex items-center justify-center rounded-full text-white/70 hover:text-white bg-transparent border-0 cursor-pointer"
               >
-                {wishlistCount > 99 ? "99+" : wishlistCount}
-              </span>
-            )}
-          </Link>
+                {tickerPaused ? (
+                  <Play className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <Pause className="w-3 h-3" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTickerOpen(false)}
+                aria-label="Đóng thanh thông báo"
+                className="w-6 h-6 inline-flex items-center justify-center rounded-full text-white/70 hover:text-white bg-transparent border-0 cursor-pointer"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
-          {/* Account Menu / Login */}
-          {isAuthenticated ? (
-            <Dropdown
-              align="right"
-              widthClass="w-64 max-w-[calc(100vw-24px)]"
-              trigger={({ open, toggle }) => (
+      {/* 2. Balanced 3-Zone Header (Transparent over dark Hero → Instant Crisp Solid White on scroll) */}
+      <header
+        className={`w-full transition-[background-color,border-color,color] duration-200 ${
+          location.pathname === ROUTES.HOME && heroTheme === "dark"
+            ? scrolled || megaMenuOpen || brandMenuOpen || searchOverlayOpen
+              ? "fixed top-0 inset-x-0 z-header bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
+              : "absolute top-[34px] inset-x-0 z-header bg-gradient-to-b from-black/55 via-black/25 to-transparent text-white border-b border-transparent"
+            : scrolled
+            ? "bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
+            : "bg-white border-b border-[#EFEFEF] text-[#0A0A0A]"
+        } ${
+          !tickerOpen && location.pathname === ROUTES.HOME && heroTheme === "dark" && !scrolled && !megaMenuOpen && !brandMenuOpen && !searchOverlayOpen
+            ? "!top-0"
+            : ""
+        }`}
+      >
+        <div className="ss-container !px-3 sm:!px-6 h-[56px] lg:h-[64px] grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+          {/* LEFT ZONE: Mobile Hamburger + Search / Desktop Nav Links */}
+          <div className="flex items-center gap-1 lg:gap-6 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Mở menu điều hướng"
+              aria-expanded={mobileNavOpen}
+              className={`lg:hidden inline-flex items-center justify-center w-9 h-9 -ml-1 rounded-full bg-transparent border-0 shrink-0 cursor-pointer transition-colors ${iconBtnClass}`}
+            >
+              <Menu className="w-5 h-5" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSearchOverlayOpen((v) => !v)}
+              aria-label={searchOverlayOpen ? "Đóng tìm kiếm" : "Mở tìm kiếm sản phẩm"}
+              className={`lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-transparent border-0 shrink-0 cursor-pointer transition-colors ${iconBtnClass}`}
+            >
+              {searchOverlayOpen ? (
+                <X className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <Search className="w-5 h-5" aria-hidden="true" />
+              )}
+            </button>
+
+            <nav aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-5 xl:gap-6">
+              {/* Mega Menu Trigger */}
+              <div
+                className="static"
+                onMouseEnter={() => {
+                  setMegaMenuOpen(true);
+                  setBrandMenuOpen(false);
+                }}
+                onMouseLeave={() => setMegaMenuOpen(false)}
+              >
                 <button
                   type="button"
-                  onClick={toggle}
-                  aria-expanded={open}
-                  aria-label="Menu tài khoản"
-                  className="inline-flex items-center justify-center sm:justify-start gap-2 w-9 h-9 p-0 sm:w-auto sm:h-auto sm:min-h-[40px] sm:pl-1.5 sm:pr-2.5 rounded-full border border-line hover:border-brand bg-surface text-ink transition-colors cursor-pointer"
+                  aria-expanded={megaMenuOpen}
+                  aria-haspopup="true"
+                  onClick={() => setMegaMenuOpen((v) => !v)}
+                  className={getNavItemClass("products", { isButton: true })}
                 >
-                  <Avatar
-                    src={user?.image}
-                    name={user?.fullname || user?.id || "U"}
-                    size="xs"
-                    className="bg-brand text-ink-inverse border-0"
-                  />
-                  <span className="hidden xl:block text-xs font-semibold max-w-[96px] truncate">
-                    {user?.fullname || user?.id}
-                  </span>
+                  <span>Sản phẩm</span>
                   <ChevronDown
-                    className="hidden sm:block w-3.5 h-3.5 text-ink-muted"
+                    className={`w-3.5 h-3.5 transition-transform duration-fast ${
+                      megaMenuOpen ? "rotate-180" : ""
+                    }`}
                     aria-hidden="true"
                   />
                 </button>
-              )}
+
+                {megaMenuOpen && (
+                  <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-white text-ink border-t border-b border-[#E5E5E5] shadow-[0_24px_48px_-20px_rgba(0,0,0,0.16)]">
+                    <div className="ss-container py-8">
+                      <div className="grid grid-cols-12 gap-8">
+                        <div className="col-span-8 grid grid-cols-3 gap-8">
+                          <div>
+                            <p className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink pb-2.5 mb-3 border-b border-[#EFEFEF]">
+                              Danh mục
+                            </p>
+                            <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
+                              <li>
+                                <Link
+                                  to="/products"
+                                  onClick={() => setMegaMenuOpen(false)}
+                                  className="inline-flex items-center gap-1.5 py-1 text-sm font-bold text-ink hover:text-accent transition-colors"
+                                >
+                                  Tất cả sản phẩm
+                                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                </Link>
+                              </li>
+                              {featuredCategories.map((cat) => (
+                                <li key={cat.id}>
+                                  <Link
+                                    to={`/products?category=${encodeURIComponent(cat.name)}`}
+                                    onClick={() => setMegaMenuOpen(false)}
+                                    className="block py-1 text-sm text-ink-secondary hover:text-ink transition-colors"
+                                  >
+                                    {cat.name}
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div>
+                            <p className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink pb-2.5 mb-3 border-b border-[#EFEFEF]">
+                              Thương hiệu
+                            </p>
+                            <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
+                              {featuredBrands.map((brandName) => (
+                                <li key={brandName}>
+                                  <Link
+                                    to={`/products?brand=${encodeURIComponent(brandName)}`}
+                                    onClick={() => setMegaMenuOpen(false)}
+                                    className="block py-1 text-sm text-ink-secondary hover:text-ink transition-colors"
+                                  >
+                                    {brandName}
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div>
+                            <p className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink pb-2.5 mb-3 border-b border-[#EFEFEF]">
+                              Ngân sách & Lọc nhanh
+                            </p>
+                            <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
+                              {PRICE_QUICK_LINKS.map((item) => (
+                                <li key={item.to}>
+                                  <Link
+                                    to={item.to}
+                                    onClick={() => setMegaMenuOpen(false)}
+                                    className="block py-1 text-sm text-ink-secondary hover:text-ink transition-colors"
+                                  >
+                                    {item.label}
+                                  </Link>
+                                </li>
+                              ))}
+                              <li className="pt-2">
+                                <Link
+                                  to="/products?inStock=1"
+                                  onClick={() => setMegaMenuOpen(false)}
+                                  className="inline-flex items-center px-2.5 py-1 bg-[#F5F5F5] text-ink text-xs font-semibold rounded-[2px] border border-[#E5E5E5] hover:bg-ink hover:text-white transition-colors"
+                                >
+                                  Chỉ xem hàng sẵn kho
+                                </Link>
+                              </li>
+                            </ul>
+                          </div>
+                        </div>
+
+                        <div className="col-span-4 grid grid-cols-2 gap-4">
+                          {megaMenuSpotlights.map((item) => (
+                            <Link
+                              key={item.id}
+                              to={ROUTES.SHOP.DETAILS(item.id)}
+                              onClick={() => setMegaMenuOpen(false)}
+                              className="group flex flex-col gap-2"
+                            >
+                              <div className="aspect-[4/5] w-full bg-[#F4F2EE] overflow-hidden">
+                                <ProductImage
+                                  src={item.thumbnail}
+                                  alt={item.name}
+                                  className="w-full h-full object-cover object-top group-hover:scale-[1.04] transition-transform duration-slow"
+                                />
+                              </div>
+                              <div>
+                                <p className="text-xs font-semibold text-ink line-clamp-1 group-hover:text-[#525252] transition-colors">
+                                  {item.name}
+                                </p>
+                                <p className="text-xs font-mono font-bold text-ink-secondary mt-0.5 tabular-nums">
+                                  {formatVND(getDiscountedPrice(item))}
+                                </p>
+                              </div>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <Link to="/products?sort=newest" className={getNavItemClass("newest")}>
+                Hàng Mới
+              </Link>
+
+              <Link to="/products?sort=bestseller" className={getNavItemClass("bestseller")}>
+                Bán Chạy
+              </Link>
+
+              <div
+                className="relative"
+                onMouseEnter={() => {
+                  setBrandMenuOpen(true);
+                  setMegaMenuOpen(false);
+                }}
+                onMouseLeave={() => setBrandMenuOpen(false)}
+              >
+                <button
+                  type="button"
+                  aria-expanded={brandMenuOpen}
+                  aria-haspopup="true"
+                  onClick={() => setBrandMenuOpen((v) => !v)}
+                  className={getNavItemClass("brands", { isButton: true })}
+                >
+                  <span>Thương Hiệu</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-fast ${
+                      brandMenuOpen ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {brandMenuOpen && (
+                  <div className="ss-dropdown-enter absolute left-0 top-full pt-0 z-dropdown">
+                    <div className="w-56 bg-white text-ink border border-[#E5E5E5] shadow-[0_18px_36px_-16px_rgba(0,0,0,0.16)] py-1.5">
+                      <ul className="flex flex-col m-0 p-0 list-none">
+                        {featuredBrands.map((brandName) => (
+                          <li key={brandName}>
+                            <Link
+                              to={`/products?brand=${encodeURIComponent(brandName)}`}
+                              onClick={() => setBrandMenuOpen(false)}
+                              className="flex items-center justify-between px-4 py-2 text-sm font-medium text-ink hover:bg-[#F5F5F5] transition-colors"
+                            >
+                              <span>{brandName}</span>
+                              <ChevronRight className="w-3.5 h-3.5 text-ink-muted" aria-hidden="true" />
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <Link
+                to="/products?sort=price-asc"
+                className={getNavItemClass("outlet", { accent: true })}
+              >
+                Outlet
+              </Link>
+            </nav>
+          </div>
+
+          {/* CENTER ZONE: Iconic Centered Brand Wordmark */}
+          <div className="flex items-center justify-center">
+            <Link
+              to={ROUTES.HOME}
+              onClick={handleBrandLogoClick}
+              aria-label="StyleStore - Về trang chủ"
+              className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current rounded-[2px]"
             >
-              {({ close }) => (
-                <div className="py-1">
-                  <div className="px-4 py-3 border-b border-line-subtle bg-surface-subtle/50 flex items-center gap-3">
+              <BrandLogo
+                size="md"
+                variant={isOverlayDark ? "dark" : "light"}
+                monochrome
+                compactMobile
+              />
+            </Link>
+          </div>
+
+          {/* RIGHT ZONE: Search Pill (Desktop Solid) + Wishlist + Account + Bag */}
+          <div className="flex items-center justify-end gap-0.5 sm:gap-1.5 min-w-0">
+            {/* Desktop Inline Search Pill (Gymshark collection/scrolled feel) */}
+            {!isOverlayDark && !scrolled && (
+              <button
+                type="button"
+                onClick={() => setSearchOverlayOpen(true)}
+                aria-label="Tìm kiếm sản phẩm"
+                className="hidden xl:inline-flex items-center gap-2 h-9 px-3.5 mr-1 w-48 rounded-[2px] bg-[#F5F5F5] hover:bg-[#ECECEC] text-ink-muted text-xs border border-transparent hover:border-[#D4D4D4] transition-colors cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5 shrink-0 text-ink" aria-hidden="true" />
+                <span className="truncate">Bạn đang tìm gì?</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setSearchOverlayOpen((v) => !v)}
+              aria-label={searchOverlayOpen ? "Đóng tìm kiếm" : "Mở tìm kiếm sản phẩm"}
+              className={`${
+                !isOverlayDark && !scrolled ? "hidden lg:inline-flex xl:hidden" : "hidden lg:inline-flex"
+              } items-center justify-center w-10 h-10 rounded-full bg-transparent border-0 transition-colors cursor-pointer ${iconBtnClass}`}
+            >
+              {searchOverlayOpen ? (
+                <X className="w-5 h-5" aria-hidden="true" />
+              ) : (
+                <Search className="w-5 h-5" aria-hidden="true" />
+              )}
+            </button>
+
+            <Link
+              to={ROUTES.USER.WISHLIST}
+              aria-label={`Danh sách yêu thích (${wishlistCount} sản phẩm)`}
+              className={`hidden sm:inline-flex relative items-center justify-center w-10 h-10 rounded-full transition-colors ${iconBtnClass}`}
+            >
+              <Heart className="w-5 h-5 stroke-[1.75]" aria-hidden="true" />
+              {wishlistCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full text-[11px] font-mono font-bold inline-flex items-center justify-center tabular-nums ${
+                    isOverlayDark
+                      ? "bg-white text-[#0A0A0A]"
+                      : "bg-[#0A0A0A] text-white"
+                  } ${wishlistPop ? "ss-pop-badge" : ""}`}
+                >
+                  {wishlistCount > 99 ? "99+" : wishlistCount}
+                </span>
+              )}
+            </Link>
+
+            {isAuthenticated ? (
+              <Dropdown
+                align="right"
+                widthClass="w-64 max-w-[calc(100vw-24px)]"
+                trigger={({ open, toggle }) => (
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    aria-expanded={open}
+                    aria-label="Menu tài khoản"
+                    className={`inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-transparent border-0 transition-colors cursor-pointer ${iconBtnClass}`}
+                  >
                     <Avatar
                       src={user?.image}
                       name={user?.fullname || user?.id || "U"}
-                      size="sm"
-                      className="bg-brand text-ink-inverse border-0"
+                      size="xs"
+                      className={
+                        isOverlayDark
+                          ? "bg-white text-[#0A0A0A] border border-white/40"
+                          : "bg-[#0A0A0A] text-white border-0"
+                      }
                     />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-ink truncate">
-                        {user?.fullname || user?.id}
-                      </p>
-                      <p className="text-xs text-ink-muted truncate mt-0.5">{user?.email}</p>
+                  </button>
+                )}
+              >
+                {({ close }) => (
+                  <div className="py-1 text-ink">
+                    <div className="px-4 py-3 border-b border-[#EFEFEF] flex items-center gap-3">
+                      <Avatar
+                        src={user?.image}
+                        name={user?.fullname || user?.id || "U"}
+                        size="sm"
+                        className="bg-[#0A0A0A] text-white border-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-ink truncate">
+                          {user?.fullname || user?.id}
+                        </p>
+                        <p className="text-xs text-ink-muted truncate mt-0.5">{user?.email}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="py-1.5">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        close();
-                        if (location.pathname === ROUTES.USER.CART) return;
-                        setCartDrawerOpen(true);
-                      }}
-                      className="w-full flex items-center justify-between gap-2.5 px-4 py-2 text-sm font-medium text-ink hover:bg-surface-subtle bg-transparent border-0 text-left transition-colors cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-2.5 min-w-0">
-                        <ShoppingBag className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-                        <span className="truncate">Giỏ hàng của tôi</span>
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold tabular-nums shrink-0 ${
-                          cartCount > 0
-                            ? "bg-accent text-white"
-                            : "bg-surface-subtle text-ink-muted"
-                        }`}
+                    <div className="py-1.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          close();
+                          if (location.pathname === ROUTES.USER.CART) return;
+                          setCartDrawerOpen(true);
+                        }}
+                        className="w-full flex items-center justify-between gap-2.5 px-4 py-2 text-sm font-medium text-ink hover:bg-[#F5F5F5] bg-transparent border-0 text-left transition-colors cursor-pointer"
                       >
-                        {cartCount > 99 ? "99+" : cartCount} SP
-                      </span>
-                    </button>
-                    <Link
-                      to={ROUTES.USER.WISHLIST}
-                      onClick={close}
-                      role="menuitem"
-                      className="flex items-center justify-between gap-2.5 px-4 py-2 text-sm text-ink hover:bg-surface-subtle transition-colors"
-                    >
-                      <span className="inline-flex items-center gap-2.5 min-w-0">
-                        <Heart className="w-4 h-4 text-ink-secondary shrink-0" aria-hidden="true" />
-                        <span className="truncate">Sản phẩm yêu thích</span>
-                      </span>
-                      {wishlistCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-surface-subtle text-ink text-[11px] font-mono font-bold tabular-nums shrink-0">
-                          {wishlistCount > 99 ? "99+" : wishlistCount}
+                        <span className="inline-flex items-center gap-2.5 min-w-0">
+                          <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">Giỏ hàng của tôi</span>
                         </span>
-                      )}
-                    </Link>
-                    <Link
-                      to={ROUTES.USER.PROFILE}
-                      onClick={close}
-                      role="menuitem"
-                      className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink hover:bg-surface-subtle transition-colors"
-                    >
-                      <UserCircle className="w-4 h-4 text-ink-secondary" aria-hidden="true" />
-                      Hồ sơ & Sổ địa chỉ
-                    </Link>
-                    <Link
-                      to={ROUTES.USER.ORDERS}
-                      onClick={close}
-                      role="menuitem"
-                      className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink hover:bg-surface-subtle transition-colors"
-                    >
-                      <Package className="w-4 h-4 text-ink-secondary" aria-hidden="true" />
-                      Theo dõi đơn hàng
-                    </Link>
-                    <Link
-                      to={ROUTES.USER.ORDERHISTORY}
-                      onClick={close}
-                      role="menuitem"
-                      className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink hover:bg-surface-subtle transition-colors"
-                    >
-                      <History className="w-4 h-4 text-ink-secondary" aria-hidden="true" />
-                      Lịch sử mua hàng
-                    </Link>
-                    {canAccessAdmin && (
+                        <span className="px-2 py-0.5 text-[12.5px] font-mono font-bold tabular-nums rounded-[2px] bg-[#0A0A0A] text-white shrink-0">
+                          {cartCount > 99 ? "99+" : cartCount} SP
+                        </span>
+                      </button>
                       <Link
-                        to={ADMIN_ROUTES.PORTAL}
+                        to={ROUTES.USER.WISHLIST}
                         onClick={close}
                         role="menuitem"
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-accent hover:bg-accent-soft/60 transition-colors"
+                        className="flex items-center justify-between gap-2.5 px-4 py-2 text-sm text-ink hover:bg-[#F5F5F5] transition-colors"
                       >
-                        <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                        Trang quản trị Admin
+                        <span className="inline-flex items-center gap-2.5 min-w-0">
+                          <Heart className="w-4 h-4 text-ink-secondary shrink-0" aria-hidden="true" />
+                          <span className="truncate">Sản phẩm yêu thích</span>
+                        </span>
+                        {wishlistCount > 0 && (
+                          <span className="text-xs font-mono font-semibold text-ink-muted">
+                            {wishlistCount > 99 ? "99+" : wishlistCount}
+                          </span>
+                        )}
                       </Link>
+                      <Link
+                        to={ROUTES.USER.PROFILE}
+                        onClick={close}
+                        role="menuitem"
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink hover:bg-[#F5F5F5] transition-colors"
+                      >
+                        <UserCircle className="w-4 h-4 text-ink-secondary" aria-hidden="true" />
+                        Hồ sơ & Sổ địa chỉ
+                      </Link>
+                      <Link
+                        to={ROUTES.USER.ORDERS}
+                        onClick={close}
+                        role="menuitem"
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink hover:bg-[#F5F5F5] transition-colors"
+                      >
+                        <Package className="w-4 h-4 text-ink-secondary" aria-hidden="true" />
+                        Theo dõi đơn hàng
+                      </Link>
+                      <Link
+                        to={ROUTES.USER.ORDERHISTORY}
+                        onClick={close}
+                        role="menuitem"
+                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-ink hover:bg-[#F5F5F5] transition-colors"
+                      >
+                        <History className="w-4 h-4 text-ink-secondary" aria-hidden="true" />
+                        Lịch sử mua hàng
+                      </Link>
+                      {canAccessAdmin && (
+                        <Link
+                          to={ADMIN_ROUTES.PORTAL}
+                          onClick={close}
+                          role="menuitem"
+                          className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-accent hover:bg-accent-soft transition-colors"
+                        >
+                          <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                          Trang quản trị Admin
+                        </Link>
+                      )}
+                    </div>
+                    <div className="pt-1 mt-1 border-t border-[#EFEFEF]">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          close();
+                          handleLogout();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-[var(--ss-danger)] hover:bg-[var(--ss-danger-bg)] bg-transparent border-0 text-left transition-colors cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" aria-hidden="true" />
+                        Đăng xuất
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </Dropdown>
+            ) : (
+              <Link
+                to={ROUTES.AUTH.LOGIN}
+                aria-label="Đăng nhập"
+                className={`inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full transition-colors ${iconBtnClass}`}
+              >
+                <User className="w-5 h-5 stroke-[1.75]" aria-hidden="true" />
+              </Link>
+            )}
+
+            {/* Bag Trigger — always visible on every viewport */}
+            <button
+              type="button"
+              onClick={() => setCartDrawerOpen(true)}
+              aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}
+              className={`relative inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full active:scale-95 bg-transparent border-0 transition-all cursor-pointer shrink-0 ${iconBtnClass}`}
+            >
+              <ShoppingBag
+                className={`w-5 h-5 stroke-[1.75] ${cartPop ? "ss-pop-badge" : ""}`}
+                aria-hidden="true"
+              />
+              <span
+                aria-hidden="true"
+                className={`absolute top-0.5 right-0 sm:top-1 sm:right-1 min-w-[17px] h-[17px] px-1 rounded-full text-[11px] font-mono font-bold inline-flex items-center justify-center tabular-nums transition-colors ${
+                  cartCount > 0
+                    ? "bg-accent text-white"
+                    : isOverlayDark
+                    ? "bg-white/25 text-white"
+                    : "bg-[#EAEAEA] text-ink"
+                } ${cartPop ? "ss-pop-badge" : ""}`}
+              >
+                {cartCount > 99 ? "99+" : cartCount}
+              </span>
+            </button>
+
+            <span className="sr-only" aria-live="polite">
+              Giỏ hàng hiện có {cartCount} sản phẩm
+            </span>
+          </div>
+        </div>
+
+        {/* 3. Full-Width Gymshark-Style Top Search Drawer */}
+        {searchOverlayOpen && (
+          <>
+            <div
+              className="fixed inset-0 top-[56px] lg:top-[64px] z-dropdown bg-black/40 backdrop-blur-[2px]"
+              onClick={() => setSearchOverlayOpen(false)}
+              aria-hidden="true"
+            />
+            <div className="ss-dropdown-enter fixed left-0 right-0 top-[56px] lg:top-[64px] z-dropdown bg-white text-ink border-t border-b border-[#E5E5E5] shadow-[0_24px_56px_-18px_rgba(0,0,0,0.2)] max-h-[82dvh] overflow-y-auto">
+              <div className="ss-container py-6 sm:py-8">
+                <form
+                  onSubmit={handleOverlaySearchSubmit}
+                  className="max-w-2xl mx-auto relative flex items-center"
+                >
+                  <Search
+                    className="w-4 h-4 text-ink absolute left-4 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={searchInputRef}
+                    type="search"
+                    value={overlayQuery}
+                    onChange={(e) => setOverlayQuery(e.target.value)}
+                    placeholder="Bạn đang tìm gì? (VD: giay nike, ao tap, vo co cao...)"
+                    aria-label="Tìm kiếm sản phẩm"
+                    className="w-full h-12 pl-11 pr-24 rounded-[2px] bg-[#F5F5F5] border border-[#E5E5E5] text-sm text-ink placeholder:text-ink-muted focus:bg-white focus:border-[#0A0A0A] focus:outline-none transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSearchOverlayOpen(false)}
+                    className="absolute right-3 px-2 py-1 text-[12.5px] font-bold uppercase tracking-[0.06em] text-ink-secondary hover:text-ink bg-transparent border-0 cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                </form>
+
+                <div className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-8">
+                  <div className="lg:col-span-3">
+                    <p className="inline-flex items-center gap-1.5 text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink mb-3">
+                      <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+                      Xu hướng tìm kiếm
+                    </p>
+                    <ul className="flex flex-wrap lg:flex-col gap-2 m-0 p-0 list-none">
+                      {TRENDING_SEARCHES.map((term) => (
+                        <li key={term}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchOverlayOpen(false);
+                              navigate(ROUTES.SHOP.SEARCH(term));
+                            }}
+                            className="text-left text-sm font-medium text-ink-secondary hover:text-ink transition-colors bg-transparent border-0 p-0 cursor-pointer"
+                          >
+                            {term}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="lg:col-span-9">
+                    <div className="flex items-center justify-between mb-3">
+                      <p className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink m-0">
+                        {overlayQuery.trim()
+                          ? `Kết quả nhanh cho "${overlayQuery.trim()}"`
+                          : "Sản phẩm nổi bật"}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchOverlayOpen(false);
+                          navigate(
+                            overlayQuery.trim()
+                              ? ROUTES.SHOP.SEARCH(overlayQuery.trim())
+                              : "/products"
+                          );
+                        }}
+                        className="text-xs font-bold uppercase tracking-[0.04em] text-ink hover:opacity-70 transition-opacity bg-transparent border-0 cursor-pointer"
+                      >
+                        Xem tất cả
+                      </button>
+                    </div>
+
+                    {searchPreviewProducts.length === 0 ? (
+                      <p className="text-sm text-ink-muted py-6">
+                        Không tìm thấy sản phẩm khớp với “{overlayQuery.trim()}”.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                        {searchPreviewProducts.map((p) => (
+                          <Link
+                            key={p.id}
+                            to={ROUTES.SHOP.DETAILS(p.id)}
+                            onClick={() => setSearchOverlayOpen(false)}
+                            className="group flex flex-col gap-2"
+                          >
+                            <div className="aspect-[4/5] w-full bg-[#F4F2EE] overflow-hidden">
+                              <ProductImage
+                                src={p.thumbnail || p.images?.[0]}
+                                alt={p.name}
+                                className="w-full h-full object-cover object-top group-hover:scale-[1.04] transition-transform duration-slow"
+                              />
+                            </div>
+                            <p className="text-xs font-semibold text-ink line-clamp-1 group-hover:text-[#525252] transition-colors m-0">
+                              {p.name}
+                            </p>
+                            <p className="text-xs font-mono font-bold text-ink m-0 tabular-nums">
+                              {formatVND(getDiscountedPrice(p))}
+                            </p>
+                          </Link>
+                        ))}
+                      </div>
                     )}
                   </div>
-                  <div className="pt-1 mt-1 border-t border-line-subtle">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        close();
-                        handleLogout();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-[var(--ss-danger)] hover:bg-[var(--ss-danger-bg)] bg-transparent border-0 text-left transition-colors cursor-pointer"
-                    >
-                      <LogOut className="w-4 h-4" aria-hidden="true" />
-                      Đăng xuất
-                    </button>
-                  </div>
                 </div>
-              )}
-            </Dropdown>
-          ) : (
-            <Link
-              to={ROUTES.AUTH.LOGIN}
-              aria-label="Đăng nhập"
-              className="inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:min-h-[40px] sm:px-5 rounded-full text-xs font-bold bg-[#0B1324] text-white shadow-[0_4px_12px_-4px_rgba(11,19,36,0.45)] hover:bg-[#1B2A4A] transition-all whitespace-nowrap"
-            >
-              <User className="w-4 h-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Đăng nhập</span>
-            </Link>
-          )}
-
-          {/* Cart Drawer Trigger — always visible on every viewport including 320px/360px phones */}
-          <button
-            type="button"
-            onClick={() => setCartDrawerOpen(true)}
-            aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}
-            className="relative inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full text-ink hover:bg-surface-subtle active:scale-95 bg-transparent border-0 transition-all cursor-pointer shrink-0"
-          >
-            <ShoppingBag className={`w-5 h-5 ${cartPop ? "ss-pop-badge" : ""}`} aria-hidden="true" />
-            <span
-              aria-hidden="true"
-              className={`absolute top-0.5 right-0 sm:top-1 sm:right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums ring-2 ring-white transition-colors ${
-                cartCount > 0
-                  ? "bg-accent text-white shadow-ss-xs"
-                  : "bg-[#E2E8F0] text-[#475569]"
-              } ${cartPop ? "ss-pop-badge" : ""}`}
-            >
-              {cartCount > 99 ? "99+" : cartCount}
-            </span>
-          </button>
-
-          <span className="sr-only" aria-live="polite">
-            Giỏ hàng hiện có {cartCount} sản phẩm
-          </span>
-        </div>
-      </div>
-
-      {/* Full-Width Top Search Overlay Drawer (ICONDENIM Pattern) */}
-      {searchOverlayOpen && (
-        <>
-          <div
-            className="fixed inset-0 top-[58px] sm:top-[64px] z-dropdown bg-brand/40 backdrop-blur-[2px]"
-            onClick={() => setSearchOverlayOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-surface border-t border-b border-line shadow-ss-lg">
-            <div className="ss-container py-6 sm:py-8 max-w-3xl mx-auto">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-ink-muted">
-                  Tìm kiếm nhanh sản phẩm & thương hiệu
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSearchOverlayOpen(false)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary hover:text-ink bg-transparent border-0 cursor-pointer"
-                >
-                  <span>Đóng (ESC)</span>
-                  <X className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
               </div>
-              <SearchBar
-                autoFocus
-                placeholder="Nhập tên sản phẩm không dấu (VD: giay nike, ao dri-fit, vo co cao)..."
-                onSubmitComplete={() => setSearchOverlayOpen(false)}
-              />
             </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </header>
 
       {/* Mobile Navigation Drawer */}
       <Drawer
@@ -692,7 +931,7 @@ const Header = ({ onMobileMenuToggle }) => {
         onClose={() => setMobileNavOpen(false)}
         placement="left"
         title="STYLESTORE"
-        subtitle="Athletic Studio · Thời trang thể thao chính hãng"
+        subtitle="Thời trang & Trang bị thể thao chính hãng"
         footer={
           isAuthenticated ? (
             <div className="flex flex-col gap-2">
@@ -748,14 +987,20 @@ const Header = ({ onMobileMenuToggle }) => {
         <div className="flex flex-col gap-5">
           <SearchBar onSubmitComplete={() => setMobileNavOpen(false)} />
 
-          <nav aria-label="Menu di động" className="flex flex-col divide-y divide-line-subtle">
+          <nav aria-label="Menu di động" className="flex flex-col divide-y divide-[#EFEFEF]">
             {[
               { label: "Trang chủ", to: ROUTES.HOME },
               { label: "Tất cả sản phẩm", to: "/products" },
-              { label: "Hàng mới về", to: "/products?sort=newest", tag: "NEW" },
-              { label: "Bán chạy", to: "/products?sort=bestseller" },
-              { label: "OUTLET · Giá tốt", to: "/products?sort=price-asc", accent: true },
-              { label: "Giỏ hàng", to: ROUTES.USER.CART, badge: cartCount, alwaysShowBadge: true, highlightBadge: true },
+              { label: "Hàng mới về", to: "/products?sort=newest" },
+              { label: "Bán chạy nhất", to: "/products?sort=bestseller" },
+              { label: "OUTLET · Ưu đãi", to: "/products?sort=price-asc", accent: true },
+              {
+                label: "Giỏ hàng",
+                to: ROUTES.USER.CART,
+                badge: cartCount,
+                alwaysShowBadge: true,
+                highlightBadge: true,
+              },
               { label: "Danh sách yêu thích", to: ROUTES.USER.WISHLIST, badge: wishlistCount },
               { label: "Theo dõi đơn hàng", to: ROUTES.USER.ORDERS },
               { label: "Về StyleStore", to: "/about" },
@@ -770,25 +1015,18 @@ const Header = ({ onMobileMenuToggle }) => {
                     window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
                   }
                 }}
-                className={`flex items-center justify-between min-h-[46px] px-1 text-sm font-semibold transition-colors ${
+                className={`flex items-center justify-between min-h-[48px] px-1 text-sm font-bold uppercase tracking-[0.04em] transition-colors ${
                   item.accent ? "text-accent" : "text-ink hover:text-accent"
                 }`}
               >
-                <span className="flex items-center gap-2">
-                  <span>{item.label}</span>
-                  {item.tag && (
-                    <span className="px-1.5 py-0.5 rounded-xs bg-accent text-white text-[9px] font-mono font-bold">
-                      {item.tag}
-                    </span>
-                  )}
-                </span>
+                <span>{item.label}</span>
                 <span className="flex items-center gap-1.5">
                   {(item.badge > 0 || item.alwaysShowBadge) && (
                     <span
-                      className={`px-2 py-0.5 text-xs font-mono font-bold rounded-full tabular-nums ${
+                      className={`px-2 py-0.5 text-[12.5px] font-mono font-bold rounded-[2px] tabular-nums ${
                         item.highlightBadge && item.badge > 0
                           ? "bg-accent text-white"
-                          : "bg-surface-subtle text-ink-secondary"
+                          : "bg-[#F5F5F5] text-ink-secondary"
                       }`}
                     >
                       {item.badge > 99 ? "99+" : item.badge}
@@ -804,7 +1042,7 @@ const Header = ({ onMobileMenuToggle }) => {
               <Link
                 to={ADMIN_ROUTES.PORTAL}
                 onClick={() => setMobileNavOpen(false)}
-                className="flex items-center justify-between min-h-[46px] px-1 text-sm font-bold text-accent"
+                className="flex items-center justify-between min-h-[48px] px-1 text-sm font-bold uppercase tracking-[0.04em] text-accent"
               >
                 <span className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />
@@ -817,16 +1055,16 @@ const Header = ({ onMobileMenuToggle }) => {
 
           {featuredCategories.length > 0 && (
             <div className="pt-2">
-              <p className="text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-ink-muted mb-2.5">
+              <p className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-ink-muted mb-2.5">
                 Danh mục nổi bật
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {featuredCategories.map((cat) => (
                   <Link
                     key={cat.id}
                     to={`/products?category=${encodeURIComponent(cat.name)}`}
                     onClick={() => setMobileNavOpen(false)}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-xs border border-line bg-surface-subtle text-ink hover:border-brand transition-colors"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-[2px] border border-[#E5E5E5] bg-[#F5F5F5] text-ink hover:border-[#0A0A0A] transition-colors"
                   >
                     {cat.name}
                   </Link>
@@ -835,13 +1073,13 @@ const Header = ({ onMobileMenuToggle }) => {
             </div>
           )}
 
-          <div className="p-3 rounded-sm bg-surface-subtle border border-line-subtle flex items-start gap-2.5 text-xs text-ink-secondary">
-            <MapPin className="w-4 h-4 text-brand shrink-0 mt-0.5" aria-hidden="true" />
-            <span>Flagship Store: 128 Nguyễn Huệ, Phường Sài Gòn, TP. Hồ Chí Minh</span>
+          <div className="p-3 bg-[#F5F5F5] border border-[#E5E5E5] flex items-start gap-2.5 text-xs text-ink-secondary">
+            <MapPin className="w-4 h-4 text-ink shrink-0 mt-0.5" aria-hidden="true" />
+            <span>128 Nguyễn Huệ, Phường Sài Gòn, TP. Hồ Chí Minh</span>
           </div>
         </div>
       </Drawer>
-    </header>
+    </div>
   );
 };
 

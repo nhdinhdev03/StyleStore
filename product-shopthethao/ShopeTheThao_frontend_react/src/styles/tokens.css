@@ -254,17 +254,120 @@
   --font-family: var(--ss-font-sans);
 }
 
-/* Storefront Scope: Pure Gallery White + Studio Cool-Gray Surfaces */
+/* Storefront Scope: Gymshark++ High-Contrast Athletic Monochrome + Tactical Crimson */
 [data-theme="store"] {
   --bg-canvas: #ffffff;
+  --bg-editorial: #f4f2ee;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f5f5f5;
+  --bg-muted: #eaeaea;
+  --bg-dark: #0a0a0a;
+  --bg-dark-elevated: #141414;
+
   --ss-bg: #ffffff;
   --ss-bg-rgb: 255 255 255;
-  --ss-surface-subtle: #f4f5f7;
-  --ss-surface-subtle-rgb: 244 245 247;
+  --ss-surface: #ffffff;
+  --ss-surface-rgb: 255 255 255;
+  --ss-surface-subtle: #f5f5f5;
+  --ss-surface-subtle-rgb: 245 245 245;
+  --ss-surface-muted: #eaeaea;
+  --ss-surface-muted-rgb: 234 234 234;
+  --ss-surface-dark: #0a0a0a;
+  --ss-surface-dark-rgb: 10 10 10;
+
+  --ss-primary: #0a0a0a;
+  --ss-primary-rgb: 10 10 10;
+  --ss-primary-hover: #262626;
+  --ss-primary-hover-rgb: 38 38 38;
+  --ss-primary-soft: #f5f5f5;
+  --ss-primary-soft-rgb: 245 245 245;
+  --ss-on-primary: #ffffff;
+
+  --ss-accent: #c8102e;
+  --ss-accent-rgb: 200 16 46;
+  --ss-accent-hover: #a00d25;
+  --ss-accent-hover-rgb: 160 13 37;
+  --ss-accent-bright: #e62b46;
+  --ss-accent-soft: #fdf2f4;
+  --ss-accent-soft-rgb: 253 242 244;
+  --ss-on-accent: #ffffff;
+
+  --ss-text: #0a0a0a;
+  --ss-text-rgb: 10 10 10;
+  --ss-text-secondary: #525252;
+  --ss-text-secondary-rgb: 82 82 82;
+  --ss-text-muted: #71717a;
+  --ss-text-muted-rgb: 113 113 122;
+  --ss-text-inverse: #fafafa;
+  --ss-text-inverse-rgb: 250 250 250;
+  --ss-text-inverse-muted: #b3b3b3;
+
+  --ss-border: #e5e5e5;
+  --ss-border-rgb: 229 229 229;
+  --ss-border-subtle: #f0f0f0;
+  --ss-border-subtle-rgb: 240 240 240;
+  --ss-border-strong: #d4d4d4;
+  --ss-border-strong-rgb: 212 212 212;
+  --ss-border-control: #8f8f8f;
+  --ss-border-control-rgb: 143 143 143;
+
+  --ss-font-display: "Barlow Condensed", "Be Vietnam Pro", -apple-system, sans-serif;
+  --ss-font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ss-container-max: 1520px;
+
+  /* Architectural Sharp Editorial Radii */
+  --ss-radius-xs: 2px;
+  --ss-radius-sm: 2px;
+  --ss-radius-md: 4px;
+  --ss-radius-lg: 6px;
+  --ss-radius-xl: 8px;
+  --ss-btn-shadow: none;
+  --ss-btn-shadow-hover: none;
+  --ss-control-radius: 2px;
+}
+
+/* Athletic Condensed Uppercase Display Headings (Storefront Signature) */
+[data-theme="store"] .ss-athletic-heading {
+  font-family: "Barlow Condensed", "Be Vietnam Pro", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+  line-height: 0.98;
+  font-weight: 800;
+}
+
+/* Storefront link hygiene: zero cluttering underlines, crisp opacity/color hover */
+[data-theme="store"] a,
+[data-theme="store"] a:hover,
+[data-theme="store"] a:focus {
+  text-decoration: none;
+}
+
+[data-theme="store"] button,
+[data-theme="store"] a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Clean action link micro-interaction (no underline bar) */
+.ss-link-underline {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  text-decoration: none;
+  transition: opacity 160ms var(--ss-ease-out), color 160ms var(--ss-ease-out);
+}
+
+@media (hover: hover) {
+  .ss-link-underline:hover {
+    opacity: 0.65;
+  }
 }
 
 /* Admin Console Scope: Obsidian Command · Flagship Retail Operations 2026 */
 [data-theme="admin"] {
+  --ss-btn-shadow: 0 6px 18px -6px rgba(11, 19, 36, 0.42);
+  --ss-btn-shadow-hover: 0 10px 24px -6px rgba(11, 19, 36, 0.5);
+  --ss-control-radius: 10px;
   --bg-canvas: #f2f4f8;
   --ss-bg: #f2f4f8;
   --ss-bg-rgb: 242 244 248;

@@ -87,10 +87,10 @@ const QuickView = ({ product, onClose }) => {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
         <div className="md:col-span-6 flex items-start justify-center">
           <div
-            className="rounded-2xl overflow-hidden bg-[#F3F5F8] border border-line-subtle"
+            className="rounded-none overflow-hidden bg-[#F4F2EE]"
             style={{
               aspectRatio: String(imageRatio),
-              width: `min(100%, calc(min(54dvh, 460px) * ${imageRatio}))`,
+              width: `min(100%, calc(min(56dvh, 480px) * ${imageRatio}))`,
             }}
           >
             <ProductImage
@@ -113,10 +113,10 @@ const QuickView = ({ product, onClose }) => {
 
         <div className="md:col-span-6 flex flex-col gap-4">
           <div>
-            <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-ink-muted">
+            <p className="text-[12.5px] font-mono uppercase tracking-[0.08em] text-ink-muted">
               {product.brand || "StyleStore"} · {product.category}
             </p>
-            <h3 className="text-xl font-display font-bold text-ink mt-1 leading-snug">
+            <h3 className="ss-athletic-heading text-2xl font-extrabold text-[#0A0A0A] mt-1 leading-none m-0">
               {product.name}
             </h3>
           </div>
@@ -182,17 +182,19 @@ const QuickView = ({ product, onClose }) => {
                         setQuantity(1);
                       }}
                       className={[
-                        "inline-flex items-center justify-center gap-1.5 min-w-[46px] min-h-[40px] px-3 rounded-[10px] text-xs font-mono font-semibold border whitespace-nowrap transition-all cursor-pointer",
+                        "inline-flex items-center justify-center gap-1.5 min-w-[52px] min-h-[42px] px-3.5 rounded-[2px] text-[13px] font-mono font-bold border whitespace-nowrap transition-colors cursor-pointer",
                         selected
-                          ? "bg-[#0B1324] text-white border-[#0B1324] shadow-ss-xs"
+                          ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
                           : soldOut
-                          ? "bg-surface-subtle text-ink-muted border-line-subtle line-through opacity-50 cursor-not-allowed"
-                          : "bg-white text-ink border-[#CBD5E1] hover:border-[#0B1324]",
+                          ? "bg-[#F5F5F5] text-[#A1A1AA] border-[#E5E5E5] line-through cursor-not-allowed"
+                          : "bg-white text-[#0A0A0A] border-[#D4D4D4] hover:border-[#0A0A0A]",
                       ].join(" ")}
                     >
                       {v.colorHex && (
                         <span
-                          className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                          className={`w-2.5 h-2.5 rounded-[1px] border shrink-0 ${
+                            selected ? "border-white/60" : "border-black/25"
+                          }`}
                           style={{ backgroundColor: v.colorHex }}
                           aria-hidden="true"
                         />
@@ -208,7 +210,7 @@ const QuickView = ({ product, onClose }) => {
           {/* Responsive Quantity & Actions */}
           <div className="flex flex-col gap-2.5 pt-2">
             <div className="flex items-center gap-2.5">
-              <div className="inline-flex items-center border border-[#CBD5E1] rounded-[10px] bg-white h-11 shrink-0 overflow-hidden">
+              <div className="inline-flex items-center border border-[#D4D4D4] rounded-[2px] bg-white h-11 shrink-0 overflow-hidden">
                 <button
                   type="button"
                   disabled={quantity <= 1}
@@ -239,10 +241,10 @@ const QuickView = ({ product, onClose }) => {
                 onClick={() => toggleWishlist(product)}
                 aria-label={liked ? "Bỏ yêu thích" : "Thêm vào yêu thích"}
                 aria-pressed={liked}
-                className={`flex-1 sm:flex-none sm:w-11 h-11 px-3 sm:px-0 rounded-[10px] border inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-none sm:w-11 h-11 px-3 sm:px-0 rounded-[2px] border inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   liked
-                    ? "bg-accent-soft border-[var(--p-crimson-100)] text-accent"
-                    : "bg-white border-[#CBD5E1] text-ink hover:border-[#0B1324]"
+                    ? "bg-[#C8102E] border-[#C8102E] text-white"
+                    : "bg-white border-[#D4D4D4] text-[#0A0A0A] hover:border-[#0A0A0A]"
                 }`}
               >
                 <Heart className={`w-4 h-4 shrink-0 ${liked ? "fill-current" : ""}`} aria-hidden="true" />
@@ -260,7 +262,7 @@ const QuickView = ({ product, onClose }) => {
                 disabled={isOutOfStock}
                 onClick={handleAdd}
                 leftIcon={<ShoppingBag className="w-4 h-4" />}
-                className="border-[#0B1324] text-[#0B1324] hover:bg-[#0B1324] hover:text-white font-bold"
+                className="!rounded-[2px] !border-[#0A0A0A] !text-[#0A0A0A] hover:!bg-[#0A0A0A] hover:!text-white font-bold uppercase tracking-[0.06em]"
               >
                 {isOutOfStock ? "Hết hàng" : "Thêm vào giỏ"}
               </Button>
@@ -270,7 +272,7 @@ const QuickView = ({ product, onClose }) => {
                 fullWidth
                 disabled={isOutOfStock}
                 onClick={handleBuyNow}
-                className="font-bold"
+                className="!rounded-[2px] !bg-[#0A0A0A] !text-white hover:!bg-[#262626] font-bold uppercase tracking-[0.06em]"
               >
                 Mua ngay
               </Button>

@@ -8,21 +8,17 @@ export const Skeleton = ({ className = "", style }) => (
 
 export const ProductCardSkeleton = () => (
   <div className="flex flex-col gap-3" aria-hidden="true">
-    <Skeleton className="w-full aspect-[3/4] rounded-sm" />
-    <div className="flex flex-col gap-2 px-0.5">
-      <Skeleton className="h-3 w-20" />
-      <Skeleton className="h-4 w-full" />
-      <Skeleton className="h-4 w-3/4" />
-      <div className="flex items-center justify-between pt-1">
-        <Skeleton className="h-5 w-24" />
-        <Skeleton className="h-5 w-12 rounded-full" />
-      </div>
+    <Skeleton className="w-full aspect-[4/5] rounded-none bg-[#F4F2EE]" />
+    <div className="flex flex-col gap-2">
+      <Skeleton className="h-3.5 w-3/4 rounded-[2px]" />
+      <Skeleton className="h-3 w-1/2 rounded-[2px]" />
+      <Skeleton className="h-4 w-24 rounded-[2px]" />
     </div>
   </div>
 );
 
 export const ProductGridSkeleton = ({ count = 8, colsClass = "grid-cols-2 md:grid-cols-3 lg:grid-cols-4" }) => (
-  <div className={`grid gap-4 sm:gap-6 ${colsClass}`} aria-label="Đang tải danh sách sản phẩm">
+  <div className={`grid gap-3 sm:gap-4 ${colsClass}`} aria-label="Đang tải danh sách sản phẩm">
     {Array.from({ length: count }).map((_, idx) => (
       <ProductCardSkeleton key={idx} />
     ))}
@@ -32,13 +28,9 @@ export const ProductGridSkeleton = ({ count = 8, colsClass = "grid-cols-2 md:gri
 export const DetailSkeleton = () => (
   <div className="ss-container py-8" aria-label="Đang tải chi tiết sản phẩm">
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-      <div className="lg:col-span-7 flex flex-col gap-4">
-        <Skeleton className="w-full aspect-square rounded-lg" />
-        <div className="grid grid-cols-4 gap-3">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="aspect-square rounded-sm" />
-          ))}
-        </div>
+      <div className="lg:col-span-7 grid grid-cols-2 gap-1.5">
+        <Skeleton className="w-full aspect-[4/5] rounded-none bg-[#F4F2EE]" />
+        <Skeleton className="w-full aspect-[4/5] rounded-none bg-[#F4F2EE]" />
       </div>
       <div className="lg:col-span-5 flex flex-col gap-4">
         <Skeleton className="h-4 w-28" />
@@ -85,7 +77,7 @@ export const EmptyState = ({
   className = "",
 }) => (
   <div
-    className={`flex flex-col items-center justify-center text-center py-14 px-6 rounded-lg border border-dashed border-line bg-surface ${className}`}
+    className={`flex flex-col items-center justify-center text-center py-14 px-6 rounded-[var(--ss-control-radius,4px)] border border-dashed border-line bg-surface ${className}`}
   >
     <div
       className="w-12 h-12 rounded-full bg-surface-subtle text-ink-muted flex items-center justify-center mb-4"
@@ -112,7 +104,7 @@ export const ErrorState = ({
 }) => (
   <div
     role="alert"
-    className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-lg border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)]/50 ${className}`}
+    className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-[var(--ss-control-radius,4px)] border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)]/50 ${className}`}
   >
     <div
       className="w-12 h-12 rounded-full bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] flex items-center justify-center mb-4"

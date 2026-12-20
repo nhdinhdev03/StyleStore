@@ -15,6 +15,7 @@ const RegisterForm = ({
   redirectTo,
   onAuthSuccessStart,
   onAuthSuccessFail,
+  initialEmail = "",
 }) => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1); // 1: Nhập Email -> 2: Nhập OTP & tự động đăng nhập
@@ -22,7 +23,7 @@ const RegisterForm = ({
   const [resending, setResending] = useState(false);
   const [countdown, startCountdown] = useCountdown(0);
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [accountId, setAccountId] = useState("");
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");

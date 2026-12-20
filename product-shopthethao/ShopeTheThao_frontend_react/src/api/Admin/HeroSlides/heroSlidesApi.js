@@ -2,12 +2,17 @@ import axiosClient from "api/global/axiosClient";
 
 const heroSlidesApi = {
   getActive: async (config = {}) => {
-    const res = await axiosClient.get("/hero-slides/active", config);
+    const res = await axiosClient.get("/hero-slides/active", {
+      ...config,
+      params: { ...(config.params || {}), _t: Date.now() },
+    });
     return Array.isArray(res.data) ? res.data : [];
   },
 
   getAll: async () => {
-    const res = await axiosClient.get("/hero-slides/get/all");
+    const res = await axiosClient.get("/hero-slides/get/all", {
+      params: { _t: Date.now() },
+    });
     return Array.isArray(res.data) ? res.data : [];
   },
 
