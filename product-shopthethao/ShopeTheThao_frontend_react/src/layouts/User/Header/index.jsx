@@ -8,7 +8,6 @@ import {
   Menu,
   X,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   LogOut,
   Package,
@@ -17,8 +16,6 @@ import {
   UserCircle,
   ArrowRight,
   MapPin,
-  Pause,
-  Play,
   TrendingUp,
 } from "lucide-react";
 import {
@@ -125,7 +122,6 @@ const Header = ({ onMobileMenuToggle }) => {
   const [topBarItems, setTopBarItems] = useState(FALLBACK_TOP_BAR_ANNOUNCEMENTS);
   const [tickerOpen, setTickerOpen] = useState(true);
   const [tickerIdx, setTickerIdx] = useState(0);
-  const [tickerPaused, setTickerPaused] = useState(false);
   const [tickerHovered, setTickerHovered] = useState(false);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -214,9 +210,9 @@ const Header = ({ onMobileMenuToggle }) => {
     };
   }, [showTickerBar]);
 
-  // Rotate top announcement bar respecting item speed & pause/hover state
+  // Rotate top announcement bar respecting item speed & hover state
   useEffect(() => {
-    if (!showTickerBar || tickerPaused || tickerHovered || visibleTopBars.length <= 1) {
+    if (!showTickerBar || tickerHovered || visibleTopBars.length <= 1) {
       return undefined;
     }
     const delayMs = Math.max(
@@ -227,7 +223,7 @@ const Header = ({ onMobileMenuToggle }) => {
       setTickerIdx((prev) => (prev + 1) % visibleTopBars.length);
     }, delayMs);
     return () => clearTimeout(timer);
-  }, [showTickerBar, tickerPaused, tickerHovered, visibleTopBars.length, safeTickerIdx, activeTicker?.tickerSpeedMs]);
+  }, [showTickerBar, tickerHovered, visibleTopBars.length, safeTickerIdx, activeTicker?.tickerSpeedMs]);
 
   useEffect(() => {
     if (cartCount > prevCartCountRef.current) {
@@ -427,13 +423,6 @@ const Header = ({ onMobileMenuToggle }) => {
     ? "text-white hover:bg-white/15"
     : "text-ink hover:bg-surface-subtle";
 
-  const handleStepTicker = (dir) => {
-    if (visibleTopBars.length <= 1) return;
-    setTickerIdx(
-      (prev) => (prev + dir + visibleTopBars.length) % visibleTopBars.length,
-    );
-  };
-
   const tickerBg = activeTicker?.tickerBgColor || "#0A0A0A";
   const tickerText = activeTicker?.tickerTextColor || "#FFFFFF";
   const tickerAccent = activeTicker?.tickerAccentColor || "#FACC15";
@@ -524,41 +513,16 @@ const Header = ({ onMobileMenuToggle }) => {
           onMouseEnter={() => setTickerHovered(true)}
           onMouseLeave={() => setTickerHovered(false)}
         >
-          <div className="w-full h-full px-2.5 sm:px-5 grid grid-cols-[1fr_auto] sm:grid-cols-[auto_1fr_auto] items-center gap-2">
-            {/* Prev / Next arrows on tablet+ */}
-            <div className="hidden sm:flex items-center gap-0.5 shrink-0 opacity-75">
-              {visibleTopBars.length > 1 ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleStepTicker(-1)}
-                    aria-label="Thông báo trước"
-                    className="w-6 h-6 inline-flex items-center justify-center rounded-full text-current hover:bg-white/15 bg-transparent border-0 cursor-pointer transition-colors"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleStepTicker(1)}
-                    aria-label="Thông báo tiếp theo"
-                    className="w-6 h-6 inline-flex items-center justify-center rounded-full text-current hover:bg-white/15 bg-transparent border-0 cursor-pointer transition-colors"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </>
-              ) : (
-                <span className="w-12" aria-hidden="true" />
-              )}
-            </div>
+          <div className="w-full h-full px-2.5 sm:px-5 grid grid-cols-[1fr_auto] sm:grid-cols-[24px_1fr_24px] items-center gap-2">
+            {/* Symmetric spacer on tablet+ to keep announcement centered */}
+            <span className="hidden sm:block" aria-hidden="true" />
 
             {/* Message area */}
             <div className="min-w-0 overflow-hidden flex items-center sm:justify-center">
               {isTickerMarquee ? (
                 <div className="ss-ticker-marquee-viewport w-full overflow-hidden">
                   <div
-                    className={`ss-ticker-marquee-track ${
-                      tickerPaused ? "is-paused" : ""
-                    }`}
+                    className="ss-ticker-marquee-track"
                     style={{ "--ss-marquee-duration": `${marqueeSeconds}s` }}
                   >
                     <span className="pr-12 inline-flex items-center">
@@ -586,27 +550,8 @@ const Header = ({ onMobileMenuToggle }) => {
               )}
             </div>
 
-            {/* Right Controls */}
-            <div className="flex items-center gap-0.5 sm:gap-1 justify-self-end shrink-0 opacity-85">
-              {visibleTopBars.length > 1 && (
-                <span className="hidden md:inline-block text-[10.5px] font-mono tabular-nums mr-1 opacity-75">
-                  {safeTickerIdx + 1}/{visibleTopBars.length}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setTickerPaused((p) => !p)}
-                aria-label={
-                  tickerPaused ? "Tiếp tục thông báo" : "Tạm dừng thông báo"
-                }
-                className="w-6 h-6 inline-flex items-center justify-center rounded-full text-current hover:bg-white/15 bg-transparent border-0 cursor-pointer transition-colors"
-              >
-                {tickerPaused ? (
-                  <Play className="w-3 h-3" aria-hidden="true" />
-                ) : (
-                  <Pause className="w-3 h-3" aria-hidden="true" />
-                )}
-              </button>
+            {/* Close button */}
+            <div className="flex items-center justify-self-end shrink-0 opacity-85">
               <button
                 type="button"
                 onClick={() => setTickerOpen(false)}

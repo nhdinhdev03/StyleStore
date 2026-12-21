@@ -3,19 +3,14 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play,
   Sparkles,
 } from "lucide-react";
 import {
-  compareByStockFirst,
-  isProductAvailable,
   formatVND,
   getDiscountedPrice,
 } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
+import motionShowcaseApi from "api/Admin/MotionShowcase/motionShowcaseApi";
 import { ProductImage } from "components/ui";
 
 const FILTER_TABS = [
@@ -24,11 +19,6 @@ const FILTER_TABS = [
   { key: "APPAREL", label: "Trang phục" },
   { key: "DEALS", label: "Ưu đãi" },
 ];
-
-const hasRealThumbnail = (product) => {
-  const src = String(product?.thumbnail || product?.images?.[0] || "").trim();
-  return src.length > 4 && !src.includes("logo") && !src.includes("placeholder");
-};
 
 const isProductDiscounted = (p) => {
   const sale = getDiscountedPrice(p);
@@ -44,6 +34,21 @@ const getDiscountPct = (p) => {
     return Math.round(((compare - sale) / compare) * 100);
   }
   return Math.round(Number(p.discountPercentage ?? p.discount ?? 0));
+};
+
+const matchesFilterHeuristic = (p, filterKey) => {
+  if (filterKey === "RUNNING") {
+    return /chạy|run|giày|sneaker|vớ|nón/i.test(`${p.name || ""} ${p.category || ""}`);
+  }
+  if (filterKey === "APPAREL") {
+    return /áo|quần|khoác|bóng|tập|shirt|short|pant|jacket/i.test(
+      `${p.name || ""} ${p.category || ""}`
+    );
+  }
+  if (filterKey === "DEALS") {
+    return isProductDiscounted(p);
+  }
+  return true;
 };
 
 const wrapOffset = (val, total) => {
@@ -78,7 +83,6 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
   const lastRenderedPhaseRef = useRef(null);
   const lastStageWidthRef = useRef(0);
   const inViewRef = useRef(true);
-  const autoPlayRef = useRef(true);
   const lastActiveIdxRef = useRef(0);
 
   useEffect(() => {
@@ -89,12 +93,56 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
 
   const [activeFilter, setActiveFilter] = useState("ALL");
   const [activeIndex, setActiveIndex] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(true);
   const [prefersReduced, setPrefersReduced] = useState(false);
+  const [pinnedConfigs, setPinnedConfigs] = useState([]);
+  const [showcaseStatus, setShowcaseStatus] = useState("loading"); // "loading" | "ready" | "error"
 
+  const loadPinnedConfigs = useCallback(async (signal) => {
+    try {
+      const list = await motionShowcaseApi.getActive(signal ? { signal } : {});
+      if (Array.isArray(list)) {
+        setPinnedConfigs(list);
+        setShowcaseStatus("ready");
+      }
+    } catch (err) {
+      if (err?.name !== "CanceledError" && err?.code !== "ERR_CANCELED") {
+        setShowcaseStatus((prev) => (prev === "ready" ? prev : "error"));
+      }
+    }
+  }, []);
+
+  // Live Admin-to-Storefront sync: mount + focus + cross-tab BroadcastChannel/storage
   useEffect(() => {
-    autoPlayRef.current = autoPlay;
-  }, [autoPlay]);
+    const controller = new AbortController();
+    loadPinnedConfigs(controller.signal);
+
+    const onFocus = () => loadPinnedConfigs();
+    window.addEventListener("focus", onFocus);
+
+    const onStorage = (e) => {
+      if (e.key === "stylestore_motion_showcase_updated") {
+        loadPinnedConfigs();
+      }
+    };
+    window.addEventListener("storage", onStorage);
+
+    let channel = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel("stylestore_motion_showcase");
+        channel.onmessage = () => loadPinnedConfigs();
+      } catch {
+        channel = null;
+      }
+    }
+
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("storage", onStorage);
+      if (channel) channel.close();
+    };
+  }, [loadPinnedConfigs]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return undefined;
@@ -105,142 +153,73 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     return () => mq.removeEventListener?.("change", onChange);
   }, []);
 
-  const validCatalog = useMemo(() => {
-    const imaged = [...products]
-      .filter((p) => hasRealThumbnail(p))
-      .sort((a, b) => compareByStockFirst(a, b));
-    const realistic = imaged.filter(
-      (p) => isProductAvailable(p) && Number(getDiscountedPrice(p)) < 100000000
-    );
-    return realistic.length >= 6 ? realistic : imaged;
-  }, [products]);
-
-  const discountedCount = useMemo(
-    () => products.filter(isProductDiscounted).length,
-    [products]
-  );
-
-  const runningCount = useMemo(
-    () =>
-      products.filter((p) =>
-        /chạy|run|giày|sneaker|shoe/i.test(`${p.name || ""} ${p.category || ""}`)
-      ).length,
-    [products]
-  );
-
-  // Build curated portrait deck respecting the active filter lens
-  const galleryItems = useMemo(() => {
-    let filtered = validCatalog;
-    if (activeFilter === "RUNNING") {
-      const m = validCatalog.filter((p) =>
-        /chạy|run|giày|sneaker|vớ|nón/i.test(`${p.name || ""} ${p.category || ""}`)
-      );
-      if (m.length >= 3) filtered = m;
-    } else if (activeFilter === "APPAREL") {
-      const m = validCatalog.filter((p) =>
-        /áo|quần|khoác|bóng|tập|shirt|short|pant|jacket/i.test(
-          `${p.name || ""} ${p.category || ""}`
-        )
-      );
-      if (m.length >= 3) filtered = m;
-    } else if (activeFilter === "DEALS") {
-      const m = validCatalog.filter(isProductDiscounted);
-      if (m.length >= 3) filtered = m;
-    }
-
-    // Pick diverse categories first for visual variety
-    const picked = [];
-    const seenCats = new Set();
-    for (const p of filtered) {
-      if (picked.length >= 8) break;
-      const cat = p.category || `__c_${p.id}`;
-      if (!seenCats.has(cat)) {
-        seenCats.add(cat);
-        picked.push(p);
-      }
-    }
-    for (const p of filtered) {
-      if (picked.length >= 8) break;
-      if (!picked.some((x) => x.id === p.id)) picked.push(p);
-    }
-
-    const runnerPoster = {
-      id: "poster-runner",
-      kind: "editorial-photo",
-      aura: "amber",
-      tag: "BST HIỆU SUẤT",
-      title: "Chạy bộ & Tốc độ",
-      subtitle:
-        runningCount > 0
-          ? `${runningCount}+ mẫu siêu nhẹ, bám đường tối ưu`
-          : "Siêu nhẹ · Hoàn trả năng lượng",
-      priceText: "Khám phá BST",
-      image: "/images/bento-runner.jpg",
-      to: "/products?q=ch%E1%BA%A1y",
-    };
-
-    const outletPoster = {
-      id: "poster-outlet",
-      kind: "crimson",
-      aura: "crimson",
-      tag: "GIÁ TỐT MỖI NGÀY",
-      title: "OUTLET",
-      subtitle:
-        discountedCount > 0
-          ? `${discountedCount} mẫu chính hãng đang giảm giá`
-          : "Săn ưu đãi thể thao chính hãng",
-      priceText: discountedCount > 0 ? `${discountedCount} ưu đãi` : "Xem ưu đãi",
-      to: "/products?sort=price-asc",
-    };
-
-    const toProductCard = (p, idx) => ({
-      id: `prod-${p.id}-${idx}`,
-      kind: "product",
-      aura: isProductDiscounted(p) ? "crimson" : idx % 2 === 0 ? "amber" : "slate",
-      product: p,
-      tag: p.brand || p.category || "StyleStore",
-      title: p.name,
-      subtitle: p.category || p.brand || "Chính hãng 100%",
-      priceText: p.hasPriceRange
-        ? `Từ ${formatVND(getDiscountedPrice(p))}`
-        : formatVND(getDiscountedPrice(p)),
-      discountPct: getDiscountPct(p),
-      to: ROUTES.SHOP.DETAILS(p.id),
+  // Strict 1:1 DB sync: display only Admin-enabled pinned products (zero phantom cards or clones)
+  const resolvedPinnedEntries = useMemo(() => {
+    if (showcaseStatus !== "ready" || pinnedConfigs.length === 0) return [];
+    const productById = new Map();
+    products.forEach((p) => {
+      if (p && p.status !== false) productById.set(Number(p.id), p);
     });
 
-    const pCards = picked.map(toProductCard);
-    if (pCards.length === 0) {
-      return Array.from({ length: 8 }, (_, idx) => ({
-        ...(idx % 2 === 0 ? runnerPoster : outletPoster),
-        id: `fallback-${idx}`,
-      }));
-    }
+    const resolveAura = (override, p, idx) => {
+      const upper = String(override || "AUTO").toUpperCase();
+      if (upper === "AMBER") return "amber";
+      if (upper === "CRIMSON") return "crimson";
+      if (upper === "SLATE") return "slate";
+      return isProductDiscounted(p) ? "crimson" : idx % 2 === 0 ? "amber" : "slate";
+    };
 
-    const composed = [];
-    if (activeFilter === "ALL") {
-      if (pCards[0]) composed.push(pCards[0]);
-      composed.push(runnerPoster);
-      if (pCards[1]) composed.push(pCards[1]);
-      if (pCards[2]) composed.push(pCards[2]);
-      composed.push(outletPoster);
-      for (let i = 3; i < pCards.length; i++) composed.push(pCards[i]);
-    } else if (activeFilter === "RUNNING") {
-      composed.push(runnerPoster, ...pCards);
-    } else if (activeFilter === "DEALS") {
-      composed.push(outletPoster, ...pCards);
-    } else {
-      composed.push(...pCards, runnerPoster);
-    }
+    return pinnedConfigs
+      .filter((cfg) => cfg && cfg.isActive !== false && productById.has(Number(cfg.productId)))
+      .map((cfg, idx) => {
+        const p = productById.get(Number(cfg.productId));
+        return {
+          id: `pin-${cfg.id}`,
+          kind: "product",
+          tabGroup: String(cfg.tabGroup || "ALL").toUpperCase(),
+          aura: resolveAura(cfg.auraTheme, p, idx),
+          product: p,
+          tag: cfg.customTag || p.brand || p.category || "StyleStore",
+          title: cfg.customTitle || p.name,
+          subtitle: p.category || p.brand || "Chính hãng 100%",
+          priceText: p.hasPriceRange
+            ? `Từ ${formatVND(getDiscountedPrice(p))}`
+            : formatVND(getDiscountedPrice(p)),
+          discountPct: getDiscountPct(p),
+          to: ROUTES.SHOP.DETAILS(p.id),
+        };
+      });
+  }, [showcaseStatus, pinnedConfigs, products]);
 
-    // Pad gracefully to >= 9 items so the 3D cylinder always wraps seamlessly edge-to-edge
-    let pad = 0;
-    while (composed.length < 9 && pCards.length > 0) {
-      const clone = pCards[pad % pCards.length];
-      composed.push({ ...clone, id: `${clone.id}-loop-${pad}` });
-      pad += 1;
+  const matchesTabEntry = useCallback((entry, filterKey) => {
+    if (filterKey === "ALL") return true;
+    return (
+      entry.tabGroup === filterKey ||
+      (entry.tabGroup === "ALL" && matchesFilterHeuristic(entry.product, filterKey))
+    );
+  }, []);
+
+  const visibleFilterTabs = useMemo(() => {
+    if (resolvedPinnedEntries.length === 0) return [];
+    const tabs = FILTER_TABS.filter(
+      (t) => t.key === "ALL" || resolvedPinnedEntries.some((e) => matchesTabEntry(e, t.key))
+    );
+    return tabs.length > 1 ? tabs : [];
+  }, [resolvedPinnedEntries, matchesTabEntry]);
+
+  useEffect(() => {
+    if (
+      activeFilter !== "ALL" &&
+      !visibleFilterTabs.some((t) => t.key === activeFilter)
+    ) {
+      setActiveFilter("ALL");
     }
-    return composed;
-  }, [validCatalog, activeFilter, runningCount, discountedCount]);
+  }, [activeFilter, visibleFilterTabs]);
+
+  const galleryItems = useMemo(() => {
+    if (activeFilter === "ALL") return resolvedPinnedEntries;
+    return resolvedPinnedEntries.filter((entry) => matchesTabEntry(entry, activeFilter));
+  }, [resolvedPinnedEntries, activeFilter, matchesTabEntry]);
 
   // Reset phase smoothly when filter lens switches
   useEffect(() => {
@@ -361,7 +340,6 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
           targetShiftRef.current = 0;
           if (
             !prefersReduced &&
-            autoPlayRef.current &&
             !isHoveredRef.current &&
             !touchHoldRef.current &&
             inViewRef.current &&
@@ -391,10 +369,6 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
       window.removeEventListener("resize", handleResize);
     };
   }, [galleryItems.length, layoutCards, prefersReduced]);
-
-  const nudge = useCallback((dir) => {
-    targetShiftRef.current += dir;
-  }, []);
 
   const jumpToIndex = useCallback(
     (targetIdx) => {
@@ -463,6 +437,11 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
       ? "rgba(148, 163, 184, 0.18)"
       : "rgba(224, 122, 47, 0.22)";
 
+  // Hide section strictly when BE has 0 enabled Showcase 3D items (exact 1:1 sync with Admin)
+  if (showcaseStatus !== "ready" || resolvedPinnedEntries.length === 0) {
+    return null;
+  }
+
   return (
     <section
       id="flagship-hub"
@@ -505,7 +484,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                 Lookbook 3D · SS26
               </span>
               <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-white/50 tabular-nums">
-                {products.length > 0 ? `${products.length}+ thiết kế sẵn kho` : "Chính hãng 100%"}
+                {resolvedPinnedEntries.length} sản phẩm đang trưng bày
               </span>
             </div>
 
@@ -527,32 +506,34 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
               Kéo hoặc xoay dải trưng bày 3D để khám phá các thiết kế nổi bật — chạm trực tiếp vào thẻ để xem chi tiết &amp; đặt nhanh.
             </p>
 
-            {/* Interactive Collection Filter Lens */}
-            <div
-              role="tablist"
-              aria-label="Lọc bộ sưu tập trưng bày 3D"
-              className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.06] border border-white/15 overflow-x-auto max-w-full ss-no-scrollbar"
-            >
-              {FILTER_TABS.map(({ key, label }) => {
-                const active = activeFilter === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setActiveFilter(key)}
-                    className={`px-3.5 min-h-[34px] rounded-full text-[11.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border-0 cursor-pointer transition-all ${
-                      active
-                        ? "bg-white text-[#0C0D10] shadow-sm"
-                        : "bg-transparent text-white/70 hover:text-white"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Interactive Collection Filter Lens (only renders tabs that have items) */}
+            {visibleFilterTabs.length > 0 && (
+              <div
+                role="tablist"
+                aria-label="Lọc bộ sưu tập trưng bày 3D"
+                className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.06] border border-white/15 overflow-x-auto max-w-full ss-no-scrollbar"
+              >
+                {visibleFilterTabs.map(({ key, label }) => {
+                  const active = activeFilter === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setActiveFilter(key)}
+                      className={`px-3.5 min-h-[34px] rounded-full text-[11.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border-0 cursor-pointer transition-all ${
+                        active
+                          ? "bg-white text-[#0C0D10] shadow-sm"
+                          : "bg-transparent text-white/70 hover:text-white"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -707,71 +688,30 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
       {/* 3. FROSTED-GLASS LIVE COMMAND DOCK (Safe horizontal clearance from fixed corner FABs) */}
       <div className="relative z-30 ss-container pt-6 sm:pt-8">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-6 md:pl-24 md:pr-14">
-          {/* Interactive Centered-Card Live Readout + Orbit Controls */}
-          <div className="w-full lg:w-auto flex flex-col sm:flex-row items-center gap-3 sm:gap-4 px-4 sm:px-5 py-2.5 rounded-2xl sm:rounded-full bg-white/[0.06] backdrop-blur-xl border border-white/15">
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => nudge(-1)}
-                aria-label="Xoay sang trái"
-                className="w-9 h-9 rounded-full border border-white/20 bg-white/[0.06] text-white inline-flex items-center justify-center hover:bg-white hover:text-[#0C0D10] transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-              </button>
-              {!prefersReduced && (
-                <button
-                  type="button"
-                  onClick={() => setAutoPlay((p) => !p)}
-                  aria-pressed={!autoPlay}
-                  aria-label={autoPlay ? "Tạm dừng dải ảnh 3D" : "Chạy dải ảnh 3D"}
-                  className={`w-9 h-9 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer ${
-                    autoPlay
-                      ? "border-white/20 bg-white/[0.06] text-white hover:bg-white hover:text-[#0C0D10]"
-                      : "border-[#E07A2F] bg-[#E07A2F] text-white"
-                  }`}
-                >
-                  {autoPlay ? (
-                    <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <Play className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
-                  )}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => nudge(1)}
-                aria-label="Xoay sang phải"
-                className="w-9 h-9 rounded-full border border-white/20 bg-white/[0.06] text-white inline-flex items-center justify-center hover:bg-white hover:text-[#0C0D10] transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            {activeItem && (
-              <>
-                <span className="hidden sm:block w-px h-6 bg-white/15 shrink-0" aria-hidden="true" />
-                <Link
-                  to={activeItem.to}
-                  className="group flex items-center gap-3 min-w-0 max-w-full sm:max-w-[340px] lg:max-w-[380px] no-underline text-white"
-                >
-                  <span className="text-[11px] font-mono font-bold text-[#E07A2F] tabular-nums shrink-0">
-                    {String((activeIndex % galleryItems.length) + 1).padStart(2, "0")}/
-                    {String(galleryItems.length).padStart(2, "0")}
-                  </span>
-                  <span className="text-[13px] font-semibold truncate group-hover:text-[#E07A2F] transition-colors">
-                    {activeItem.title}
-                  </span>
-                  <span className="text-[12px] font-mono font-bold text-white/80 tabular-nums shrink-0">
-                    {activeItem.priceText}
-                  </span>
-                  <ArrowUpRight
-                    className="w-4 h-4 text-white/60 group-hover:text-[#E07A2F] shrink-0 transition-colors"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </>
-            )}
-          </div>
+          {/* Interactive Centered-Card Live Readout */}
+          {activeItem ? (
+            <Link
+              to={activeItem.to}
+              className="group w-full lg:w-auto inline-flex items-center justify-center sm:justify-start gap-3 min-w-0 max-w-full sm:max-w-[440px] px-5 py-3 rounded-full bg-white/[0.06] backdrop-blur-xl border border-white/15 hover:border-[#E07A2F]/60 no-underline text-white transition-colors"
+            >
+              <span className="text-[11px] font-mono font-bold text-[#E07A2F] tabular-nums shrink-0">
+                {String((activeIndex % galleryItems.length) + 1).padStart(2, "0")}/
+                {String(galleryItems.length).padStart(2, "0")}
+              </span>
+              <span className="text-[13px] font-semibold truncate group-hover:text-[#E07A2F] transition-colors">
+                {activeItem.title}
+              </span>
+              <span className="text-[12px] font-mono font-bold text-white/80 tabular-nums shrink-0">
+                {activeItem.priceText}
+              </span>
+              <ArrowUpRight
+                className="w-4 h-4 text-white/60 group-hover:text-[#E07A2F] shrink-0 transition-colors"
+                aria-hidden="true"
+              />
+            </Link>
+          ) : (
+            <span aria-hidden="true" />
+          )}
 
           {/* Interactive Progress Dots + Primary Catalog CTA */}
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">

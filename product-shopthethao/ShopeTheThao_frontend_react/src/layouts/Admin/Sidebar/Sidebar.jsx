@@ -25,6 +25,7 @@ import {
   Ticket,
   Megaphone,
   Images,
+  Sparkles,
 } from "lucide-react";
 import { ADMIN_ROUTES, ROUTES } from "constants/routeConstants";
 import { BrandLogo } from "components/ui";
@@ -46,37 +47,52 @@ export const ADMIN_NAV_GROUPS = [
     ],
   },
   {
-    title: "Sản phẩm & Kho",
+    title: "Sản phẩm",
     items: [
       { label: "Sản phẩm", to: ADMIN_ROUTES.CATALOG.PRODUCTS, Icon: Package, keywords: "hang hoa product" },
       { label: "Danh mục", to: ADMIN_ROUTES.CATALOG.CATEGORIES, Icon: FolderTree, keywords: "loai category" },
       { label: "Thuộc tính", to: ADMIN_ROUTES.CATALOG.ATTRIBUTES, Icon: Tags, keywords: "attribute dac tinh" },
+      { label: "Thương hiệu", to: ADMIN_ROUTES.INVENTORY.BRANDS, Icon: Award, keywords: "brand nike adidas" },
+    ],
+  },
+  {
+    title: "Kho & Nhập hàng",
+    items: [
       { label: "Tồn kho theo size", to: ADMIN_ROUTES.CATALOG.PRODUCT_SIZES, Icon: Layers, keywords: "bien the variant sku ton kho" },
       { label: "Kích cỡ", to: ADMIN_ROUTES.INVENTORY.SIZES, Icon: Ruler, keywords: "size" },
-      { label: "Thương hiệu", to: ADMIN_ROUTES.INVENTORY.BRANDS, Icon: Award, keywords: "brand nike adidas" },
       { label: "Nhà cung cấp", to: ADMIN_ROUTES.INVENTORY.SUPPLIERS, Icon: Building2, keywords: "supplier ncc" },
       { label: "Phiếu nhập kho", to: ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS, Icon: ClipboardList, keywords: "nhap hang stock receipt" },
     ],
   },
   {
-    title: "Đơn hàng & Sự kiện",
-    adminTitle: "Đơn hàng & Khuyến mãi",
+    title: "Đơn hàng & Khuyến mãi",
     items: [
       { label: "Quản lý đơn hàng", to: ADMIN_ROUTES.INVOICES.LIST, Icon: Receipt, keywords: "hoa don order invoice" },
       { label: "Chi tiết hóa đơn", to: ADMIN_ROUTES.INVOICES.DETAILS, Icon: FileSpreadsheet, keywords: "chi tiet don hang" },
       { label: "Mã giảm giá (Voucher)", to: ADMIN_ROUTES.INVOICES.VOUCHERS, Icon: Ticket, keywords: "voucher khuyen mai giam gia ma uu dai le tet", adminOnly: true },
+    ],
+  },
+  {
+    title: "Giao diện Trang chủ",
+    items: [
       { label: "Slideshow Trang chủ", to: ADMIN_ROUTES.INVOICES.HERO_SLIDES, Icon: Images, keywords: "slideshow banner trang chu hero anh quang cao" },
+      { label: "Showcase 3D Trang chủ", to: ADMIN_ROUTES.INVOICES.MOTION_SHOWCASE, Icon: Sparkles, keywords: "sport in motion showcase 3d ghim san pham trang chu" },
       { label: "Thông báo & Dịp lễ", to: ADMIN_ROUTES.INVOICES.ANNOUNCEMENTS, Icon: Megaphone, keywords: "thong bao popup dip le tet banner import code" },
     ],
   },
   {
-    title: "Người dùng & Hệ thống",
+    title: "Khách hàng & Nhân sự",
     items: [
       { label: "Khách hàng", to: ADMIN_ROUTES.USERS.ACCOUNTS, Icon: Users, keywords: "tai khoan user customer" },
       { label: "Nhân viên", to: ADMIN_ROUTES.USERS.STAFF, Icon: UserCog, keywords: "staff nhan su" },
       { label: "Tài khoản bị khóa", to: ADMIN_ROUTES.USERS.ACCOUNTSLOCK, Icon: Lock, keywords: "khoa ban lock" },
       { label: "Phân quyền", to: ADMIN_ROUTES.USERS.ROLES, Icon: Shield, keywords: "role vai tro" },
       { label: "Bình luận", to: ADMIN_ROUTES.USERS.COMMENTS, Icon: MessageSquare, keywords: "danh gia review comment" },
+    ],
+  },
+  {
+    title: "Hệ thống & Bảo mật",
+    items: [
       { label: "Xác thực OTP", to: ADMIN_ROUTES.ANALYTICS.VERIFICATION, Icon: KeyRound, keywords: "otp email verification" },
       { label: "Nhật ký hoạt động", to: ADMIN_ROUTES.USERS.HISTORY, Icon: History, keywords: "log lich su hoat dong" },
       { label: "Thùng rác", to: ADMIN_ROUTES.USERS.TRASH, Icon: Trash2, keywords: "xoa mem khoi phuc trash", adminOnly: true },

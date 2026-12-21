@@ -5,10 +5,6 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play,
 } from "lucide-react";
 import { formatVND, getDiscountedPrice } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
@@ -59,8 +55,6 @@ const getBackgroundMotionProps = (effect, direction, durationSec, isPreview) => 
     },
   };
 };
-
-const formatCounter = (num) => String(num).padStart(2, "0");
 
 const HeroSlideshow = ({
   slides = [],
@@ -141,14 +135,6 @@ const HeroSlideshow = ({
     }, durationMs);
     return () => clearTimeout(timer);
   }, [autoPlay, paused, slideCount, safeIndex, durationMs, previewMode]);
-
-  const goTo = (targetIdx) => {
-    if (slideCount <= 1) return;
-    const normalized = ((targetIdx % slideCount) + slideCount) % slideCount;
-    if (normalized === safeIndex) return;
-    const nextDir = normalized > safeIndex ? 1 : -1;
-    setSlideState([normalized, nextDir]);
-  };
 
   const goPrev = () => {
     if (slideCount <= 1) return;
@@ -621,79 +607,6 @@ const HeroSlideshow = ({
           >
             <ArrowDown className="w-4 h-4" aria-hidden="true" />
           </a>
-        )}
-
-        {/* Bottom-Right Minimal Glass Pill Control Dock (Prev/Next + Counter + Segments + Pause) */}
-        {slideCount > 1 && (
-          <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 lg:right-10 z-20 flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 rounded-full bg-[#0C0D10]/70 backdrop-blur-md border border-white/15 whitespace-nowrap">
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label="Banner trước"
-              className="hidden sm:inline-flex w-7 h-7 rounded-full text-white/85 hover:text-white hover:bg-white/15 bg-transparent border-0 items-center justify-center transition-colors cursor-pointer p-0 shrink-0"
-            >
-              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <span className="text-[11px] sm:text-[11.5px] font-mono font-bold text-white/95 tabular-nums tracking-[0.06em] whitespace-nowrap shrink-0">
-              {formatCounter(safeIndex + 1)}/{formatCounter(slideCount)}
-            </span>
-            <div className="flex items-center gap-1.5">
-              {safeSlides.map((s, idx) => {
-                const active = idx === safeIndex;
-                return (
-                  <button
-                    key={s.id ?? idx}
-                    type="button"
-                    onClick={() => goTo(idx)}
-                    aria-label={`Chuyển đến banner ${idx + 1}`}
-                    aria-current={active ? "true" : undefined}
-                    className={`relative h-[2px] border-0 overflow-hidden transition-all cursor-pointer p-0 ${
-                      active
-                        ? "w-10 bg-white/30"
-                        : "w-4 bg-white/35 hover:bg-white/75"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        key={`${safeIndex}-${paused}-${autoPlay}`}
-                        initial={{ scaleX: autoPlay && !paused ? 0 : 1 }}
-                        animate={{ scaleX: 1 }}
-                        transition={{
-                          duration: autoPlay && !paused ? durationSec : 0.2,
-                          ease: "linear",
-                        }}
-                        style={{
-                          transformOrigin: "left center",
-                          backgroundColor: "#FFFFFF",
-                        }}
-                        className="absolute inset-0 block"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label="Banner tiếp theo"
-              className="hidden sm:inline-flex w-7 h-7 rounded-full text-white/85 hover:text-white hover:bg-white/15 bg-transparent border-0 items-center justify-center transition-colors cursor-pointer p-0 shrink-0"
-            >
-              <ChevronRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setPaused((p) => !p)}
-              aria-label={paused ? "Tiếp tục chạy banner" : "Tạm dừng banner"}
-              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-white/85 hover:text-white hover:bg-white/15 bg-transparent border-0 cursor-pointer p-0 shrink-0"
-            >
-              {paused ? (
-                <Play className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-            </button>
-          </div>
         )}
       </div>
     </section>

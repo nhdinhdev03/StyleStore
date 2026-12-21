@@ -19,5 +19,6 @@ export { default as trashApi } from './Trash/trashApi';
 export { default as vouchersApi } from './Vouchers/vouchersApi';
 export { default as announcementsApi } from './Announcements/announcementsApi';
 export { default as heroSlidesApi } from './HeroSlides/heroSlidesApi';
+export { default as motionShowcaseApi } from './MotionShowcase/motionShowcaseApi';
 
 export { default as loginApi } from './Auth/auth';

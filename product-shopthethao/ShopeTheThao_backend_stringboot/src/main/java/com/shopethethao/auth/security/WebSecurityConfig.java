@@ -119,6 +119,7 @@ public class WebSecurityConfig {
                         "/api/announcements/active",
                         "/api/announcements/top-bar/active",
                         "/api/hero-slides/active",
+                        "/api/motion-showcase/active",
                         "/api/comment/product/**", "/api/comment/get/all",
                         "/api/cancel-reason/**",
                         "/api/upload/**").permitAll();
@@ -210,6 +211,8 @@ public class WebSecurityConfig {
                         "/api/announcements/**",
                         "/api/hero-slides",
                         "/api/hero-slides/**",
+                        "/api/motion-showcase",
+                        "/api/motion-showcase/**",
                         "/api/feedback/**",
                         "/api/userhistory-sse/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
                 auth.requestMatchers(HttpMethod.GET,

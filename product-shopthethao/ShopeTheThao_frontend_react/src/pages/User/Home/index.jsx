@@ -9,11 +9,7 @@ import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
-  ChevronLeft,
-  ChevronRight,
   Headphones,
-  Pause,
-  Play,
   RotateCcw,
   ShieldCheck,
   Truck,
@@ -128,14 +124,9 @@ const HomeIndex = () => {
   const [trainingMode, setTrainingMode] = useState("ALL");
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const prefersReducedMotion = useReducedMotion();
-  const [newDropAutoPlay, setNewDropAutoPlay] = useState(true);
   const [newDropPaused, setNewDropPaused] = useState(false);
   const [newDropInView, setNewDropInView] = useState(false);
-  const [newDropScroll, setNewDropScroll] = useState({
-    progress: 0.25,
-    canPrev: false,
-    canNext: true,
-  });
+  const [newDropProgress, setNewDropProgress] = useState(0.25);
   const newDropSectionRef = useRef(null);
   const newDropRef = useRef(null);
   const newDropTouchTimerRef = useRef(null);
@@ -331,19 +322,17 @@ const HomeIndex = () => {
     if (!el) return;
     const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
     if (maxScroll <= 2) {
-      setNewDropScroll({ progress: 1, canPrev: false, canNext: false });
+      setNewDropProgress(1);
       return;
     }
     const ratio = el.scrollLeft / maxScroll;
     const visibleShare = el.clientWidth / el.scrollWidth;
-    setNewDropScroll({
-      progress: Math.min(
+    setNewDropProgress(
+      Math.min(
         1,
         Math.max(visibleShare, visibleShare + ratio * (1 - visibleShare)),
       ),
-      canPrev: el.scrollLeft > 4,
-      canNext: el.scrollLeft < maxScroll - 4,
-    });
+    );
   }, []);
 
   useEffect(() => {
@@ -371,7 +360,6 @@ const HomeIndex = () => {
 
   const isNewDropAutoActive =
     !prefersReducedMotion &&
-    newDropAutoPlay &&
     !newDropPaused &&
     newDropInView &&
     !quickViewProduct &&
@@ -404,7 +392,7 @@ const HomeIndex = () => {
         left: Math.min(maxScroll, el.scrollLeft + step),
         behavior: "smooth",
       });
-    }, 3800);
+    }, 2500);
     return () => clearInterval(intervalId);
   }, [isNewDropAutoActive]);
 
@@ -419,16 +407,9 @@ const HomeIndex = () => {
       clearTimeout(newDropTouchTimerRef.current);
     newDropTouchTimerRef.current = setTimeout(
       () => setNewDropPaused(false),
-      3500,
+      2500,
     );
   }, []);
-
-  const scrollCarousel = (dir) => {
-    const el = newDropRef.current;
-    if (!el) return;
-    const distance = Math.max(300, Math.round(el.clientWidth * 0.72));
-    el.scrollBy({ left: dir * distance, behavior: "smooth" });
-  };
 
   const modalityItems =
     TRAINING_MODALITIES[trainingMode] || TRAINING_MODALITIES.ALL;
@@ -529,51 +510,6 @@ const HomeIndex = () => {
                   aria-hidden="true"
                 />
               </Link>
-
-              <div className="inline-flex items-center rounded-full border border-[#0C0D10]/15 bg-white overflow-hidden divide-x divide-[#0C0D10]/10">
-                {!prefersReducedMotion && newestProducts.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setNewDropAutoPlay((prev) => !prev)}
-                    aria-pressed={!newDropAutoPlay}
-                    aria-label={
-                      newDropAutoPlay
-                        ? "Tạm dừng tự động trượt"
-                        : "Bật tự động trượt"
-                    }
-                    title={newDropAutoPlay ? "Tạm dừng tự trượt" : "Bật tự trượt"}
-                    className={`w-[42px] h-[42px] inline-flex items-center justify-center border-0 transition-colors cursor-pointer shrink-0 ${
-                      newDropAutoPlay
-                        ? "bg-transparent text-[#0C0D10] hover:bg-[#0C0D10] hover:text-white"
-                        : "bg-[#0C0D10] text-white hover:bg-[#23262E]"
-                    }`}
-                  >
-                    {newDropAutoPlay ? (
-                      <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                    ) : (
-                      <Play className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
-                    )}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => scrollCarousel(-1)}
-                  disabled={!newDropScroll.canPrev}
-                  aria-label="Trượt sang trái"
-                  className="hidden sm:inline-flex w-[42px] h-[42px] text-[#0C0D10] items-center justify-center border-0 bg-transparent hover:bg-[#0C0D10] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#0C0D10] disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollCarousel(1)}
-                  disabled={!newDropScroll.canNext}
-                  aria-label="Trượt sang phải"
-                  className="hidden sm:inline-flex w-[42px] h-[42px] text-[#0C0D10] items-center justify-center border-0 bg-transparent hover:bg-[#0C0D10] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#0C0D10] disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
             </div>
           </div>
 
@@ -642,7 +578,11 @@ const HomeIndex = () => {
                     }`}
                     aria-hidden="true"
                   />
-                  {newDropAutoPlay ? "Tự trượt" : "Đang dừng"}
+                  {prefersReducedMotion
+                    ? "Vuốt xem"
+                    : newDropPaused
+                      ? "Tạm dừng"
+                      : "Tự trượt"}
                 </span>
                 <div
                   className="flex-1 h-[2px] rounded-full bg-[#0C0D10]/10 overflow-hidden"
@@ -651,7 +591,7 @@ const HomeIndex = () => {
                   <div
                     className="h-full rounded-full bg-[#0C0D10] transition-[width] duration-200 ease-out"
                     style={{
-                      width: `${Math.round(newDropScroll.progress * 100)}%`,
+                      width: `${Math.round(newDropProgress * 100)}%`,
                     }}
                   />
                 </div>
@@ -659,7 +599,7 @@ const HomeIndex = () => {
                   {String(
                     Math.min(
                       newestProducts.length,
-                      Math.max(1, Math.round(newDropScroll.progress * newestProducts.length))
+                      Math.max(1, Math.round(newDropProgress * newestProducts.length))
                     )
                   ).padStart(2, "0")}{" "}
                   <span className="text-[#8B8F99]">
