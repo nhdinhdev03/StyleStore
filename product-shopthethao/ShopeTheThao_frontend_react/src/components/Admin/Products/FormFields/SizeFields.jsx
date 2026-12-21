@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Form, Input, InputNumber, Select, Button, Row, Col, Tooltip, message } from "antd";
 import { MinusCircleOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { vndFormatter, vndParser } from "utils/formatters";
@@ -23,11 +23,33 @@ const SizeFields = ({
   handleSizeChange,
   handleSizeQuantityChange,
   onBulkChange,
+  initialColorFilter = null,
+  highlightVariantId = null,
 }) => {
   const watchedSizes = Form.useWatch("sizes", form) || [];
-  const [activeColorFilter, setActiveColorFilter] = useState("ALL");
+  const [activeColorFilter, setActiveColorFilter] = useState(
+    initialColorFilter ? String(initialColorFilter) : "ALL"
+  );
   const [bulkPrice, setBulkPrice] = useState(null);
   const [bulkComparePrice, setBulkComparePrice] = useState(null);
+  const highlightedRowRef = useRef(null);
+
+  useEffect(() => {
+    setActiveColorFilter(
+      initialColorFilter ? String(initialColorFilter) : "ALL"
+    );
+  }, [initialColorFilter]);
+
+  useEffect(() => {
+    if (!highlightVariantId) return;
+    const timer = setTimeout(() => {
+      highlightedRowRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [highlightVariantId, watchedSizes.length]);
 
   const colorLookup = useMemo(() => {
     const map = new Map();
@@ -342,20 +364,37 @@ const SizeFields = ({
                   ? (imagesByColor.map.get(rowColorId) || [])[0] || imagesByColor.fallback
                   : imagesByColor.fallback;
               const isOutOfStock = Number(rowVal?.quantity ?? 0) <= 0;
+              const isHighlighted =
+                highlightVariantId !== null &&
+                highlightVariantId !== undefined &&
+                highlightVariantId !== "" &&
+                String(rowVal?.id) === String(highlightVariantId);
 
               return (
                 <div
                   key={key}
+                  ref={isHighlighted ? highlightedRowRef : undefined}
                   style={{
                     display: isVisible ? undefined : "none",
-                    borderLeft: `4px solid ${stripeHex}`,
+                    borderLeft: `4px solid ${isHighlighted ? "#2563EB" : stripeHex}`,
                   }}
                   className={`rounded-lg border px-2.5 py-2 transition-colors ${
-                    isOutOfStock
+                    isHighlighted
+                      ? "bg-[#EFF6FF] border-[#60A5FA] ring-2 ring-[#2563EB]/30"
+                      : isOutOfStock
                       ? "bg-[#FEF2F2]/60 border-[#FECACA]"
                       : "bg-[#FAFBFD] border-[#E2E8F0] hover:bg-white"
                   }`}
                 >
+                  {isHighlighted && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 pb-1 border-b border-[#BFDBFE]">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1D4ED8]">
+                        <span className="w-2 h-2 rounded-full bg-[#2563EB] ss-live-dot" />
+                        Biến thể đang xem từ Tồn kho
+                        {rowVal?.sku ? ` · SKU: ${rowVal.sku}` : ""}
+                      </span>
+                    </div>
+                  )}
                   <Form.Item {...restField} name={[name, "id"]} hidden>
                     <Input type="hidden" />
                   </Form.Item>

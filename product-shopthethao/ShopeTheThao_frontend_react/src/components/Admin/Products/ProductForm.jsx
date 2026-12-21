@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Form, Input, InputNumber, Select, Row, Col, Upload, Button, message } from "antd";
 import { LinkOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
 import SizeFields from "./FormFields/SizeFields";
@@ -33,10 +33,20 @@ const ProductForm = ({
   handleSizeChange,
   handleSizeQuantityChange,
   handleFormValuesChange,
+  initialColorFilter = null,
+  highlightVariantId = null,
 }) => {
   const [externalUrl, setExternalUrl] = useState("");
   const [fetchingUrl, setFetchingUrl] = useState(false);
-  const [activeImageColorFilter, setActiveImageColorFilter] = useState("ALL");
+  const [activeImageColorFilter, setActiveImageColorFilter] = useState(
+    initialColorFilter ? String(initialColorFilter) : "ALL"
+  );
+
+  useEffect(() => {
+    setActiveImageColorFilter(
+      initialColorFilter ? String(initialColorFilter) : "ALL"
+    );
+  }, [initialColorFilter]);
 
   const colorLookup = useMemo(() => {
     const map = new Map();
@@ -457,6 +467,8 @@ const ProductForm = ({
         handleSizeChange={handleSizeChange}
         handleSizeQuantityChange={handleSizeQuantityChange}
         onBulkChange={handleFormValuesChange}
+        initialColorFilter={initialColorFilter}
+        highlightVariantId={highlightVariantId}
       />
     </Form>
   );

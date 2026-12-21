@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Form,
   Modal,
@@ -30,9 +31,16 @@ import "./Products.scss"; // Updated import for the CSS
 
 const Products = () => {
   const isMobile = useIsMobileViewport(768);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const deepLinkHandledRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [mobileDetailProduct, setMobileDetailProduct] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [focusContext, setFocusContext] = useState({
+    colorId: null,
+    variantId: null,
+    sku: "",
+  });
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [products, setProducts] = useState([]);
@@ -95,6 +103,45 @@ const Products = () => {
     };
     fetchData();
   }, [currentPage, pageSize, workSomeThing, searchText]);
+
+  // Deep-link from ProductSizes (?productId=...&variantId=...&colorId=...&sku=...)
+  useEffect(() => {
+    const productIdParam = searchParams.get("productId");
+    if (!productIdParam) {
+      deepLinkHandledRef.current = null;
+      return;
+    }
+    const variantIdParam = searchParams.get("variantId");
+    const colorIdParam = searchParams.get("colorId");
+    const skuParam = searchParams.get("sku") || "";
+    const linkKey = `${productIdParam}:${variantIdParam || ""}:${colorIdParam || ""}`;
+    if (deepLinkHandledRef.current === linkKey) return;
+    deepLinkHandledRef.current = linkKey;
+
+    let active = true;
+    (async () => {
+      try {
+        const res = await productsApi.getById(productIdParam);
+        const target = res?.data;
+        if (!active || !target?.id) return;
+        setSearchText(target.name || "");
+        setCurrentPage(1);
+        setFocusContext({
+          colorId: colorIdParam || null,
+          variantId: variantIdParam || null,
+          sku: skuParam,
+        });
+        handleEditData(target);
+        setSearchParams({}, { replace: true });
+      } catch {
+        message.error("Không thể tải chi tiết sản phẩm được chọn.");
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [searchParams, setSearchParams]);
 
   // Sắp xếp ảnh theo đúng thứ tự hiển thị ngoài cửa hàng: isPrimary trước -> sortOrder tăng dần
   const processImageUrls = (images) => {
@@ -502,6 +549,7 @@ const Products = () => {
   const handleModalCancel = () => {
     setOpen(false);
     setEditingProduct(null);
+    setFocusContext({ colorId: null, variantId: null, sku: "" });
     form.resetFields();
     setFileList([]);
 
@@ -571,7 +619,9 @@ const Products = () => {
               }
               subtitle={
                 editingProduct
-                  ? `#${editingProduct.id} · ${editingProduct.name}`
+                  ? `#${editingProduct.id} · ${editingProduct.name}${
+                      focusContext.sku ? ` · Đang xem SKU ${focusContext.sku}` : ""
+                    }`
                   : "Thiết lập thông tin, hình ảnh theo màu và biến thể kích cỡ"
               }
             />
@@ -605,6 +655,8 @@ const Products = () => {
             handleSizeChange={handleSizeChange}
             handleSizeQuantityChange={handleSizeQuantityChange}
             handleFormValuesChange={handleFormValuesChange}
+            initialColorFilter={focusContext.colorId}
+            highlightVariantId={focusContext.variantId}
           />
           <Modal
             open={previewOpen}

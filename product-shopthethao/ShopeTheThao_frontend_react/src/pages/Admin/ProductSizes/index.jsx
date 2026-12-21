@@ -44,6 +44,7 @@ const ProductSizes = () => {
               brand: p.brand?.name || "—",
               category: p.categorie?.name || "—",
               sizeName: ps.size?.name || "Tiêu chuẩn",
+              colorId: ps.color?.id ?? null,
               colorName: ps.color?.name || "—",
               colorHex: ps.color?.hexCode || null,
               quantity: Number(ps.quantity ?? 0),
@@ -61,6 +62,7 @@ const ProductSizes = () => {
             brand: p.brand?.name || "—",
             category: p.categorie?.name || "—",
             sizeName: "Mặc định",
+            colorId: null,
             colorName: "—",
             colorHex: null,
             quantity: Number(p.quantity ?? 0),
@@ -115,6 +117,24 @@ const ProductSizes = () => {
     paginatedData: paged,
     resetPage,
   } = useClientPagination(filtered, 10);
+
+  const goToProductDetail = useCallback(
+    (row) => {
+      if (!row?.productId) {
+        navigate(ADMIN_ROUTES.CATALOG.PRODUCTS);
+        return;
+      }
+      const params = new URLSearchParams();
+      params.set("productId", String(row.productId));
+      if (typeof row.id === "number") params.set("variantId", String(row.id));
+      if (row.colorId !== null && row.colorId !== undefined) {
+        params.set("colorId", String(row.colorId));
+      }
+      if (row.sku) params.set("sku", String(row.sku));
+      navigate(`${ADMIN_ROUTES.CATALOG.PRODUCTS}?${params.toString()}`);
+    },
+    [navigate]
+  );
 
   if (error) return <ErrorState description={error} onRetry={fetchInventory} />;
 
@@ -285,12 +305,13 @@ const ProductSizes = () => {
                 <AntButton
                   icon={<Boxes className="w-4 h-4" />}
                   onClick={() => {
+                    const target = mobileDetailVariant;
                     setMobileDetailVariant(null);
-                    navigate(ADMIN_ROUTES.CATALOG.PRODUCTS);
+                    goToProductDetail(target);
                   }}
                   className="flex-1 !h-[42px] !rounded-lg !font-semibold"
                 >
-                  Sản phẩm
+                  Chi tiết SP
                 </AntButton>
                 <AntButton
                   type="primary"
@@ -356,8 +377,15 @@ const ProductSizes = () => {
               title: "Sản phẩm · Thương hiệu",
               render: (_, row) => (
                 <div>
-                  <p className="font-semibold text-ink">{row.productName}</p>
-                  <p className="text-xs text-ink-muted">
+                  <button
+                    type="button"
+                    onClick={() => goToProductDetail(row)}
+                    className="text-left font-semibold text-ink hover:text-[#1D4ED8] hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                    title="Bấm để mở chi tiết sản phẩm & biến thể này"
+                  >
+                    {row.productName}
+                  </button>
+                  <p className="text-xs text-ink-muted m-0">
                     {row.brand !== "—" ? `${row.brand} · ` : ""}
                     {row.category}
                   </p>
@@ -437,11 +465,11 @@ const ProductSizes = () => {
               width: "108px",
               render: (_, row) => (
                 <div className="inline-flex items-center justify-center gap-1.5">
-                  <Tooltip title="Đi tới Quản lý sản phẩm">
+                  <Tooltip title="Mở chi tiết sản phẩm & đúng biến thể này">
                     <button
                       type="button"
-                      onClick={() => navigate(ADMIN_ROUTES.CATALOG.PRODUCTS)}
-                      aria-label={`Xem sản phẩm ${row.productName}`}
+                      onClick={() => goToProductDetail(row)}
+                      aria-label={`Mở chi tiết sản phẩm ${row.productName} (${row.sku})`}
                       className="ss-action-btn ss-action-btn--primary"
                     >
                       <ExternalLink size={15} strokeWidth={2} aria-hidden="true" />
