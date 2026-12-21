@@ -503,40 +503,64 @@
   animation: ss-halo-pulse 1.8s ease-in-out infinite;
 }
 
-/* 3D Monolith Preloader Helpers */
-@keyframes ss-cad-spin-cw {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+/* Minimalist Architectural Preloader Helpers */
+.ss-odometer-viewport {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  height: 1.4em;
+  line-height: 1.4em;
+  width: 0.72em;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 26%,
+    #000 74%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 26%,
+    #000 74%,
+    transparent 100%
+  );
 }
 
-@keyframes ss-cad-spin-ccw {
-  from {
-    transform: rotate(360deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
-}
-
-.ss-cad-cross-cw {
-  will-change: transform;
-  animation: ss-cad-spin-cw 11s linear infinite;
-}
-
-.ss-cad-cross-ccw {
-  will-change: transform;
-  animation: ss-cad-spin-ccw 14s linear infinite;
-}
-
-.ss-odometer-col {
+.ss-odometer-drum {
   display: flex;
   flex-direction: column;
   will-change: transform;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, 0, 0);
+}
+
+.ss-preloader-sheen {
+  will-change: transform, opacity;
+  transform: translate3d(-150%, 0, 0) skewX(-24deg);
+  opacity: 0;
+}
+
+.ss-preloader-sheen-active {
+  animation: ss-sheen-pass 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ss-sheen-pass {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.ss-film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
 }
 
 /* ==========================================================================
@@ -662,8 +686,7 @@
   .ss-loader-bar-fill,
   .ss-loader-orbit,
   .ss-loader-halo,
-  .ss-cad-cross-cw,
-  .ss-cad-cross-ccw,
+  .ss-preloader-sheen-active,
   .ss-page-enter,
   .ss-dropdown-enter,
   .ss-pop-badge,
