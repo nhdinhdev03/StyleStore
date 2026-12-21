@@ -498,6 +498,7 @@ body.ss-admin-active {
 
 .ant-modal-wrap .ant-modal-body {
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
 }
 

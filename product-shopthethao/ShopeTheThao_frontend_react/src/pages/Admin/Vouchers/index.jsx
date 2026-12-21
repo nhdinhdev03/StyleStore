@@ -550,6 +550,8 @@ const AdminVouchers = () => {
             resetPage();
           }}
           searchPlaceholder="Tìm theo mã voucher (VD: TET, NOEL, SPORT10)..."
+          onRefresh={fetchVouchers}
+          refreshLoading={loading}
           extra={
             <>
               <Select
@@ -579,14 +581,6 @@ const AdminVouchers = () => {
                   { value: "PERCENT", label: "Phần trăm (%)" },
                 ]}
               />
-              <Button
-                icon={<ReloadOutlined />}
-                onClick={fetchVouchers}
-                loading={loading}
-                className="!h-[42px] !rounded-lg"
-              >
-                Làm mới
-              </Button>
             </>
           }
           actionLabel={canWrite ? "Tạo Voucher mới" : undefined}
@@ -768,7 +762,7 @@ const AdminVouchers = () => {
         confirmLoading={submitting}
         okText={editingVoucher ? "Lưu thay đổi" : "Tạo Voucher"}
         cancelText="Hủy"
-        width={680}
+        width={720}
         centered
         destroyOnClose
       >
@@ -794,162 +788,154 @@ const AdminVouchers = () => {
           </div>
         )}
 
-        <Form form={form} layout="vertical" requiredMark="optional">
-          <Row gutter={16}>
-            <Col xs={24} sm={14}>
-              <Form.Item
-                name="code"
-                label="Mã Voucher (In hoa, không dấu)"
-                rules={[
-                  { required: true, message: "Vui lòng nhập mã voucher." },
-                  {
-                    pattern: /^[A-Za-z0-9_-]{3,30}$/,
-                    message: "Chỉ gồm chữ không dấu, số, '-' hoặc '_' (3–30 ký tự).",
-                  },
-                ]}
-              >
-                <Input
-                  placeholder="VD: TET2026, LE3004, GIAM100K"
-                  maxLength={30}
-                  style={{ textTransform: "uppercase", fontFamily: "var(--ss-font-mono, monospace)", fontWeight: 700 }}
-                  suffix={
-                    <Tooltip title="Tạo mã ngẫu nhiên">
-                      <button
-                        type="button"
-                        onClick={() => form.setFieldValue("code", generateRandomCode())}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline bg-transparent border-0 cursor-pointer"
-                      >
-                        <Wand2 size={12} />
-                        <span>Tạo mã</span>
-                      </button>
-                    </Tooltip>
-                  }
-                />
-              </Form.Item>
-            </Col>
+        <Form form={form} layout="vertical">
+          <div className="grid grid-cols-1 sm:grid-cols-[1.35fr_1fr] gap-x-4">
+            <Form.Item
+              name="code"
+              label="Mã Voucher (In hoa, không dấu)"
+              rules={[
+                { required: true, message: "Vui lòng nhập mã voucher." },
+                {
+                  pattern: /^[A-Za-z0-9_-]{3,30}$/,
+                  message: "Chỉ gồm chữ không dấu, số, '-' hoặc '_' (3–30 ký tự).",
+                },
+              ]}
+            >
+              <Input
+                placeholder="VD: TET2026, LE3004, GIAM100K"
+                maxLength={30}
+                style={{ textTransform: "uppercase", fontFamily: "var(--ss-font-mono, monospace)", fontWeight: 700 }}
+                suffix={
+                  <Tooltip title="Tạo mã ngẫu nhiên">
+                    <button
+                      type="button"
+                      onClick={() => form.setFieldValue("code", generateRandomCode())}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline bg-transparent border-0 cursor-pointer"
+                    >
+                      <Wand2 size={12} />
+                      <span>Tạo mã</span>
+                    </button>
+                  </Tooltip>
+                }
+              />
+            </Form.Item>
 
-            <Col xs={24} sm={10}>
-              <Form.Item
-                name="discountType"
-                label="Hình thức giảm giá"
-                rules={[{ required: true }]}
-              >
-                <Radio.Group
-                  optionType="button"
-                  buttonStyle="solid"
-                  style={{ width: "100%", display: "flex" }}
-                  onChange={(e) => {
-                    if (e.target.value === "AMOUNT") {
-                      form.setFieldValue("maxDiscount", null);
-                      if ((form.getFieldValue("discountValue") || 0) <= 100) {
-                        form.setFieldValue("discountValue", 50000);
-                      }
-                    } else if ((form.getFieldValue("discountValue") || 0) > 100) {
-                      form.setFieldValue("discountValue", 10);
+            <Form.Item
+              name="discountType"
+              label="Hình thức giảm giá"
+              rules={[{ required: true }]}
+            >
+              <Radio.Group
+                optionType="button"
+                buttonStyle="solid"
+                style={{ width: "100%", display: "flex" }}
+                onChange={(e) => {
+                  if (e.target.value === "AMOUNT") {
+                    form.setFieldValue("maxDiscount", null);
+                    if ((form.getFieldValue("discountValue") || 0) <= 100) {
+                      form.setFieldValue("discountValue", 50000);
                     }
-                  }}
-                >
-                  <Radio.Button value="AMOUNT" style={{ flex: 1, textAlign: "center" }}>
-                    Số tiền (₫)
-                  </Radio.Button>
-                  <Radio.Button value="PERCENT" style={{ flex: 1, textAlign: "center" }}>
-                    Phần trăm (%)
-                  </Radio.Button>
-                </Radio.Group>
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} sm={12}>
-              <Form.Item
-                name="discountValue"
-                label={watchedType === "AMOUNT" ? "Số tiền giảm (₫)" : "Phần trăm giảm (%)"}
-                rules={[
-                  { required: true, message: "Vui lòng nhập mức giảm." },
-                  {
-                    validator: (_, val) => {
-                      const n = Number(val);
-                      if (Number.isNaN(n) || n <= 0) {
-                        return Promise.reject(new Error("Giá trị giảm phải lớn hơn 0."));
-                      }
-                      if (watchedType === "PERCENT" && n > 100) {
-                        return Promise.reject(new Error("Phần trăm giảm tối đa là 100%."));
-                      }
-                      return Promise.resolve();
-                    },
-                  },
-                ]}
-              >
-                <InputNumber
-                  style={{ width: "100%" }}
-                  min={1}
-                  max={watchedType === "PERCENT" ? 100 : 100000000}
-                  step={watchedType === "AMOUNT" ? 10000 : 5}
-                  formatter={(v) =>
-                    v ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ""
+                  } else if ((form.getFieldValue("discountValue") || 0) > 100) {
+                    form.setFieldValue("discountValue", 10);
                   }
-                  parser={(v) => (v ? v.replace(/\./g, "") : "")}
-                  addonAfter={watchedType === "AMOUNT" ? "₫" : "%"}
-                />
-              </Form.Item>
-            </Col>
+                }}
+              >
+                <Radio.Button value="AMOUNT" style={{ flex: 1, textAlign: "center" }}>
+                  Số tiền (₫)
+                </Radio.Button>
+                <Radio.Button value="PERCENT" style={{ flex: 1, textAlign: "center" }}>
+                  Phần trăm (%)
+                </Radio.Button>
+              </Radio.Group>
+            </Form.Item>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+            <Form.Item
+              name="discountValue"
+              label={watchedType === "AMOUNT" ? "Số tiền giảm (₫)" : "Phần trăm giảm (%)"}
+              rules={[
+                { required: true, message: "Vui lòng nhập mức giảm." },
+                {
+                  validator: (_, val) => {
+                    const n = Number(val);
+                    if (Number.isNaN(n) || n <= 0) {
+                      return Promise.reject(new Error("Giá trị giảm phải lớn hơn 0."));
+                    }
+                    if (watchedType === "PERCENT" && n > 100) {
+                      return Promise.reject(new Error("Phần trăm giảm tối đa là 100%."));
+                    }
+                    return Promise.resolve();
+                  },
+                },
+              ]}
+            >
+              <InputNumber
+                style={{ width: "100%" }}
+                min={1}
+                max={watchedType === "PERCENT" ? 100 : 100000000}
+                step={watchedType === "AMOUNT" ? 10000 : 5}
+                formatter={(v) =>
+                  v ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ""
+                }
+                parser={(v) => (v ? v.replace(/\./g, "") : "")}
+                addonAfter={watchedType === "AMOUNT" ? "₫" : "%"}
+              />
+            </Form.Item>
 
             {watchedType === "PERCENT" && (
-              <Col xs={24} sm={12}>
-                <Form.Item
-                  name="maxDiscount"
-                  label="Giảm tối đa (₫ — bỏ trống nếu không giới hạn)"
-                >
-                  <InputNumber
-                    style={{ width: "100%" }}
-                    min={0}
-                    step={50000}
-                    placeholder="VD: 300.000"
-                    formatter={(v) =>
-                      v ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ""
-                    }
-                    parser={(v) => (v ? v.replace(/\./g, "") : "")}
-                    addonAfter="₫"
-                  />
-                </Form.Item>
-              </Col>
-            )}
-
-            <Col xs={24} sm={12}>
               <Form.Item
-                name="minOrderAmount"
-                label="Đơn hàng tối thiểu (₫)"
+                name="maxDiscount"
+                label="Giảm tối đa (₫)"
+                tooltip="Bỏ trống nếu không giới hạn mức giảm tối đa"
               >
                 <InputNumber
                   style={{ width: "100%" }}
                   min={0}
                   step={50000}
-                  placeholder="0 = Áp dụng mọi đơn"
+                  placeholder="Bỏ trống = không giới hạn"
                   formatter={(v) =>
-                    v !== undefined && v !== null
-                      ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
-                      : ""
+                    v ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ""
                   }
                   parser={(v) => (v ? v.replace(/\./g, "") : "")}
                   addonAfter="₫"
                 />
               </Form.Item>
-            </Col>
+            )}
 
-            <Col xs={24} sm={watchedType === "PERCENT" ? 12 : 24}>
-              <Form.Item
-                name="usageLimit"
-                label="Giới hạn tổng lượt sử dụng (bỏ trống = không giới hạn)"
-              >
-                <InputNumber
-                  style={{ width: "100%" }}
-                  min={editingVoucher?.usedCount ? Math.max(1, editingVoucher.usedCount) : 1}
-                  placeholder="VD: 100 lượt"
-                />
-              </Form.Item>
-            </Col>
-          </Row>
+            <Form.Item
+              name="minOrderAmount"
+              label="Đơn hàng tối thiểu (₫)"
+              tooltip="Nhập 0 hoặc bỏ trống để áp dụng cho mọi đơn hàng"
+            >
+              <InputNumber
+                style={{ width: "100%" }}
+                min={0}
+                step={50000}
+                placeholder="0 = Áp dụng mọi đơn"
+                formatter={(v) =>
+                  v !== undefined && v !== null
+                    ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+                    : ""
+                }
+                parser={(v) => (v ? v.replace(/\./g, "") : "")}
+                addonAfter="₫"
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="usageLimit"
+              label="Giới hạn lượt sử dụng"
+              tooltip="Bỏ trống nếu không giới hạn tổng số lượt dùng"
+              className={watchedType === "PERCENT" ? "" : "sm:col-span-2"}
+            >
+              <InputNumber
+                style={{ width: "100%" }}
+                min={editingVoucher?.usedCount ? Math.max(1, editingVoucher.usedCount) : 1}
+                placeholder="Bỏ trống = không giới hạn"
+              />
+            </Form.Item>
+          </div>
 
           <Form.Item
             name="dateRange"

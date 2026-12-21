@@ -5,7 +5,7 @@ import { rolesApi } from 'api/Admin';
 export const useRolesManagement = () => {
   const [totalItems, setTotalItems] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const [searchText, setSearchText] = useState("");
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -40,7 +40,7 @@ export const useRolesManagement = () => {
     try {
       await rolesApi.create(values);
       message.success("Thêm vai trò thành công!");
-      setWorkSomeThing(!workSomeThing);
+      setWorkSomeThing((prev) => !prev);
       return true;
     } catch (error) {
       message.error(
@@ -56,7 +56,7 @@ export const useRolesManagement = () => {
     try {
       await rolesApi.update(id, values);
       message.success("Cập nhật vai trò thành công!");
-      setWorkSomeThing(!workSomeThing);
+      setWorkSomeThing((prev) => !prev);
       return true;
     } catch (error) {
       message.error(
@@ -72,7 +72,7 @@ export const useRolesManagement = () => {
     try {
       await rolesApi.delete(id);
       message.success("Xóa vai trò thành công!");
-      setWorkSomeThing(!workSomeThing);
+      setWorkSomeThing((prev) => !prev);
       return true;
     } catch (error) {
       message.error(
@@ -83,6 +83,8 @@ export const useRolesManagement = () => {
       return false;
     }
   };
+
+  const refetch = () => setWorkSomeThing((prev) => !prev);
 
   const handlePageSizeChange = (value) => {
     setPageSize(value);
@@ -102,6 +104,7 @@ export const useRolesManagement = () => {
     handlePageSizeChange,
     createRole,
     updateRole,
-    deleteRole
+    deleteRole,
+    refetch,
   };
 };

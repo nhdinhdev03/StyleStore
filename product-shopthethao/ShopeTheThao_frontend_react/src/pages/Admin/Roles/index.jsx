@@ -5,6 +5,7 @@ import {
   Form,
   Input,
   Select,
+  Tag,
   message,
 } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
@@ -21,6 +22,7 @@ import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 import "./roles.scss";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { useAvailableRoles } from 'hooks/useAvailableRoles';
+import { getRoleMeta } from "hooks/roles";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const Roles = () => {
@@ -43,7 +45,8 @@ const Roles = () => {
     handlePageSizeChange,
     createRole,
     updateRole,
-    deleteRole
+    deleteRole,
+    refetch,
   } = useRolesManagement();
 
   const availableRoles = useAvailableRoles(roles);
@@ -121,14 +124,29 @@ const Roles = () => {
       title: "Tên vai trò",
       dataIndex: "name",
       key: "name",
-      width: 180,
-      render: (name) => <span className="font-semibold text-ink">{name}</span>,
+      width: 220,
+      render: (name) => {
+        const meta = getRoleMeta(name);
+        return (
+          <div className="inline-flex items-center gap-2">
+            <Tag color={meta.color} className="!m-0 !font-mono !font-bold !text-[11.5px]">
+              {name}
+            </Tag>
+            <span className="text-[12.5px] font-medium text-[#475569]">
+              {meta.label}
+            </span>
+          </div>
+        );
+      },
     },
     {
       title: "Mô tả vai trò",
       dataIndex: "description",
       key: "description",
       width: 320,
+      render: (desc) => (
+        <span className="text-[13px] text-[#334155]">{desc || "—"}</span>
+      ),
     },
     ActionColumn(handleEditData, deleteRole),
   ].filter(Boolean);
@@ -137,13 +155,18 @@ const Roles = () => {
     <div className="size-page">
       <div className="content-wrapper">
         <div className="mb-3">
-          <h2 className="page-title">Quản lý Vai trò</h2>
+          <h2 className="page-title !mb-1">Quản lý Vai trò</h2>
+          <p className="text-[12.5px] text-[#64748B] m-0">
+            Cấu hình các nhóm vai trò người dùng &amp; vận hành (vai trò tối cao ADMIN được hệ thống bảo vệ riêng)
+          </p>
         </div>
 
         <AdminPageToolbar
           searchValue={searchText}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm theo tên, mô tả vai trò..."
+          onRefresh={refetch}
+          refreshLoading={loading}
           actionLabel="Thêm vai trò mới"
           actionIcon={<PlusOutlined />}
           actionDisabled={availableRoles.length === 0}

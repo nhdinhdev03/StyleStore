@@ -383,6 +383,18 @@
   height: 32px;
 }
 
+/* Keep Admin modal form labels crisp on 1 line — never let AntD "(Tùy chọn)" push inputs out of alignment */
+.ss-admin-active .ant-modal .ant-form-item-label > label .ant-form-item-optional {
+  display: none;
+}
+
+.ss-admin-active .ant-modal .ant-form-item-label > label {
+  font-weight: 600;
+  font-size: 13px;
+  color: #0b1324;
+  line-height: 1.35;
+}
+
 @media (max-width: 640px) {
   .ss-admin-active .ant-modal .ant-modal-content {
     padding: 16px;

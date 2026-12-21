@@ -22,8 +22,24 @@ import {
   Card,
   Col,
 } from "antd";
-import { Truck, Eye, Check, XCircle, RotateCcw, Printer, Receipt } from "lucide-react";
+import {
+  Truck,
+  Eye,
+  Check,
+  XCircle,
+  RotateCcw,
+  Printer,
+  Receipt,
+  Clock,
+  CheckCircle2,
+  Phone,
+  MapPin,
+  CreditCard,
+  Banknote,
+  AlertTriangle,
+} from "lucide-react";
 import { StatusBadge } from "components/ui";
+import { formatVND } from "context/ShopContext";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
 
 import {
@@ -49,6 +65,71 @@ import "./invoices.scss";
 const { Text } = Typography;
 
 
+const formatOrderCode = (rawId) => {
+  const num = parseInt(String(rawId ?? "").replace("#", ""), 10);
+  if (Number.isNaN(num)) return String(rawId || "—");
+  return `#INV-${String(num).padStart(5, "0")}`;
+};
+
+const getRelativeOrderAge = (orderDate) => {
+  if (!orderDate) return { label: "", level: "normal" };
+  const parsed = dayjs(orderDate);
+  if (!parsed.isValid()) return { label: "", level: "normal" };
+  const diffMins = Math.max(0, dayjs().diff(parsed, "minute"));
+  if (diffMins < 5) return { label: "Vừa đặt", level: "new" };
+  if (diffMins < 60) return { label: `${diffMins} phút trước`, level: "new" };
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) {
+    return {
+      label: `${diffHours} giờ trước`,
+      level: diffHours >= 12 ? "warn" : "normal",
+    };
+  }
+  const diffDays = Math.floor(diffHours / 24);
+  return {
+    label: `${diffDays} ngày trước`,
+    level: diffDays >= 1 ? "urgent" : "normal",
+  };
+};
+
+const renderPaymentMeta = (record) => {
+  const method = String(record?.paymentMethod || "COD").toUpperCase();
+  const status = String(record?.paymentStatus || "").toUpperCase();
+  const isCod = method === "COD" || method === "TIỀN MẶT" || method === "CASH";
+  const isPaid =
+    status === "PAID" ||
+    status === "COMPLETED" ||
+    status === "SUCCESS" ||
+    status === "ĐÃ THANH TOÁN";
+
+  return (
+    <div className="flex flex-col gap-1 items-start">
+      <span
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+          isCod
+            ? "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]"
+            : "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
+        }`}
+      >
+        {isCod ? <Banknote size={12} /> : <CreditCard size={12} />}
+        {isCod ? "COD" : record?.paymentMethod || "Online"}
+      </span>
+      <span
+        className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+          isPaid ? "text-[#047857]" : "text-[#64748B]"
+        }`}
+      >
+        <span
+          className={`w-1.5 h-1.5 rounded-full ${
+            isPaid ? "bg-[#10B981]" : "bg-[#94A3B8]"
+          }`}
+        />
+        {isPaid ? "Đã thanh toán" : isCod ? "Thu khi giao" : "Chưa thanh toán"}
+      </span>
+    </div>
+  );
+};
+
 const Invoices = () => {
   const isMobile = useIsMobileViewport(768);
   const [searchParams] = useSearchParams();
@@ -65,7 +146,7 @@ const Invoices = () => {
   const [updateModal, setUpdateModal] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [updateLoading, setUpdateLoading] = useState(false);
-  const [cancelReasons, setCancelReasons] = useState([]); // Add this state
+  const [cancelReasons, setCancelReasons] = useState([]);
   const [activeTab, setActiveTab] = useState("1");
 
   // Search states for each tab
@@ -74,29 +155,29 @@ const Invoices = () => {
   const [deliveredSearchText, setDeliveredSearchText] = useState("");
   const [cancelledSearchText, setCancelledSearchText] = useState("");
 
-  // Separate pagination states for each tab
+  // Separate pagination states for each tab (default 10 rows for clearer scanning)
   const [pendingPagination, setPendingPagination] = useState({
     currentPage: 1,
-    pageSize: 5,
-    totalItems: 0
+    pageSize: 10,
+    totalItems: 0,
   });
 
   const [shippingPagination, setShippingPagination] = useState({
     currentPage: 1,
-    pageSize: 5,
-    totalItems: 0
+    pageSize: 10,
+    totalItems: 0,
   });
 
   const [deliveredPagination, setDeliveredPagination] = useState({
     currentPage: 1,
-    pageSize: 5,
-    totalItems: 0
+    pageSize: 10,
+    totalItems: 0,
   });
 
   const [cancelledPagination, setCancelledPagination] = useState({
     currentPage: 1,
-    pageSize: 5,
-    totalItems: 0
+    pageSize: 10,
+    totalItems: 0,
   });
 
   // Handle page size change for each tab
@@ -123,8 +204,7 @@ const Invoices = () => {
   const [updateForm] = Form.useForm();
 
   useEffect(() => {
-    fetchInvoices();
-    fetchCancelReasons(); // Add this call
+    fetchCancelReasons();
   }, []);
 
   useEffect(() => {
@@ -211,14 +291,45 @@ const Invoices = () => {
   const fetchInvoices = async () => {
     setLoading(true);
     try {
-      const pendingResponse = await invoicesApi.getPending();
-      const shippingResponse = await invoicesApi.getShipping();
-      const deliveredResponse = await invoicesApi.getDelivered();
-      const cancelledResponse = await invoicesApi.getCancelled();
-      setPendingInvoices(pendingResponse.data);
-      setShippingInvoices(shippingResponse.data);
-      setDeliveredInvoices(deliveredResponse.data);
-      setCancelledInvoices(cancelledResponse.data);
+      const [pendingRes, shippingRes, deliveredRes, cancelledRes] =
+        await Promise.all([
+          invoicesApi.getPending(
+            pendingPagination.currentPage,
+            pendingPagination.pageSize
+          ),
+          invoicesApi.getShipping(
+            shippingPagination.currentPage,
+            shippingPagination.pageSize
+          ),
+          invoicesApi.getDelivered(
+            deliveredPagination.currentPage,
+            deliveredPagination.pageSize
+          ),
+          invoicesApi.getCancelled(
+            cancelledPagination.currentPage,
+            cancelledPagination.pageSize
+          ),
+        ]);
+      setPendingInvoices(pendingRes.data);
+      setPendingPagination((prev) => ({
+        ...prev,
+        totalItems: pendingRes.totalItems,
+      }));
+      setShippingInvoices(shippingRes.data);
+      setShippingPagination((prev) => ({
+        ...prev,
+        totalItems: shippingRes.totalItems,
+      }));
+      setDeliveredInvoices(deliveredRes.data);
+      setDeliveredPagination((prev) => ({
+        ...prev,
+        totalItems: deliveredRes.totalItems,
+      }));
+      setCancelledInvoices(cancelledRes.data);
+      setCancelledPagination((prev) => ({
+        ...prev,
+        totalItems: cancelledRes.totalItems,
+      }));
     } catch (error) {
       message.error("Không thể lấy danh sách hóa đơn!");
     } finally {
@@ -380,8 +491,8 @@ const Invoices = () => {
   const renderCancelModal = () => (
     <Modal
       title={
-        selectedInvoice
-          ? `Hủy đơn hàng #${selectedInvoice}`
+        selectedInvoice?.id
+          ? `Hủy đơn hàng ${formatOrderCode(selectedInvoice.id)}`
           : "Hủy đơn hàng"
       }
       open={updateModal}
@@ -450,184 +561,416 @@ const Invoices = () => {
     </Modal>
   );
 
-  // Common column configurations
-const commonColumns = {
-  invoiceId: {
-    title: "Mã hóa đơn",
-    dataIndex: "invoiceId",
-    key: "invoiceId",
-    width: 150,
-    render: (id) => (
-      <Tag color="blue" style={{ fontSize: '14px', padding: '4px 8px' }}>
-        {id}
-      </Tag>
-    ),
-  },
-  orderDate: {
-    title: "Ngày đặt hàng",
-    dataIndex: "orderDate",
-    key: "orderDate",
-    width: 180,
-    render: (date) => (
-      <span>
-        <CalendarOutlined style={{ marginRight: 8 }} />
-        {dayjs(date).format("DD/MM/YYYY HH:mm")}
-      </span>
-    ),
-  },
-  status: {
-    title: "Trạng thái",
-    dataIndex: "status",
-    key: "status",
-    width: 150,
-    render: (status) => <StatusBadge status={status} size="xs" />,
-  },
-  customerName: {
-    title: "Tên khách hàng",
-    dataIndex: "customerName",
-    key: "customerName",
-    width: 200,
-    render: (name) => (
-      <span className="inline-flex items-center gap-2 text-ink">
-        <UserOutlined className="text-ink-muted" />
-        <span>{name || "—"}</span>
-      </span>
-    ),
-  },
-  totalAmount: {
-    title: "Giá đơn hàng",
-    dataIndex: "totalAmount",
-    key: "totalAmount",
-    width: 170,
-    align: 'right',
-    render: (value) => (
-      <span className="font-mono font-bold ss-price text-accent">
-        {`${new Intl.NumberFormat("vi-VN").format(Math.round(Number(value || 0)))}₫`}
-      </span>
-    ),
-  },
-};
-
-// Unified responsive row actions (inline on desktop / <=2 actions, primary + menu on mobile)
-const getActionButtons = (record, type) => {
-  const viewAction = {
-    key: "view",
-    label: "Xem chi tiết hóa đơn",
-    ariaLabel: `Xem chi tiết đơn hàng #${record.invoiceId}`,
-    tone: "default",
-    icon: <Eye size={15} strokeWidth={2} aria-hidden="true" />,
-    onClick: () => DetailedInvoices(record.invoiceId),
+  // Common column configurations (high-contrast, scannable for fast confirmation)
+  const commonColumns = {
+    invoiceId: {
+      title: "Mã đơn",
+      dataIndex: "invoiceId",
+      key: "invoiceId",
+      width: 132,
+      render: (id, record) => {
+        const isPending =
+          record.status === "PENDING" ||
+          record.status === "CONFIRMED" ||
+          record.status === "Chờ xử lý";
+        const age = getRelativeOrderAge(record.orderDate);
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <button
+              type="button"
+              onClick={() => DetailedInvoices(id)}
+              className="px-2.5 py-1 rounded-md bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] font-mono text-[12.5px] font-bold text-[#1D4ED8] cursor-pointer transition-colors whitespace-nowrap"
+              title="Bấm để xem chi tiết đơn hàng"
+            >
+              {formatOrderCode(id)}
+            </button>
+            {isPending && age.level === "new" && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#ECFDF5] text-[#047857] text-[10px] font-bold uppercase tracking-wide">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+                Mới
+              </span>
+            )}
+            {isPending && (age.level === "warn" || age.level === "urgent") && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#B45309] text-[10px] font-bold uppercase tracking-wide">
+                <AlertTriangle size={10} />
+                {age.level === "urgent" ? "Chờ lâu" : "Cần duyệt"}
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    orderDate: {
+      title: "Ngày đặt hàng",
+      dataIndex: "orderDate",
+      key: "orderDate",
+      width: 158,
+      render: (date, record) => {
+        const age = getRelativeOrderAge(date);
+        const isPending =
+          record.status === "PENDING" ||
+          record.status === "CONFIRMED" ||
+          record.status === "Chờ xử lý";
+        return (
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[12.5px] font-semibold text-[#0B1324] whitespace-nowrap">
+              <CalendarOutlined className="mr-1.5 text-[#64748B]" />
+              {date ? dayjs(date).format("DD/MM/YYYY HH:mm") : "—"}
+            </span>
+            {age.label && (
+              <span
+                className={`text-[11px] font-medium pl-5 ${
+                  isPending && (age.level === "warn" || age.level === "urgent")
+                    ? "text-[#B45309] font-semibold"
+                    : isPending && age.level === "new"
+                    ? "text-[#047857]"
+                    : "text-[#64748B]"
+                }`}
+              >
+                {age.label}
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    status: {
+      title: "Trạng thái",
+      dataIndex: "status",
+      key: "status",
+      width: 155,
+      render: (status, record) => (
+        <div className="flex flex-col items-start gap-1">
+          <StatusBadge status={status} size="xs" />
+          {record.cancelReason && (
+            <Tooltip title={record.cancelReason}>
+              <span className="text-[11px] text-[#B91C1C] max-w-[140px] truncate">
+                Lý do: {record.cancelReason}
+              </span>
+            </Tooltip>
+          )}
+        </div>
+      ),
+    },
+    customerName: {
+      title: "Khách hàng & Giao nhận",
+      dataIndex: "customerName",
+      key: "customerName",
+      width: 245,
+      render: (name, record) => {
+        const displayName = record.recipientName || name || "Khách hàng";
+        return (
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[13px] text-[#0B1324] truncate">
+              <UserOutlined className="text-[#64748B] shrink-0" />
+              <span className="truncate">{displayName}</span>
+            </span>
+            {record.recipientPhone && (
+              <a
+                href={`tel:${record.recipientPhone}`}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-mono text-[#334155] hover:text-[#1D4ED8] hover:underline"
+              >
+                <Phone size={11} className="text-[#64748B] shrink-0" />
+                {record.recipientPhone}
+              </a>
+            )}
+            {record.address && (
+              <Tooltip title={record.address}>
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-[#64748B] max-w-[230px] truncate">
+                  <MapPin size={11} className="text-[#94A3B8] shrink-0" />
+                  <span className="truncate">{record.address}</span>
+                </span>
+              </Tooltip>
+            )}
+          </div>
+        );
+      },
+    },
+    payment: {
+      title: "Thanh toán",
+      key: "payment",
+      width: 136,
+      render: (_, record) => renderPaymentMeta(record),
+    },
+    totalAmount: {
+      title: "Tổng thanh toán",
+      dataIndex: "totalAmount",
+      key: "totalAmount",
+      width: 155,
+      align: "right",
+      render: (value, record) => {
+        const discount = Number(record.discountAmount || 0);
+        const ship = Number(record.shippingFee || 0);
+        return (
+          <div className="flex flex-col items-end gap-0.5">
+            <span className="font-mono font-extrabold text-[14px] text-[#B83B23] tabular-nums whitespace-nowrap">
+              {formatVND(value)}
+            </span>
+            {discount > 0 && (
+              <span className="text-[10.5px] font-mono font-semibold text-[#047857] whitespace-nowrap">
+                Giảm -{formatVND(discount)}
+              </span>
+            )}
+            {ship > 0 ? (
+              <span className="text-[10.5px] font-mono text-[#64748B] whitespace-nowrap">
+                Ship +{formatVND(ship)}
+              </span>
+            ) : (
+              <span className="text-[10.5px] font-medium text-[#64748B]">
+                Freeship
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
   };
 
-  const actionsByType = {
-    pending: [
-      viewAction,
-      {
-        key: "confirm",
-        label: "Xác nhận & chuyển giao hàng",
-        ariaLabel: `Xác nhận đơn hàng #${record.invoiceId}`,
-        tone: "edit",
-        icon: <Check size={15} strokeWidth={2} aria-hidden="true" />,
-        onClick: () => handleStatusUpdate(record.invoiceId, "SHIPPING"),
-      },
-      {
-        key: "cancel",
-        label: "Hủy đơn hàng",
-        ariaLabel: `Hủy đơn hàng #${record.invoiceId}`,
-        tone: "danger",
-        disabled: record.status === "CANCELLED",
-        icon: <XCircle size={15} strokeWidth={2} aria-hidden="true" />,
-        onClick: () => handleStatusUpdate(record.invoiceId, "CANCELLED"),
-      },
-    ],
-    shipping: [
-      viewAction,
-      {
-        key: "deliver",
-        label: "Xác nhận đã giao hàng",
-        ariaLabel: `Xác nhận đã giao đơn hàng #${record.invoiceId}`,
-        tone: "info",
-        icon: <Truck size={15} strokeWidth={2} aria-hidden="true" />,
-        onClick: () => handleStatusUpdate(record.invoiceId, "DELIVERED"),
-      },
-    ],
-    delivered: [viewAction],
-    cancelled: [
-      viewAction,
-      {
-        key: "restore",
-        label: "Khôi phục về Chờ xử lý",
-        ariaLabel: `Khôi phục đơn hàng #${record.invoiceId}`,
-        tone: "accent",
-        icon: <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />,
-        confirm: {
-          title: `Khôi phục đơn hàng #${record.invoiceId}?`,
-          description: "Đơn hàng sẽ quay về trạng thái Chờ xử lý để tiếp tục duyệt giao.",
-          okText: "Khôi phục",
-          cancelText: "Hủy",
-        },
-        onClick: () => updateInvoiceStatus(record.invoiceId, "PENDING"),
-      },
-    ],
+  // Clear labeled primary workflow action on desktop + compact overflow on mobile
+  const getActionButtons = (record, type) => {
+    if (isMobile) {
+      const viewAction = {
+        key: "view",
+        label: "Xem chi tiết hóa đơn",
+        ariaLabel: `Xem chi tiết đơn hàng #${record.invoiceId}`,
+        tone: "default",
+        icon: <Eye size={15} strokeWidth={2} aria-hidden="true" />,
+        onClick: () => DetailedInvoices(record.invoiceId),
+      };
+      const actionsByType = {
+        pending: [
+          {
+            key: "confirm",
+            label: "Xác nhận & chuyển giao hàng",
+            ariaLabel: `Xác nhận đơn hàng #${record.invoiceId}`,
+            tone: "edit",
+            icon: <Check size={15} strokeWidth={2.4} aria-hidden="true" />,
+            onClick: () => handleStatusUpdate(record.invoiceId, "SHIPPING"),
+          },
+          viewAction,
+          {
+            key: "cancel",
+            label: "Hủy đơn hàng",
+            ariaLabel: `Hủy đơn hàng #${record.invoiceId}`,
+            tone: "danger",
+            disabled: record.status === "CANCELLED",
+            icon: <XCircle size={15} strokeWidth={2} aria-hidden="true" />,
+            onClick: () => handleStatusUpdate(record.invoiceId, "CANCELLED"),
+          },
+        ],
+        shipping: [
+          {
+            key: "deliver",
+            label: "Xác nhận đã giao hàng",
+            ariaLabel: `Xác nhận đã giao đơn hàng #${record.invoiceId}`,
+            tone: "info",
+            icon: <Truck size={15} strokeWidth={2} aria-hidden="true" />,
+            onClick: () => handleStatusUpdate(record.invoiceId, "DELIVERED"),
+          },
+          viewAction,
+        ],
+        delivered: [viewAction],
+        cancelled: [
+          {
+            key: "restore",
+            label: "Khôi phục về Chờ xử lý",
+            ariaLabel: `Khôi phục đơn hàng #${record.invoiceId}`,
+            tone: "accent",
+            icon: <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />,
+            confirm: {
+              title: `Khôi phục đơn hàng ${formatOrderCode(record.invoiceId)}?`,
+              description:
+                "Đơn hàng sẽ quay về trạng thái Chờ xử lý để tiếp tục duyệt giao.",
+              okText: "Khôi phục",
+              cancelText: "Hủy",
+            },
+            onClick: () => updateInvoiceStatus(record.invoiceId, "PENDING"),
+          },
+          viewAction,
+        ],
+      };
+      return (
+        <ResponsiveRowActions actions={actionsByType[type] || [viewAction]} />
+      );
+    }
+
+    return (
+      <div
+        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {type === "pending" && (
+          <>
+            <Tooltip title="Xác nhận đơn & chuyển sang Đang giao">
+              <Button
+                type="primary"
+                size="small"
+                icon={<Check size={14} strokeWidth={2.5} />}
+                onClick={() => handleStatusUpdate(record.invoiceId, "SHIPPING")}
+                className="!h-[32px] !px-2.5 !rounded-lg !font-bold !text-[12px] !bg-[#059669] hover:!bg-[#047857] !border-[#059669] inline-flex items-center gap-1"
+              >
+                Xác nhận
+              </Button>
+            </Tooltip>
+            <Tooltip title="Xem chi tiết / In A4">
+              <button
+                type="button"
+                className="ss-action-btn"
+                onClick={() => DetailedInvoices(record.invoiceId)}
+                aria-label={`Xem chi tiết ${formatOrderCode(record.invoiceId)}`}
+              >
+                <Eye size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </Tooltip>
+            <Tooltip title="Hủy đơn hàng">
+              <button
+                type="button"
+                className="ss-action-btn ss-action-btn--danger"
+                onClick={() => handleStatusUpdate(record.invoiceId, "CANCELLED")}
+                aria-label={`Hủy ${formatOrderCode(record.invoiceId)}`}
+              >
+                <XCircle size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </>
+        )}
+
+        {type === "shipping" && (
+          <>
+            <Tooltip title="Xác nhận khách đã nhận hàng">
+              <Button
+                type="primary"
+                size="small"
+                icon={<Truck size={14} strokeWidth={2.2} />}
+                onClick={() => handleStatusUpdate(record.invoiceId, "DELIVERED")}
+                className="!h-[32px] !px-2.5 !rounded-lg !font-bold !text-[12px] !bg-[#0B1324] hover:!bg-[#1E293B] !border-[#0B1324] inline-flex items-center gap-1"
+              >
+                Đã giao
+              </Button>
+            </Tooltip>
+            <Tooltip title="Xem chi tiết / In A4">
+              <button
+                type="button"
+                className="ss-action-btn"
+                onClick={() => DetailedInvoices(record.invoiceId)}
+                aria-label={`Xem chi tiết ${formatOrderCode(record.invoiceId)}`}
+              >
+                <Eye size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </>
+        )}
+
+        {type === "delivered" && (
+          <Tooltip title="Xem chi tiết & In hóa đơn A4">
+            <Button
+              size="small"
+              icon={<Eye size={14} strokeWidth={2} />}
+              onClick={() => DetailedInvoices(record.invoiceId)}
+              className="!h-[32px] !px-2.5 !rounded-lg !font-semibold !text-[12px] inline-flex items-center gap-1"
+            >
+              Xem / In
+            </Button>
+          </Tooltip>
+        )}
+
+        {type === "cancelled" && (
+          <>
+            <Tooltip title="Khôi phục đơn về Chờ xử lý">
+              <Button
+                size="small"
+                icon={<RotateCcw size={13} strokeWidth={2.2} />}
+                onClick={() =>
+                  Modal.confirm({
+                    title: `Khôi phục đơn hàng ${formatOrderCode(record.invoiceId)}?`,
+                    content:
+                      "Đơn hàng sẽ quay về trạng thái Chờ xử lý để tiếp tục duyệt giao.",
+                    okText: "Khôi phục",
+                    cancelText: "Hủy",
+                    centered: true,
+                    onOk: () => updateInvoiceStatus(record.invoiceId, "PENDING"),
+                  })
+                }
+                className="!h-[32px] !px-2.5 !rounded-lg !font-semibold !text-[12px] !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2] hover:!bg-[#FEE2E2] inline-flex items-center gap-1"
+              >
+                Khôi phục
+              </Button>
+            </Tooltip>
+            <Tooltip title="Xem chi tiết đơn đã hủy">
+              <button
+                type="button"
+                className="ss-action-btn"
+                onClick={() => DetailedInvoices(record.invoiceId)}
+                aria-label={`Xem chi tiết ${formatOrderCode(record.invoiceId)}`}
+              >
+                <Eye size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </>
+        )}
+      </div>
+    );
   };
 
-  return <ResponsiveRowActions actions={actionsByType[type] || [viewAction]} />;
-};
+  // Cột thao tác đồng nhất Design System
+  const getActionColumn = (type) => ({
+    title: "Thao tác",
+    key: "actions",
+    align: "center",
+    fixed: "right",
+    width: isMobile
+      ? type === "delivered"
+        ? 68
+        : 92
+      : type === "pending"
+      ? 192
+      : type === "delivered"
+      ? 112
+      : 148,
+    render: (_, record) => getActionButtons(record, type),
+  });
 
-// Cột thao tác đồng nhất Design System
-const getActionColumn = (type) => ({
-  title: "Thao tác",
-  key: "actions",
-  align: "center",
-  fixed: "right",
-  width: isMobile
-    ? type === "delivered"
-      ? 68
-      : 92
-    : type === "pending"
-    ? 140
-    : type === "delivered"
-    ? 84
-    : 108,
-  render: (_, record) => getActionButtons(record, type),
-});
+  // Updated column definitions
+  const columnsPending = [
+    commonColumns.invoiceId,
+    commonColumns.customerName,
+    commonColumns.orderDate,
+    commonColumns.payment,
+    commonColumns.totalAmount,
+    commonColumns.status,
+    getActionColumn("pending"),
+  ];
 
-// Updated column definitions
-const columnsPending = [
-  commonColumns.invoiceId,
-  commonColumns.orderDate,
-  commonColumns.status,
-  commonColumns.customerName,
-  commonColumns.totalAmount,
-  getActionColumn('pending'),
-];
+  const columnsShipping = [
+    commonColumns.invoiceId,
+    commonColumns.customerName,
+    commonColumns.orderDate,
+    commonColumns.payment,
+    commonColumns.totalAmount,
+    commonColumns.status,
+    getActionColumn("shipping"),
+  ];
 
-const columnsShipping = [
-  commonColumns.invoiceId,
-  commonColumns.orderDate,
-  commonColumns.status,
-  commonColumns.customerName,
-  commonColumns.totalAmount,
-  getActionColumn('shipping'),
-];
+  const columnsDelivered = [
+    commonColumns.invoiceId,
+    commonColumns.customerName,
+    commonColumns.orderDate,
+    commonColumns.payment,
+    commonColumns.totalAmount,
+    commonColumns.status,
+    getActionColumn("delivered"),
+  ];
 
-const columnsDelivered = [
-  commonColumns.invoiceId,
-  commonColumns.orderDate,
-  commonColumns.status,
-  commonColumns.customerName,
-  commonColumns.totalAmount,
-  getActionColumn('delivered'),
-];
-
-const columnsCancelled = [
-  commonColumns.invoiceId,
-  commonColumns.orderDate,
-  commonColumns.status,
-  commonColumns.customerName,
-  commonColumns.totalAmount,
-  getActionColumn('cancelled'),
-];
+  const columnsCancelled = [
+    commonColumns.invoiceId,
+    commonColumns.customerName,
+    commonColumns.orderDate,
+    commonColumns.payment,
+    commonColumns.totalAmount,
+    commonColumns.status,
+    getActionColumn("cancelled"),
+  ];
 
   // Filter functions for each tab (supports Vietnamese accent-insensitive search)
   const filterInvoicesByQuery = (list, query) => {
@@ -692,7 +1035,9 @@ const columnsCancelled = [
         <AdminPageToolbar
           searchValue={searchVal}
           onSearchChange={handleSearch}
-          searchPlaceholder="Tìm theo mã hóa đơn, tên khách hàng, SĐT..."
+          searchPlaceholder="Tìm theo mã đơn (#INV...), tên khách, SĐT, địa chỉ..."
+          onRefresh={fetchInvoices}
+          refreshLoading={loading}
         />
 
         {isMobile ? (
@@ -700,25 +1045,63 @@ const columnsCancelled = [
             items={mapped}
             loading={loading}
             emptyText="Không có đơn hàng nào phù hợp."
-            hint="Chạm vào đơn hàng để xem chi tiết, in hóa đơn hoặc cập nhật trạng thái."
+            hint="Chạm vào đơn hàng để xem chi tiết, in hóa đơn hoặc xác nhận nhanh."
             onItemClick={(record) => setMobileDetailOrder({ record, type })}
-            renderLeading={() => (
-              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                <Receipt className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
-              </div>
-            )}
-            renderTitle={(item) => `${item.invoiceId || `#${item.id}`} · ${item.customerName || "Khách hàng"}`}
-            renderSubtitle={(item) =>
-              item.orderDate ? dayjs(item.orderDate).format("DD/MM/YYYY HH:mm") : "—"
+            renderLeading={(item) => {
+              const isPending =
+                item.status === "PENDING" || item.status === "CONFIRMED";
+              const age = getRelativeOrderAge(item.orderDate);
+              return (
+                <div
+                  className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${
+                    isPending && (age.level === "warn" || age.level === "urgent")
+                      ? "bg-[#FEF3C7] border-[#FDE68A] text-[#B45309]"
+                      : isPending
+                      ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
+                      : "bg-[#F1F5F9] border-[#E2E8F0] text-[#0B1324]"
+                  }`}
+                >
+                  <Receipt className="w-4 h-4" aria-hidden="true" />
+                </div>
+              );
+            }}
+            renderTitle={(item) =>
+              `${formatOrderCode(item.invoiceId || item.id)} · ${
+                item.recipientName || item.customerName || "Khách hàng"
+              }`
             }
-            renderMeta={(item) => (
-              <>
-                <span className="text-[12px] font-mono font-bold text-[#b83b23] tabular-nums">
-                  {`${new Intl.NumberFormat("vi-VN").format(Math.round(Number(item.totalAmount || 0)))}₫`}
-                </span>
-                <StatusBadge status={item.status} size="xs" />
-              </>
-            )}
+            renderSubtitle={(item) => {
+              const age = getRelativeOrderAge(item.orderDate);
+              const parts = [];
+              if (item.recipientPhone) parts.push(item.recipientPhone);
+              if (item.orderDate) {
+                parts.push(dayjs(item.orderDate).format("DD/MM HH:mm"));
+              }
+              if (age.label) parts.push(age.label);
+              return parts.join(" · ") || "—";
+            }}
+            renderMeta={(item) => {
+              const isCod = ["COD", "TIỀN MẶT", "CASH"].includes(
+                String(item.paymentMethod || "COD").toUpperCase()
+              );
+              return (
+                <>
+                  <span className="text-[12.5px] font-mono font-extrabold text-[#b83b23] tabular-nums">
+                    {formatVND(item.totalAmount)}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                      isCod
+                        ? "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]"
+                        : "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
+                    }`}
+                  >
+                    {isCod ? "COD" : item.paymentMethod || "Online"}
+                  </span>
+                  <StatusBadge status={item.status} size="xs" />
+                </>
+              );
+            }}
           />
         ) : (
           <div className="table-container">
@@ -726,8 +1109,16 @@ const columnsCancelled = [
               loading={loading}
               columns={columns}
               dataSource={mapped}
-              scroll={{ x: 1000 }}
+              scroll={{ x: 1120 }}
               pagination={false}
+              rowClassName={(record) => {
+                if (type !== "pending") return "";
+                const age = getRelativeOrderAge(record.orderDate);
+                if (age.level === "warn" || age.level === "urgent") {
+                  return "bg-[#FFFBEB]/40";
+                }
+                return "";
+              }}
             />
           </div>
         )}
@@ -744,11 +1135,33 @@ const columnsCancelled = [
     );
   };
 
-  // Define tab items with the recommended format
+  const renderTabLabel = (label, count, tone) => {
+    const badgeClass =
+      tone === "pending" && count > 0
+        ? "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]"
+        : tone === "shipping" && count > 0
+        ? "bg-[#DBEAFE] text-[#1D4ED8] border-[#BFDBFE]"
+        : tone === "delivered" && count > 0
+        ? "bg-[#D1FAE5] text-[#047857] border-[#A7F3D0]"
+        : "bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]";
+
+    return (
+      <span className="inline-flex items-center gap-2">
+        <span>{label}</span>
+        <span
+          className={`px-1.5 py-0.5 rounded-full text-[11px] font-mono font-bold leading-none border tabular-nums ${badgeClass}`}
+        >
+          {count}
+        </span>
+      </span>
+    );
+  };
+
+  // Define tab items with live count pills
   const items = [
     {
       key: "1",
-      label: "Chờ xử lý",
+      label: renderTabLabel("Chờ xử lý", pendingPagination.totalItems, "pending"),
       children: renderTabBody(
         "pending",
         getFilteredPendingInvoices(),
@@ -760,7 +1173,7 @@ const columnsCancelled = [
     },
     {
       key: "2",
-      label: "Đang giao hàng",
+      label: renderTabLabel("Đang giao hàng", shippingPagination.totalItems, "shipping"),
       children: renderTabBody(
         "shipping",
         getFilteredShippingInvoices(),
@@ -772,7 +1185,7 @@ const columnsCancelled = [
     },
     {
       key: "3",
-      label: "Đã giao hàng",
+      label: renderTabLabel("Đã giao hàng", deliveredPagination.totalItems, "delivered"),
       children: renderTabBody(
         "delivered",
         getFilteredDeliveredInvoices(),
@@ -784,7 +1197,7 @@ const columnsCancelled = [
     },
     {
       key: "4",
-      label: "Đã hủy",
+      label: renderTabLabel("Đã hủy", cancelledPagination.totalItems, "cancelled"),
       children: renderTabBody(
         "cancelled",
         getFilteredCancelledInvoices(),
@@ -812,18 +1225,116 @@ const columnsCancelled = [
     const fmtVnd = (val) =>
       `${new Intl.NumberFormat("vi-VN").format(Math.round(Number(val || 0)))}₫`;
 
-    const getStatusBadge = (status) => {
-      const statusConfig = {
-        "Chờ xử lý": { color: "#faad14", text: "Chờ xử lý" },
-        "Đã xác nhận": { color: "#13c2c2", text: "Đã xác nhận" },
-        "Đang giao hàng": { color: "#1890ff", text: "Đang giao hàng" },
-        "Đã giao hàng": { color: "#52c41a", text: "Đã giao hàng" },
-        "Đã hủy": { color: "#ff4d4f", text: "Đã hủy" },
-        "Đã hoàn trả": { color: "#71717a", text: "Đã hoàn trả" },
-      };
-      const config = statusConfig[status] || { color: "default", text: status };
-      return <Tag color={config.color}>{config.text}</Tag>;
-    };
+    const normalizedDetailStatus = String(invoiceDetails.status || "").toUpperCase();
+    const isDetailPending =
+      normalizedDetailStatus === "PENDING" ||
+      normalizedDetailStatus === "CONFIRMED" ||
+      invoiceDetails.status === "Chờ xử lý" ||
+      invoiceDetails.status === "Đã xác nhận";
+    const isDetailShipping =
+      normalizedDetailStatus === "SHIPPING" ||
+      invoiceDetails.status === "Đang giao hàng";
+    const isDetailCancelled =
+      normalizedDetailStatus === "CANCELLED" ||
+      normalizedDetailStatus === "RETURNED" ||
+      invoiceDetails.status === "Đã hủy";
+
+    const detailFooter = [
+      <Button
+        key="close"
+        onClick={() => setIsModalVisible(false)}
+        size="large"
+      >
+        Đóng
+      </Button>,
+      <Button
+        key="print"
+        size="large"
+        onClick={() => {
+          setIsModalVisible(false);
+          setPrintModalVisible(true);
+        }}
+        className="inline-flex items-center gap-2"
+      >
+        <Printer size={16} strokeWidth={2} aria-hidden="true" />
+        <span>In hóa đơn (A4)</span>
+      </Button>,
+    ];
+
+    if (isDetailPending) {
+      detailFooter.push(
+        <Button
+          key="cancel"
+          danger
+          size="large"
+          onClick={() => {
+            const targetId = invoiceDetails.id;
+            setIsModalVisible(false);
+            handleStatusUpdate(targetId, "CANCELLED");
+          }}
+          className="inline-flex items-center gap-1.5"
+        >
+          <XCircle size={15} />
+          <span>Hủy đơn</span>
+        </Button>,
+        <Button
+          key="confirm"
+          type="primary"
+          size="large"
+          onClick={() => {
+            const targetId = invoiceDetails.id;
+            setIsModalVisible(false);
+            handleStatusUpdate(targetId, "SHIPPING");
+          }}
+          className="inline-flex items-center gap-1.5 !bg-[#059669] hover:!bg-[#047857] !border-[#059669]"
+        >
+          <Check size={16} strokeWidth={2.5} />
+          <span>Xác nhận & Giao hàng</span>
+        </Button>
+      );
+    } else if (isDetailShipping) {
+      detailFooter.push(
+        <Button
+          key="deliver"
+          type="primary"
+          size="large"
+          onClick={() => {
+            const targetId = invoiceDetails.id;
+            setIsModalVisible(false);
+            handleStatusUpdate(targetId, "DELIVERED");
+          }}
+          className="inline-flex items-center gap-1.5 !bg-[#0B1324] !border-[#0B1324]"
+        >
+          <Truck size={16} />
+          <span>Xác nhận đã giao</span>
+        </Button>
+      );
+    } else if (isDetailCancelled) {
+      detailFooter.push(
+        <Button
+          key="restore"
+          type="primary"
+          size="large"
+          onClick={() => {
+            const targetId = invoiceDetails.id;
+            setIsModalVisible(false);
+            Modal.confirm({
+              title: `Khôi phục đơn hàng ${formatOrderCode(targetId)}?`,
+              content:
+                "Đơn hàng sẽ quay về trạng thái Chờ xử lý để tiếp tục duyệt giao.",
+              okText: "Khôi phục",
+              cancelText: "Hủy",
+              centered: true,
+              onOk: () => updateInvoiceStatus(targetId, "PENDING"),
+            });
+          }}
+          className="inline-flex items-center gap-1.5 !bg-[#B83B23] !border-[#B83B23]"
+        >
+          <RotateCcw size={15} />
+          <span>Khôi phục đơn</span>
+        </Button>
+      );
+    }
 
     return (
       <Modal
@@ -831,7 +1342,7 @@ const columnsCancelled = [
           <Space align="center" className="modal-title" wrap>
             <TagOutlined />
             <span className="title-text">
-              Chi tiết đơn hàng #{invoiceDetails.id}
+              Chi tiết đơn hàng {formatOrderCode(invoiceDetails.id)}
             </span>
             <StatusBadge status={invoiceDetails.status} size="xs" />
           </Space>
@@ -842,29 +1353,7 @@ const columnsCancelled = [
         centered
         destroyOnClose
         className="invoice-detail-modal"
-        footer={[
-          <Button
-            key="close"
-            onClick={() => setIsModalVisible(false)}
-            size="large"
-          >
-            Đóng
-          </Button>,
-          <Button
-            key="print"
-            type="primary"
-            size="large"
-            onClick={() => {
-              setIsModalVisible(false);
-              setPrintModalVisible(true);
-            }}
-            className="inline-flex items-center gap-2"
-            style={{ background: "#0b1324", borderColor: "#0b1324" }}
-          >
-            <Printer size={16} strokeWidth={2} aria-hidden="true" />
-            <span>Xem & In hóa đơn (A4)</span>
-          </Button>,
-        ]}
+        footer={detailFooter}
       >
         <Row gutter={[16, 16]}>
           <Col xs={24} md={12}>
@@ -1091,45 +1580,182 @@ const columnsCancelled = [
     );
   };
 
+  const orderStatsCards = [
+    {
+      key: "1",
+      label: "Chờ xác nhận",
+      count: pendingPagination.totalItems,
+      hint:
+        pendingPagination.totalItems > 0
+          ? "Cần kiểm tra & duyệt giao ngay"
+          : "Không còn đơn chờ duyệt",
+      Icon: Clock,
+      activeBorder: "border-[#F59E0B] ring-2 ring-[#F59E0B]/20 bg-[#FFFBEB]/60",
+      iconWrap: "bg-[#FEF3C7] text-[#B45309]",
+      countColor: pendingPagination.totalItems > 0 ? "text-[#B45309]" : "text-[#0B1324]",
+      pulse: pendingPagination.totalItems > 0,
+    },
+    {
+      key: "2",
+      label: "Đang giao hàng",
+      count: shippingPagination.totalItems,
+      hint: "Theo dõi vận chuyển",
+      Icon: Truck,
+      activeBorder: "border-[#3B82F6] ring-2 ring-[#3B82F6]/20 bg-[#EFF6FF]/60",
+      iconWrap: "bg-[#DBEAFE] text-[#1D4ED8]",
+      countColor: "text-[#1D4ED8]",
+    },
+    {
+      key: "3",
+      label: "Đã giao thành công",
+      count: deliveredPagination.totalItems,
+      hint: "Đơn hoàn tất",
+      Icon: CheckCircle2,
+      activeBorder: "border-[#10B981] ring-2 ring-[#10B981]/20 bg-[#ECFDF5]/60",
+      iconWrap: "bg-[#D1FAE5] text-[#047857]",
+      countColor: "text-[#047857]",
+    },
+    {
+      key: "4",
+      label: "Đã hủy / Hoàn trả",
+      count: cancelledPagination.totalItems,
+      hint: "Có thể xem lý do hoặc khôi phục",
+      Icon: XCircle,
+      activeBorder: "border-[#EF4444] ring-2 ring-[#EF4444]/20 bg-[#FEF2F2]/60",
+      iconWrap: "bg-[#FEE2E2] text-[#B91C1C]",
+      countColor: "text-[#B91C1C]",
+    },
+  ];
+
   return (
     <div className="invoices-page">
       <div className="content-wrapper">
-        <h2 className="page-title">Quản lý Hóa Đơn</h2>
+        <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
+          <div>
+            <h2 className="page-title !mb-1">Quản lý Hóa Đơn</h2>
+            <p className="text-[12.5px] text-[#64748B] m-0">
+              Kiểm tra nhanh thông tin người nhận, hình thức thanh toán và xác nhận đơn chỉ với 1 chạm
+            </p>
+          </div>
+          {pendingPagination.totalItems > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("1")}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FEF3C7] border border-[#FDE68A] text-[#B45309] text-[12px] font-bold cursor-pointer hover:bg-[#FDE68A]/70 transition-colors"
+            >
+              <span className="w-2 h-2 rounded-full bg-[#D97706] ss-live-dot" />
+              {pendingPagination.totalItems} đơn đang chờ xác nhận
+            </button>
+          )}
+        </div>
+
+        {/* Clickable Order Status KPI Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          {orderStatsCards.map(({ key, label, count, hint, Icon, activeBorder, iconWrap, countColor, pulse }) => {
+            const isActive = activeTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setActiveTab(key)}
+                className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-2.5 ${
+                  isActive
+                    ? activeBorder
+                    : "bg-[#FAFBFD] border-[#E2E8F0] hover:bg-white hover:border-[#CBD5E1]"
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                    {pulse && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#D97706] shrink-0" />
+                    )}
+                    <span className="truncate">{label}</span>
+                  </div>
+                  <div className={`text-2xl font-mono font-extrabold tabular-nums leading-tight mt-1 ${countColor}`}>
+                    {count.toLocaleString("vi-VN")}
+                  </div>
+                  <div className="text-[11px] text-[#64748B] truncate mt-0.5">
+                    {hint}
+                  </div>
+                </div>
+                <span className={`w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${iconWrap}`}>
+                  <Icon size={17} strokeWidth={2.2} aria-hidden="true" />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <Tabs activeKey={activeTab} items={items} onChange={handleTabChange} className="invoice-tabs" />
         <AdminMobileSheet
           open={Boolean(mobileDetailOrder)}
           onClose={() => setMobileDetailOrder(null)}
-          code={mobileDetailOrder?.record?.invoiceId || mobileDetailOrder?.record?.id}
+          code={
+            mobileDetailOrder?.record
+              ? formatOrderCode(
+                  mobileDetailOrder.record.invoiceId || mobileDetailOrder.record.id
+                )
+              : ""
+          }
           badge={
             mobileDetailOrder?.record ? (
               <StatusBadge status={mobileDetailOrder.record.status} size="xs" />
             ) : null
           }
-          title={mobileDetailOrder?.record?.customerName || "Khách hàng"}
+          title={
+            mobileDetailOrder?.record?.recipientName ||
+            mobileDetailOrder?.record?.customerName ||
+            "Khách hàng"
+          }
           subtitle={
             mobileDetailOrder?.record?.orderDate
-              ? `Đặt lúc: ${dayjs(mobileDetailOrder.record.orderDate).format("DD/MM/YYYY HH:mm")}`
+              ? `Đặt lúc: ${dayjs(mobileDetailOrder.record.orderDate).format("DD/MM/YYYY HH:mm")} · ${
+                  getRelativeOrderAge(mobileDetailOrder.record.orderDate).label
+                }`
               : undefined
           }
           fields={[
             {
-              label: "Tổng đơn hàng",
+              label: "Tổng thanh toán",
               value: mobileDetailOrder?.record
-                ? `${new Intl.NumberFormat("vi-VN").format(Math.round(Number(mobileDetailOrder.record.totalAmount || 0)))}₫`
+                ? formatVND(mobileDetailOrder.record.totalAmount)
                 : "—",
               mono: true,
               valueClassName: "text-[#b83b23]",
             },
             {
               label: "Số điện thoại",
-              value: mobileDetailOrder?.record?.recipientPhone || "—",
+              value: mobileDetailOrder?.record?.recipientPhone ? (
+                <a
+                  href={`tel:${mobileDetailOrder.record.recipientPhone}`}
+                  className="text-[#1D4ED8] hover:underline"
+                >
+                  {mobileDetailOrder.record.recipientPhone}
+                </a>
+              ) : (
+                "—"
+              ),
               mono: true,
+            },
+            {
+              label: "Thanh toán",
+              value: mobileDetailOrder?.record
+                ? renderPaymentMeta(mobileDetailOrder.record)
+                : "—",
+              fullWidth: true,
             },
             {
               label: "Địa chỉ giao hàng",
               value: mobileDetailOrder?.record?.address || "—",
               fullWidth: true,
               hidden: !mobileDetailOrder?.record?.address,
+            },
+            {
+              label: "Lý do hủy",
+              value: mobileDetailOrder?.record?.cancelReason || "—",
+              fullWidth: true,
+              valueClassName: "text-[#B91C1C]",
+              hidden: !mobileDetailOrder?.record?.cancelReason,
             },
           ]}
           footerContent={
@@ -1150,13 +1776,13 @@ const columnsCancelled = [
                   <>
                     <Button
                       type="primary"
-                      icon={<Check size={15} />}
+                      icon={<Check size={15} strokeWidth={2.5} />}
                       onClick={() => {
                         const id = mobileDetailOrder.record.invoiceId;
                         setMobileDetailOrder(null);
                         handleStatusUpdate(id, "SHIPPING");
                       }}
-                      className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                      className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-bold !bg-[#059669] hover:!bg-[#047857] !border-[#059669]"
                     >
                       Xác nhận giao
                     </Button>
