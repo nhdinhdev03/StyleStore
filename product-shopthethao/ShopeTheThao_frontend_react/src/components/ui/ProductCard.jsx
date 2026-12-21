@@ -297,7 +297,7 @@ export const ProductCard = ({
   // Flagship Grid Card (TRIONN Sculptural Rounded 4:5 Portrait + Inset Hairline + Frosted Quick-Add)
   return (
     <article
-      className={`group flex flex-col bg-transparent ${className}`}
+      className={`group flex flex-col h-full bg-transparent ${className}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
@@ -481,48 +481,46 @@ export const ProductCard = ({
         )}
       </div>
 
-      {/* Left-Aligned Minimal Metadata Stack */}
+      {/* Left-Aligned Minimal Metadata Stack — uniform row alignment across grids & carousels */}
       <div className="flex flex-col flex-1 pt-3 gap-1">
-        {/* Circular Color Swatches with Crisp Ring Active State */}
-        {colorSwatches.length > 0 && (
-          <div className="flex items-center gap-1.5 pb-1">
-            {colorSwatches.slice(0, 5).map((sw) => {
-              const isActive = String(activeColorId) === String(sw.colorId);
-              return (
-                <button
-                  key={sw.colorId}
-                  type="button"
-                  title={sw.colorName}
-                  aria-label={`Chọn màu ${sw.colorName} cho ${product.name}`}
-                  aria-pressed={isActive}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setSelectedColorId(sw.colorId);
-                  }}
-                  className={`w-[20px] h-[20px] p-[2px] rounded-full border transition-colors cursor-pointer bg-white ${
-                    isActive ? "border-[#0C0D10]" : "border-transparent hover:border-[#A1A6B3]"
-                  }`}
-                >
-                  <span
-                    className="block w-full h-full rounded-full border border-black/15"
-                    style={{ backgroundColor: sw.colorHex }}
-                  />
-                </button>
-              );
-            })}
-            {colorSwatches.length > 5 && (
-              <span className="text-[12px] font-mono text-ink-muted pl-0.5">
-                +{colorSwatches.length - 5}
-              </span>
-            )}
-          </div>
-        )}
+        {/* Color Swatches with Crisp Square Active State (reserved height keeps all rows locked) */}
+        <div className="flex items-center gap-1.5 min-h-[24px] pb-1">
+          {colorSwatches.slice(0, 5).map((sw) => {
+            const isActive = String(activeColorId) === String(sw.colorId);
+            return (
+              <button
+                key={sw.colorId}
+                type="button"
+                title={sw.colorName}
+                aria-label={`Chọn màu ${sw.colorName} cho ${product.name}`}
+                aria-pressed={isActive}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setSelectedColorId(sw.colorId);
+                }}
+                className={`w-[20px] h-[20px] p-[2px] rounded-full border transition-colors cursor-pointer bg-white ${
+                  isActive ? "border-[#0C0D10]" : "border-transparent hover:border-[#A1A6B3]"
+                }`}
+              >
+                <span
+                  className="block w-full h-full rounded-full border border-black/15"
+                  style={{ backgroundColor: sw.colorHex }}
+                />
+              </button>
+            );
+          })}
+          {colorSwatches.length > 5 && (
+            <span className="text-[12px] font-mono text-ink-muted pl-0.5">
+              +{colorSwatches.length - 5}
+            </span>
+          )}
+        </div>
 
-        {/* Title + Inline Rating Baseline */}
+        {/* Title + Inline Rating Baseline (reserved 2-line height keeps prices & CTAs aligned) */}
         <div className="flex items-start justify-between gap-2">
           <Link to={detailUrl} className="block min-w-0 flex-1 no-underline">
-            <h3 className="text-[14.5px] sm:text-[15.5px] font-semibold text-[#0A0A0A] leading-snug line-clamp-2 group-hover:text-[#525252] transition-colors m-0">
+            <h3 className="text-[14.5px] sm:text-[15.5px] font-semibold text-[#0A0A0A] leading-snug line-clamp-2 min-h-[2.75em] group-hover:text-[#525252] transition-colors m-0">
               {product.name}
             </h3>
           </Link>
@@ -535,54 +533,57 @@ export const ProductCard = ({
         </div>
 
         {/* Brand / Category · Active Colorway Line */}
-        <p className="text-[13.5px] text-[#525252] truncate m-0">
+        <p className="text-[13.5px] text-[#525252] truncate min-h-[1.35em] m-0">
           {product.brand || product.category || "StyleStore"}
           {activeColorName ? ` · ${activeColorName}` : product.category && product.brand ? ` · ${product.category}` : ""}
         </p>
 
-        {/* Price Row (Bold Black + Tactical Crimson Strikethrough) */}
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-0.5">
-          <span className="text-[15px] sm:text-[16px] font-mono font-bold text-[#0A0A0A] ss-price leading-tight">
-            {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
-          </span>
-          {hasDiscount && (
-            <span className="text-[13px] font-mono text-accent line-through ss-price">
-              {formatVND(compareAtPrice)}
+        {/* Bottom-pinned Price + Mobile 1-Tap Add Button */}
+        <div className="mt-auto flex flex-col gap-2 pt-0.5">
+          {/* Price Row (Bold Black + Tactical Crimson Strikethrough) */}
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-h-[1.45em]">
+            <span className="text-[15px] sm:text-[16px] font-mono font-bold text-[#0A0A0A] ss-price leading-tight">
+              {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
             </span>
-          )}
-        </div>
-
-        {/* Mobile / Touch Clear 1-Tap Add Button */}
-        <div className="md:hidden pt-2 mt-auto">
-          <button
-            type="button"
-            disabled={isOutOfStock}
-            onClick={(e) => handleQuickAdd(e)}
-            aria-label={
-              isOutOfStock
-                ? `${product.name} đã hết hàng`
-                : `Thêm ${product.name} vào giỏ hàng`
-            }
-            className={`w-full min-h-[44px] px-3 rounded-full border text-[12px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer ${
-              justAdded
-                ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
-                : isOutOfStock
-                ? "bg-[#EFEFF2] border-[#E2E3E8] text-[#8B8F99] cursor-not-allowed"
-                : "bg-[#0C0D10] border-[#0C0D10] text-white"
-            }`}
-          >
-            {justAdded ? (
-              <>
-                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Đã thêm</span>
-              </>
-            ) : (
-              <>
-                <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{isOutOfStock ? "Hết hàng" : "Thêm giỏ"}</span>
-              </>
+            {hasDiscount && (
+              <span className="text-[13px] font-mono text-accent line-through ss-price">
+                {formatVND(compareAtPrice)}
+              </span>
             )}
-          </button>
+          </div>
+
+          {/* Mobile / Touch Clear 1-Tap Add Button */}
+          <div className="md:hidden">
+            <button
+              type="button"
+              disabled={isOutOfStock}
+              onClick={(e) => handleQuickAdd(e)}
+              aria-label={
+                isOutOfStock
+                  ? `${product.name} đã hết hàng`
+                  : `Thêm ${product.name} vào giỏ hàng`
+              }
+              className={`w-full min-h-[44px] px-3 rounded-full border text-[12px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer ${
+                justAdded
+                  ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
+                  : isOutOfStock
+                  ? "bg-[#EFEFF2] border-[#E2E3E8] text-[#8B8F99] cursor-not-allowed"
+                  : "bg-[#0C0D10] border-[#0C0D10] text-white"
+              }`}
+            >
+              {justAdded ? (
+                <>
+                  <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Đã thêm</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{isOutOfStock ? "Hết hàng" : "Thêm giỏ"}</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </article>

@@ -339,7 +339,8 @@
 [data-theme="store"] .ss-skeleton,
 [data-theme="store"] .ss-skip-link,
 [data-theme="store"] .ss-loader-bar-fill,
-[data-theme="store"] .ss-scrollbar::-webkit-scrollbar-thumb {
+[data-theme="store"] .ss-scrollbar::-webkit-scrollbar-thumb,
+[data-theme="store"] .ss-dark-scrollbar::-webkit-scrollbar-thumb {
   border-radius: 0px !important;
 }
 

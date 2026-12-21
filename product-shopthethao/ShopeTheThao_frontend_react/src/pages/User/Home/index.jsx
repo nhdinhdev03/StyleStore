@@ -540,7 +540,7 @@ const HomeIndex = () => {
                   return (
                     <div
                       key={`new-${product.id}`}
-                      className="relative w-[74vw] sm:w-[44vw] md:w-[30vw] lg:w-[23.2%] shrink-0 snap-start"
+                      className="relative flex flex-col self-stretch w-[74vw] sm:w-[44vw] md:w-[30vw] lg:w-[23.2%] shrink-0 snap-start"
                     >
                       <span
                         aria-hidden="true"
@@ -561,6 +561,7 @@ const HomeIndex = () => {
                         product={product}
                         priority={idx < 4}
                         onQuickView={setQuickViewProduct}
+                        className="flex-1"
                       />
                     </div>
                   );

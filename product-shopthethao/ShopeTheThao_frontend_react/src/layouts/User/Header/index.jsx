@@ -579,17 +579,17 @@ const Header = ({ onMobileMenuToggle }) => {
               : "relative bg-white/95 backdrop-blur-md border-b border-[#0C0D10]/[0.07] text-[#0C0D10]"
         }`}
       >
-        <div className="ss-container !px-2.5 sm:!px-6 h-[56px] lg:h-[64px] grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-4 lg:gap-6">
+        <div className="ss-container !px-2 min-[380px]:!px-2.5 sm:!px-6 h-[56px] lg:h-[64px] grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-0.5 min-[380px]:gap-1 sm:gap-4 lg:gap-6">
           {/* NAV ZONE (Mobile Hamburger + Search on left / Desktop Nav strictly dead-center) */}
-          <div className="flex items-center lg:justify-center gap-1 lg:gap-6 min-w-0 lg:order-2">
+          <div className="flex items-center lg:justify-center gap-0 min-[380px]:gap-1 lg:gap-6 min-w-0 lg:order-2">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Mở menu điều hướng"
               aria-expanded={mobileNavOpen}
-              className={`lg:hidden inline-flex items-center justify-center w-9 h-9 -ml-1 rounded-full bg-transparent border-0 shrink-0 cursor-pointer transition-colors ${iconBtnClass}`}
+              className={`lg:hidden inline-flex items-center justify-center w-8 h-8 min-[380px]:w-9 min-[380px]:h-9 -ml-0.5 min-[380px]:-ml-1 rounded-full bg-transparent border-0 shrink-0 cursor-pointer transition-colors ${iconBtnClass}`}
             >
-              <Menu className="w-5 h-5" aria-hidden="true" />
+              <Menu className="w-[18px] h-[18px] min-[380px]:w-5 min-[380px]:h-5" aria-hidden="true" />
             </button>
 
             <button
@@ -598,12 +598,12 @@ const Header = ({ onMobileMenuToggle }) => {
               aria-label={
                 searchOverlayOpen ? "Đóng tìm kiếm" : "Mở tìm kiếm sản phẩm"
               }
-              className={`lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-transparent border-0 shrink-0 cursor-pointer transition-colors ${iconBtnClass}`}
+              className={`lg:hidden inline-flex items-center justify-center w-8 h-8 min-[380px]:w-9 min-[380px]:h-9 rounded-full bg-transparent border-0 shrink-0 cursor-pointer transition-colors ${iconBtnClass}`}
             >
               {searchOverlayOpen ? (
-                <X className="w-5 h-5" aria-hidden="true" />
+                <X className="w-[18px] h-[18px] min-[380px]:w-5 min-[380px]:h-5" aria-hidden="true" />
               ) : (
-                <Search className="w-5 h-5" aria-hidden="true" />
+                <Search className="w-[18px] h-[18px] min-[380px]:w-5 min-[380px]:h-5" aria-hidden="true" />
               )}
             </button>
 
@@ -1049,9 +1049,9 @@ const Header = ({ onMobileMenuToggle }) => {
               <Link
                 to={ROUTES.AUTH.LOGIN}
                 aria-label="Đăng nhập"
-                className={`inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full transition-colors ${iconBtnClass}`}
+                className={`inline-flex items-center justify-center w-8 h-8 min-[380px]:w-9 min-[380px]:h-9 sm:w-10 sm:h-10 rounded-full transition-colors ${iconBtnClass}`}
               >
-                <User className="w-5 h-5 stroke-[1.75]" aria-hidden="true" />
+                <User className="w-[18px] h-[18px] min-[380px]:w-5 min-[380px]:h-5 stroke-[1.75]" aria-hidden="true" />
               </Link>
             )}
 
@@ -1060,15 +1060,15 @@ const Header = ({ onMobileMenuToggle }) => {
               type="button"
               onClick={() => setCartDrawerOpen(true)}
               aria-label={`Giỏ hàng (${cartCount} sản phẩm)`}
-              className={`relative inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full active:scale-95 bg-transparent border-0 transition-all cursor-pointer shrink-0 ${iconBtnClass}`}
+              className={`relative inline-flex items-center justify-center w-8 h-8 min-[380px]:w-9 min-[380px]:h-9 sm:w-10 sm:h-10 rounded-full active:scale-95 bg-transparent border-0 transition-all cursor-pointer shrink-0 ${iconBtnClass}`}
             >
               <ShoppingBag
-                className={`w-5 h-5 stroke-[1.75] ${cartPop ? "ss-pop-badge" : ""}`}
+                className={`w-[18px] h-[18px] min-[380px]:w-5 min-[380px]:h-5 stroke-[1.75] ${cartPop ? "ss-pop-badge" : ""}`}
                 aria-hidden="true"
               />
               <span
                 aria-hidden="true"
-                className={`absolute top-0.5 right-0 sm:top-1 sm:right-1 min-w-[17px] h-[17px] px-1 rounded-full text-[11px] font-mono font-bold inline-flex items-center justify-center tabular-nums transition-colors ${
+                className={`absolute -top-0.5 -right-0.5 sm:top-0.5 sm:right-0.5 min-w-[15px] h-[15px] sm:min-w-[16px] sm:h-[16px] px-1 rounded-full text-[10px] font-mono font-bold inline-flex items-center justify-center tabular-nums leading-none transition-colors ${
                   cartCount > 0
                     ? "bg-accent text-white"
                     : isOverlayDark

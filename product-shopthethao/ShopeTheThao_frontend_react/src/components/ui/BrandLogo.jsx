@@ -24,13 +24,13 @@ export const BrandLogo = ({
 }) => {
   const isDark = variant === "dark";
   const boxSize = compactMobile
-    ? "w-7 h-7 sm:w-8 sm:h-8 rounded-[2px]"
+    ? "w-6 h-6 min-[380px]:w-7 min-[380px]:h-7 sm:w-8 sm:h-8 rounded-none"
     : SIZE_CLASSES[size] || SIZE_CLASSES.md;
 
   return (
     <span
       className={`inline-flex items-center ${
-        compactMobile ? "gap-1.5 sm:gap-2" : "gap-2.5"
+        compactMobile ? "gap-1 min-[380px]:gap-1.5 sm:gap-2" : "gap-2.5"
       } min-w-0 ${className}`.trim()}
     >
       <img
@@ -48,7 +48,7 @@ export const BrandLogo = ({
           <span
             className={`font-display font-extrabold uppercase tracking-[0.04em] whitespace-nowrap truncate leading-none ${
               compactMobile
-                ? "text-[19px] sm:text-[23px]"
+                ? "text-[15px] min-[380px]:text-[19px] sm:text-[23px]"
                 : size === "sm"
                 ? "text-[17px]"
                 : "text-[20px] sm:text-[23px]"

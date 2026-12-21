@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import {
-  ChevronDown,
   SlidersHorizontal,
   LayoutGrid,
   List,
@@ -486,13 +485,13 @@ const Products = () => {
                 </button>
               </div>
 
-              <label className="relative inline-flex items-center">
+              <label className="relative inline-flex items-center max-w-full">
                 <span className="sr-only">Sắp xếp sản phẩm</span>
                 <select
                   aria-label="Sắp xếp sản phẩm"
                   value={sortOption}
                   onChange={(e) => handleSortChange(e.target.value)}
-                  className="appearance-none h-[46px] pl-4 pr-10 py-0 rounded-full border border-[#0C0D10]/15 bg-white text-[13px] font-bold leading-normal tracking-[0.02em] text-[#0C0D10] focus:border-[#0C0D10] focus:outline-none cursor-pointer transition-colors"
+                  className="h-[42px] px-3.5 rounded-none border border-[#0C0D10]/15 bg-white text-[13px] font-bold leading-[40px] tracking-[0.02em] text-[#0C0D10] focus:border-[#0C0D10] focus:outline-none cursor-pointer transition-colors"
                 >
                   <option value="default">Sắp xếp: Mặc định</option>
                   <option value="newest">Mới nhất</option>
@@ -501,10 +500,6 @@ const Products = () => {
                   <option value="price-desc">Giá: Cao đến thấp</option>
                   <option value="name-asc">Tên: A → Z</option>
                 </select>
-                <ChevronDown
-                  className="w-4 h-4 text-[#4A4D55] absolute right-3.5 pointer-events-none"
-                  aria-hidden="true"
-                />
               </label>
             </div>
           </div>
