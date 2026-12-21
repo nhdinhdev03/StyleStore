@@ -254,84 +254,90 @@
   --font-family: var(--ss-font-sans);
 }
 
-/* Storefront Scope: Gymshark++ High-Contrast Athletic Monochrome + Tactical Crimson */
+/* Storefront Scope: TRIONN-Inspired Dynamic Polarity Obsidian (#0C0D10) ↔ Gallery Light (#EFEFF2 / #FFFFFF) */
 [data-theme="store"] {
   --bg-canvas: #ffffff;
-  --bg-editorial: #f4f2ee;
+  --bg-editorial: #efeff2;
   --bg-surface: #ffffff;
-  --bg-subtle: #f5f5f5;
-  --bg-muted: #eaeaea;
-  --bg-dark: #0a0a0a;
-  --bg-dark-elevated: #141414;
+  --bg-subtle: #f4f4f6;
+  --bg-muted: #e6e6ea;
+  --bg-dark: #0c0d10;
+  --bg-dark-elevated: #14161b;
+
+  --ss-trionn-amber: #e07a2f;
+  --ss-trionn-amber-soft: rgba(224, 122, 47, 0.16);
+  --ss-trionn-dark-hairline: rgba(255, 255, 255, 0.14);
+  --ss-trionn-light-hairline: rgba(12, 13, 16, 0.11);
 
   --ss-bg: #ffffff;
   --ss-bg-rgb: 255 255 255;
   --ss-surface: #ffffff;
   --ss-surface-rgb: 255 255 255;
-  --ss-surface-subtle: #f5f5f5;
-  --ss-surface-subtle-rgb: 245 245 245;
-  --ss-surface-muted: #eaeaea;
-  --ss-surface-muted-rgb: 234 234 234;
-  --ss-surface-dark: #0a0a0a;
-  --ss-surface-dark-rgb: 10 10 10;
+  --ss-surface-subtle: #f4f4f6;
+  --ss-surface-subtle-rgb: 244 244 246;
+  --ss-surface-muted: #e6e6ea;
+  --ss-surface-muted-rgb: 230 230 234;
+  --ss-surface-dark: #0c0d10;
+  --ss-surface-dark-rgb: 12 13 16;
 
-  --ss-primary: #0a0a0a;
-  --ss-primary-rgb: 10 10 10;
-  --ss-primary-hover: #262626;
-  --ss-primary-hover-rgb: 38 38 38;
-  --ss-primary-soft: #f5f5f5;
-  --ss-primary-soft-rgb: 245 245 245;
+  --ss-primary: #0c0d10;
+  --ss-primary-rgb: 12 13 16;
+  --ss-primary-hover: #23262e;
+  --ss-primary-hover-rgb: 35 38 46;
+  --ss-primary-soft: #f4f4f6;
+  --ss-primary-soft-rgb: 244 244 246;
   --ss-on-primary: #ffffff;
 
   --ss-accent: #c8102e;
   --ss-accent-rgb: 200 16 46;
   --ss-accent-hover: #a00d25;
   --ss-accent-hover-rgb: 160 13 37;
-  --ss-accent-bright: #e62b46;
+  --ss-accent-bright: #ff5a67;
   --ss-accent-soft: #fdf2f4;
   --ss-accent-soft-rgb: 253 242 244;
   --ss-on-accent: #ffffff;
 
-  --ss-text: #0a0a0a;
-  --ss-text-rgb: 10 10 10;
-  --ss-text-secondary: #525252;
-  --ss-text-secondary-rgb: 82 82 82;
-  --ss-text-muted: #71717a;
-  --ss-text-muted-rgb: 113 113 122;
-  --ss-text-inverse: #fafafa;
-  --ss-text-inverse-rgb: 250 250 250;
-  --ss-text-inverse-muted: #b3b3b3;
+  --ss-text: #0c0d10;
+  --ss-text-rgb: 12 13 16;
+  --ss-text-secondary: #4a4d55;
+  --ss-text-secondary-rgb: 74 77 85;
+  --ss-text-muted: #666a73;
+  --ss-text-muted-rgb: 102 106 115;
+  --ss-text-inverse: #f5f5f7;
+  --ss-text-inverse-rgb: 245 245 247;
+  --ss-text-inverse-muted: #a1a6b3;
 
-  --ss-border: #e5e5e5;
-  --ss-border-rgb: 229 229 229;
-  --ss-border-subtle: #f0f0f0;
-  --ss-border-subtle-rgb: 240 240 240;
-  --ss-border-strong: #d4d4d4;
-  --ss-border-strong-rgb: 212 212 212;
-  --ss-border-control: #8f8f8f;
-  --ss-border-control-rgb: 143 143 143;
+  --ss-border: #e2e3e8;
+  --ss-border-rgb: 226 227 232;
+  --ss-border-subtle: #ededf0;
+  --ss-border-subtle-rgb: 237 237 240;
+  --ss-border-strong: #c9ccd4;
+  --ss-border-strong-rgb: 201 204 212;
+  --ss-border-control: #8b8f99;
+  --ss-border-control-rgb: 139 143 153;
 
-  --ss-font-display: "Barlow Condensed", "Be Vietnam Pro", -apple-system, sans-serif;
+  /* Razor-sharp geometric sans for Vietnamese diacritics & TRIONN editorial scale */
+  --ss-font-display: "Plus Jakarta Sans", "Be Vietnam Pro", -apple-system, sans-serif;
   --ss-font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --ss-container-max: 1520px;
 
-  /* Architectural Sharp Editorial Radii */
-  --ss-radius-xs: 2px;
-  --ss-radius-sm: 2px;
-  --ss-radius-md: 4px;
-  --ss-radius-lg: 6px;
-  --ss-radius-xl: 8px;
+  /* Refined TRIONN Sculptural Radii */
+  --ss-radius-xs: 6px;
+  --ss-radius-sm: 10px;
+  --ss-radius-md: 14px;
+  --ss-radius-lg: 18px;
+  --ss-radius-xl: 24px;
   --ss-btn-shadow: none;
   --ss-btn-shadow-hover: none;
-  --ss-control-radius: 2px;
+  --ss-control-radius: 9999px;
 }
 
-/* Athletic Condensed Uppercase Display Headings (Storefront Signature) */
+/* Monumental Editorial Display Headings (crisp Vietnamese legibility, zero condensed crowding) */
 [data-theme="store"] .ss-athletic-heading {
-  font-family: "Barlow Condensed", "Be Vietnam Pro", sans-serif;
-  text-transform: uppercase;
-  letter-spacing: -0.005em;
-  line-height: 0.98;
+  font-family: "Plus Jakarta Sans", "Be Vietnam Pro", -apple-system, sans-serif;
+  text-transform: none;
+  letter-spacing: -0.032em;
+  line-height: 1.08;
   font-weight: 800;
 }
 

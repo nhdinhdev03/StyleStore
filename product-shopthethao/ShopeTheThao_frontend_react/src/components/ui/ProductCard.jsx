@@ -154,15 +154,15 @@ export const ProductCard = ({
     onQuickView?.(product);
   };
 
-  // List Layout (Sharp Editorial Row)
+  // List Layout (TRIONN Editorial Rounded Row)
   if (layout === "list") {
     return (
       <article
-        className={`group flex flex-col sm:flex-row gap-4 sm:gap-6 p-4 bg-white border border-[#E5E5E5] hover:border-[#0A0A0A] transition-colors duration-fast ${className}`}
+        className={`group flex flex-col sm:flex-row gap-4 sm:gap-6 p-4 bg-white rounded-2xl border border-[#0C0D10]/10 hover:border-[#0C0D10]/40 hover:shadow-[0_14px_36px_-18px_rgba(12,13,16,0.18)] transition-all duration-300 ${className}`}
       >
         <Link
           to={detailUrl}
-          className="relative w-full sm:w-40 aspect-[4/5] overflow-hidden bg-[#F4F2EE] shrink-0"
+          className="relative w-full sm:w-40 aspect-[4/5] rounded-xl overflow-hidden bg-[#EFEFF2] ring-1 ring-inset ring-black/[0.06] shrink-0"
         >
           <ProductImage
             src={primaryImg}
@@ -172,7 +172,7 @@ export const ProductCard = ({
             className="w-full h-full object-cover object-top transition-transform duration-slow ease-editorial group-hover:scale-[1.04]"
           />
           {hasDiscount && (
-            <span className="absolute bottom-2 left-2 px-2 py-0.5 text-[11.5px] font-mono font-bold bg-white text-accent uppercase tracking-[0.04em]">
+            <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#0C0D10] text-white uppercase tracking-[0.04em]">
               -{discountPct}%
             </span>
           )}
@@ -271,7 +271,7 @@ export const ProductCard = ({
                 type="button"
                 disabled={isOutOfStock}
                 onClick={(e) => handleQuickAdd(e)}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[40px] px-5 rounded-[2px] text-xs font-bold uppercase tracking-[0.06em] whitespace-nowrap bg-[#0A0A0A] text-white border border-[#0A0A0A] hover:bg-[#262626] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 min-h-[42px] px-5 rounded-full text-xs font-bold uppercase tracking-[0.06em] whitespace-nowrap bg-[#0C0D10] text-white border border-[#0C0D10] hover:bg-[#23262E] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {justAdded ? (
                   <>
@@ -294,15 +294,15 @@ export const ProductCard = ({
     );
   }
 
-  // Flagship Grid Card (Gymshark++ Sharp 4:5 Portrait + Zero-Clip Floating Size Matrix)
+  // Flagship Grid Card (TRIONN Sculptural Rounded 4:5 Portrait + Inset Hairline + Frosted Quick-Add)
   return (
     <article
       className={`group flex flex-col bg-transparent ${className}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      {/* Sharp 0px 4:5 Studio Image Frame */}
-      <div className="relative aspect-[4/5] w-full bg-[#F4F2EE] overflow-hidden">
+      {/* Sculptural Rounded 4:5 Studio Image Frame with 1px Inset Hairline */}
+      <div className="relative aspect-[4/5] w-full rounded-2xl bg-[#EFEFF2] overflow-hidden ring-1 ring-inset ring-[#0C0D10]/[0.07] transition-shadow duration-300 group-hover:shadow-[0_18px_40px_-20px_rgba(12,13,16,0.28)]">
         <Link to={detailUrl} className="block w-full h-full" aria-label={product.name}>
           <ProductImage
             key={primaryImg}
@@ -346,31 +346,31 @@ export const ProductCard = ({
           <Heart className={`w-4 h-4 stroke-[1.8] ${liked ? "fill-current" : ""}`} aria-hidden="true" />
         </button>
 
-        {/* Bottom-Left Crisp Sharp Status Tag (lifts cleanly above Quick-Add bar on hover) */}
+        {/* Bottom-Left Crisp Pill Status Tag (lifts cleanly above Quick-Add bar on hover) */}
         <div
-          className={`absolute left-2.5 flex flex-col items-start gap-1 pointer-events-none transition-all duration-200 bottom-2.5 ${
+          className={`absolute left-3 flex flex-col items-start gap-1 pointer-events-none transition-all duration-200 bottom-3 ${
             hovered && !isOutOfStock ? "md:opacity-0" : "opacity-100"
           }`}
         >
           {isOutOfStock ? (
-            <span className="px-2 py-0.5 text-[11.5px] font-bold uppercase tracking-[0.06em] bg-white text-[#0A0A0A]">
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.06em] bg-[#0C0D10]/85 backdrop-blur-md text-white">
               Hết hàng
             </span>
           ) : hasDiscount ? (
-            <span className="px-2 py-0.5 text-[11.5px] font-mono font-bold uppercase tracking-[0.04em] bg-white text-accent">
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-[0.04em] bg-[#C8102E] text-white shadow-sm">
               -{discountPct}%
             </span>
           ) : product.isNew ? (
-            <span className="px-2 py-0.5 text-[11.5px] font-bold uppercase tracking-[0.08em] bg-white text-[#0A0A0A]">
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.08em] bg-white/95 backdrop-blur-md text-[#0C0D10] ring-1 ring-black/10">
               Mới
             </span>
           ) : null}
         </div>
 
-        {/* Desktop Hover Frosted Quick-Add Size Matrix (never clips image frame!) */}
+        {/* Desktop Hover Frosted Quick-Add Size Matrix */}
         {!isOutOfStock && (
           <div
-            className={`hidden md:flex flex-col gap-1.5 absolute inset-x-0 bottom-0 p-2 bg-white/95 backdrop-blur-md border-t border-black/10 transition-all duration-200 ease-editorial ${
+            className={`hidden md:flex flex-col gap-1.5 absolute inset-x-2 bottom-2 p-2.5 rounded-xl bg-white/95 backdrop-blur-md border border-[#0C0D10]/10 shadow-lg transition-all duration-200 ease-editorial ${
               hovered || justAdded
                 ? "opacity-100 translate-y-0"
                 : "opacity-0 translate-y-3 pointer-events-none"
@@ -481,9 +481,9 @@ export const ProductCard = ({
         )}
       </div>
 
-      {/* Gymshark-Inspired Left-Aligned Clean Metadata Stack */}
-      <div className="flex flex-col flex-1 pt-2.5 gap-1">
-        {/* Square 0px Color Swatches with Crisp Double Border Active State */}
+      {/* Left-Aligned Minimal Metadata Stack */}
+      <div className="flex flex-col flex-1 pt-3 gap-1">
+        {/* Circular Color Swatches with Crisp Ring Active State */}
         {colorSwatches.length > 0 && (
           <div className="flex items-center gap-1.5 pb-1">
             {colorSwatches.slice(0, 5).map((sw) => {
@@ -500,12 +500,12 @@ export const ProductCard = ({
                     e.stopPropagation();
                     setSelectedColorId(sw.colorId);
                   }}
-                  className={`w-[18px] h-[18px] p-[2px] border transition-colors cursor-pointer bg-white ${
-                    isActive ? "border-[#0A0A0A]" : "border-transparent hover:border-[#A3A3A3]"
+                  className={`w-[20px] h-[20px] p-[2px] rounded-full border transition-colors cursor-pointer bg-white ${
+                    isActive ? "border-[#0C0D10]" : "border-transparent hover:border-[#A1A6B3]"
                   }`}
                 >
                   <span
-                    className="block w-full h-full border border-black/15"
+                    className="block w-full h-full rounded-full border border-black/15"
                     style={{ backgroundColor: sw.colorHex }}
                   />
                 </button>
@@ -563,12 +563,12 @@ export const ProductCard = ({
                 ? `${product.name} đã hết hàng`
                 : `Thêm ${product.name} vào giỏ hàng`
             }
-            className={`w-full min-h-[42px] px-3 rounded-[2px] border text-[12.5px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors active:scale-[0.98] cursor-pointer ${
+            className={`w-full min-h-[44px] px-3 rounded-full border text-[12px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer ${
               justAdded
                 ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
                 : isOutOfStock
-                ? "bg-[#F5F5F5] border-[#E5E5E5] text-[#A3A3A3] cursor-not-allowed"
-                : "bg-[#0A0A0A] border-[#0A0A0A] text-white"
+                ? "bg-[#EFEFF2] border-[#E2E3E8] text-[#8B8F99] cursor-not-allowed"
+                : "bg-[#0C0D10] border-[#0C0D10] text-white"
             }`}
           >
             {justAdded ? (

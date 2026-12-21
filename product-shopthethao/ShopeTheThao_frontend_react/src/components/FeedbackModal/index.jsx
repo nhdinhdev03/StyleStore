@@ -171,7 +171,7 @@ const FeedbackModal = ({ triggerButton = null }) => {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Gửi góp ý cho StyleStore"
-          className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-4 sm:left-5 z-sticky inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-[2px] bg-white text-[#0A0A0A] text-[12.5px] font-bold uppercase tracking-[0.06em] border border-[#0A0A0A]/25 hover:border-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white transition-colors duration-fast cursor-pointer shadow-sm"
+          className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] left-4 sm:left-5 z-sticky inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-[#0C0D10]/90 backdrop-blur-md text-white text-[12px] font-bold uppercase tracking-[0.08em] border border-white/20 hover:bg-[#E07A2F] hover:border-[#E07A2F] transition-all duration-200 cursor-pointer shadow-lg"
         >
           <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline">Góp ý</span>
@@ -208,7 +208,10 @@ const FeedbackModal = ({ triggerButton = null }) => {
               </strong>{" "}
               trong thời gian sớm nhất.
             </p>
-            <div className="mt-3 inline-flex items-center gap-2 text-[12px] text-[#71717A]" aria-live="polite">
+            <div
+              className="mt-3 inline-flex items-center gap-2 text-[12px] text-[#71717A]"
+              aria-live="polite"
+            >
               <span
                 className={`w-2 h-2 rounded-full ${
                   syncState === "syncing"
@@ -247,12 +250,23 @@ const FeedbackModal = ({ triggerButton = null }) => {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+          <form
+            onSubmit={handleSubmit}
+            className="flex flex-col gap-4"
+            noValidate
+          >
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold uppercase tracking-[0.05em] text-[#525252]">
-                Chủ đề <span className="font-normal normal-case tracking-normal text-[#71717A]">(không bắt buộc)</span>
+                Chủ đề{" "}
+                <span className="font-normal normal-case tracking-normal text-[#71717A]">
+                  (không bắt buộc)
+                </span>
               </span>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn chủ đề góp ý">
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label="Chọn chủ đề góp ý"
+              >
                 {FEEDBACK_TOPICS.map((item) => {
                   const active = topic === item;
                   return (
@@ -303,7 +317,7 @@ const FeedbackModal = ({ triggerButton = null }) => {
                 required
                 rows={4}
                 maxLength={MAX_MESSAGE_LENGTH}
-                placeholder="Chia sẻ trải nghiệm mua sắm, câu hỏi sản phẩm hoặc đề xuất cải thiện..."
+                placeholder="câu hỏi sản phẩm hoặc đề xuất cải thiện..."
                 value={content}
                 error={errors.content}
                 disabled={submitting}
@@ -317,14 +331,14 @@ const FeedbackModal = ({ triggerButton = null }) => {
               <div className="flex items-center justify-between gap-3 text-[12px]">
                 <span
                   className={
-                    isMessageReady ? "text-[#047857] font-medium" : "text-[#71717A]"
+                    isMessageReady ? "text-[#047857] " : "text-[#71717A]"
                   }
                 >
                   {isMessageReady
                     ? "Đã đủ độ dài tối thiểu"
                     : trimmedLength > 0
-                    ? `Còn thiếu ${remainingToMin} ký tự (tối thiểu ${MIN_MESSAGE_LENGTH})`
-                    : `Tối thiểu ${MIN_MESSAGE_LENGTH} ký tự`}
+                      ? `Còn thiếu ${remainingToMin} ký tự (tối thiểu ${MIN_MESSAGE_LENGTH})`
+                      : `Tối thiểu ${MIN_MESSAGE_LENGTH} ký tự`}
                 </span>
                 <span
                   className={`tabular-nums ${
@@ -343,7 +357,10 @@ const FeedbackModal = ({ triggerButton = null }) => {
                 role="alert"
                 className="flex items-start gap-2 px-3 py-2.5 rounded-[2px] bg-[#FEF2F2] border border-[#FECACA] text-[12.5px] text-[#B91C1C]"
               >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <AlertCircle
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
                 <span>{submitError}</span>
               </div>
             )}

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import {
+  ChevronDown,
   SlidersHorizontal,
   LayoutGrid,
   List,
@@ -414,9 +415,9 @@ const Products = () => {
 
   return (
     <div className="bg-white min-h-[70dvh] pb-16">
-      {/* Crisp Monochrome Collection Intro */}
-      <div className="bg-white border-b border-[#E5E5E5]">
-        <div className="ss-container py-6 sm:py-8">
+      {/* TRIONN Gallery Light Collection Intro */}
+      <div className="bg-[#EFEFF2] border-b border-[#0C0D10]/[0.08]">
+        <div className="ss-container py-7 sm:py-10">
           <Breadcrumb
             items={[
               { label: "Trang chủ", to: ROUTES.HOME },
@@ -429,43 +430,43 @@ const Products = () => {
           />
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <h1 className="ss-athletic-heading text-[2rem] sm:text-[2.75rem] font-extrabold text-[#0A0A0A] leading-[0.96] m-0">
+              <h1 className="font-display text-[2rem] sm:text-[2.9rem] font-extrabold text-[#0C0D10] leading-[1.06] tracking-[-0.03em] m-0">
                 {pageHeading}
               </h1>
-              <p className="text-[13.5px] font-mono text-[#71717A] mt-2 tabular-nums uppercase tracking-[0.06em] m-0">
+              <p className="text-[12.5px] font-mono font-semibold text-[#4A4D55] mt-2 tabular-nums uppercase tracking-[0.08em] m-0">
                 {catalogLoading
                   ? "Đang tải danh mục..."
                   : `${filteredProducts.length} sản phẩm`}
               </p>
             </div>
 
-            {/* Sharp Toolbar Controls */}
+            {/* Sculptural Pill Toolbar Controls */}
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => setMobileFilterOpen(true)}
                 leftIcon={<SlidersHorizontal className="w-4 h-4" />}
-                className="lg:hidden"
+                className="lg:hidden !rounded-full"
               >
                 Bộ lọc
                 {activeFilterChips.length > 0 && (
-                  <span className="ml-1 px-1.5 py-0.5 text-[11.5px] font-mono rounded-[2px] bg-[#0A0A0A] text-white">
+                  <span className="ml-1 px-1.5 py-0.5 text-[11px] font-mono rounded-full bg-[#0C0D10] text-white">
                     {activeFilterChips.length}
                   </span>
                 )}
               </Button>
 
-              <div className="inline-flex items-center rounded-[2px] border border-[#D4D4D4] bg-white p-0.5">
+              <div className="inline-flex items-center rounded-full border border-[#0C0D10]/15 bg-white p-1">
                 <button
                   type="button"
                   onClick={() => setViewMode("grid")}
                   aria-label="Hiển thị dạng lưới"
                   aria-pressed={viewMode === "grid"}
-                  className={`w-9 h-9 inline-flex items-center justify-center rounded-[2px] border-0 transition-colors cursor-pointer ${
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-full border-0 transition-colors cursor-pointer ${
                     viewMode === "grid"
-                      ? "bg-[#0A0A0A] text-white"
-                      : "bg-transparent text-[#525252] hover:text-[#0A0A0A]"
+                      ? "bg-[#0C0D10] text-white"
+                      : "bg-transparent text-[#4A4D55] hover:text-[#0C0D10]"
                   }`}
                 >
                   <LayoutGrid className="w-4 h-4" aria-hidden="true" />
@@ -475,23 +476,23 @@ const Products = () => {
                   onClick={() => setViewMode("list")}
                   aria-label="Hiển thị dạng danh sách"
                   aria-pressed={viewMode === "list"}
-                  className={`w-9 h-9 inline-flex items-center justify-center rounded-[2px] border-0 transition-colors cursor-pointer ${
+                  className={`w-9 h-9 inline-flex items-center justify-center rounded-full border-0 transition-colors cursor-pointer ${
                     viewMode === "list"
-                      ? "bg-[#0A0A0A] text-white"
-                      : "bg-transparent text-[#525252] hover:text-[#0A0A0A]"
+                      ? "bg-[#0C0D10] text-white"
+                      : "bg-transparent text-[#4A4D55] hover:text-[#0C0D10]"
                   }`}
                 >
                   <List className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <label className="inline-flex items-center gap-2">
+              <label className="relative inline-flex items-center">
                 <span className="sr-only">Sắp xếp sản phẩm</span>
                 <select
                   aria-label="Sắp xếp sản phẩm"
                   value={sortOption}
                   onChange={(e) => handleSortChange(e.target.value)}
-                  className="h-10 py-0 pl-3 pr-8 rounded-[2px] border border-[#D4D4D4] bg-white text-[13.5px] font-bold uppercase tracking-[0.04em] text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none cursor-pointer transition-colors"
+                  className="appearance-none h-[46px] pl-4 pr-10 py-0 rounded-full border border-[#0C0D10]/15 bg-white text-[13px] font-bold leading-normal tracking-[0.02em] text-[#0C0D10] focus:border-[#0C0D10] focus:outline-none cursor-pointer transition-colors"
                 >
                   <option value="default">Sắp xếp: Mặc định</option>
                   <option value="newest">Mới nhất</option>
@@ -500,6 +501,10 @@ const Products = () => {
                   <option value="price-desc">Giá: Cao đến thấp</option>
                   <option value="name-asc">Tên: A → Z</option>
                 </select>
+                <ChevronDown
+                  className="w-4 h-4 text-[#4A4D55] absolute right-3.5 pointer-events-none"
+                  aria-hidden="true"
+                />
               </label>
             </div>
           </div>

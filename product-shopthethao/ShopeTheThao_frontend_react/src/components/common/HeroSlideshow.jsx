@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   ChevronLeft,
@@ -238,20 +239,24 @@ const HeroSlideshow = ({
       : previewDevice === "tablet"
       ? "min-h-[420px]"
       : "min-h-[340px] sm:min-h-[380px]"
-    : "min-h-[540px] sm:min-h-[640px] lg:min-h-[82vh] max-h-[860px]";
+    : "min-h-[580px] sm:min-h-[680px] lg:min-h-[88vh] max-h-[920px]";
 
   const renderCta = (label, url, isPrimary) => {
     if (!label) return null;
     const baseClasses = isPrimary
       ? isLightTheme
-        ? "group inline-flex items-center justify-center gap-2 rounded-[2px] bg-white text-[#0A0A0A] font-bold uppercase tracking-[0.08em] hover:bg-[#E5E5E5] transition-colors duration-fast no-underline"
-        : "group inline-flex items-center justify-center gap-2 rounded-[2px] bg-[#0A0A0A] text-white font-bold uppercase tracking-[0.08em] hover:bg-[#262626] transition-colors duration-fast no-underline"
+        ? "group inline-flex items-center justify-center gap-2 rounded-full bg-white text-[#0C0D10] font-bold uppercase tracking-[0.1em] hover:bg-[#E6E6EA] transition-all duration-200 no-underline shadow-[0_8px_24px_-8px_rgba(255,255,255,0.35)]"
+        : "group inline-flex items-center justify-center gap-2 rounded-full bg-[#0C0D10] text-white font-bold uppercase tracking-[0.1em] hover:bg-[#23262E] transition-all duration-200 no-underline"
       : isLightTheme
-      ? "inline-flex items-center justify-center gap-2 rounded-[2px] bg-transparent text-white font-bold uppercase tracking-[0.08em] border border-white/75 hover:bg-white hover:text-[#0A0A0A] transition-colors duration-fast no-underline"
-      : "inline-flex items-center justify-center gap-2 rounded-[2px] bg-white/80 text-[#0A0A0A] font-bold uppercase tracking-[0.08em] border border-[#0A0A0A]/40 hover:bg-[#0A0A0A] hover:text-white hover:border-[#0A0A0A] transition-colors duration-fast no-underline";
+      ? "group inline-flex items-center justify-center gap-2 pb-1.5 bg-transparent text-white font-bold uppercase tracking-[0.12em] border-b border-white/75 hover:border-[#E07A2F] hover:text-[#F5F5F7] transition-all duration-200 no-underline"
+      : "group inline-flex items-center justify-center gap-2 pb-1.5 bg-transparent text-[#0C0D10] font-bold uppercase tracking-[0.12em] border-b border-[#0C0D10]/70 hover:border-[#E07A2F] transition-all duration-200 no-underline";
     const sizeClasses = previewMode
-      ? "min-h-[38px] px-4 text-[12.5px]"
-      : "min-h-[44px] sm:min-h-[48px] px-4 sm:px-7 text-[12.5px] sm:text-[13.5px] whitespace-nowrap";
+      ? isPrimary
+        ? "min-h-[38px] px-5 text-[12px]"
+        : "min-h-[34px] px-1 text-[11.5px]"
+      : isPrimary
+      ? "min-h-[46px] sm:min-h-[50px] px-6 sm:px-8 text-[12px] sm:text-[12.5px] whitespace-nowrap"
+      : "min-h-[40px] px-1 text-[12px] sm:text-[12.5px] whitespace-nowrap";
 
     const content = (
       <>
@@ -300,7 +305,7 @@ const HeroSlideshow = ({
         <div
           className={`${
             previewMode ? "w-10 h-12" : "w-16 h-20"
-          } rounded-none overflow-hidden bg-[#F5F5F5] shrink-0`}
+          } rounded-xl overflow-hidden bg-[#EFEFF2] shrink-0`}
         >
           <ProductImage
             src={spotlightProduct.thumbnail}
@@ -333,7 +338,7 @@ const HeroSlideshow = ({
           </p>
         </div>
         {!previewMode && (
-          <span className="w-8 h-8 rounded-[2px] bg-[#0A0A0A] text-white inline-flex items-center justify-center shrink-0 group-hover:bg-[#C8102E] transition-colors">
+          <span className="w-9 h-9 rounded-full bg-[#0C0D10] text-white inline-flex items-center justify-center shrink-0 group-hover:bg-[#E07A2F] transition-colors">
             <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
           </span>
         )}
@@ -341,8 +346,8 @@ const HeroSlideshow = ({
     );
 
     const cardClass = previewMode
-      ? "w-full max-w-[200px] bg-white/95 backdrop-blur-md text-[#0A0A0A] border border-[#0A0A0A]/10 rounded-[2px] p-2 flex items-center gap-2 overflow-hidden no-underline"
-      : "group w-full max-w-[340px] bg-white/95 backdrop-blur-md text-[#0A0A0A] border border-[#0A0A0A]/10 rounded-[2px] p-2.5 sm:p-3 flex items-center gap-3 hover:bg-white transition-colors duration-fast no-underline";
+      ? "w-full max-w-[200px] bg-white/95 backdrop-blur-md text-[#0C0D10] border border-white/40 rounded-xl p-2 flex items-center gap-2 overflow-hidden no-underline"
+      : "group w-full max-w-[350px] bg-white/95 backdrop-blur-xl text-[#0C0D10] border border-white/60 rounded-2xl p-2.5 sm:p-3 flex items-center gap-3.5 shadow-[0_20px_50px_-16px_rgba(0,0,0,0.45)] hover:bg-white transition-all duration-200 no-underline";
 
     if (previewMode) {
       return <div className={cardClass}>{cardInner}</div>;
@@ -507,15 +512,15 @@ const HeroSlideshow = ({
                   )}
 
                   <h1
-                    className={`ss-athletic-heading font-extrabold leading-[0.95] m-0 max-w-full break-words [overflow-wrap:anywhere] ${
-                      isLightTheme ? "text-white" : "text-[#0A0A0A]"
+                    className={`ss-athletic-heading font-extrabold leading-[1.02] tracking-[-0.035em] m-0 max-w-full break-words [overflow-wrap:anywhere] ${
+                      isLightTheme ? "text-white" : "text-[#0C0D10]"
                     }`}
                     style={{
                       fontSize: previewMode
                         ? effectiveMobile
-                          ? "2rem"
-                          : "2.65rem"
-                        : "clamp(2.25rem, 6vw, 5.15rem)",
+                          ? "1.75rem"
+                          : "2.35rem"
+                        : "clamp(2.25rem, 5.4vw, 4.65rem)",
                     }}
                   >
                     {slide.headline || "Tiêu đề banner"}
@@ -537,7 +542,7 @@ const HeroSlideshow = ({
                           ? "text-xs sm:text-[14px] max-w-lg"
                           : "text-sm sm:text-[15px] max-w-lg"
                       } leading-relaxed m-0 ${
-                        isLightTheme ? "text-white/82" : "text-[#3F3F46]"
+                        isLightTheme ? "text-white/85" : "text-[#3F3F46]"
                       }`}
                     >
                       {slide.subtitle}
@@ -585,31 +590,32 @@ const HeroSlideshow = ({
           </div>
         </div>
 
-        {/* Prev / Next Minimal Controls */}
+        {/* TRIONN-Signature Circular Scroll Cue (Desktop Storefront) */}
+        {!previewMode && (
+          <a
+            href="#flagship-hub"
+            aria-label="Cuộn xuống khám phá StyleStore"
+            className={`hidden md:inline-flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-md absolute bottom-6 left-6 lg:left-10 z-20 transition-all hover:translate-y-0.5 ${
+              isLightTheme
+                ? "border-white/30 bg-[#0C0D10]/35 text-white hover:bg-white hover:text-[#0C0D10]"
+                : "border-[#0C0D10]/25 bg-white/60 text-[#0C0D10] hover:bg-[#0C0D10] hover:text-white"
+            }`}
+          >
+            <ArrowDown className="w-4 h-4" aria-hidden="true" />
+          </a>
+        )}
+
+        {/* Bottom-Right Minimal Glass Pill Control Dock (Prev/Next + Counter + Segments + Pause) */}
         {slideCount > 1 && (
-          <>
+          <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 lg:right-10 z-20 flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 rounded-full bg-[#0C0D10]/70 backdrop-blur-md border border-white/15 whitespace-nowrap">
             <button
               type="button"
               onClick={goPrev}
               aria-label="Banner trước"
-              className="hidden sm:inline-flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-[2px] bg-[#0A0A0A]/45 hover:bg-[#0A0A0A] text-white border border-white/25 backdrop-blur-sm items-center justify-center transition-colors cursor-pointer"
+              className="hidden sm:inline-flex w-7 h-7 rounded-full text-white/85 hover:text-white hover:bg-white/15 bg-transparent border-0 items-center justify-center transition-colors cursor-pointer p-0 shrink-0"
             >
-              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label="Banner tiếp theo"
-              className="hidden sm:inline-flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-[2px] bg-[#0A0A0A]/45 hover:bg-[#0A0A0A] text-white border border-white/25 backdrop-blur-sm items-center justify-center transition-colors cursor-pointer"
-            >
-              <ChevronRight className="w-5 h-5" aria-hidden="true" />
-            </button>
-          </>
-        )}
-
-        {/* Bottom-Right Minimal Hairline Counter, Progress Segments & Pause Toggle */}
-        {slideCount > 1 && (
-          <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 lg:right-10 z-20 flex items-center gap-2.5 sm:gap-3 px-3 py-1.5 rounded-[2px] bg-[#0A0A0A]/65 backdrop-blur-md border border-white/15 whitespace-nowrap">
             <span className="text-[11px] sm:text-[11.5px] font-mono font-bold text-white/95 tabular-nums tracking-[0.06em] whitespace-nowrap shrink-0">
               {formatCounter(safeIndex + 1)}/{formatCounter(slideCount)}
             </span>
@@ -651,14 +657,22 @@ const HeroSlideshow = ({
             </div>
             <button
               type="button"
+              onClick={goNext}
+              aria-label="Banner tiếp theo"
+              className="hidden sm:inline-flex w-7 h-7 rounded-full text-white/85 hover:text-white hover:bg-white/15 bg-transparent border-0 items-center justify-center transition-colors cursor-pointer p-0 shrink-0"
+            >
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               onClick={() => setPaused((p) => !p)}
               aria-label={paused ? "Tiếp tục chạy banner" : "Tạm dừng banner"}
-              className="w-6 h-6 inline-flex items-center justify-center text-white/85 hover:text-white bg-transparent border-0 cursor-pointer p-0"
+              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-white/85 hover:text-white hover:bg-white/15 bg-transparent border-0 cursor-pointer p-0 shrink-0"
             >
               {paused ? (
-                <Play className="w-3 h-3" aria-hidden="true" />
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <Pause className="w-3 h-3" aria-hidden="true" />
+                <Pause className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
           </div>

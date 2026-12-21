@@ -611,16 +611,16 @@ const Header = ({ onMobileMenuToggle }) => {
 
       {/* 2. Balanced 3-Zone Header (Transparent over dark Hero → Crisp Solid White without hiding ticker or jumping) */}
       <header
-        className={`w-full transition-[background-color,border-color,color] duration-200 ${
+        className={`w-full transition-[background-color,border-color,color,backdrop-filter] duration-200 ${
           location.pathname === ROUTES.HOME && heroTheme === "dark"
             ? scrolled
-              ? "fixed top-0 inset-x-0 z-header bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
+              ? "fixed top-0 inset-x-0 z-header bg-white/95 backdrop-blur-xl border-b border-[#0C0D10]/10 text-[#0C0D10]"
               : megaMenuOpen || brandMenuOpen || searchOverlayOpen
-                ? `absolute ${showTickerBar ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-white border-b border-[#E5E5E5] text-[#0A0A0A]`
-                : `absolute ${showTickerBar ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-gradient-to-b from-black/55 via-black/25 to-transparent text-white border-b border-transparent`
+                ? `absolute ${showTickerBar ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-white/95 backdrop-blur-xl border-b border-[#0C0D10]/10 text-[#0C0D10]`
+                : `absolute ${showTickerBar ? "top-[34px]" : "top-0"} inset-x-0 z-header bg-gradient-to-b from-[#0C0D10]/65 via-[#0C0D10]/25 to-transparent text-white border-b border-transparent`
             : scrolled
-              ? "relative bg-white border-b border-[#E5E5E5] text-[#0A0A0A]"
-              : "relative bg-white border-b border-[#EFEFEF] text-[#0A0A0A]"
+              ? "relative bg-white/95 backdrop-blur-xl border-b border-[#0C0D10]/10 text-[#0C0D10]"
+              : "relative bg-white/95 backdrop-blur-md border-b border-[#0C0D10]/[0.07] text-[#0C0D10]"
         }`}
       >
         <div className="ss-container !px-2.5 sm:!px-6 h-[56px] lg:h-[64px] grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-1 sm:gap-4 lg:gap-6">
@@ -773,7 +773,7 @@ const Header = ({ onMobileMenuToggle }) => {
                               onClick={() => setMegaMenuOpen(false)}
                               className="group flex flex-col gap-2"
                             >
-                              <div className="aspect-[4/5] w-full bg-[#F4F2EE] overflow-hidden">
+                              <div className="aspect-[4/5] w-full rounded-xl bg-[#EFEFF2] ring-1 ring-inset ring-black/[0.06] overflow-hidden">
                                 <ProductImage
                                   src={item.thumbnail}
                                   alt={item.name}
@@ -836,7 +836,7 @@ const Header = ({ onMobileMenuToggle }) => {
                 </button>
                 {brandMenuOpen && (
                   <div className="ss-dropdown-enter absolute left-0 top-full pt-0 z-dropdown">
-                    <div className="w-56 bg-white text-ink border-x border-b border-[#E5E5E5] shadow-[0_18px_36px_-16px_rgba(0,0,0,0.16)] py-1.5">
+                    <div className="w-56 rounded-2xl bg-white/95 backdrop-blur-xl text-ink border border-[#0C0D10]/10 shadow-[0_20px_48px_-16px_rgba(12,13,16,0.2)] py-2 overflow-hidden">
                       <ul className="flex flex-col m-0 p-0 list-none">
                         {featuredBrands.map((brandName) => (
                           <li key={brandName}>
@@ -887,13 +887,13 @@ const Header = ({ onMobileMenuToggle }) => {
 
           {/* RIGHT ZONE: Search Pill (Desktop Solid) + Wishlist + Account + Bag */}
           <div className="flex items-center justify-end lg:justify-self-end gap-0.5 sm:gap-1.5 min-w-0 lg:order-3 shrink-0">
-            {/* Desktop Inline Search Pill (Gymshark collection/scrolled feel) */}
+            {/* Desktop Inline Search Pill (TRIONN Sculptural Pill) */}
             {!isOverlayDark && !scrolled && (
               <button
                 type="button"
                 onClick={() => setSearchOverlayOpen(true)}
                 aria-label="Tìm kiếm sản phẩm"
-                className="hidden xl:inline-flex items-center gap-2 h-9 px-3.5 mr-1 w-48 rounded-[2px] bg-[#F5F5F5] hover:bg-[#ECECEC] text-ink-muted text-xs border border-transparent hover:border-[#D4D4D4] transition-colors cursor-pointer"
+                className="hidden xl:inline-flex items-center gap-2 h-9 px-4 mr-1 w-48 rounded-full bg-[#F4F4F6] hover:bg-[#E6E6EA] text-ink-muted text-xs border border-[#0C0D10]/[0.08] hover:border-[#0C0D10]/25 transition-colors cursor-pointer"
               >
                 <Search
                   className="w-3.5 h-3.5 shrink-0 text-ink"
@@ -1157,7 +1157,7 @@ const Header = ({ onMobileMenuToggle }) => {
                         onChange={(e) => setOverlayQuery(e.target.value)}
                         placeholder="Bạn đang tìm gì? (VD: giày nike, áo tập, vớ cổ cao...)"
                         aria-label="Tìm kiếm sản phẩm"
-                        className="w-full h-12 pl-10 pr-10 rounded-[2px] bg-[#F5F5F5] border border-[#E5E5E5] text-[16px] sm:text-sm text-[#0A0A0A] placeholder:text-[#71717A] focus:bg-white focus:border-[#0A0A0A] focus:outline-none transition-colors"
+                        className="w-full h-12 pl-10 pr-10 rounded-full bg-[#F4F4F6] border border-[#0C0D10]/10 text-[16px] sm:text-sm text-[#0C0D10] placeholder:text-[#666A73] focus:bg-white focus:border-[#0C0D10] focus:outline-none transition-colors"
                       />
                       {overlayQuery && (
                         <button
@@ -1175,7 +1175,7 @@ const Header = ({ onMobileMenuToggle }) => {
                     </div>
                     <button
                       type="submit"
-                      className="h-12 px-4 sm:px-5 rounded-[2px] bg-[#0A0A0A] text-white text-[12px] font-bold uppercase tracking-[0.08em] hover:bg-[#262626] border border-[#0A0A0A] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      className="h-12 px-5 sm:px-6 rounded-full bg-[#0C0D10] text-white text-[12px] font-bold uppercase tracking-[0.08em] hover:bg-[#E07A2F] border border-[#0C0D10] hover:border-[#E07A2F] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       Tìm
                     </button>
@@ -1183,7 +1183,7 @@ const Header = ({ onMobileMenuToggle }) => {
                       type="button"
                       onClick={() => setSearchOverlayOpen(false)}
                       aria-label="Đóng tìm kiếm"
-                      className="h-12 px-3 rounded-[2px] bg-white text-[#525252] text-[12px] font-bold uppercase tracking-[0.06em] border border-[#D4D4D4] hover:border-[#0A0A0A] hover:text-[#0A0A0A] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      className="h-12 px-4 rounded-full bg-white text-[#4A4D55] text-[12px] font-bold uppercase tracking-[0.06em] border border-[#0C0D10]/15 hover:border-[#0C0D10] hover:text-[#0C0D10] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       Đóng
                     </button>
@@ -1216,7 +1216,7 @@ const Header = ({ onMobileMenuToggle }) => {
                               setSearchOverlayOpen(false);
                               navigate(ROUTES.SHOP.SEARCH(term));
                             }}
-                            className="inline-flex lg:w-full items-center justify-between gap-2 px-3 py-2 lg:px-2.5 lg:py-2 rounded-[2px] bg-[#F5F5F5] lg:bg-transparent border border-[#E5E5E5] lg:border-transparent hover:bg-[#0A0A0A] hover:border-[#0A0A0A] hover:text-white text-left text-[13px] font-medium text-[#0A0A0A] transition-colors cursor-pointer"
+                            className="inline-flex lg:w-full items-center justify-between gap-2 px-3.5 py-2 rounded-full lg:rounded-xl bg-[#F4F4F6] lg:bg-transparent border border-[#0C0D10]/[0.08] lg:border-transparent hover:bg-[#0C0D10] hover:border-[#0C0D10] hover:text-white text-left text-[13px] font-medium text-[#0C0D10] transition-colors cursor-pointer"
                           >
                             <span>{term}</span>
                             <ArrowRight
@@ -1275,7 +1275,7 @@ const Header = ({ onMobileMenuToggle }) => {
                             onClick={() => setSearchOverlayOpen(false)}
                             className="group flex flex-col gap-1.5"
                           >
-                            <div className="aspect-[4/5] w-full bg-[#F5F5F5] border border-transparent group-hover:border-[#0A0A0A]/25 overflow-hidden transition-colors">
+                            <div className="aspect-[4/5] w-full rounded-xl bg-[#EFEFF2] ring-1 ring-inset ring-[#0C0D10]/[0.07] group-hover:ring-[#0C0D10]/30 overflow-hidden transition-all">
                               <ProductImage
                                 src={p.thumbnail || p.images?.[0]}
                                 alt={p.name}

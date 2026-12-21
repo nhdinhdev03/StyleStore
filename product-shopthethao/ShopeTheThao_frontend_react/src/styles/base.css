@@ -219,6 +219,221 @@ textarea {
   }
 }
 
+/* ==========================================================================
+   TRIONN-Inspired Signature Storefront Visual Primitives (GPU-safe CSS)
+   ========================================================================== */
+.ss-obsidian-ambient {
+  background-color: #0c0d10;
+  background-image:
+    radial-gradient(ellipse 62% 52% at 82% 16%, rgba(224, 122, 47, 0.14) 0%, transparent 62%),
+    radial-gradient(ellipse 55% 48% at 14% 88%, rgba(148, 163, 184, 0.1) 0%, transparent 60%),
+    linear-gradient(180deg, #0c0d10 0%, #101217 55%, #090a0d 100%);
+}
+
+/* Horizontal 1px hairline divider with centered "+" crosshair tick */
+.ss-trionn-divider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 14px;
+}
+
+.ss-trionn-divider::before,
+.ss-trionn-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: rgba(12, 13, 16, 0.12);
+}
+
+.ss-trionn-divider.is-dark::before,
+.ss-trionn-divider.is-dark::after {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.ss-trionn-divider-tick {
+  font-family: var(--ss-font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  color: rgba(12, 13, 16, 0.42);
+  user-select: none;
+}
+
+.ss-trionn-divider.is-dark .ss-trionn-divider-tick {
+  color: rgba(255, 255, 255, 0.48);
+}
+
+/* Hairline-underlined uppercase editorial CTA with sliding arrow */
+.ss-trionn-cta-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-bottom: 1px solid currentColor;
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    gap 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .ss-trionn-cta-link:hover {
+    opacity: 0.72;
+    gap: 0.85rem;
+  }
+}
+
+/* Infinite kinetic marquee ribbon */
+@keyframes ss-trionn-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ss-trionn-marquee {
+  overflow: hidden;
+  width: 100%;
+  user-select: none;
+}
+
+.ss-trionn-marquee-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: ss-trionn-marquee-scroll 28s linear infinite;
+}
+
+.ss-trionn-marquee:hover .ss-trionn-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Monumental TRIONN louvered horizontal-scanline footer wordmark */
+.ss-louvered-wordmark {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-family: "Plus Jakarta Sans", "Be Vietnam Pro", sans-serif;
+  font-weight: 800;
+  font-size: clamp(2.8rem, 15vw, 13.5rem);
+  line-height: 0.88;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  color: transparent;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.92) 0px,
+      rgba(255, 255, 255, 0.92) 4px,
+      rgba(255, 255, 255, 0.08) 4px,
+      rgba(255, 255, 255, 0.08) 8px
+    );
+  -webkit-background-clip: text;
+  background-clip: text;
+  user-select: none;
+}
+
+@media (max-width: 640px) {
+  .ss-louvered-wordmark {
+    background-image:
+      repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.92) 0px,
+        rgba(255, 255, 255, 0.92) 2.5px,
+        rgba(255, 255, 255, 0.08) 2.5px,
+        rgba(255, 255, 255, 0.08) 5px
+      );
+  }
+}
+
+/* Subtle monumental stacked discipline hover feel */
+.ss-trionn-stack-item {
+  transition:
+    color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    -webkit-text-stroke-color 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ss-trionn-outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.55);
+}
+
+.ss-trionn-outline-dark {
+  color: transparent;
+  -webkit-text-stroke: 1.6px rgba(12, 13, 16, 0.28);
+}
+
+@media (min-width: 1024px) {
+  .ss-trionn-outline-desktop {
+    color: transparent;
+    -webkit-text-stroke: 1.6px rgba(12, 13, 16, 0.26);
+  }
+}
+
+@media (hover: hover) {
+  .ss-trionn-stack-item:hover {
+    color: #0c0d10;
+    -webkit-text-stroke: 0px transparent;
+    transform: translateX(8px);
+  }
+}
+
+/* Subtle architectural dot matrix surface for dark Bento cards */
+.ss-dot-grid-dark {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Slow ambient orbit for Manifesto prism glow */
+@keyframes ss-prism-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(1.5deg);
+  }
+}
+
+@keyframes ss-spark-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ss-prism-float {
+  will-change: transform;
+  animation: ss-prism-float 7.5s ease-in-out infinite;
+}
+
+.ss-spark-spin {
+  display: inline-block;
+  will-change: transform;
+  animation: ss-spark-spin 12s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-trionn-marquee-track,
+  .ss-prism-float,
+  .ss-spark-spin {
+    animation: none;
+  }
+
+  .ss-footer-accordion-panel {
+    transition: none;
+  }
+}
+
 /* Shimmer Skeleton */
 @keyframes ss-shimmer {
   0% {
