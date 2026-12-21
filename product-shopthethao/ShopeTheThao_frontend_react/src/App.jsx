@@ -16,7 +16,8 @@ import NotFound from "./pages/NotFound/notFound";
 import PrivateRoute from "./components/User/Auth/PrivateRoute/PrivateRoute";
 import Unauthorized from "./pages/NotFound/Unauthorized";
 import ErrorBoundary from "./components/ErrorBoundary";
-import SecurityGate from "./components/SecurityGate";
+// Temporarily disabled Cloudflare Turnstile gate — uncomment to re-enable
+// import SecurityGate from "./components/SecurityGate";
 import HolidayAnnouncementModal from "./components/User/HolidayAnnouncementModal";
 import {
   ToastProvider,
@@ -198,7 +199,8 @@ function PublicRouteGuard({
 const App = () => {
   return (
     <ErrorBoundary>
-      <SecurityGate>
+      {/* Temporarily disabled Cloudflare Turnstile gate — uncomment <SecurityGate> to re-enable */}
+      {/* <SecurityGate> */}
         <MotionConfig reducedMotion="user">
         <ToastProvider>
           <ShopProvider>
@@ -296,7 +298,7 @@ const App = () => {
           </ShopProvider>
         </ToastProvider>
         </MotionConfig>
-      </SecurityGate>
+      {/* </SecurityGate> */}
     </ErrorBoundary>
   );
 };
