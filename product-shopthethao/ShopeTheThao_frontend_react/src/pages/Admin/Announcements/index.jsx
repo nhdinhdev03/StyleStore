@@ -215,15 +215,36 @@ const AdminAnnouncements = () => {
     });
   }, [items, typeFilter, modeFilter, statusFilter, searchText, sortBy]);
 
-  const {
-    paginatedData,
-    currentPage,
-    pageSize,
-    totalItems,
-    totalPages,
-    setCurrentPage,
-    handlePageSizeChange,
-  } = useClientPagination(filteredItems, 10);
+  const topBarFiltered = useMemo(
+    () => filteredItems.filter(isTopBarItem),
+    [filteredItems]
+  );
+
+  const popupFiltered = useMemo(
+    () => filteredItems.filter((item) => !isTopBarItem(item)),
+    [filteredItems]
+  );
+
+  const topBarLiveCount = useMemo(
+    () => items.filter((item) => isTopBarItem(item) && getAnnouncementStatus(item).key === "LIVE").length,
+    [items]
+  );
+
+  const popupLiveCount = useMemo(
+    () => items.filter((item) => !isTopBarItem(item) && getAnnouncementStatus(item).key === "LIVE").length,
+    [items]
+  );
+
+  const topBarPagination = useClientPagination(topBarFiltered, 10);
+  const popupPagination = useClientPagination(popupFiltered, 10);
+
+  const resetAllPages = () => {
+    topBarPagination.setCurrentPage(1);
+    popupPagination.setCurrentPage(1);
+  };
+
+  const showTopBarSection = typeFilter !== "POPUP";
+  const showPopupSection = typeFilter !== "TOP_BAR";
 
   const openCreateModal = (initialType) => {
     const defaultType =
@@ -651,131 +672,247 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
   const cssLen = (watchedValues?.customCss || "").length;
   const jsLen = (watchedValues?.customJs || "").length;
 
-  const columns = [
-    {
-      title: "Chiến dịch / Thông báo",
-      dataIndex: "name",
-      key: "name",
-      width: 320,
-      render: (name, record) => {
-        const topBar = isTopBarItem(record);
-        return (
-          <div className="min-w-0">
-            <div className="font-semibold text-ink text-sm leading-snug flex items-center gap-2">
-              {topBar && (
-                <span
-                  className="w-3 h-3 rounded-full shrink-0 border border-black/15"
-                  style={{ backgroundColor: record.tickerBgColor || "#0A0A0A" }}
-                  title={`Màu thanh: ${record.tickerBgColor || "#0A0A0A"}`}
-                />
+  const buildColumns = (sectionType) => {
+    const isTopBarSection = sectionType === "TOP_BAR";
+    return [
+      {
+        title: isTopBarSection ? "Thanh thông báo đầu trang" : "Chiến dịch Popup dịp lễ",
+        dataIndex: "name",
+        key: "name",
+        width: 340,
+        render: (name, record) => {
+          const topBar = isTopBarItem(record);
+          return (
+            <div className="min-w-0">
+              <div className="font-semibold text-ink text-sm leading-snug flex items-center gap-2">
+                {topBar && (
+                  <span
+                    className="w-3 h-3 rounded-full shrink-0 border border-black/15"
+                    style={{ backgroundColor: record.tickerBgColor || "#0A0A0A" }}
+                    title={`Màu thanh: ${record.tickerBgColor || "#0A0A0A"}`}
+                  />
+                )}
+                <span className="truncate">{name}</span>
+              </div>
+              {(topBar || record.renderMode === "TEMPLATE") && record.title && (
+                <div className="text-xs text-ink-secondary truncate mt-0.5">{record.title}</div>
               )}
-              <span className="truncate">{name}</span>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                {topBar ? (
+                  <>
+                    <Tag color="cyan" className="!m-0 !text-[11px]">
+                      Thanh đầu trang
+                    </Tag>
+                    <Tag className="!m-0 !text-[11px]">
+                      {TICKER_ANIM_LABELS[record.tickerAnimation] || "Fade"} ·{" "}
+                      {((record.tickerSpeedMs || 4500) / 1000).toFixed(1)}s
+                    </Tag>
+                  </>
+                ) : record.renderMode === "CUSTOM_CODE" ? (
+                  <>
+                    <Tag color="purple" className="!m-0 !text-[11px]">
+                      {record.customJs?.trim() ? "Popup · HTML/CSS/JS" : "Popup · HTML/CSS"}
+                    </Tag>
+                    <Tag color="geekblue" className="!m-0 !text-[11px]">
+                      Khung: {SIZE_SHORT_LABELS[record.popupSize || "LARGE"] || "Lớn"}
+                    </Tag>
+                  </>
+                ) : (
+                  <>
+                    <Tag color="gold" className="!m-0 !text-[11px]">
+                      Popup · {ANNOUNCEMENT_THEMES[record.themePreset]?.label?.split(" (")[0] || record.themePreset}
+                    </Tag>
+                    <Tag color="geekblue" className="!m-0 !text-[11px]">
+                      Khung: {SIZE_SHORT_LABELS[record.popupSize || "LARGE"] || "Lớn"}
+                    </Tag>
+                  </>
+                )}
+                <Tag className="!m-0 !text-[11px]">Ưu tiên #{record.priority ?? 10}</Tag>
+              </div>
             </div>
-            {(topBar || record.renderMode === "TEMPLATE") && record.title && (
-              <div className="text-xs text-ink-secondary truncate mt-0.5">{record.title}</div>
-            )}
-            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-              {topBar ? (
-                <>
-                  <Tag color="cyan" className="!m-0 !text-[11px]">
+          );
+        },
+      },
+      {
+        title: isTopBarSection ? "Phạm vi hiển thị" : "Phạm vi & Tần suất",
+        key: "scope",
+        width: 170,
+        render: (_, record) => (
+          <div className="flex flex-col gap-1 text-xs">
+            <span className="font-medium text-ink">
+              {SCOPE_LABELS[record.displayScope] || record.displayScope}
+            </span>
+            <span className="text-ink-muted">
+              {isTopBarItem(record)
+                ? "Luân phiên trên Header"
+                : FREQ_LABELS[record.displayFrequency] || record.displayFrequency}
+            </span>
+          </div>
+        ),
+      },
+      {
+        title: "Lịch hiển thị",
+        key: "schedule",
+        width: 190,
+        render: (_, record) => {
+          if (!record.startsAt && !record.endsAt) {
+            return <span className="text-xs text-ink-secondary">Luôn hiệu lực khi bật</span>;
+          }
+          return (
+            <div className="flex flex-col gap-0.5 text-xs tabular-nums">
+              <span className="inline-flex items-center gap-1 text-ink">
+                <Calendar className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+                Từ: {record.startsAt ? dayjs(record.startsAt).format("DD/MM/YYYY HH:mm") : "Ngay lập tức"}
+              </span>
+              <span className="text-ink-secondary pl-4">
+                Đến: {record.endsAt ? dayjs(record.endsAt).format("DD/MM/YYYY HH:mm") : "Không giới hạn"}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        title: "Trạng thái",
+        key: "status",
+        width: 175,
+        render: (_, record) => {
+          const st = getAnnouncementStatus(record);
+          return (
+            <div className="flex items-center gap-2.5">
+              <Switch
+                size="small"
+                checked={Boolean(record.isActive)}
+                loading={togglingId === record.id}
+                onChange={(checked) => handleToggleRow(record, checked)}
+              />
+              <Tag color={st.color} className="!m-0">
+                {st.label}
+              </Tag>
+            </div>
+          );
+        },
+      },
+      ActionColumn(openEditModal, handleDelete, {
+        onView: (record) => setPreviewItem(record),
+        viewTooltip: "Xem trước kích thước thật",
+        deleteDescription: "Thông báo sẽ bị xóa vĩnh viễn và ngừng hiển thị trên trang web.",
+        isMobile,
+      }),
+    ].filter(Boolean);
+  };
+
+  const topBarColumns = buildColumns("TOP_BAR");
+  const popupColumns = buildColumns("POPUP");
+
+  const renderSectionList = ({
+    data,
+    pagination,
+    columns,
+    emptyText,
+    itemLabel,
+  }) =>
+    isMobile ? (
+      <>
+        <AdminMobileList
+          items={pagination.paginatedData}
+          loading={loading}
+          emptyText={emptyText}
+          hint="Chạm vào thông báo để xem trước, bật/tắt, chỉnh sửa hoặc xóa."
+          onItemClick={setMobileDetailItem}
+          renderLeading={(record) => (
+            <div
+              className="w-10 h-10 rounded-lg border border-[#E2E8F0] flex items-center justify-center shrink-0"
+              style={
+                isTopBarItem(record)
+                  ? {
+                      backgroundColor: record.tickerBgColor || "#0A0A0A",
+                      color: record.tickerTextColor || "#FFFFFF",
+                    }
+                  : { backgroundColor: "#F1F5F9" }
+              }
+            >
+              {isTopBarItem(record) ? (
+                <PanelTop className="w-4 h-4" aria-hidden="true" />
+              ) : record.renderMode === "CUSTOM_CODE" ? (
+                <Code2 className="w-4 h-4 text-[#7C3AED]" aria-hidden="true" />
+              ) : (
+                <Megaphone className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              )}
+            </div>
+          )}
+          renderTitle={(record) => record.name}
+          renderSubtitle={(record) =>
+            isTopBarItem(record)
+              ? record.title
+              : `${SCOPE_LABELS[record.displayScope] || record.displayScope} · ${FREQ_LABELS[record.displayFrequency] || record.displayFrequency}`
+          }
+          renderMeta={(record) => {
+            const st = getAnnouncementStatus(record);
+            const topBar = isTopBarItem(record);
+            return (
+              <>
+                <Tag color={st.color} className="!m-0 !text-[10.5px]">
+                  {st.label}
+                </Tag>
+                {topBar ? (
+                  <Tag color="cyan" className="!m-0 !text-[10.5px]">
                     Thanh đầu trang
                   </Tag>
-                  <Tag className="!m-0 !text-[11px]">
-                    {TICKER_ANIM_LABELS[record.tickerAnimation] || "Fade"} ·{" "}
-                    {((record.tickerSpeedMs || 4500) / 1000).toFixed(1)}s
+                ) : (
+                  <Tag
+                    color={record.renderMode === "CUSTOM_CODE" ? "purple" : "gold"}
+                    className="!m-0 !text-[10.5px]"
+                  >
+                    {record.renderMode === "CUSTOM_CODE" ? "HTML/CSS/JS" : "Popup"}
                   </Tag>
-                </>
-              ) : record.renderMode === "CUSTOM_CODE" ? (
-                <>
-                  <Tag color="purple" className="!m-0 !text-[11px]">
-                    {record.customJs?.trim() ? "Popup · HTML/CSS/JS" : "Popup · HTML/CSS"}
-                  </Tag>
-                  <Tag color="geekblue" className="!m-0 !text-[11px]">
-                    Khung: {SIZE_SHORT_LABELS[record.popupSize || "LARGE"] || "Lớn"}
-                  </Tag>
-                </>
-              ) : (
-                <>
-                  <Tag color="gold" className="!m-0 !text-[11px]">
-                    Popup · {ANNOUNCEMENT_THEMES[record.themePreset]?.label?.split(" (")[0] || record.themePreset}
-                  </Tag>
-                  <Tag color="geekblue" className="!m-0 !text-[11px]">
-                    Khung: {SIZE_SHORT_LABELS[record.popupSize || "LARGE"] || "Lớn"}
-                  </Tag>
-                </>
-              )}
-              <Tag className="!m-0 !text-[11px]">Ưu tiên #{record.priority ?? 10}</Tag>
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      title: "Phạm vi & Tần suất",
-      key: "scope",
-      width: 170,
-      render: (_, record) => (
-        <div className="flex flex-col gap-1 text-xs">
-          <span className="font-medium text-ink">
-            {SCOPE_LABELS[record.displayScope] || record.displayScope}
-          </span>
-          <span className="text-ink-muted">
-            {isTopBarItem(record)
-              ? "Luân phiên trên Header"
-              : FREQ_LABELS[record.displayFrequency] || record.displayFrequency}
-          </span>
-        </div>
-      ),
-    },
-    {
-      title: "Lịch hiển thị",
-      key: "schedule",
-      width: 190,
-      render: (_, record) => {
-        if (!record.startsAt && !record.endsAt) {
-          return <span className="text-xs text-ink-secondary">Luôn hiệu lực khi bật</span>;
-        }
-        return (
-          <div className="flex flex-col gap-0.5 text-xs tabular-nums">
-            <span className="inline-flex items-center gap-1 text-ink">
-              <Calendar className="w-3.5 h-3.5 text-ink-muted shrink-0" />
-              Từ: {record.startsAt ? dayjs(record.startsAt).format("DD/MM/YYYY HH:mm") : "Ngay lập tức"}
-            </span>
-            <span className="text-ink-secondary pl-4">
-              Đến: {record.endsAt ? dayjs(record.endsAt).format("DD/MM/YYYY HH:mm") : "Không giới hạn"}
-            </span>
-          </div>
-        );
-      },
-    },
-    {
-      title: "Trạng thái",
-      key: "status",
-      width: 175,
-      render: (_, record) => {
-        const st = getAnnouncementStatus(record);
-        return (
-          <div className="flex items-center gap-2.5">
-            <Switch
-              size="small"
-              checked={Boolean(record.isActive)}
-              loading={togglingId === record.id}
-              onChange={(checked) => handleToggleRow(record, checked)}
+                )}
+              </>
+            );
+          }}
+        />
+        {data.length > 0 && (
+          <div className="px-3 pb-3">
+            <AdminPaginationBar
+              currentPage={pagination.currentPage}
+              totalPages={pagination.totalPages}
+              pageSize={pagination.pageSize}
+              totalItems={pagination.totalItems}
+              setCurrentPage={pagination.setCurrentPage}
+              handlePageSizeChange={pagination.handlePageSizeChange}
+              itemLabel={itemLabel}
             />
-            <Tag color={st.color} className="!m-0">
-              {st.label}
-            </Tag>
           </div>
-        );
-      },
-    },
-    ActionColumn(openEditModal, handleDelete, {
-      onView: (record) => setPreviewItem(record),
-      viewTooltip: "Xem trước kích thước thật",
-      deleteDescription: "Thông báo sẽ bị xóa vĩnh viễn và ngừng hiển thị trên trang web.",
-      isMobile,
-    }),
-  ].filter(Boolean);
+        )}
+      </>
+    ) : (
+      <>
+        <div className="table-container !rounded-none !border-0 !shadow-none">
+          <Table
+            rowKey="id"
+            columns={columns}
+            dataSource={pagination.paginatedData}
+            loading={loading}
+            pagination={false}
+            scroll={{ x: 1020 }}
+            locale={{ emptyText }}
+          />
+        </div>
+        {data.length > 0 && (
+          <div className="px-4 py-2.5 border-t border-[#0B1324]/[0.06] bg-[#F8FAFC]/60">
+            <AdminPaginationBar
+              currentPage={pagination.currentPage}
+              totalPages={pagination.totalPages}
+              pageSize={pagination.pageSize}
+              pageSizes={[5, 10, 20]}
+              totalItems={pagination.totalItems}
+              setCurrentPage={pagination.setCurrentPage}
+              handlePageSizeChange={pagination.handlePageSizeChange}
+              itemLabel={itemLabel}
+            />
+          </div>
+        )}
+      </>
+    );
 
   return (
     <div className="flex flex-col gap-5 min-w-0">
@@ -857,7 +994,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         searchValue={searchText}
         onSearchChange={(val) => {
           setSearchText(val);
-          setCurrentPage(1);
+          resetAllPages();
         }}
         searchPlaceholder="Tìm theo tên chiến dịch, tiêu đề, nhãn..."
         extra={
@@ -866,20 +1003,20 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
               value={typeFilter}
               onChange={(val) => {
                 setTypeFilter(val);
-                setCurrentPage(1);
+                resetAllPages();
               }}
               className="w-full sm:w-[160px] !h-[42px]"
               options={[
-                { value: "ALL", label: "Tất cả vị trí" },
-                { value: "TOP_BAR", label: "Thanh đầu trang" },
-                { value: "POPUP", label: "Popup dịp lễ" },
+                { value: "ALL", label: "Hiển thị cả 2 phần" },
+                { value: "TOP_BAR", label: "Chỉ thanh đầu trang" },
+                { value: "POPUP", label: "Chỉ Popup dịp lễ" },
               ]}
             />
             <Select
               value={statusFilter}
               onChange={(val) => {
                 setStatusFilter(val);
-                setCurrentPage(1);
+                resetAllPages();
               }}
               className="w-full sm:w-[155px] !h-[42px]"
               options={[
@@ -894,7 +1031,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
               value={modeFilter}
               onChange={(val) => {
                 setModeFilter(val);
-                setCurrentPage(1);
+                resetAllPages();
               }}
               className="w-full sm:w-[165px] !h-[42px]"
               options={[
@@ -908,7 +1045,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         sortValue={sortBy}
         onSortChange={(val) => {
           setSortBy(val);
-          setCurrentPage(1);
+          resetAllPages();
         }}
         sortOptions={[
           { value: "PRIORITY_DESC", label: "Ưu tiên cao nhất" },
@@ -922,11 +1059,11 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           setStatusFilter("ALL");
           setModeFilter("ALL");
           setSortBy("PRIORITY_DESC");
-          setCurrentPage(1);
+          resetAllPages();
         }}
         resultText={
           activeFilterCount > 0 || searchText.trim()
-            ? `Tìm thấy ${filteredItems.length} / ${items.length} thông báo phù hợp`
+            ? `Tìm thấy ${filteredItems.length} / ${items.length} thông báo (${topBarFiltered.length} thanh đầu trang · ${popupFiltered.length} popup)`
             : null
         }
         onRefresh={fetchAnnouncements}
@@ -936,74 +1073,104 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         onAction={() => openCreateModal()}
       />
 
-      {/* Mobile List vs Desktop Table */}
-      {isMobile ? (
-        <AdminMobileList
-          items={paginatedData}
-          loading={loading}
-          emptyText="Chưa có thông báo sự kiện nào phù hợp."
-          hint="Chạm vào thông báo để xem trước, bật/tắt, chỉnh sửa hoặc xóa."
-          onItemClick={setMobileDetailItem}
-          renderLeading={(record) => (
-            <div
-              className="w-10 h-10 rounded-lg border border-[#E2E8F0] flex items-center justify-center shrink-0"
-              style={
-                isTopBarItem(record)
-                  ? { backgroundColor: record.tickerBgColor || "#0A0A0A", color: record.tickerTextColor || "#FFFFFF" }
-                  : { backgroundColor: "#F1F5F9" }
-              }
-            >
-              {isTopBarItem(record) ? (
-                <PanelTop className="w-4 h-4" aria-hidden="true" />
-              ) : record.renderMode === "CUSTOM_CODE" ? (
-                <Code2 className="w-4 h-4 text-[#7C3AED]" aria-hidden="true" />
-              ) : (
-                <Megaphone className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
-              )}
+      {/* Phần 1: Thanh thông báo đầu trang (Header Top Bar) */}
+      {showTopBarSection && (
+        <section
+          aria-labelledby="topbar-section-heading"
+          className="rounded-xl bg-white border border-[#0B1324]/[0.09] shadow-sm overflow-hidden"
+        >
+          <div className="px-4 sm:px-5 py-3.5 bg-[#F0FDFA]/70 border-b border-[#0D9488]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-lg bg-[#0D9488] text-white inline-flex items-center justify-center shrink-0">
+                <PanelTop className="w-[18px] h-[18px]" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="topbar-section-heading"
+                    className="text-[15px] font-display font-extrabold text-[#0B1324] m-0"
+                  >
+                    1. Thanh thông báo đầu trang (Header)
+                  </h2>
+                  <Tag color="cyan" className="!m-0 font-mono text-[11px] font-bold">
+                    {topBarFiltered.length} mục
+                  </Tag>
+                  <Tag color={topBarLiveCount > 0 ? "green" : "default"} className="!m-0 text-[11px]">
+                    {topBarLiveCount} đang bật
+                  </Tag>
+                </div>
+                <p className="text-[12px] text-[#475569] m-0 mt-0.5">
+                  Chạy luân phiên trên dải thông báo phía trên thanh điều hướng (hiệu ứng Fade / Slide / Chạy chữ).
+                </p>
+              </div>
             </div>
-          )}
-          renderTitle={(record) => record.name}
-          renderSubtitle={(record) =>
-            isTopBarItem(record)
-              ? record.title
-              : `${SCOPE_LABELS[record.displayScope] || record.displayScope} · ${FREQ_LABELS[record.displayFrequency] || record.displayFrequency}`
-          }
-          renderMeta={(record) => {
-            const st = getAnnouncementStatus(record);
-            const topBar = isTopBarItem(record);
-            return (
-              <>
-                <Tag color={st.color} className="!m-0 !text-[10.5px]">
-                  {st.label}
-                </Tag>
-                {topBar ? (
-                  <Tag color="cyan" className="!m-0 !text-[10.5px]">
-                    Thanh đầu trang
+            <Button
+              type="primary"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => openCreateModal("TOP_BAR")}
+              className="shrink-0"
+            >
+              Thêm thanh đầu trang
+            </Button>
+          </div>
+          {renderSectionList({
+            data: topBarFiltered,
+            pagination: topBarPagination,
+            columns: topBarColumns,
+            emptyText: "Chưa có thanh thông báo đầu trang nào phù hợp.",
+            itemLabel: "thanh đầu trang",
+          })}
+        </section>
+      )}
+
+      {/* Phần 2: Popup Dịp lễ & Toàn trang */}
+      {showPopupSection && (
+        <section
+          aria-labelledby="popup-section-heading"
+          className="rounded-xl bg-white border border-[#0B1324]/[0.09] shadow-sm overflow-hidden"
+        >
+          <div className="px-4 sm:px-5 py-3.5 bg-[#F5F3FF]/80 border-b border-[#7C3AED]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-lg bg-[#7C3AED] text-white inline-flex items-center justify-center shrink-0">
+                <Sparkles className="w-[18px] h-[18px]" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="popup-section-heading"
+                    className="text-[15px] font-display font-extrabold text-[#0B1324] m-0"
+                  >
+                    2. Popup Dịp lễ &amp; Toàn trang
+                  </h2>
+                  <Tag color="purple" className="!m-0 font-mono text-[11px] font-bold">
+                    {popupFiltered.length} mục
                   </Tag>
-                ) : (
-                  <Tag color={record.renderMode === "CUSTOM_CODE" ? "purple" : "gold"} className="!m-0 !text-[10.5px]">
-                    {record.renderMode === "CUSTOM_CODE" ? "HTML/CSS/JS" : "Popup"}
+                  <Tag color={popupLiveCount > 0 ? "green" : "default"} className="!m-0 text-[11px]">
+                    {popupLiveCount} đang bật
                   </Tag>
-                )}
-              </>
-            );
-          }}
-        />
-      ) : (
-        <div className="table-container">
-          <Table
-            rowKey="id"
-            columns={columns}
-            dataSource={paginatedData}
-            loading={loading}
-            pagination={false}
-            scroll={{ x: 1020 }}
-            locale={{
-              emptyText:
-                "Chưa có thông báo sự kiện nào. Nhấn 'Tạo thông báo mới' để thiết kế thông báo Tết / dịp lễ hoặc import code HTML/CSS/JS.",
-            }}
-          />
-        </div>
+                </div>
+                <p className="text-[12px] text-[#475569] m-0 mt-0.5">
+                  Cửa sổ chào mừng dịp lễ, khuyến mãi lớn hoặc mã HTML · CSS · JS toàn màn hình.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="primary"
+              icon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => openCreateModal("POPUP")}
+              className="shrink-0"
+            >
+              Thêm Popup dịp lễ
+            </Button>
+          </div>
+          {renderSectionList({
+            data: popupFiltered,
+            pagination: popupPagination,
+            columns: popupColumns,
+            emptyText: "Chưa có popup dịp lễ nào phù hợp.",
+            itemLabel: "popup dịp lễ",
+          })}
+        </section>
       )}
 
       <AdminMobileSheet
@@ -1127,15 +1294,6 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           </div>
         )}
       </AdminMobileSheet>
-      <AdminPaginationBar
-        currentPage={currentPage}
-        totalPages={totalPages}
-        pageSize={pageSize}
-        totalItems={totalItems}
-        setCurrentPage={setCurrentPage}
-        handlePageSizeChange={handlePageSizeChange}
-        itemLabel="thông báo"
-      />
 
       {/* Full-Size Live Preview Modal */}
       <Modal
