@@ -480,9 +480,9 @@ export const ShopProvider = ({ children }) => {
         const errObj = prodRes.status === "rejected" ? prodRes.reason : null;
         const status = errObj?.response?.status;
         setCatalogError(
-          status
-            ? `Không thể tải danh mục sản phẩm từ máy chủ (HTTP ${status}).`
-            : "Không thể kết nối đến máy chủ sản phẩm. Vui lòng kiểm tra Backend API."
+          status && status < 500
+            ? `Không thể tải danh mục sản phẩm (HTTP ${status}).`
+            : "Đang kết nối với server..."
         );
       }
     } catch (err) {
@@ -498,7 +498,10 @@ export const ShopProvider = ({ children }) => {
 
   useEffect(() => {
     fetchCatalog();
+    const onReconnected = () => fetchCatalog();
+    window.addEventListener("ss:be-reconnected", onReconnected);
     return () => {
+      window.removeEventListener("ss:be-reconnected", onReconnected);
       abortRef.current?.abort();
     };
   }, [fetchCatalog]);

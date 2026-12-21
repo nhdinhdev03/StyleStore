@@ -65,6 +65,7 @@ import {
   parseImportedHtmlDocument,
 } from "constants/announcementPresets";
 import { matchesVietnamese } from "utils/vietnameseSearch";
+import { getFriendlyApiError } from "utils/networkStatus";
 import { toast as message } from "components/ui/Toast";
 
 const { RangePicker } = DatePicker;
@@ -149,8 +150,10 @@ const AdminAnnouncements = () => {
     try {
       const list = await announcementsApi.getAll();
       setItems(list);
-    } catch {
-      message.error("Không thể tải danh sách thông báo dịp lễ từ máy chủ.");
+    } catch (err) {
+      if (!err?.isNetworkError) {
+        message.error(getFriendlyApiError(err, "Không thể tải danh sách thông báo dịp lễ."));
+      }
     } finally {
       setLoading(false);
     }

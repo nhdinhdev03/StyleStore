@@ -21,6 +21,28 @@ class UserHistorySSEService {
       window.addEventListener("beforeunload", () => {
         this.closeAllConnections();
       });
+      window.addEventListener("ss:be-reconnected", () => {
+        this.reconnectActiveStreams();
+      });
+    }
+  }
+
+  reconnectActiveStreams() {
+    this.reconnectAttempts.auth = 0;
+    this.reconnectAttempts.admin = 0;
+    if (
+      this.callbacks.auth.length > 0 &&
+      !this.authEventSource &&
+      !this.isAuthConnecting
+    ) {
+      this.connectToAuthStream();
+    }
+    if (
+      this.callbacks.admin.length > 0 &&
+      !this.adminEventSource &&
+      !this.isAdminConnecting
+    ) {
+      this.connectToAdminStream();
     }
   }
 
@@ -71,7 +93,13 @@ class UserHistorySSEService {
   }
 
   connectToAuthStream() {
-    if (this.isAuthConnecting || typeof EventSource === "undefined") return;
+    if (
+      this.isAuthConnecting ||
+      typeof EventSource === "undefined" ||
+      (typeof navigator !== "undefined" && navigator.onLine === false)
+    ) {
+      return;
+    }
     this.isAuthConnecting = true;
 
     try {
@@ -108,7 +136,13 @@ class UserHistorySSEService {
   }
 
   connectToAdminStream() {
-    if (this.isAdminConnecting || typeof EventSource === "undefined") return;
+    if (
+      this.isAdminConnecting ||
+      typeof EventSource === "undefined" ||
+      (typeof navigator !== "undefined" && navigator.onLine === false)
+    ) {
+      return;
+    }
     this.isAdminConnecting = true;
 
     try {

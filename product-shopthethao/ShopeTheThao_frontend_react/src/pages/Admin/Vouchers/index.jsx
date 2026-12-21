@@ -40,6 +40,7 @@ import { useShop, formatVND } from "context/ShopContext";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
 import { matchesVietnamese } from "utils/vietnameseSearch";
+import { getFriendlyApiError } from "utils/networkStatus";
 import { toast as message } from "components/ui/Toast";
 
 const { RangePicker } = DatePicker;
@@ -163,8 +164,10 @@ const AdminVouchers = () => {
     try {
       const list = await vouchersApi.getAll();
       setVouchers(list);
-    } catch {
-      message.error("Không thể tải danh sách mã giảm giá từ máy chủ.");
+    } catch (err) {
+      if (!err?.isNetworkError) {
+        message.error(getFriendlyApiError(err, "Không thể tải danh sách mã giảm giá."));
+      }
     } finally {
       setLoading(false);
     }

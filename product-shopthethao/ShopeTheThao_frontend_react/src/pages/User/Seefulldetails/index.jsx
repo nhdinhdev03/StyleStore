@@ -20,6 +20,7 @@ import {
 import { motion } from "framer-motion";
 import { toast as message } from "components/ui/Toast";
 import axiosClient from "api/global/axiosClient";
+import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 import {
   useShop,
   normalizeApiProduct,
@@ -145,7 +146,7 @@ const Seefulldetails = () => {
         setError(
           status === 404
             ? "Sản phẩm không tồn tại hoặc đã ngừng kinh doanh."
-            : "Không thể tải thông tin sản phẩm từ máy chủ. Vui lòng thử lại."
+            : getFriendlyApiError(err, CONNECTING_MESSAGE)
         );
       } finally {
         if (active) setLoading(false);

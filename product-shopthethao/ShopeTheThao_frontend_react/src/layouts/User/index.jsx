@@ -5,6 +5,7 @@ import Footer from "./Footer";
 import CartDrawer from "./CartDrawer";
 import BackToTop from "components/BackToTop";
 import FeedbackModal from "components/FeedbackModal";
+import { ConnectionBanner } from "components/ui";
 
 const UserLayout = ({ children }) => {
   const location = useLocation();
@@ -18,6 +19,8 @@ const UserLayout = ({ children }) => {
       </a>
 
       <Header onMobileMenuToggle={setMobileMenuOpen} />
+
+      <ConnectionBanner variant="store" />
 
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
         <div key={location.pathname} className="ss-page-enter">

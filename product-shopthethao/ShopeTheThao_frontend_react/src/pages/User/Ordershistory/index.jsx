@@ -7,6 +7,7 @@ import { useShop, formatVND } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES } from "constants/routeConstants";
 import { matchesVietnamese } from "utils/vietnameseSearch";
+import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 import {
   Breadcrumb,
   Button,
@@ -43,8 +44,8 @@ const Ordershistory = () => {
     try {
       const res = await axiosClient.get("/invoice/my-orders");
       setOrders(Array.isArray(res.data) ? res.data : []);
-    } catch {
-      setError("Không thể tải lịch sử mua hàng từ máy chủ.");
+    } catch (err) {
+      setError(getFriendlyApiError(err, CONNECTING_MESSAGE));
     } finally {
       setLoading(false);
     }
@@ -52,6 +53,9 @@ const Ordershistory = () => {
 
   useEffect(() => {
     fetchHistory();
+    const onReconnected = () => fetchHistory();
+    window.addEventListener("ss:be-reconnected", onReconnected);
+    return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [fetchHistory]);
 
   const openDetail = async (order) => {

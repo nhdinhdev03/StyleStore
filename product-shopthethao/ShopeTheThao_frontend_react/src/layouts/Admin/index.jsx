@@ -6,6 +6,7 @@ import { Menu, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import ADMIN_ANTD_THEME from "styles/antdTheme";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import { ConnectionBanner } from "components/ui";
 import Sidebar from "./Sidebar/Sidebar";
 import AdminHeader from "./Header";
 import BreadcrumbAdmin from "./BreadcrumbAdmin/BreadcrumbAdmin";
@@ -125,6 +126,8 @@ const AdminLayout = ({ children }) => {
             }
             mobileTriggerIcon={<Menu className="w-5 h-5" />}
           />
+
+          <ConnectionBanner variant="admin" />
 
           <main
             ref={mainRef}

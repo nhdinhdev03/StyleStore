@@ -40,6 +40,7 @@ import {
 import { ROUTES } from "constants/routeConstants";
 import { ProductImage } from "components/ui";
 import { matchesVietnamese } from "utils/vietnameseSearch";
+import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 
 const TAB_GROUP_OPTIONS = [
   { value: "ALL", label: "Tất cả (mặc định)", short: "Tất cả", color: "default" },
@@ -111,11 +112,11 @@ const AdminMotionShowcase = () => {
       const list = await motionShowcaseApi.getAll();
       setItems(list);
     } catch (err) {
-      const msg =
-        err?.response?.data?.message ||
-        "Không thể tải cấu hình Showcase 3D từ máy chủ. Kiểm tra kết nối Backend.";
+      const msg = getFriendlyApiError(err, CONNECTING_MESSAGE);
       setLoadError(msg);
-      message.error(msg);
+      if (!err?.isNetworkError) {
+        message.error(msg);
+      }
     } finally {
       setLoading(false);
     }

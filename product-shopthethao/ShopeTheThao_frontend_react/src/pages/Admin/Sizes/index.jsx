@@ -6,6 +6,7 @@ import sizeApi from "api/Admin/Sizes/SizesApi";
 import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { normalizeVietnamese } from "utils/vietnameseSearch";
+import { getFriendlyApiError } from "utils/networkStatus";
 import "./size.scss";
 import {
   AdminMobileList,
@@ -41,8 +42,10 @@ const Sizes = () => {
           _searchIndex: normalizeVietnamese(`${s?.id ?? ""} ${s?.name ?? ""}`),
         }))
       );
-    } catch {
-      message.error("Không thể tải danh sách kích thước từ máy chủ.");
+    } catch (err) {
+      if (!err?.isNetworkError) {
+        message.error(getFriendlyApiError(err, "Không thể tải danh sách kích thước."));
+      }
     } finally {
       setLoading(false);
     }

@@ -17,6 +17,7 @@ import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { normalizeVietnamese } from "utils/vietnameseSearch";
+import { getFriendlyApiError } from "utils/networkStatus";
 
 const Suppliers = () => {
   const isMobile = useIsMobileViewport(768);
@@ -45,8 +46,10 @@ const Suppliers = () => {
           ),
         }))
       );
-    } catch {
-      message.error("Không thể tải danh sách nhà cung cấp từ máy chủ.");
+    } catch (err) {
+      if (!err?.isNetworkError) {
+        message.error(getFriendlyApiError(err, "Không thể tải danh sách nhà cung cấp."));
+      }
     } finally {
       setLoading(false);
     }

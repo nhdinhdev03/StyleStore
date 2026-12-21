@@ -18,7 +18,14 @@ import Unauthorized from "./pages/NotFound/Unauthorized";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SecurityGate from "./components/SecurityGate";
 import HolidayAnnouncementModal from "./components/User/HolidayAnnouncementModal";
-import { ToastProvider, toast, LoadingState } from "./components/ui";
+import {
+  ToastProvider,
+  toast,
+  LoadingState,
+  BrandPreloader,
+  AdminWorkspaceSkeleton,
+  StorefrontPageSkeleton,
+} from "./components/ui";
 import { ShopProvider } from "./context/ShopContext";
 import authApi, { getTokenExpiryMs, isTokenExpired } from "./api/Admin/Auth/auth";
 import { ADMIN_PREFIX, ROUTES, isValidProductId } from "./constants/routeConstants";
@@ -182,7 +189,7 @@ function PublicRouteGuard({
 
   return (
     <LayoutWrapper>
-      <Suspense fallback={<LoadingState fullPage label="Đang tải không gian StyleStore..." />}>
+      <Suspense fallback={<StorefrontPageSkeleton />}>
         <Component />
       </Suspense>
     </LayoutWrapper>
@@ -197,6 +204,7 @@ const App = () => {
         <ToastProvider>
           <ShopProvider>
             <Router>
+              <BrandPreloader />
               <RouteLifecycleManager />
               <SessionExpiryWatcher />
               <HolidayAnnouncementModal />
@@ -238,7 +246,7 @@ const App = () => {
                           <PrivateRoute>
                             <Suspense fallback={<LoadingState fullPage label="Đang tải bảng điều khiển quản trị..." />}>
                               <LayoutWrapper>
-                                <Suspense fallback={<LoadingState fullPage label="Đang đồng bộ dữ liệu quản trị..." />}>
+                                <Suspense fallback={<AdminWorkspaceSkeleton />}>
                                   <Component />
                                 </Suspense>
                               </LayoutWrapper>

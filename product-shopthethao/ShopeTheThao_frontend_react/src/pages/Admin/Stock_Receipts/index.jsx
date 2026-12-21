@@ -20,6 +20,7 @@ import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
+import { getFriendlyApiError } from "utils/networkStatus";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const computeReceiptTotals = (receipt) => {
@@ -96,8 +97,8 @@ const Stock_Receipts = () => {
           setTotalItems(Number(res?.totalItems || 0));
         }
       } catch (error) {
-        if (active) {
-          message.error("Không thể tải danh sách phiếu nhập kho từ máy chủ.");
+        if (active && !error?.isNetworkError) {
+          message.error(getFriendlyApiError(error, "Không thể tải danh sách phiếu nhập kho."));
         }
       } finally {
         if (active) setLoading(false);

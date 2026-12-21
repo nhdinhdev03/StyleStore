@@ -16,6 +16,7 @@ import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { normalizeVietnamese } from "utils/vietnameseSearch";
+import { getFriendlyApiError } from "utils/networkStatus";
 
 const Categories = () => {
   const isMobile = useIsMobileViewport(768);
@@ -45,8 +46,10 @@ const Categories = () => {
           ),
         }))
       );
-    } catch {
-      message.error("Không thể tải danh sách danh mục từ máy chủ.");
+    } catch (err) {
+      if (!err?.isNetworkError) {
+        message.error(getFriendlyApiError(err, "Không thể tải danh sách danh mục."));
+      }
     } finally {
       setLoading(false);
     }

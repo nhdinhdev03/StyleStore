@@ -83,6 +83,12 @@ public class UserHistoryAPI {
         }
     }
 
+    private SseEmitter completedEmptyEmitter() {
+        SseEmitter completed = new SseEmitter(1_000L);
+        completed.complete();
+        return completed;
+    }
+
     @GetMapping(path = "/stream/auth-activities", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamAuthActivities(HttpServletRequest request) {
         String clientIp = request.getRemoteAddr();
@@ -93,14 +99,14 @@ public class UserHistoryAPI {
         SseEmitter emitter = sseService.createAuthEmitter(viewer.userId(), viewer.roleLevel());
         if (emitter == null) {
             logger.debug("Failed to create auth emitter for {}, client may have disconnected", clientIp);
-            return new SseEmitter(0L);
+            return completedEmptyEmitter();
         }
 
         try {
             userHistoryService.sendInitialAuthActivitiesToEmitter(emitter, viewer);
         } catch (Exception e) {
             logger.debug("Failed to send initial auth activities to {}: {}", clientIp, e.getMessage());
-            emitter.completeWithError(e);
+            sseService.completeEmitterSafely(emitter);
         }
 
         logger.info("Auth emitters count: {}", sseService.getAuthEmitterCount());
@@ -116,14 +122,14 @@ public class UserHistoryAPI {
         SseEmitter emitter = sseService.createAdminEmitter();
         if (emitter == null) {
             logger.debug("Failed to create admin emitter for {}, client may have disconnected", clientIp);
-            return new SseEmitter(0L);
+            return completedEmptyEmitter();
         }
 
         try {
             userHistoryService.sendInitialAdminActivitiesToEmitter(emitter);
         } catch (Exception e) {
             logger.debug("Failed to send initial admin activities to {}: {}", clientIp, e.getMessage());
-            emitter.completeWithError(e);
+            sseService.completeEmitterSafely(emitter);
         }
 
         logger.info("Admin emitters count: {}", sseService.getAdminEmitterCount());

@@ -19,6 +19,7 @@ import { Dropdown } from "components/ui";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import { canAccessAdminRoute, getHighestRole, getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { getRoleMeta } from "hooks/roles";
+import { networkStatus, useNetworkStatus } from "utils/networkStatus";
 import NotificationDropdown from "components/Admin/Notifications/NotificationDropdown";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import { ADMIN_NAV_GROUPS } from "../Sidebar/Sidebar";
@@ -26,6 +27,7 @@ import { ADMIN_NAV_GROUPS } from "../Sidebar/Sidebar";
 const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const net = useNetworkStatus();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
@@ -164,10 +166,35 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
 
         {/* Right: Live Status, Storefront Link, Notifications, Profile */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <span className="hidden xl:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0]/80 text-[11px] font-semibold text-[#047857]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#059669] ss-live-dot" />
-            Trực tuyến
-          </span>
+          <button
+            type="button"
+            onClick={() => networkStatus.probeNow({ force: true })}
+            title={
+              net.checking
+                ? "Đang kết nối với server..."
+                : net.status === "online"
+                ? `Kết nối server ổn định${net.lastLatencyMs ? ` (${net.lastLatencyMs}ms)` : ""}. Bấm để kiểm tra lại.`
+                : "Đang kết nối với server... Bấm để thử lại ngay."
+            }
+            className={`${
+              net.status === "online" ? "hidden xl:inline-flex" : "inline-flex"
+            } items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
+              net.status === "online" && !net.checking
+                ? "bg-[#ECFDF5] border-[#A7F3D0]/80 text-[#047857] hover:bg-[#D1FAE5]"
+                : "bg-[#F1F5F9] border-[#CBD5E1] text-[#334155] hover:bg-[#E2E8F0]"
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                net.status === "online" && !net.checking
+                  ? "bg-[#059669] ss-live-dot"
+                  : "bg-[#64748B] animate-pulse"
+              }`}
+            />
+            {net.status === "online" && !net.checking
+              ? "Trực tuyến"
+              : "Đang kết nối..."}
+          </button>
 
           <button
             type="button"

@@ -246,9 +246,7 @@ const SecurityGate = ({ children }) => {
       if (TURNSTILE_SITE_KEY) {
         setSiteKey(TURNSTILE_SITE_KEY);
         setPhase("challenge");
-        setErrorMsg(
-          "Không thể kết nối tới máy chủ StyleStore. Vui lòng kiểm tra kết nối và thử lại.",
-        );
+        setErrorMsg("Đang kết nối với server...");
       } else {
         setPhase("passed");
       }
@@ -348,11 +346,7 @@ const SecurityGate = ({ children }) => {
       }
     } catch (err) {
       setVerifying(false);
-      setErrorMsg(
-        err?.name === "AbortError"
-          ? "Máy chủ xác minh phản hồi chậm. Vui lòng bấm Thử lại."
-          : "Không thể gửi xác minh tới máy chủ. Vui lòng thử lại.",
-      );
+      setErrorMsg("Đang kết nối với server...");
       if (window.turnstile && widgetIdRef.current !== null) {
         window.turnstile.reset(widgetIdRef.current);
       }

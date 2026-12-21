@@ -1,6 +1,5 @@
 package com.shopethethao.service;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
@@ -408,29 +407,17 @@ public class UserHistoryService {
 
     @Transactional(readOnly = true)
     public void sendInitialAuthActivitiesToEmitter(SseEmitter emitter, ViewerContext viewer) {
-        try {
-            Map<String, List<UserHistoryDTO>> data = Collections.singletonMap(
-                    "content", getLatestAuthActivities(viewer));
-            emitter.send(SseEmitter.event()
-                    .name("AUTH_ACTIVITY")
-                    .data(data)
-                    .id(String.valueOf(System.currentTimeMillis())));
-        } catch (IOException e) {
-            log.debug("Failed to send initial auth activities to emitter: {}", e.getMessage());
-        }
+        Map<String, List<UserHistoryDTO>> data = Collections.singletonMap(
+                "content", getLatestAuthActivities(viewer));
+        sseService.sendEventSafely(
+                emitter, "AUTH_ACTIVITY", data, String.valueOf(System.currentTimeMillis()));
     }
 
     @Transactional(readOnly = true)
     public void sendInitialAdminActivitiesToEmitter(SseEmitter emitter) {
-        try {
-            Map<String, List<UserHistoryDTO>> data = Collections.singletonMap("content", getLatestAdminActivities());
-            emitter.send(SseEmitter.event()
-                    .name("ADMIN_ACTIVITY")
-                    .data(data)
-                    .id(String.valueOf(System.currentTimeMillis())));
-        } catch (IOException e) {
-            log.debug("Failed to send initial admin activities to emitter: {}", e.getMessage());
-        }
+        Map<String, List<UserHistoryDTO>> data = Collections.singletonMap("content", getLatestAdminActivities());
+        sseService.sendEventSafely(
+                emitter, "ADMIN_ACTIVITY", data, String.valueOf(System.currentTimeMillis()));
     }
 
     @Transactional(readOnly = true)

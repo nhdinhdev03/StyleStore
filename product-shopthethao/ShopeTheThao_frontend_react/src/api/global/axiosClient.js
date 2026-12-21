@@ -1,5 +1,6 @@
 import axios from "axios";
 import { API_BASE_URL } from "config/env";
+import { networkStatus } from "utils/networkStatus";
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
@@ -11,6 +12,8 @@ const axiosClient = axios.create({
 
 axiosClient.interceptors.request.use(
   (config) => {
+    config._ssStartTime =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
     try {
       const token = localStorage.getItem("token");
       if (token && token !== "undefined" && token !== "null") {
@@ -27,9 +30,37 @@ axiosClient.interceptors.request.use(
 );
 
 axiosClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const start = response.config?._ssStartTime;
+    const now =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    const latency = typeof start === "number" ? now - start : null;
+    networkStatus.reportSuccess(latency);
+    return response;
+  },
   (error) => {
-    if (error.response?.status === 401) {
+    if (axios.isCancel(error) || error?.code === "ERR_CANCELED") {
+      return Promise.reject(error);
+    }
+
+    const httpStatus = error.response?.status;
+    if (httpStatus && httpStatus < 500) {
+      const start = error.config?._ssStartTime;
+      const now =
+        typeof performance !== "undefined" ? performance.now() : Date.now();
+      networkStatus.reportSuccess(
+        typeof start === "number" ? now - start : null
+      );
+    } else {
+      const classified = networkStatus.reportFailure(error);
+      if (classified) {
+        error.isNetworkError = classified.isNetworkError;
+        error.isTimeout = classified.isTimeout;
+        error.userMessage = classified.message;
+      }
+    }
+
+    if (httpStatus === 401) {
       const hadToken = Boolean(localStorage.getItem("token"));
       localStorage.removeItem("token");
       localStorage.removeItem("refreshToken");

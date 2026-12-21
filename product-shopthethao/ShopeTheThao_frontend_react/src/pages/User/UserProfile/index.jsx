@@ -42,6 +42,7 @@ import {
   Input,
   Checkbox,
   LoadingState,
+  StorefrontPageSkeleton,
   Avatar,
   ConfirmDialog,
   VietnamAddressPicker,
@@ -415,7 +416,7 @@ const UserProfile = () => {
     }
   };
 
-  if (loading) return <LoadingState fullPage label="Đang tải hồ sơ cá nhân..." />;
+  if (loading) return <StorefrontPageSkeleton />;
 
   const avatarSrc = profile.image ? uploadApi.get(profile.image) : "";
   const defaultAddress = addresses.find((a) => a.isDefault) || addresses[0] || null;

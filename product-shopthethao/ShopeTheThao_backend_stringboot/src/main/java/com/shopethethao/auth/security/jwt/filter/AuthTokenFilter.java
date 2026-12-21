@@ -83,11 +83,16 @@ public class AuthTokenFilter extends OncePerRequestFilter {
       filterChain.doFilter(request, response);
     } catch (Exception e) {
       logger.error("Cannot set user authentication: {}", e.getMessage());
-      filterChain.doFilter(request, response);
+      if (!response.isCommitted()) {
+        filterChain.doFilter(request, response);
+      }
     }
   }
 
   private void sendAuthErrorResponse(HttpServletResponse response, String message, String code, boolean requireLogin) throws IOException {
+    if (response.isCommitted()) {
+      return;
+    }
     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
     response.setContentType("application/json");
     response.setCharacterEncoding("UTF-8");

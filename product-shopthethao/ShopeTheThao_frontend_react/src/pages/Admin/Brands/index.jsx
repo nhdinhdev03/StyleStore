@@ -17,6 +17,7 @@ import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { normalizeVietnamese } from "utils/vietnameseSearch";
+import { getFriendlyApiError } from "utils/networkStatus";
 import "./brands.scss";
 
 const Brands = () => {
@@ -46,8 +47,10 @@ const Brands = () => {
           ),
         }))
       );
-    } catch {
-      message.error("Không thể tải danh sách thương hiệu từ máy chủ.");
+    } catch (err) {
+      if (!err?.isNetworkError) {
+        message.error(getFriendlyApiError(err, "Không thể tải danh sách thương hiệu."));
+      }
     } finally {
       setLoading(false);
     }

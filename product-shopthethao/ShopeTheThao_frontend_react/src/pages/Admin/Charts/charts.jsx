@@ -4,6 +4,7 @@ import { RefreshCw, TrendingUp, ShoppingBag, CheckCircle2, Package } from "lucid
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
 import { ErrorState, TableSkeleton } from "components/ui";
+import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 
 const Charts = () => {
   const [loading, setLoading] = useState(true);
@@ -26,7 +27,12 @@ const Charts = () => {
 
       const results = [pending, shipping, delivered, cancelled, prodRes];
       if (results.every((r) => r.status === "rejected")) {
-        setError("Không thể tải dữ liệu phân tích từ máy chủ.");
+        const hasNetworkDrop = results.some((r) => r.reason?.isNetworkError);
+        setError(
+          hasNetworkDrop
+            ? CONNECTING_MESSAGE
+            : "Không thể tải dữ liệu phân tích. Vui lòng thử lại."
+        );
         return;
       }
 
@@ -45,8 +51,8 @@ const Charts = () => {
       if (prodRes.status === "fulfilled" && Array.isArray(prodRes.value?.data)) {
         setProducts(prodRes.value.data);
       }
-    } catch {
-      setError("Không thể tải dữ liệu phân tích từ máy chủ.");
+    } catch (err) {
+      setError(getFriendlyApiError(err, CONNECTING_MESSAGE));
     } finally {
       setLoading(false);
     }
@@ -54,6 +60,9 @@ const Charts = () => {
 
   useEffect(() => {
     loadAnalytics();
+    const onReconnected = () => loadAnalytics();
+    window.addEventListener("ss:be-reconnected", onReconnected);
+    return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [loadAnalytics]);
 
   // Summary metrics

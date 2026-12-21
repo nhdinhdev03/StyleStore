@@ -30,6 +30,7 @@ import {
   getStoredRoles,
   isStrictAdmin,
 } from "utils/roleManager";
+import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 import {
   StatusBadge,
   Skeleton,
@@ -149,8 +150,13 @@ const AdminIndex = () => {
         activeCoreChecks.length > 0 &&
         activeCoreChecks.filter((r) => r.status === "fulfilled").length === 0
       ) {
+        const hasNetworkDrop = activeCoreChecks.some(
+          (r) => r.status === "rejected" && r.reason?.isNetworkError
+        );
         setError(
-          "Không thể tải số liệu tổng quan từ máy chủ. Vui lòng kiểm tra kết nối hoặc đăng nhập lại."
+          hasNetworkDrop
+            ? CONNECTING_MESSAGE
+            : "Không thể tải số liệu tổng quan. Vui lòng thử lại hoặc đăng nhập lại."
         );
         return;
       }
@@ -267,8 +273,8 @@ const AdminIndex = () => {
           )
         : [];
       setActivities(scopedActivities.slice(0, 6));
-    } catch {
-      setError("Không thể tải số liệu tổng quan từ máy chủ.");
+    } catch (err) {
+      setError(getFriendlyApiError(err, CONNECTING_MESSAGE));
     } finally {
       setLoading(false);
     }
@@ -276,6 +282,9 @@ const AdminIndex = () => {
 
   useEffect(() => {
     loadDashboard();
+    const onReconnected = () => loadDashboard();
+    window.addEventListener("ss:be-reconnected", onReconnected);
+    return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [loadDashboard]);
 
   const kpiCards = useMemo(() => {

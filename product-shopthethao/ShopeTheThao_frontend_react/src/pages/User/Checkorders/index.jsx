@@ -18,6 +18,7 @@ import cancelReasonApi from "api/Admin/cancelReason/CancelReasonApi";
 import { useShop, formatVND } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { matchesVietnamese } from "utils/vietnameseSearch";
+import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 import { ROUTES } from "constants/routeConstants";
 import {
   Breadcrumb,
@@ -83,7 +84,7 @@ function Checkorders() {
       setError(
         status === 401
           ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
-          : "Không thể tải danh sách đơn hàng từ máy chủ. Vui lòng thử lại."
+          : getFriendlyApiError(err, CONNECTING_MESSAGE)
       );
     } finally {
       setLoading(false);
@@ -92,6 +93,9 @@ function Checkorders() {
 
   useEffect(() => {
     fetchOrders();
+    const onReconnected = () => fetchOrders();
+    window.addEventListener("ss:be-reconnected", onReconnected);
+    return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [fetchOrders]);
 
   const openOrderDetail = async (order) => {

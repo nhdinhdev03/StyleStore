@@ -503,6 +503,42 @@
   animation: ss-halo-pulse 1.8s ease-in-out infinite;
 }
 
+/* 3D Monolith Preloader Helpers */
+@keyframes ss-cad-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ss-cad-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.ss-cad-cross-cw {
+  will-change: transform;
+  animation: ss-cad-spin-cw 11s linear infinite;
+}
+
+.ss-cad-cross-ccw {
+  will-change: transform;
+  animation: ss-cad-spin-ccw 14s linear infinite;
+}
+
+.ss-odometer-col {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* ==========================================================================
    Storefront Delight Micro-Interactions (GPU transform/opacity only)
    ========================================================================== */
@@ -626,6 +662,8 @@
   .ss-loader-bar-fill,
   .ss-loader-orbit,
   .ss-loader-halo,
+  .ss-cad-cross-cw,
+  .ss-cad-cross-ccw,
   .ss-page-enter,
   .ss-dropdown-enter,
   .ss-pop-badge,

@@ -1,6 +1,12 @@
-import React from "react";
-import { AlertCircle, Inbox, RefreshCw } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { AlertCircle, Inbox, Loader2, RefreshCw } from "lucide-react";
 import Button from "./Button";
+import { ArchitecturalLoaderView } from "./BrandPreloader";
+import {
+  CONNECTING_MESSAGE,
+  networkStatus,
+  getFriendlyApiError,
+} from "utils/networkStatus";
 
 export const Skeleton = ({ className = "", style }) => (
   <div className={`ss-skeleton ${className}`} style={style} aria-hidden="true" />
@@ -95,126 +101,217 @@ export const EmptyState = ({
   </div>
 );
 
+export const AdminWorkspaceSkeleton = ({ rows = 7 }) => (
+  <div
+    role="status"
+    aria-live="polite"
+    aria-label="Đang đồng bộ dữ liệu quản trị"
+    className="w-full min-w-0 flex flex-col gap-4 py-1"
+  >
+    {/* Page Header */}
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-3 w-36 rounded-[4px]" />
+        <Skeleton className="h-6 w-56 sm:w-72 rounded-[6px]" />
+      </div>
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-9 w-24 rounded-[8px]" />
+        <Skeleton className="h-9 w-32 rounded-[8px]" />
+      </div>
+    </div>
+
+    {/* Stat Strip */}
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {Array.from({ length: 4 }).map((_, idx) => (
+        <div
+          key={idx}
+          className="p-3.5 rounded-[10px] border border-line-subtle bg-surface flex flex-col gap-2"
+        >
+          <Skeleton className="h-3 w-20 rounded-[4px]" />
+          <Skeleton className="h-6 w-16 rounded-[6px]" />
+        </div>
+      ))}
+    </div>
+
+    {/* Search / Filter Toolbar */}
+    <div className="flex flex-wrap items-center gap-2.5">
+      <Skeleton className="h-10 flex-1 min-w-[200px] rounded-[8px]" />
+      <Skeleton className="h-10 w-36 rounded-[8px]" />
+      <Skeleton className="h-10 w-32 rounded-[8px]" />
+    </div>
+
+    {/* Table Rows */}
+    <TableSkeleton rows={rows} cols={5} />
+  </div>
+);
+
+export const StorefrontPageSkeleton = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    aria-label="Đang tải không gian StyleStore"
+    className="ss-container py-8 sm:py-10 flex flex-col gap-8"
+  >
+    <div className="flex flex-col gap-3">
+      <Skeleton className="h-3.5 w-32 rounded-none" />
+      <Skeleton className="h-9 w-2/3 sm:w-1/2 rounded-none" />
+      <Skeleton className="h-4 w-full max-w-xl rounded-none" />
+    </div>
+    <ProductGridSkeleton count={8} />
+  </div>
+);
+
 export const ErrorState = ({
-  title = "Không thể tải dữ liệu",
-  description = "Đã xảy ra sự cố khi kết nối đến máy chủ. Vui lòng thử lại.",
+  title = "",
+  description = "",
+  error = null,
   onRetry = null,
   retryLabel = "Thử lại",
   className = "",
-}) => (
-  <div
-    role="alert"
-    className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-[var(--ss-radius-lg,16px)] border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)]/50 ${className}`}
-  >
-    <div
-      className="w-12 h-12 rounded-full bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] flex items-center justify-center mb-4"
-      aria-hidden="true"
-    >
-      <AlertCircle className="w-6 h-6" />
-    </div>
-    <h3 className="text-base font-display font-bold text-ink">{title}</h3>
-    {description && (
-      <p className="text-sm text-ink-secondary mt-1.5 max-w-md leading-relaxed">
-        {description}
-      </p>
-    )}
-    {onRetry && (
-      <div className="mt-5">
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={onRetry}
-          leftIcon={<RefreshCw className="w-4 h-4" />}
+}) => {
+  const isNetworkErr =
+    Boolean(error?.isNetworkError) ||
+    /đang kết nối với server|mất kết nối|không thể kết nối|backend api|phản hồi quá lâu|network error/i.test(
+      `${title} ${description}`
+    );
+
+  if (isNetworkErr) {
+    const handleRetry = onRetry || (() => networkStatus.probeNow({ force: true }));
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-[var(--ss-radius-lg,16px)] border border-line bg-surface ${className}`}
+      >
+        <div
+          className="w-11 h-11 rounded-full bg-surface-subtle text-ink flex items-center justify-center mb-3.5"
+          aria-hidden="true"
         >
-          {retryLabel}
-        </Button>
+          <Loader2 className="w-5 h-5 animate-spin" />
+        </div>
+        <h3 className="text-sm sm:text-base font-display font-semibold text-ink">
+          {CONNECTING_MESSAGE}
+        </h3>
+        <div className="mt-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRetry}
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Thử lại
+          </Button>
+        </div>
       </div>
-    )}
-  </div>
-);
+    );
+  }
+
+  const resolvedTitle = title || "Không thể tải dữ liệu";
+  const resolvedDesc =
+    description ||
+    (error
+      ? getFriendlyApiError(error, CONNECTING_MESSAGE)
+      : "Đã xảy ra sự cố khi xử lý yêu cầu. Vui lòng thử lại.");
+
+  return (
+    <div
+      role="alert"
+      className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-[var(--ss-radius-lg,16px)] border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)]/50 ${className}`}
+    >
+      <div
+        className="w-12 h-12 rounded-full bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] flex items-center justify-center mb-4"
+        aria-hidden="true"
+      >
+        <AlertCircle className="w-6 h-6" />
+      </div>
+      <h3 className="text-base font-display font-bold text-ink">{resolvedTitle}</h3>
+      {resolvedDesc && (
+        <p className="text-sm text-ink-secondary mt-1.5 max-w-md leading-relaxed">
+          {resolvedDesc}
+        </p>
+      )}
+      {onRetry && (
+        <div className="mt-5">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onRetry}
+            leftIcon={<RefreshCw className="w-4 h-4" />}
+          >
+            {retryLabel}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const LoadingState = ({
   label = "Đang tải dữ liệu...",
   subtitle = "",
   fullPage = false,
 }) => {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if (!fullPage) return undefined;
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) {
+      setProgress(100);
+      return undefined;
+    }
+
+    setProgress(0);
+    const start = performance.now();
+    let raf = null;
+    let lastPct = -1;
+
+    const tick = (now) => {
+      const elapsed = Math.max(0, now - start);
+      // Smooth asymptotic sweep 0 -> 92% while Suspense / API resolves
+      const next = Math.min(92, Math.round((1 - Math.exp(-elapsed / 650)) * 92));
+      if (next !== lastPct) {
+        lastPct = next;
+        setProgress(next);
+      }
+      if (next < 92) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [fullPage]);
+
   if (!fullPage) {
     return (
       <div
         role="status"
         aria-live="polite"
-        className="flex items-center justify-center py-12 px-4"
+        className="flex items-center justify-center py-8 px-4"
       >
-        <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-full bg-surface border border-line shadow-ss-xs">
+        <div className="inline-flex items-center gap-2.5 text-ink-secondary">
           <span
-            className="relative w-5 h-5 inline-flex items-center justify-center shrink-0"
+            className="inline-block w-4 h-4 rounded-full border-2 border-line border-t-ink animate-spin shrink-0"
             aria-hidden="true"
-          >
-            <span className="absolute inset-0 rounded-full border-2 border-line" />
-            <span className="ss-loader-orbit absolute inset-0 rounded-full border-2 border-transparent border-t-brand border-r-accent" />
-          </span>
-          <span className="text-xs sm:text-sm font-medium text-ink-secondary">
-            {label}
-          </span>
+          />
+          <span className="text-xs font-medium tracking-wide">{label}</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="relative min-h-[70dvh] w-full flex flex-col items-center justify-center px-6 py-16 bg-canvas select-none"
-    >
-      {/* Top Viewport Precision Progress Line */}
-      <div
-        className="fixed top-0 left-0 right-0 h-[3px] z-toast ss-loader-bar-track pointer-events-none"
-        aria-hidden="true"
-      >
-        <div className="ss-loader-bar-fill" />
-      </div>
-
-      <div className="flex flex-col items-center text-center gap-5 max-w-xs w-full">
-        {/* Brand Logo + Orbital Precision Ring */}
-        <div className="relative w-16 h-16 flex items-center justify-center" aria-hidden="true">
-          <span className="ss-loader-halo absolute inset-0 rounded-xl bg-brand" />
-          <span className="ss-loader-orbit absolute -inset-1.5 rounded-full border-2 border-transparent border-t-brand border-r-accent/80" />
-          <img
-            src="/logo.png"
-            alt="StyleStore"
-            className="relative w-12 h-12 rounded-md object-cover shadow-ss-sm border border-line/60"
-          />
-        </div>
-
-        {/* Brand Wordmark */}
-        <div className="flex flex-col items-center gap-1">
-          <span className="font-display font-extrabold text-lg tracking-[-0.03em] text-ink leading-none">
-            STYLE<span className="text-accent">STORE</span>
-          </span>
-          <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-ink-muted">
-            Athletic Studio
-          </span>
-        </div>
-
-        {/* Sleek Indeterminate Track */}
-        <div
-          className="w-44 h-[3px] rounded-full ss-loader-bar-track"
-          aria-hidden="true"
-        >
-          <div className="ss-loader-bar-fill" />
-        </div>
-
-        {/* Contextual Status Copy */}
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs sm:text-sm font-medium text-ink-secondary">
-            {label}
-          </span>
-          {subtitle && (
-            <span className="text-[11px] text-ink-muted">{subtitle}</span>
-          )}
-        </div>
-      </div>
-    </div>
+    <ArchitecturalLoaderView
+      progress={progress}
+      label={label}
+      subtitle={subtitle}
+      zIndexClass="z-[9990]"
+    />
   );
 };

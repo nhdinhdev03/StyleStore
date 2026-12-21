@@ -63,6 +63,7 @@ import {
   resolveHeroImageUrl,
 } from "constants/heroSlidePresets";
 import { matchesVietnamese } from "utils/vietnameseSearch";
+import { getFriendlyApiError } from "utils/networkStatus";
 import { toast as message } from "components/ui/Toast";
 
 const { RangePicker } = DatePicker;
@@ -144,8 +145,10 @@ const AdminHeroSlides = () => {
     try {
       const list = await heroSlidesApi.getAll();
       setSlides(list);
-    } catch {
-      message.error("Không thể tải danh sách banner slideshow từ máy chủ.");
+    } catch (err) {
+      if (!err?.isNetworkError) {
+        message.error(getFriendlyApiError(err, "Không thể tải danh sách banner slideshow."));
+      }
     } finally {
       setLoading(false);
     }
