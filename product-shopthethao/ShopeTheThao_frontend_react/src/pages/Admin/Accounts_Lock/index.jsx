@@ -1,6 +1,5 @@
 import {
   LockOutlined,
-  ReloadOutlined,
   UnlockOutlined,
 } from "@ant-design/icons";
 import {
@@ -57,6 +56,7 @@ const AccountsLock = () => {
     accountType: "all",
     lockDate: "all",
   });
+  const [sortBy, setSortBy] = useState("NEWEST");
 
   // Add state for unlock modal
   const [unlockModal, setUnlockModal] = useState({
@@ -92,6 +92,7 @@ const AccountsLock = () => {
       accountType: "all",
       lockDate: "all",
     });
+    setSortBy("NEWEST");
     setSearchText(""); // Reset search text
     setCurrentPage(1); // Reset to first page
   };
@@ -162,9 +163,24 @@ const AccountsLock = () => {
 
         return matchesSearch && matchesType && matchesDate;
       });
-      setFilteredData(filtered);
+      const sorted = [...filtered].sort((a, b) => {
+        if (sortBy === "NAME_ASC") {
+          return String(a.fullname || a.id || "").localeCompare(
+            String(b.fullname || b.id || ""),
+            "vi"
+          );
+        }
+        const aTime = dayjs(
+          a.lockDate || a.lockReasons?.[0]?.createdAt || a.updatedAt || 0
+        ).valueOf();
+        const bTime = dayjs(
+          b.lockDate || b.lockReasons?.[0]?.createdAt || b.updatedAt || 0
+        ).valueOf();
+        return sortBy === "OLDEST" ? aTime - bTime : bTime - aTime;
+      });
+      setFilteredData(sorted);
     }
-  }, [editLock, filters]);
+  }, [editLock, filters, sortBy]);
 
   useEffect(() => {
     let isMounted = true;
@@ -358,15 +374,31 @@ const AccountsLock = () => {
                   { value: "month", label: "30 ngày qua" },
                 ]}
               />
-              <Button
-                icon={<ReloadOutlined />}
-                onClick={handleResetFilters}
-                className="!h-[42px] !rounded-lg"
-              >
-                Đặt lại
-              </Button>
             </>
           }
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "NEWEST", label: "Khóa gần nhất" },
+            { value: "OLDEST", label: "Khóa lâu nhất" },
+            { value: "NAME_ASC", label: "Họ tên A → Z" },
+          ]}
+          activeFilterCount={
+            (filters.accountType !== "all" ? 1 : 0) +
+            (filters.lockDate !== "all" ? 1 : 0) +
+            (sortBy !== "NEWEST" ? 1 : 0)
+          }
+          onResetFilters={handleResetFilters}
+          resultText={
+            filters.accountType !== "all" ||
+            filters.lockDate !== "all" ||
+            sortBy !== "NEWEST" ||
+            filters.searchText.trim()
+              ? `Hiển thị ${filteredData.length} / ${(editLock || []).length} tài khoản bị khóa trên trang này`
+              : null
+          }
+          onRefresh={() => setWorkSomeThing((prev) => !prev)}
+          refreshLoading={loading}
         />
 
         {/* Mobile List vs Desktop Table */}

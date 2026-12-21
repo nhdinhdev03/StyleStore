@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   message,
@@ -6,6 +6,7 @@ import {
   Form,
   Modal,
   Row,
+  Select,
   Tag,
   Space,
   Tooltip,
@@ -66,6 +67,9 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   const [statusChecked, setStatusChecked] = useState(editUser?.status === 1);
   const [isStatusEditable, setIsStatusEditable] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [verifiedFilter, setVerifiedFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("DEFAULT");
   const [lockTarget, setLockTarget] = useState(null);
   const [lockLoading, setLockLoading] = useState(false);
 
@@ -340,25 +344,73 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
     setSearchText(value);
   };
 
-  const getFilteredUsers = () => {
-    const visibleUsers = (user || []).filter(
+  const activeFilterCount =
+    (statusFilter !== "ALL" ? 1 : 0) +
+    (verifiedFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "DEFAULT" ? 1 : 0);
+
+  const visibleAccountCount = useMemo(
+    () =>
+      (user || []).filter(
+        (account) =>
+          !(account?.roles || []).some(
+            (r) => String(r?.name || "").toUpperCase() === "ADMIN"
+          )
+      ).length,
+    [user]
+  );
+
+  const displayedUsers = useMemo(() => {
+    // Always protect and hide supreme ADMIN accounts from management lists
+    let list = (user || []).filter(
       (account) =>
         !(account?.roles || []).some(
           (r) => String(r?.name || "").toUpperCase() === "ADMIN"
         )
     );
-    if (!searchText) return visibleUsers;
+    if (statusFilter === "ACTIVE") {
+      list = list.filter((account) => account.status === 1);
+    } else if (statusFilter === "LOCKED") {
+      list = list.filter((account) => account.status !== 1);
+    }
+    if (verifiedFilter === "YES") {
+      list = list.filter((account) => Boolean(account.verified));
+    } else if (verifiedFilter === "NO") {
+      list = list.filter((account) => !account.verified);
+    }
+    if (searchText.trim()) {
+      list = list.filter((account) =>
+        matchesVietnamese(
+          searchText,
+          account.fullname,
+          account.email,
+          account.phone,
+          account.address,
+          account.id
+        )
+      );
+    }
+    if (sortBy === "NAME_ASC") {
+      return [...list].sort((a, b) =>
+        String(a.fullname || a.id || "").localeCompare(
+          String(b.fullname || b.id || ""),
+          "vi"
+        )
+      );
+    }
+    if (sortBy === "ID_ASC") {
+      return [...list].sort((a, b) =>
+        String(a.id || "").localeCompare(String(b.id || ""), "vi", { numeric: true })
+      );
+    }
+    return list;
+  }, [user, statusFilter, verifiedFilter, searchText, sortBy]);
 
-    return visibleUsers.filter((account) =>
-      matchesVietnamese(
-        searchText,
-        account.fullname,
-        account.email,
-        account.phone,
-        account.address,
-        account.id
-      )
-    );
+  const handleResetFilters = () => {
+    setSearchText("");
+    setStatusFilter("ALL");
+    setVerifiedFilter("ALL");
+    setSortBy("DEFAULT");
   };
 
   const columns = [
@@ -556,6 +608,48 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           searchValue={searchText}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm theo tên, email, số điện thoại..."
+          extra={
+            <>
+              <Select
+                value={statusFilter}
+                onChange={setStatusFilter}
+                className="w-full sm:w-[155px] !h-[42px]"
+                aria-label="Lọc trạng thái tài khoản"
+                options={[
+                  { value: "ALL", label: "Tất cả trạng thái" },
+                  { value: "ACTIVE", label: "Đang hoạt động" },
+                  { value: "LOCKED", label: "Đã khóa" },
+                ]}
+              />
+              <Select
+                value={verifiedFilter}
+                onChange={setVerifiedFilter}
+                className="w-full sm:w-[155px] !h-[42px]"
+                aria-label="Lọc trạng thái xác thực"
+                options={[
+                  { value: "ALL", label: "Tất cả xác thực" },
+                  { value: "YES", label: "Đã xác thực" },
+                  { value: "NO", label: "Chưa xác thực" },
+                ]}
+              />
+            </>
+          }
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "DEFAULT", label: "Mặc định" },
+            { value: "NAME_ASC", label: "Họ tên A → Z" },
+            { value: "ID_ASC", label: "Mã tài khoản A → Z" },
+          ]}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={handleResetFilters}
+          resultText={
+            activeFilterCount > 0 || searchText.trim()
+              ? `Hiển thị ${displayedUsers.length} / ${visibleAccountCount} khách hàng trên trang này`
+              : null
+          }
+          onRefresh={() => setRefresh((prev) => !prev)}
+          refreshLoading={loading}
           actionLabel="Thêm tài khoản"
           actionIcon={<PlusOutlined />}
           onAction={() => setOpen(true)}
@@ -563,7 +657,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
 
         {isMobile ? (
           <AdminMobileList
-            items={getFilteredUsers()}
+            items={displayedUsers}
             loading={loading}
             emptyText="Không có tài khoản khách hàng nào phù hợp."
             hint="Chạm vào tài khoản để xem chi tiết, khóa/mở khóa, sửa hoặc xóa."
@@ -590,7 +684,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
               pagination={false}
               columns={columns}
               loading={loading}
-              dataSource={getFilteredUsers().map((user, index) => ({
+              dataSource={displayedUsers.map((user, index) => ({
                 ...user,
                 key: user.id || index,
               }))}

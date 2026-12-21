@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button as AntButton, Select, Tooltip } from "antd";
-import { RefreshCw, ExternalLink, PackagePlus, Boxes } from "lucide-react";
+import { RefreshCw, ExternalLink, PackagePlus, Boxes, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
 import { ADMIN_ROUTES } from "constants/routeConstants";
@@ -12,6 +12,7 @@ import {
   AdminPageToolbar,
   AdminPaginationBar,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { matchesVietnamese } from "utils/vietnameseSearch";
@@ -24,6 +25,9 @@ const ProductSizes = () => {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
+  const [brandFilter, setBrandFilter] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("DEFAULT");
   const [mobileDetailVariant, setMobileDetailVariant] = useState(null);
 
   const fetchInventory = useCallback(async () => {
@@ -84,6 +88,32 @@ const ProductSizes = () => {
     fetchInventory();
   }, [fetchInventory]);
 
+  const brandOptions = useMemo(() => {
+    const names = Array.from(
+      new Set(rows.map((r) => r.brand).filter((b) => b && b !== "—"))
+    ).sort((a, b) => a.localeCompare(b));
+    return [
+      { value: "ALL", label: "Tất cả thương hiệu" },
+      ...names.map((n) => ({ value: n, label: n })),
+    ];
+  }, [rows]);
+
+  const categoryOptions = useMemo(() => {
+    const names = Array.from(
+      new Set(rows.map((r) => r.category).filter((c) => c && c !== "—"))
+    ).sort((a, b) => a.localeCompare(b));
+    return [
+      { value: "ALL", label: "Tất cả danh mục" },
+      ...names.map((n) => ({ value: n, label: n })),
+    ];
+  }, [rows]);
+
+  const variantFilterCount =
+    (stockFilter !== "all" ? 1 : 0) +
+    (brandFilter !== "ALL" ? 1 : 0) +
+    (categoryFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "DEFAULT" ? 1 : 0);
+
   const filtered = useMemo(() => {
     let list = rows;
     if (search.trim()) {
@@ -99,13 +129,53 @@ const ProductSizes = () => {
         )
       );
     }
+    if (brandFilter !== "ALL") {
+      list = list.filter((r) => r.brand === brandFilter);
+    }
+    if (categoryFilter !== "ALL") {
+      list = list.filter((r) => r.category === categoryFilter);
+    }
     if (stockFilter === "low") {
       list = list.filter((r) => r.quantity > 0 && r.quantity <= 10);
     } else if (stockFilter === "out") {
       list = list.filter((r) => r.quantity <= 0);
+    } else if (stockFilter === "in") {
+      list = list.filter((r) => r.quantity > 10);
+    }
+    if (sortBy !== "DEFAULT") {
+      list = [...list].sort((a, b) => {
+        if (sortBy === "QTY_ASC") return a.quantity - b.quantity;
+        if (sortBy === "QTY_DESC") return b.quantity - a.quantity;
+        if (sortBy === "PRICE_ASC") return a.price - b.price;
+        if (sortBy === "PRICE_DESC") return b.price - a.price;
+        if (sortBy === "NAME_ASC") return (a.productName || "").localeCompare(b.productName || "");
+        if (sortBy === "SKU_ASC") return (a.sku || "").localeCompare(b.sku || "");
+        return 0;
+      });
     }
     return list;
-  }, [rows, search, stockFilter]);
+  }, [rows, search, stockFilter, brandFilter, categoryFilter, sortBy]);
+
+  const handleResetVariantFilters = () => {
+    setSearch("");
+    setStockFilter("all");
+    setBrandFilter("ALL");
+    setCategoryFilter("ALL");
+    setSortBy("DEFAULT");
+    resetPage();
+  };
+
+  const stockStats = useMemo(() => {
+    let inStock = 0;
+    let lowStock = 0;
+    let outStock = 0;
+    rows.forEach((r) => {
+      if (r.quantity <= 0) outStock += 1;
+      else if (r.quantity <= 10) lowStock += 1;
+      else inStock += 1;
+    });
+    return { total: rows.length, inStock, lowStock, outStock };
+  }, [rows]);
 
   const {
     currentPage,
@@ -161,33 +231,143 @@ const ProductSizes = () => {
         </div>
       </div>
 
+      <AdminStatStrip
+        activeKey={stockFilter}
+        loading={loading && rows.length === 0}
+        className="!mb-0"
+        items={[
+          {
+            key: "all",
+            label: "Tổng biến thể SKU",
+            value: stockStats.total,
+            hint: "Toàn bộ sản phẩm & size",
+            icon: Boxes,
+            tone: "neutral",
+            onClick: () => {
+              setStockFilter("all");
+              resetPage();
+            },
+          },
+          {
+            key: "in",
+            label: "Còn hàng ổn định",
+            value: stockStats.inStock,
+            hint: "Số lượng tồn > 10 SP",
+            icon: CheckCircle2,
+            tone: "green",
+            onClick: () => {
+              setStockFilter("in");
+              resetPage();
+            },
+          },
+          {
+            key: "low",
+            label: "Sắp hết hàng (≤10)",
+            value: stockStats.lowStock,
+            hint: "Nên lên phiếu nhập thêm",
+            icon: AlertTriangle,
+            tone: "amber",
+            dot: stockStats.lowStock > 0,
+            pulse: stockStats.lowStock > 0,
+            onClick: () => {
+              setStockFilter("low");
+              resetPage();
+            },
+          },
+          {
+            key: "out",
+            label: "Đã hết hàng (0)",
+            value: stockStats.outStock,
+            hint: "Cần nhập kho bổ sung ngay",
+            icon: XCircle,
+            tone: "red",
+            dot: stockStats.outStock > 0,
+            onClick: () => {
+              setStockFilter("out");
+              resetPage();
+            },
+          },
+        ]}
+      />
+
+      <AdminPageToolbar
+        className="!mb-0"
+        searchValue={search}
+        onSearchChange={(v) => {
+          setSearch(v);
+          resetPage();
+        }}
+        searchPlaceholder="Tìm sản phẩm, mã SKU, thương hiệu, danh mục, size, màu..."
+        extra={
+          <>
+            <Select
+              aria-label="Lọc tình trạng tồn kho"
+              value={stockFilter}
+              onChange={(val) => {
+                setStockFilter(val);
+                resetPage();
+              }}
+              className="w-full sm:w-[175px] !h-[42px]"
+              options={[
+                { value: "all", label: "Tất cả mức tồn" },
+                { value: "in", label: "Còn ổn định (>10)" },
+                { value: "low", label: "Sắp hết hàng (≤10)" },
+                { value: "out", label: "Đã hết hàng (0)" },
+              ]}
+            />
+            <Select
+              aria-label="Lọc theo thương hiệu"
+              value={brandFilter}
+              onChange={(val) => {
+                setBrandFilter(val);
+                resetPage();
+              }}
+              className="w-full sm:w-[165px] !h-[42px]"
+              showSearch
+              optionFilterProp="label"
+              options={brandOptions}
+            />
+            <Select
+              aria-label="Lọc theo danh mục"
+              value={categoryFilter}
+              onChange={(val) => {
+                setCategoryFilter(val);
+                resetPage();
+              }}
+              className="w-full sm:w-[165px] !h-[42px]"
+              showSearch
+              optionFilterProp="label"
+              options={categoryOptions}
+            />
+          </>
+        }
+        sortValue={sortBy}
+        onSortChange={(val) => {
+          setSortBy(val);
+          resetPage();
+        }}
+        sortOptions={[
+          { value: "DEFAULT", label: "Mặc định" },
+          { value: "QTY_ASC", label: "Tồn kho tăng dần" },
+          { value: "QTY_DESC", label: "Tồn kho giảm dần" },
+          { value: "PRICE_ASC", label: "Giá thấp → cao" },
+          { value: "PRICE_DESC", label: "Giá cao → thấp" },
+          { value: "NAME_ASC", label: "Tên sản phẩm A → Z" },
+          { value: "SKU_ASC", label: "Mã SKU A → Z" },
+        ]}
+        activeFilterCount={variantFilterCount}
+        onResetFilters={handleResetVariantFilters}
+        resultText={
+          variantFilterCount > 0 || search.trim()
+            ? `Tìm thấy ${filtered.length} / ${rows.length} biến thể SKU phù hợp`
+            : null
+        }
+        onRefresh={fetchInventory}
+        refreshLoading={loading}
+      />
+
       {isMobile ? (
         <>
-          <AdminPageToolbar
-            searchValue={search}
-            onSearchChange={(v) => {
-              setSearch(v);
-              resetPage();
-            }}
-            searchPlaceholder="Tìm sản phẩm, mã SKU, danh mục, size..."
-            extra={
-              <Select
-                aria-label="Lọc tình trạng tồn kho"
-                value={stockFilter}
-                onChange={(val) => {
-                  setStockFilter(val);
-                  resetPage();
-                }}
-                className="w-full sm:w-[190px] !h-[42px]"
-                size="large"
-                options={[
-                  { value: "all", label: "Tất cả mức tồn" },
-                  { value: "low", label: "Sắp hết hàng (≤10)" },
-                  { value: "out", label: "Đã hết hàng (0)" },
-                ]}
-              />
-            }
-          />
           <AdminMobileList
             items={paged}
             loading={loading}
@@ -340,28 +520,6 @@ const ProductSizes = () => {
           loading={loading}
           data={paged}
           rowKey="id"
-          searchValue={search}
-          onSearchChange={(v) => {
-            setSearch(v);
-            resetPage();
-          }}
-          searchPlaceholder="Tìm sản phẩm, danh mục hoặc size..."
-          filtersSlot={
-            <Select
-              aria-label="Lọc tình trạng tồn kho"
-              value={stockFilter}
-              onChange={(val) => {
-                setStockFilter(val);
-                resetPage();
-              }}
-              className="w-[180px]"
-              options={[
-                { value: "all", label: "Tất cả mức tồn" },
-                { value: "low", label: "Sắp hết hàng (≤10)" },
-                { value: "out", label: "Đã hết hàng (0)" },
-              ]}
-            />
-          }
           columns={[
             {
               key: "sku",

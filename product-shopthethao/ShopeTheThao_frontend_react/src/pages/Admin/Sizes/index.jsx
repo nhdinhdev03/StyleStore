@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Form } from "antd";
-import { Ruler } from "lucide-react";
+import { Ruler, ArrowUpDown, Layers } from "lucide-react";
 import { useSizeManagement } from "hooks/useSizeManagement";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import "./size.scss";
@@ -12,6 +12,7 @@ import {
   SizeModal,
   SizeTable,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 
 const Sizes = () => {
   const isMobile = useIsMobileViewport(768);
@@ -19,6 +20,7 @@ const Sizes = () => {
   const [editSize, setEditSize] = useState(null);
   const [mobileDetailSize, setMobileDetailSize] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [sortBy, setSortBy] = useState("ORDER_ASC");
   const [form] = Form.useForm();
 
   const {
@@ -70,6 +72,23 @@ const Sizes = () => {
     setOpen(true);
   };
 
+  const activeFilterCount = sortBy !== "ORDER_ASC" ? 1 : 0;
+
+  const displayedSizes = useMemo(() => {
+    return [...size].sort((a, b) => {
+      if (sortBy === "ORDER_DESC") return Number(b?.sortOrder ?? 0) - Number(a?.sortOrder ?? 0);
+      if (sortBy === "NAME_ASC") return (a?.name || "").localeCompare(b?.name || "", "vi", { numeric: true });
+      if (sortBy === "ID_DESC") return Number(b?.id || 0) - Number(a?.id || 0);
+      if (sortBy === "ID_ASC") return Number(a?.id || 0) - Number(b?.id || 0);
+      return Number(a?.sortOrder ?? 0) - Number(b?.sortOrder ?? 0);
+    });
+  }, [size, sortBy]);
+
+  const handleResetFilters = () => {
+    handleSearch("");
+    setSortBy("ORDER_ASC");
+  };
+
   return (
     <div className="size-page">
       <div className="content-wrapper">
@@ -77,10 +96,59 @@ const Sizes = () => {
           <h2 className="page-title">Quản lý kích thước sản phẩm</h2>
         </div>
 
+        <AdminStatStrip
+          loading={loading && size.length === 0}
+          items={[
+            {
+              key: "total",
+              label: "Tổng kích thước",
+              value: totalItems,
+              hint: "Sẵn dùng cho biến thể sản phẩm",
+              icon: Ruler,
+              tone: "neutral",
+            },
+            {
+              key: "maxOrder",
+              label: "Thứ tự cao nhất",
+              value:
+                size.length > 0
+                  ? Math.max(...size.map((s) => Number(s?.sortOrder ?? 0)))
+                  : 0,
+              hint: "Tính trên trang hiện tại",
+              icon: ArrowUpDown,
+              tone: "blue",
+            },
+            {
+              key: "page",
+              label: "Hiển thị trang này",
+              value: size.length,
+              hint: `Trang ${currentPage} / ${totalPages}`,
+              icon: Layers,
+              tone: "green",
+            },
+          ]}
+        />
+
         <AdminPageToolbar
           searchValue={searchText}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm theo ID hoặc tên kích thước..."
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "ORDER_ASC", label: "Thứ tự tăng dần" },
+            { value: "ORDER_DESC", label: "Thứ tự giảm dần" },
+            { value: "NAME_ASC", label: "Tên A → Z" },
+            { value: "ID_DESC", label: "Mới nhất" },
+            { value: "ID_ASC", label: "Cũ nhất" },
+          ]}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={handleResetFilters}
+          resultText={
+            activeFilterCount > 0 || searchText?.trim()
+              ? `Hiển thị ${displayedSizes.length} / ${size.length} kích cỡ trên trang này`
+              : null
+          }
           onRefresh={refetch}
           refreshLoading={loading}
           actionLabel="Thêm kích thước"
@@ -106,7 +174,7 @@ const Sizes = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={size}
+            items={displayedSizes}
             loading={loading}
             emptyText="Không có kích thước nào phù hợp."
             hint="Chạm vào kích thước để xem chi tiết, chỉnh sửa hoặc xóa."
@@ -126,7 +194,7 @@ const Sizes = () => {
         ) : (
           <div className="table-container">
             <SizeTable
-              sizeData={size}
+              sizeData={displayedSizes}
               handleEditData={handleEditData}
               handleDelete={deleteSize}
               loading={loading}

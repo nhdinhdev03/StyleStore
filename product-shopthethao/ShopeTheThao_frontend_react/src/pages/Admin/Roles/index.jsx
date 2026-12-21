@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Table,
   Modal,
@@ -9,7 +9,7 @@ import {
   message,
 } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
-import { Pencil, Shield, ShieldPlus } from "lucide-react";
+import { Pencil, Shield, ShieldPlus, Lock, CheckCircle2 } from "lucide-react";
 import { useRolesManagement } from "hooks/useRolesManagement";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import {
@@ -19,6 +19,7 @@ import {
   AdminPaginationBar,
 } from "components/Admin";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import "./roles.scss";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { useAvailableRoles } from 'hooks/useAvailableRoles';
@@ -33,6 +34,7 @@ const Roles = () => {
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
   const [searchText, setSearchText] = useState("");
+  const [sortBy, setSortBy] = useState("ID_ASC");
 
   const {
     roles,
@@ -99,18 +101,34 @@ const Roles = () => {
     setSearchText(value);
   };
 
-  const getFilteredRoles = () => {
-    const visibleRoles = (roles || []).filter(
+  const visibleRoleCount = useMemo(
+    () =>
+      (roles || []).filter(
+        (role) => String(role?.name || "").toUpperCase() !== "ADMIN"
+      ).length,
+    [roles]
+  );
+
+  const activeFilterCount = sortBy !== "ID_ASC" ? 1 : 0;
+
+  const filteredRoles = useMemo(() => {
+    // Always protect and hide supreme ADMIN role from management list
+    let list = (roles || []).filter(
       (role) => String(role?.name || "").toUpperCase() !== "ADMIN"
     );
-    if (!searchText) return visibleRoles;
-
-    return visibleRoles.filter((role) =>
-      matchesVietnamese(searchText, role.name, role.description, role.id)
-    );
-  };
-
-  const filteredRoles = getFilteredRoles();
+    if (searchText.trim()) {
+      list = list.filter((role) =>
+        matchesVietnamese(searchText, role.name, role.description, role.id)
+      );
+    }
+    return [...list].sort((a, b) => {
+      if (sortBy === "ID_DESC") return Number(b.id || 0) - Number(a.id || 0);
+      if (sortBy === "NAME_ASC") {
+        return String(a.name || "").localeCompare(String(b.name || ""), "vi");
+      }
+      return Number(a.id || 0) - Number(b.id || 0);
+    });
+  }, [roles, searchText, sortBy]);
 
   const columns = [
     {
@@ -161,10 +179,60 @@ const Roles = () => {
           </p>
         </div>
 
+        <AdminStatStrip
+          loading={loading && filteredRoles.length === 0}
+          items={[
+            {
+              key: "active",
+              label: "Vai trò đang quản lý",
+              value: filteredRoles.length,
+              hint: "Hiển thị các nhóm quyền cho phép",
+              icon: Shield,
+              tone: "neutral",
+            },
+            {
+              key: "available",
+              label: "Có thể tạo thêm",
+              value: availableRoles.length,
+              hint:
+                availableRoles.length > 0
+                  ? availableRoles.join(", ")
+                  : "Đã tạo đủ vai trò cho phép",
+              icon: CheckCircle2,
+              tone: availableRoles.length > 0 ? "green" : "blue",
+            },
+            {
+              key: "protected",
+              label: "Vai trò được bảo vệ",
+              value: 1,
+              hint: "ADMIN tối cao không hiển thị công khai",
+              icon: Lock,
+              tone: "amber",
+            },
+          ]}
+        />
+
         <AdminPageToolbar
           searchValue={searchText}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm theo tên, mô tả vai trò..."
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "ID_ASC", label: "ID tăng dần" },
+            { value: "ID_DESC", label: "ID giảm dần" },
+            { value: "NAME_ASC", label: "Tên A → Z" },
+          ]}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={() => {
+            setSearchText("");
+            setSortBy("ID_ASC");
+          }}
+          resultText={
+            activeFilterCount > 0 || searchText.trim()
+              ? `Hiển thị ${filteredRoles.length} / ${visibleRoleCount} vai trò cho phép`
+              : null
+          }
           onRefresh={refetch}
           refreshLoading={loading}
           actionLabel="Thêm vai trò mới"

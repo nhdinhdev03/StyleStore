@@ -49,6 +49,7 @@ import {
   AdminPageToolbar,
   AdminPaginationBar,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
 import {
@@ -135,6 +136,7 @@ const AdminAnnouncements = () => {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [modeFilter, setModeFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("PRIORITY_DESC");
 
   const htmlFileInputRef = useRef(null);
   const imageFileInputRef = useRef(null);
@@ -173,8 +175,14 @@ const AdminAnnouncements = () => {
     return { total: items.length, live, topBars, popups };
   }, [items]);
 
+  const activeFilterCount =
+    (typeFilter !== "ALL" ? 1 : 0) +
+    (statusFilter !== "ALL" ? 1 : 0) +
+    (modeFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "PRIORITY_DESC" ? 1 : 0);
+
   const filteredItems = useMemo(() => {
-    return items.filter((item) => {
+    const list = items.filter((item) => {
       const itemType = isTopBarItem(item) ? "TOP_BAR" : "POPUP";
       if (typeFilter !== "ALL" && itemType !== typeFilter) {
         return false;
@@ -199,7 +207,15 @@ const AdminAnnouncements = () => {
       }
       return true;
     });
-  }, [items, typeFilter, modeFilter, statusFilter, searchText]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "NEWEST") return Number(b.id || 0) - Number(a.id || 0);
+      if (sortBy === "NAME_ASC") {
+        return String(a.name || "").localeCompare(String(b.name || ""), "vi");
+      }
+      return Number(b.priority ?? 0) - Number(a.priority ?? 0);
+    });
+  }, [items, typeFilter, modeFilter, statusFilter, searchText, sortBy]);
 
   const {
     paginatedData,
@@ -778,69 +794,83 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         </p>
       </div>
 
-      {/* 4 KPI Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Tổng thông báo</p>
-            <p className="text-2xl font-mono font-extrabold text-[#0B1324] mt-1.5 m-0 tabular-nums leading-none">
-              {stats.total}
-            </p>
-          </div>
-          <span className="w-10 h-10 rounded-xl bg-[#0B1324]/[0.06] text-[#0B1324] ring-1 ring-[#0B1324]/10 flex items-center justify-center shrink-0">
-            <Megaphone className="w-5 h-5" />
-          </span>
-        </div>
-
-        <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Đang hiển thị live</p>
-            <p className="text-2xl font-mono font-extrabold text-[#047857] mt-1.5 m-0 tabular-nums leading-none">
-              {stats.live}
-            </p>
-          </div>
-          <span className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#047857] ring-1 ring-[#A7F3D0] flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-5 h-5" />
-          </span>
-        </div>
-
-        <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Thanh đầu trang</p>
-            <p className="text-2xl font-mono font-extrabold text-[#0E7490] mt-1.5 m-0 tabular-nums leading-none">
-              {stats.topBars}
-            </p>
-          </div>
-          <span className="w-10 h-10 rounded-xl bg-[#ECFEFF] text-[#0E7490] ring-1 ring-[#A5F3FC] flex items-center justify-center shrink-0">
-            <PanelTop className="w-5 h-5" />
-          </span>
-        </div>
-
-        <div className="p-4 rounded-2xl border border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">Popup dịp lễ</p>
-            <p className="text-2xl font-mono font-extrabold text-[#1D4ED8] mt-1.5 m-0 tabular-nums leading-none">
-              {stats.popups}
-            </p>
-          </div>
-          <span className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE] flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5" />
-          </span>
-        </div>
-      </div>
+      {/* 4 Clickable KPI Stat Cards */}
+      <AdminStatStrip
+        activeKey={typeFilter !== "ALL" ? typeFilter : statusFilter === "LIVE" ? "LIVE" : "ALL"}
+        loading={loading && stats.total === 0}
+        className="!mb-0"
+        items={[
+          {
+            key: "ALL",
+            label: "Tổng thông báo",
+            value: stats.total,
+            hint: "Thanh đầu trang & popup lễ",
+            icon: Megaphone,
+            tone: "neutral",
+            onClick: () => {
+              setTypeFilter("ALL");
+              setStatusFilter("ALL");
+            },
+          },
+          {
+            key: "LIVE",
+            label: "Đang hiển thị live",
+            value: stats.live,
+            hint: "Đang chạy trên storefront",
+            icon: CheckCircle2,
+            tone: "green",
+            dot: stats.live > 0,
+            pulse: stats.live > 0,
+            onClick: () => {
+              setTypeFilter("ALL");
+              setStatusFilter("LIVE");
+            },
+          },
+          {
+            key: "TOP_BAR",
+            label: "Thanh đầu trang",
+            value: stats.topBars,
+            hint: "Chạy chữ trên Header",
+            icon: PanelTop,
+            tone: "blue",
+            onClick: () => {
+              setTypeFilter("TOP_BAR");
+              setStatusFilter("ALL");
+            },
+          },
+          {
+            key: "POPUP",
+            label: "Popup dịp lễ",
+            value: stats.popups,
+            hint: "Mẫu có sẵn / HTML·CSS·JS",
+            icon: Sparkles,
+            tone: "purple",
+            onClick: () => {
+              setTypeFilter("POPUP");
+              setStatusFilter("ALL");
+            },
+          },
+        ]}
+      />
 
       {/* Unified Filter & Action Toolbar */}
       <AdminPageToolbar
         className="!mb-0"
         searchValue={searchText}
-        onSearchChange={setSearchText}
+        onSearchChange={(val) => {
+          setSearchText(val);
+          setCurrentPage(1);
+        }}
         searchPlaceholder="Tìm theo tên chiến dịch, tiêu đề, nhãn..."
         extra={
           <>
             <Select
               value={typeFilter}
-              onChange={setTypeFilter}
-              className="w-[175px] !h-[42px]"
+              onChange={(val) => {
+                setTypeFilter(val);
+                setCurrentPage(1);
+              }}
+              className="w-full sm:w-[160px] !h-[42px]"
               options={[
                 { value: "ALL", label: "Tất cả vị trí" },
                 { value: "TOP_BAR", label: "Thanh đầu trang" },
@@ -849,8 +879,11 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
             />
             <Select
               value={statusFilter}
-              onChange={setStatusFilter}
-              className="w-[155px] !h-[42px]"
+              onChange={(val) => {
+                setStatusFilter(val);
+                setCurrentPage(1);
+              }}
+              className="w-full sm:w-[155px] !h-[42px]"
               options={[
                 { value: "ALL", label: "Tất cả trạng thái" },
                 { value: "LIVE", label: "Đang hiển thị" },
@@ -861,24 +894,45 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
             />
             <Select
               value={modeFilter}
-              onChange={setModeFilter}
-              className="w-[170px] !h-[42px]"
+              onChange={(val) => {
+                setModeFilter(val);
+                setCurrentPage(1);
+              }}
+              className="w-full sm:w-[165px] !h-[42px]"
               options={[
                 { value: "ALL", label: "Tất cả chế độ" },
                 { value: "TEMPLATE", label: "Mẫu thiết kế sẵn" },
                 { value: "CUSTOM_CODE", label: "Import HTML/CSS/JS" },
               ]}
             />
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={fetchAnnouncements}
-              loading={loading}
-              className="!h-[42px] !rounded-lg"
-            >
-              Làm mới
-            </Button>
           </>
         }
+        sortValue={sortBy}
+        onSortChange={(val) => {
+          setSortBy(val);
+          setCurrentPage(1);
+        }}
+        sortOptions={[
+          { value: "PRIORITY_DESC", label: "Ưu tiên cao nhất" },
+          { value: "NEWEST", label: "Mới tạo nhất" },
+          { value: "NAME_ASC", label: "Tên A → Z" },
+        ]}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={() => {
+          setSearchText("");
+          setTypeFilter("ALL");
+          setStatusFilter("ALL");
+          setModeFilter("ALL");
+          setSortBy("PRIORITY_DESC");
+          setCurrentPage(1);
+        }}
+        resultText={
+          activeFilterCount > 0 || searchText.trim()
+            ? `Tìm thấy ${filteredItems.length} / ${items.length} thông báo phù hợp`
+            : null
+        }
+        onRefresh={fetchAnnouncements}
+        refreshLoading={loading}
         actionLabel="Tạo thông báo mới"
         actionIcon={<Plus className="w-4 h-4" />}
         onAction={() => openCreateModal()}

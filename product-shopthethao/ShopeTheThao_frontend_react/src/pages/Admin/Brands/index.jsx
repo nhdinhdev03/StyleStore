@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
-import { message, Form, Tag, Tooltip } from "antd";
-import { Award } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { message, Form, Select, Tag, Tooltip } from "antd";
+import { Award, Mail, Phone } from "lucide-react";
 
 import brandsApi from "api/Admin/Brands/Brands";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
@@ -12,6 +12,7 @@ import {
   BrandsModal,
   BrandsTable,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import "./brands.scss";
 
@@ -31,6 +32,8 @@ const Brands = () => {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [countryFilter, setCountryFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("ID_DESC");
   const [form] = Form.useForm();
   const debounceRef = useRef(null);
 
@@ -145,6 +148,41 @@ const Brands = () => {
     }, 300);
   };
 
+  const countryOptions = useMemo(() => {
+    const addresses = Array.from(
+      new Set(brands.map((b) => b?.address?.trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b, "vi"));
+    return [
+      { value: "ALL", label: "Tất cả quốc gia" },
+      ...addresses.map((addr) => ({ value: addr, label: addr })),
+    ];
+  }, [brands]);
+
+  const activeFilterCount =
+    (countryFilter !== "ALL" ? 1 : 0) + (sortBy !== "ID_DESC" ? 1 : 0);
+
+  const displayedBrands = useMemo(() => {
+    let list = brands;
+    if (countryFilter !== "ALL") {
+      list = list.filter((b) => (b?.address || "").trim() === countryFilter);
+    }
+    return [...list].sort((a, b) => {
+      if (sortBy === "ID_ASC") return Number(a?.id || 0) - Number(b?.id || 0);
+      if (sortBy === "NAME_ASC") return (a?.name || "").localeCompare(b?.name || "", "vi");
+      if (sortBy === "NAME_DESC") return (b?.name || "").localeCompare(a?.name || "", "vi");
+      return Number(b?.id || 0) - Number(a?.id || 0);
+    });
+  }, [brands, countryFilter, sortBy]);
+
+  const handleResetFilters = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    setSearchInput("");
+    setSearchText("");
+    setCountryFilter("ALL");
+    setSortBy("ID_DESC");
+    setCurrentPage(1);
+  };
+
   const columns = [
     {
       title: "ID",
@@ -234,10 +272,66 @@ const Brands = () => {
           </p>
         </div>
 
+        <AdminStatStrip
+          loading={loading && brands.length === 0}
+          items={[
+            {
+              key: "total",
+              label: "Tổng thương hiệu",
+              value: totalItems,
+              hint: "Đồng bộ trên cửa hàng & kho",
+              icon: Award,
+              tone: "neutral",
+            },
+            {
+              key: "phone",
+              label: "Có SĐT liên hệ",
+              value: brands.filter((b) => Boolean(b?.phoneNumber)).length,
+              hint: "Tính trên trang hiện tại",
+              icon: Phone,
+              tone: "blue",
+            },
+            {
+              key: "email",
+              label: "Có email đối tác",
+              value: brands.filter((b) => Boolean(b?.email)).length,
+              hint: "Tính trên trang hiện tại",
+              icon: Mail,
+              tone: "green",
+            },
+          ]}
+        />
+
         <AdminPageToolbar
           searchValue={searchInput}
           onSearchChange={handleSearchChange}
           searchPlaceholder="Tìm thương hiệu theo ID, tên, SĐT, email, quốc gia..."
+          extra={
+            <Select
+              value={countryFilter}
+              onChange={setCountryFilter}
+              className="w-full sm:w-[170px] !h-[42px]"
+              options={countryOptions}
+              showSearch
+              optionFilterProp="label"
+              aria-label="Lọc theo quốc gia / trụ sở"
+            />
+          }
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "ID_DESC", label: "Mới nhất" },
+            { value: "ID_ASC", label: "Cũ nhất" },
+            { value: "NAME_ASC", label: "Tên A → Z" },
+            { value: "NAME_DESC", label: "Tên Z → A" },
+          ]}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={handleResetFilters}
+          resultText={
+            activeFilterCount > 0 || searchText
+              ? `Hiển thị ${displayedBrands.length} / ${brands.length} thương hiệu trên trang này`
+              : null
+          }
           onRefresh={() => setRefreshTick((t) => t + 1)}
           refreshLoading={loading}
           actionLabel="Thêm thương hiệu"
@@ -246,7 +340,7 @@ const Brands = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={brands}
+            items={displayedBrands}
             loading={loading}
             emptyText="Không có thương hiệu nào phù hợp."
             hint="Chạm vào thương hiệu để xem thông tin liên hệ, chỉnh sửa hoặc xóa."
@@ -274,7 +368,7 @@ const Brands = () => {
             )}
           />
         ) : (
-          <BrandsTable brands={brands} loading={loading} columns={columns} />
+          <BrandsTable brands={displayedBrands} loading={loading} columns={columns} />
         )}
 
         <AdminMobileSheet

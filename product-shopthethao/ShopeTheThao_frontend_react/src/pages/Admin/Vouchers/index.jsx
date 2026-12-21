@@ -37,6 +37,7 @@ import {
   AdminPageToolbar,
   AdminPaginationBar,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { useShop, formatVND } from "context/ShopContext";
@@ -152,6 +153,7 @@ const AdminVouchers = () => {
   const [searchText, setSearchText] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("NEWEST");
 
   const [form] = Form.useForm();
   const watchedType = Form.useWatch("discountType", form) || "AMOUNT";
@@ -189,8 +191,13 @@ const AdminVouchers = () => {
     return { total: vouchers.length, active, upcoming, ended };
   }, [vouchers]);
 
+  const activeFilterCount =
+    (statusFilter !== "ALL" ? 1 : 0) +
+    (typeFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "NEWEST" ? 1 : 0);
+
   const filteredVouchers = useMemo(() => {
-    return vouchers.filter((v) => {
+    const list = vouchers.filter((v) => {
       if (typeFilter !== "ALL" && String(v.discountType).toUpperCase() !== typeFilter) {
         return false;
       }
@@ -210,7 +217,25 @@ const AdminVouchers = () => {
       }
       return true;
     });
-  }, [vouchers, searchText, statusFilter, typeFilter]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "ENDING_SOON") {
+        const aEnd = a.endsAt ? dayjs(a.endsAt).valueOf() : Number.MAX_SAFE_INTEGER;
+        const bEnd = b.endsAt ? dayjs(b.endsAt).valueOf() : Number.MAX_SAFE_INTEGER;
+        return aEnd - bEnd;
+      }
+      if (sortBy === "VALUE_DESC") {
+        return Number(b.discountValue || 0) - Number(a.discountValue || 0);
+      }
+      if (sortBy === "USED_DESC") {
+        return Number(b.usedCount || 0) - Number(a.usedCount || 0);
+      }
+      if (sortBy === "CODE_ASC") {
+        return String(a.code || "").localeCompare(String(b.code || ""), "vi");
+      }
+      return Number(b.id || 0) - Number(a.id || 0);
+    });
+  }, [vouchers, searchText, statusFilter, typeFilter, sortBy]);
 
   const {
     currentPage,
@@ -519,27 +544,64 @@ const AdminVouchers = () => {
           </p>
         </div>
 
-        {/* KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {kpiCards.map(({ label, value, Icon, tone }) => (
-            <div
-              key={label}
-              className="group p-4 rounded-2xl bg-[#FAFBFD] border border-[#0B1324]/[0.07] hover:bg-white hover:border-[#0B1324]/15 hover:shadow-[0_6px_18px_-10px_rgba(11,19,36,0.12)] transition-all duration-fast flex items-center justify-between gap-3"
-            >
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">
-                  {label}
-                </p>
-                <p className={`text-2xl font-mono font-extrabold tabular-nums mt-1.5 mb-0 leading-none ${tone}`}>
-                  {value.toLocaleString("vi-VN")}
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-white border border-[#0B1324]/[0.08] shadow-[0_1px_2px_rgba(11,19,36,0.04)] flex items-center justify-center text-ink-secondary shrink-0 transition-transform duration-fast group-hover:scale-105">
-                <Icon className="w-4 h-4" aria-hidden="true" />
-              </div>
-            </div>
-          ))}
-        </div>
+        {/* Clickable KPI Strip */}
+        <AdminStatStrip
+          activeKey={statusFilter}
+          loading={loading && stats.total === 0}
+          className="!mb-0"
+          items={[
+            {
+              key: "ALL",
+              label: "Tổng số Voucher",
+              value: stats.total,
+              hint: "Toàn bộ chương trình ưu đãi",
+              icon: Ticket,
+              tone: "neutral",
+              onClick: () => {
+                setStatusFilter("ALL");
+                resetPage();
+              },
+            },
+            {
+              key: "ACTIVE",
+              label: "Đang hoạt động",
+              value: stats.active,
+              hint: "Khách hàng có thể áp dụng",
+              icon: CheckCircle2,
+              tone: "green",
+              dot: stats.active > 0,
+              pulse: stats.active > 0,
+              onClick: () => {
+                setStatusFilter("ACTIVE");
+                resetPage();
+              },
+            },
+            {
+              key: "UPCOMING",
+              label: "Sắp diễn ra",
+              value: stats.upcoming,
+              hint: "Đã lên lịch tự động bật",
+              icon: Clock,
+              tone: "blue",
+              onClick: () => {
+                setStatusFilter("UPCOMING");
+                resetPage();
+              },
+            },
+            {
+              key: "ENDED",
+              label: "Hết hạn / Hết lượt",
+              value: stats.ended,
+              hint: "Đã kết thúc chương trình",
+              icon: XCircle,
+              tone: "red",
+              onClick: () => {
+                setStatusFilter("ENDED");
+                resetPage();
+              },
+            },
+          ]}
+        />
 
         {/* Unified Toolbar */}
         <AdminPageToolbar
@@ -582,6 +644,31 @@ const AdminVouchers = () => {
                 ]}
               />
             </>
+          }
+          sortValue={sortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            resetPage();
+          }}
+          sortOptions={[
+            { value: "NEWEST", label: "Mới tạo nhất" },
+            { value: "ENDING_SOON", label: "Sắp hết hạn" },
+            { value: "VALUE_DESC", label: "Mức giảm cao nhất" },
+            { value: "USED_DESC", label: "Dùng nhiều nhất" },
+            { value: "CODE_ASC", label: "Mã A → Z" },
+          ]}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={() => {
+            setSearchText("");
+            setStatusFilter("ALL");
+            setTypeFilter("ALL");
+            setSortBy("NEWEST");
+            resetPage();
+          }}
+          resultText={
+            activeFilterCount > 0 || searchText.trim()
+              ? `Tìm thấy ${filteredVouchers.length} / ${vouchers.length} mã giảm giá phù hợp`
+              : null
           }
           actionLabel={canWrite ? "Tạo Voucher mới" : undefined}
           actionIcon={<Plus size={15} strokeWidth={2.2} />}

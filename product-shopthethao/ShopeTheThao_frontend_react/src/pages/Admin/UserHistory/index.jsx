@@ -39,6 +39,7 @@ import {
   AdminPageToolbar,
   AdminPaginationBar,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
 import {
@@ -79,6 +80,8 @@ const UserHistory = () => {
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [actionFilter, setActionFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [readFilter, setReadFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("NEWEST");
   const [dateRange, setDateRange] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -220,10 +223,18 @@ const UserHistory = () => {
     ];
   }, [isAdmin, activeTab]);
 
-  // Filtered list
+  const activeFilterCount =
+    (roleFilter !== "ALL" ? 1 : 0) +
+    (actionFilter !== "ALL" ? 1 : 0) +
+    (statusFilter !== "ALL" ? 1 : 0) +
+    (readFilter !== "ALL" ? 1 : 0) +
+    (dateRange && dateRange[0] && dateRange[1] ? 1 : 0) +
+    (sortBy !== "NEWEST" ? 1 : 0);
+
+  // Filtered & sorted list
   const filteredHistories = useMemo(() => {
     const query = searchText.trim().toLowerCase();
-    return histories.filter((item) => {
+    const list = histories.filter((item) => {
       const isAuth = isAuthActionType(item.actionType);
       if (!isAdmin && !isAuth) return false;
       if (isAdmin && activeTab === "auth" && !isAuth) return false;
@@ -240,6 +251,9 @@ const UserHistory = () => {
 
       if (statusFilter === "1" && item.status !== 1) return false;
       if (statusFilter === "0" && item.status === 1) return false;
+
+      if (readFilter === "UNREAD" && item.readStatus !== 0) return false;
+      if (readFilter === "READ" && item.readStatus === 0) return false;
 
       if (query) {
         const meta = getActionMeta(item.actionType);
@@ -271,6 +285,18 @@ const UserHistory = () => {
 
       return true;
     });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "USER_ASC") {
+        return String(a.username || a.userId || "").localeCompare(
+          String(b.username || b.userId || ""),
+          "vi"
+        );
+      }
+      const aTime = dayjs(a.historyDateTime || 0).valueOf();
+      const bTime = dayjs(b.historyDateTime || 0).valueOf();
+      return sortBy === "OLDEST" ? aTime - bTime : bTime - aTime;
+    });
   }, [
     histories,
     isAdmin,
@@ -278,6 +304,8 @@ const UserHistory = () => {
     roleFilter,
     actionFilter,
     statusFilter,
+    readFilter,
+    sortBy,
     searchText,
     dateRange,
   ]);
@@ -557,26 +585,17 @@ const UserHistory = () => {
         )}
 
         {/* KPI Summary Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {kpiItems.map(({ label, value, Icon }) => (
-            <div
-              key={label}
-              className="p-4 rounded-md bg-surface border border-line flex items-center justify-between gap-3"
-            >
-              <div>
-                <p className="text-[11px] font-mono uppercase tracking-[0.08em] text-ink-muted m-0">
-                  {label}
-                </p>
-                <p className="text-2xl font-display font-extrabold text-ink tabular-nums mt-1 mb-0">
-                  {value.toLocaleString("vi-VN")}
-                </p>
-              </div>
-              <div className="w-9 h-9 rounded-sm bg-canvas border border-line-subtle flex items-center justify-center text-ink-secondary shrink-0">
-                <Icon className="w-4 h-4" aria-hidden="true" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <AdminStatStrip
+          loading={loading && kpiItems.every((k) => !k.value)}
+          className="!mb-0"
+          items={kpiItems.map(({ label, value, Icon }, idx) => ({
+            key: label,
+            label,
+            value,
+            icon: Icon,
+            tone: idx === 0 ? "neutral" : idx === 1 ? "amber" : idx === 2 ? "blue" : "green",
+          }))}
+        />
 
         {/* Role-gated Tabs (Admin gets All / System / Auth; Non-Admin only sees Login History) */}
         {isAdmin && (
@@ -604,6 +623,48 @@ const UserHistory = () => {
             setCurrentPage(1);
           }}
           searchPlaceholder="Tìm tên, email, ID, IP, nội dung..."
+          extra={
+            <Select
+              className="w-full sm:w-[155px] !h-[42px]"
+              value={readFilter}
+              aria-label="Lọc trạng thái xem"
+              onChange={(val) => {
+                setReadFilter(val);
+                setCurrentPage(1);
+              }}
+              options={[
+                { value: "ALL", label: "Tất cả (đọc/chưa)" },
+                { value: "UNREAD", label: "Chưa xem" },
+                { value: "READ", label: "Đã xem" },
+              ]}
+            />
+          }
+          sortValue={sortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            setCurrentPage(1);
+          }}
+          sortOptions={[
+            { value: "NEWEST", label: "Mới nhất" },
+            { value: "OLDEST", label: "Cũ nhất" },
+            { value: "USER_ASC", label: "Tài khoản A → Z" },
+          ]}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={() => {
+            setSearchText("");
+            setRoleFilter("ALL");
+            setActionFilter("ALL");
+            setStatusFilter("ALL");
+            setReadFilter("ALL");
+            setDateRange(null);
+            setSortBy("NEWEST");
+            setCurrentPage(1);
+          }}
+          resultText={
+            activeFilterCount > 0 || searchText.trim()
+              ? `Tìm thấy ${filteredHistories.length} / ${histories.length} bản ghi nhật ký phù hợp`
+              : null
+          }
         />
 
         {/* Secondary Filters */}
@@ -643,6 +704,7 @@ const UserHistory = () => {
           />
           <RangePicker
             style={{ width: "100%" }}
+            value={dateRange}
             format="DD/MM/YYYY"
             placeholder={["Từ ngày", "Đến ngày"]}
             onChange={(dates) => {

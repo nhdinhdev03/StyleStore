@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Table, message, Button, Row, Modal, Form, Col, Tag } from "antd";
-import { FileText, Pencil, Plus, Printer } from "lucide-react";
+import { Table, message, Button, Row, Modal, Form, Col, Select, Tag } from "antd";
+import { FileText, Pencil, Plus, Printer, Package, Truck, Wallet } from "lucide-react";
 import { productsApi, suppliersApi, stock_ReceiptsAPi } from "api/Admin";
 import "./stock_receipts.scss";
 import dayjs from "dayjs";
@@ -16,6 +16,7 @@ import {
   TableActions,
 } from "components/Admin";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
@@ -59,6 +60,8 @@ const Stock_Receipts = () => {
   const [stockReceipts, setStockReceipts] = useState([]);
 
   const [searchText, setSearchText] = useState("");
+  const [supplierFilter, setSupplierFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("DATE_DESC");
   const [refreshTick, setRefreshTick] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -159,6 +162,40 @@ const Stock_Receipts = () => {
       setSearchParams({}, { replace: true });
     }
   }, [products, searchParams, form, setSearchParams]);
+
+  const receiptFilterCount =
+    (supplierFilter !== "ALL" ? 1 : 0) + (sortBy !== "DATE_DESC" ? 1 : 0);
+
+  const displayedReceipts = useMemo(() => {
+    const mapped = (stockReceipts || []).map((receipt) => {
+      const { totalQty, totalValue } = computeReceiptTotals(receipt);
+      return {
+        ...receipt,
+        key: receipt.id,
+        computedTotalQty: totalQty,
+        computedTotalValue: totalValue,
+      };
+    });
+    const filtered =
+      supplierFilter === "ALL"
+        ? mapped
+        : mapped.filter((r) => String(r.supplierId ?? "") === String(supplierFilter));
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "DATE_ASC") return Number(a.id || 0) - Number(b.id || 0);
+      if (sortBy === "VALUE_DESC") return b.computedTotalValue - a.computedTotalValue;
+      if (sortBy === "VALUE_ASC") return a.computedTotalValue - b.computedTotalValue;
+      if (sortBy === "QTY_DESC") return b.computedTotalQty - a.computedTotalQty;
+      return Number(b.id || 0) - Number(a.id || 0);
+    });
+  }, [stockReceipts, supplierFilter, sortBy]);
+
+  const handleResetReceiptFilters = () => {
+    setSearchInput("");
+    setSearchText("");
+    setSupplierFilter("ALL");
+    setSortBy("DATE_DESC");
+    setCurrentPage(1);
+  };
 
   const pageSummary = useMemo(() => {
     return stockReceipts.reduce(
@@ -482,84 +519,81 @@ const Stock_Receipts = () => {
         </div>
 
         {/* Summary KPI Strip */}
-        <Row gutter={[16, 16]} style={{ marginBottom: 18 }}>
-          <Col xs={24} sm={8}>
-            <div
-              style={{
-                padding: "14px 18px",
-                background: "#ffffff",
-                border: "1px solid #e6e4df",
-                borderRadius: 8,
-              }}
-            >
-              <div style={{ fontSize: 12, color: "#71717a" }}>Tổng số phiếu nhập</div>
-              <div
-                style={{
-                  fontSize: 22,
-                  fontWeight: 800,
-                  fontFamily: "var(--ss-font-mono, monospace)",
-                  marginTop: 4,
-                }}
-              >
-                {totalItems.toLocaleString("vi-VN")} phiếu
-              </div>
-            </div>
-          </Col>
-          <Col xs={24} sm={8}>
-            <div
-              style={{
-                padding: "14px 18px",
-                background: "#ffffff",
-                border: "1px solid #e6e4df",
-                borderRadius: 8,
-              }}
-            >
-              <div style={{ fontSize: 12, color: "#71717a" }}>
-                Tổng số lượng nhập (trang hiện tại)
-              </div>
-              <div
-                style={{
-                  fontSize: 22,
-                  fontWeight: 800,
-                  fontFamily: "var(--ss-font-mono, monospace)",
-                  marginTop: 4,
-                }}
-              >
-                {pageSummary.qty.toLocaleString("vi-VN")} sản phẩm
-              </div>
-            </div>
-          </Col>
-          <Col xs={24} sm={8}>
-            <div
-              style={{
-                padding: "14px 18px",
-                background: "#ffffff",
-                border: "1px solid #e6e4df",
-                borderRadius: 8,
-              }}
-            >
-              <div style={{ fontSize: 12, color: "#71717a" }}>
-                Tổng giá trị nhập (trang hiện tại)
-              </div>
-              <div
-                style={{
-                  fontSize: 22,
-                  fontWeight: 800,
-                  color: "#b83b23",
-                  fontFamily: "var(--ss-font-mono, monospace)",
-                  marginTop: 4,
-                }}
-              >
-                {formatVND(pageSummary.value)}
-              </div>
-            </div>
-          </Col>
-        </Row>
+        <AdminStatStrip
+          loading={loading && stockReceipts.length === 0}
+          items={[
+            {
+              key: "total",
+              label: "Tổng số phiếu nhập",
+              value: totalItems,
+              hint: "Toàn bộ chứng từ kho",
+              icon: FileText,
+              tone: "neutral",
+            },
+            {
+              key: "qty",
+              label: "Số lượng nhập",
+              value: `${pageSummary.qty.toLocaleString("vi-VN")} SP`,
+              hint: "Tính trên trang hiện tại",
+              icon: Package,
+              tone: "blue",
+            },
+            {
+              key: "value",
+              label: "Giá trị nhập",
+              value: formatVND(pageSummary.value),
+              valueSize: "md",
+              hint: "Tính trên trang hiện tại",
+              icon: Wallet,
+              tone: "amber",
+            },
+            {
+              key: "suppliers",
+              label: "Nhà cung cấp",
+              value: suppliers.length,
+              hint: "Đối tác cung ứng liên kết",
+              icon: Truck,
+              tone: "green",
+            },
+          ]}
+        />
 
         <AdminPageToolbar
           searchValue={searchInput}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm mã phiếu, nhà cung cấp, thương hiệu, sản phẩm, ngày..."
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "DATE_DESC", label: "Mới nhất" },
+            { value: "DATE_ASC", label: "Cũ nhất" },
+            { value: "VALUE_DESC", label: "Giá trị cao → thấp" },
+            { value: "VALUE_ASC", label: "Giá trị thấp → cao" },
+            { value: "QTY_DESC", label: "SL nhập nhiều nhất" },
+          ]}
+          activeFilterCount={receiptFilterCount}
+          onResetFilters={handleResetReceiptFilters}
+          resultText={
+            receiptFilterCount > 0 || searchText
+              ? `Hiển thị ${displayedReceipts.length} / ${stockReceipts.length} phiếu trên trang này`
+              : null
+          }
+          extra={
+            <Select
+              value={supplierFilter}
+              onChange={setSupplierFilter}
+              showSearch
+              optionFilterProp="label"
+              className="w-full sm:w-[190px] !h-[42px]"
+              options={[
+                { value: "ALL", label: "Tất cả nhà cung cấp" },
+                ...suppliers.map((s) => ({
+                  value: String(s.id),
+                  label: s.name,
+                })),
+              ]}
+            />
+          }
           onRefresh={() => setRefreshTick((t) => t + 1)}
           refreshLoading={loading}
           actionLabel="Nhập phiếu mới"
@@ -614,15 +648,7 @@ const Stock_Receipts = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={stockReceipts.map((receipt) => {
-              const { totalQty, totalValue } = computeReceiptTotals(receipt);
-              return {
-                ...receipt,
-                key: receipt.id,
-                computedTotalQty: totalQty,
-                computedTotalValue: totalValue,
-              };
-            })}
+            items={displayedReceipts}
             loading={loading}
             emptyText="Không có phiếu nhập kho nào phù hợp."
             hint="Chạm vào phiếu nhập để xem chi tiết SKU, in phiếu hoặc thao tác."
@@ -654,15 +680,7 @@ const Stock_Receipts = () => {
               pagination={false}
               loading={loading}
               scroll={{ x: 1340 }}
-              dataSource={stockReceipts.map((receipt) => {
-                const { totalQty, totalValue } = computeReceiptTotals(receipt);
-                return {
-                  ...receipt,
-                  key: receipt.id,
-                  computedTotalQty: totalQty,
-                  computedTotalValue: totalValue,
-                };
-              })}
+              dataSource={displayedReceipts}
             />
           </div>
         )}

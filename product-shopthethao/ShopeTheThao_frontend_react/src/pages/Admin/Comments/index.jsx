@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  RefreshCw,
   Trash2,
   Star,
   Eye,
@@ -13,13 +12,14 @@ import {
 } from "lucide-react";
 import { message, Modal, Input, Select, Tooltip, Button as AntButton } from "antd";
 import axiosClient from "api/global/axiosClient";
-import { DataTable, Button, ConfirmDialog, ErrorState } from "components/ui";
+import { DataTable, ConfirmDialog, ErrorState } from "components/ui";
 import {
   AdminMobileList,
   AdminMobileSheet,
   AdminPageToolbar,
   AdminPaginationBar,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import ResponsiveRowActions from "components/Admin/common/ResponsiveRowActions";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
@@ -43,6 +43,8 @@ const Comments = () => {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [replyFilter, setReplyFilter] = useState("ALL");
+  const [ratingFilter, setRatingFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("NEWEST");
   const [mobileDetailComment, setMobileDetailComment] = useState(null);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -104,11 +106,25 @@ const Comments = () => {
     return { total, unreplied, replied };
   }, [threadedComments]);
 
+  const activeFilterCount =
+    (replyFilter !== "ALL" ? 1 : 0) +
+    (ratingFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "NEWEST" ? 1 : 0);
+
   const filtered = useMemo(() => {
-    return threadedComments.filter((c) => {
+    const list = threadedComments.filter((c) => {
       if (replyFilter === "UNREPLIED" && c.replies.length > 0) return false;
       if (replyFilter === "REPLIED" && c.replies.length === 0) return false;
       if (replyFilter === "HIDDEN" && !c.isHidden) return false;
+
+      if (ratingFilter !== "ALL") {
+        const rating = Number(c.rating || 0);
+        if (ratingFilter === "LOW") {
+          if (rating <= 0 || rating > 2) return false;
+        } else if (rating !== Number(ratingFilter)) {
+          return false;
+        }
+      }
 
       if (!search.trim()) return true;
       const replyContents = c.replies.map((r) => r.content);
@@ -121,7 +137,16 @@ const Comments = () => {
         ...replyContents
       );
     });
-  }, [threadedComments, replyFilter, search]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "OLDEST") return Number(a.id || 0) - Number(b.id || 0);
+      if (sortBy === "RATING_DESC") return Number(b.rating || 0) - Number(a.rating || 0);
+      if (sortBy === "RATING_ASC") {
+        return Number(a.rating || 99) - Number(b.rating || 99);
+      }
+      return Number(b.id || 0) - Number(a.id || 0);
+    });
+  }, [threadedComments, replyFilter, ratingFilter, sortBy, search]);
 
   const {
     currentPage,
@@ -221,105 +246,140 @@ const Comments = () => {
             Theo dõi, kiểm duyệt và phản hồi trực tiếp nhận xét của khách hàng trên trang chi tiết sản phẩm
           </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Select
-            value={replyFilter}
-            onChange={(val) => {
-              setReplyFilter(val);
-              resetPage();
-            }}
-            className="w-48"
-            options={[
-              { value: "ALL", label: `Tất cả (${stats.total})` },
-              { value: "UNREPLIED", label: `Chưa phản hồi (${stats.unreplied})` },
-              { value: "REPLIED", label: `Đã phản hồi (${stats.replied})` },
-              { value: "HIDDEN", label: "Đang ẩn" },
-            ]}
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={fetchComments}
-            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-          >
-            Làm mới
-          </Button>
-        </div>
       </div>
 
       {/* Interactive Reply Status KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        {[
+      <AdminStatStrip
+        activeKey={replyFilter}
+        loading={loading && stats.total === 0}
+        className="!mb-0"
+        items={[
           {
             key: "ALL",
             label: "Tổng bình luận gốc",
             value: stats.total,
-            Icon: MessageSquare,
-            tone: "text-[#0B1324]",
-            iconTone: "bg-[#0B1324]/[0.06] text-[#0B1324]",
-            activeRing: "border-[#0B1324] bg-white shadow-[0_6px_18px_-10px_rgba(11,19,36,0.16)]",
+            hint: "Toàn bộ đánh giá khách hàng",
+            icon: MessageSquare,
+            tone: "neutral",
+            onClick: () => {
+              setReplyFilter("ALL");
+              resetPage();
+            },
           },
           {
             key: "UNREPLIED",
             label: "Chờ Shop phản hồi",
             value: stats.unreplied,
-            Icon: Reply,
-            tone: "text-[#B45309]",
-            iconTone: "bg-[#FFFBEB] text-[#B45309] ring-1 ring-[#FDE68A]",
-            activeRing: "border-[#D97706] bg-[#FFFBEB]/50 shadow-[0_6px_18px_-10px_rgba(217,119,6,0.2)]",
+            hint: "Nên trả lời sớm để tăng uy tín",
+            icon: Reply,
+            tone: "amber",
+            dot: stats.unreplied > 0,
+            pulse: stats.unreplied > 0,
+            onClick: () => {
+              setReplyFilter("UNREPLIED");
+              resetPage();
+            },
           },
           {
             key: "REPLIED",
             label: "Đã phản hồi chính thức",
             value: stats.replied,
-            Icon: ShieldCheck,
-            tone: "text-[#047857]",
-            iconTone: "bg-[#ECFDF5] text-[#047857] ring-1 ring-[#A7F3D0]",
-            activeRing: "border-[#059669] bg-[#ECFDF5]/50 shadow-[0_6px_18px_-10px_rgba(4,120,87,0.2)]",
+            hint: "Đã có trả lời từ cửa hàng",
+            icon: ShieldCheck,
+            tone: "green",
+            onClick: () => {
+              setReplyFilter("REPLIED");
+              resetPage();
+            },
           },
-        ].map(({ key, label, value, Icon, tone, iconTone, activeRing }) => {
-          const isActive = replyFilter === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                setReplyFilter(key);
+          {
+            key: "HIDDEN",
+            label: "Đang ẩn",
+            value: comments.filter((c) => Boolean(c.isHidden)).length,
+            hint: "Không hiển thị công khai",
+            icon: EyeOff,
+            tone: "red",
+            onClick: () => {
+              setReplyFilter("HIDDEN");
+              resetPage();
+            },
+          },
+        ]}
+      />
+
+      <AdminPageToolbar
+        className="!mb-0"
+        searchValue={search}
+        onSearchChange={(v) => {
+          setSearch(v);
+          resetPage();
+        }}
+        searchPlaceholder="Tìm nội dung, sản phẩm, khách hàng..."
+        extra={
+          <>
+            <Select
+              value={replyFilter}
+              onChange={(val) => {
+                setReplyFilter(val);
                 resetPage();
               }}
-              className={`text-left p-4 rounded-2xl border transition-all duration-fast cursor-pointer flex items-center justify-between gap-3 ${
-                isActive
-                  ? activeRing
-                  : "border-[#0B1324]/[0.07] bg-[#FAFBFD] hover:bg-white hover:border-[#0B1324]/15"
-              }`}
-            >
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted m-0">
-                  {label}
-                </p>
-                <p className={`text-2xl font-mono font-extrabold tabular-nums mt-1.5 m-0 leading-none ${tone}`}>
-                  {value}
-                </p>
-              </div>
-              <span className={`w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0 ${iconTone}`}>
-                <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
-              </span>
-            </button>
-          );
-        })}
-      </div>
+              className="w-full sm:w-[180px] !h-[42px]"
+              aria-label="Lọc trạng thái phản hồi"
+              options={[
+                { value: "ALL", label: `Tất cả (${stats.total})` },
+                { value: "UNREPLIED", label: `Chưa phản hồi (${stats.unreplied})` },
+                { value: "REPLIED", label: `Đã phản hồi (${stats.replied})` },
+                { value: "HIDDEN", label: "Đang ẩn" },
+              ]}
+            />
+            <Select
+              value={ratingFilter}
+              onChange={(val) => {
+                setRatingFilter(val);
+                resetPage();
+              }}
+              className="w-full sm:w-[145px] !h-[42px]"
+              aria-label="Lọc theo số sao"
+              options={[
+                { value: "ALL", label: "Mọi đánh giá" },
+                { value: "5", label: "5 sao" },
+                { value: "4", label: "4 sao" },
+                { value: "3", label: "3 sao" },
+                { value: "LOW", label: "1–2 sao" },
+              ]}
+            />
+          </>
+        }
+        sortValue={sortBy}
+        onSortChange={(val) => {
+          setSortBy(val);
+          resetPage();
+        }}
+        sortOptions={[
+          { value: "NEWEST", label: "Mới nhất" },
+          { value: "OLDEST", label: "Cũ nhất" },
+          { value: "RATING_DESC", label: "Sao cao → thấp" },
+          { value: "RATING_ASC", label: "Sao thấp → cao" },
+        ]}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={() => {
+          setSearch("");
+          setReplyFilter("ALL");
+          setRatingFilter("ALL");
+          setSortBy("NEWEST");
+          resetPage();
+        }}
+        resultText={
+          activeFilterCount > 0 || search.trim()
+            ? `Tìm thấy ${filtered.length} / ${threadedComments.length} bình luận gốc phù hợp`
+            : null
+        }
+        onRefresh={fetchComments}
+        refreshLoading={loading}
+      />
 
       {isMobile ? (
         <>
-          <AdminPageToolbar
-            className="!mb-0"
-            searchValue={search}
-            onSearchChange={(v) => {
-              setSearch(v);
-              resetPage();
-            }}
-            searchPlaceholder="Tìm nội dung, sản phẩm hoặc khách hàng..."
-          />
           <AdminMobileList
             items={paged}
             loading={loading}
@@ -495,12 +555,6 @@ const Comments = () => {
           loading={loading}
           data={paged}
           rowKey="id"
-          searchValue={search}
-          onSearchChange={(v) => {
-            setSearch(v);
-            resetPage();
-          }}
-          searchPlaceholder="Tìm theo nội dung, sản phẩm hoặc khách hàng..."
           emptyTitle="Chưa có bình luận nào"
           emptyDescription="Bình luận của khách hàng trên sản phẩm sẽ hiển thị tại đây."
           columns={[

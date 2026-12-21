@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
-import { message, Modal, Form } from "antd";
-import { Pencil, Truck } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { message, Modal, Form, Select } from "antd";
+import { Pencil, Truck, Phone, Mail } from "lucide-react";
 import { suppliersApi } from "api/Admin";
 import "./suppliers.scss";
 import {
@@ -12,6 +12,7 @@ import {
   SuppliersTable,
 } from "components/Admin";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const Suppliers = () => {
@@ -28,6 +29,8 @@ const Suppliers = () => {
   const [refreshTick, setRefreshTick] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [contactFilter, setContactFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("ID_DESC");
   const [form] = Form.useForm();
   const debounceRef = useRef(null);
 
@@ -144,6 +147,33 @@ const Suppliers = () => {
     }, 300);
   };
 
+  const activeFilterCount =
+    (contactFilter !== "ALL" ? 1 : 0) + (sortBy !== "ID_DESC" ? 1 : 0);
+
+  const displayedSuppliers = useMemo(() => {
+    let list = suppliers;
+    if (contactFilter === "FULL") {
+      list = list.filter((s) => Boolean(s?.phoneNumber?.trim()) && Boolean(s?.email?.trim()));
+    } else if (contactFilter === "MISSING") {
+      list = list.filter((s) => !s?.phoneNumber?.trim() || !s?.email?.trim());
+    }
+    return [...list].sort((a, b) => {
+      if (sortBy === "ID_ASC") return Number(a?.id || 0) - Number(b?.id || 0);
+      if (sortBy === "NAME_ASC") return (a?.name || "").localeCompare(b?.name || "", "vi");
+      if (sortBy === "NAME_DESC") return (b?.name || "").localeCompare(a?.name || "", "vi");
+      return Number(b?.id || 0) - Number(a?.id || 0);
+    });
+  }, [suppliers, contactFilter, sortBy]);
+
+  const handleResetFilters = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    setSearchInput("");
+    setSearchText("");
+    setContactFilter("ALL");
+    setSortBy("ID_DESC");
+    setCurrentPage(1);
+  };
+
   return (
     <div className="suppliers-page">
       <div className="content-wrapper">
@@ -156,10 +186,68 @@ const Suppliers = () => {
           </p>
         </div>
 
+        <AdminStatStrip
+          loading={loading && suppliers.length === 0}
+          items={[
+            {
+              key: "total",
+              label: "Tổng nhà cung cấp",
+              value: totalItems,
+              hint: "Đối tác nhập kho chính thức",
+              icon: Truck,
+              tone: "neutral",
+            },
+            {
+              key: "phone",
+              label: "Có SĐT liên hệ",
+              value: suppliers.filter((s) => Boolean(s?.phoneNumber)).length,
+              hint: "Tính trên trang hiện tại",
+              icon: Phone,
+              tone: "blue",
+            },
+            {
+              key: "email",
+              label: "Có email liên hệ",
+              value: suppliers.filter((s) => Boolean(s?.email)).length,
+              hint: "Tính trên trang hiện tại",
+              icon: Mail,
+              tone: "green",
+            },
+          ]}
+        />
+
         <AdminPageToolbar
           searchValue={searchInput}
           onSearchChange={handleSearchChange}
           searchPlaceholder="Tìm theo ID, tên nhà cung cấp, email, SĐT, địa chỉ..."
+          extra={
+            <Select
+              value={contactFilter}
+              onChange={setContactFilter}
+              className="w-full sm:w-[175px] !h-[42px]"
+              aria-label="Lọc theo thông tin liên hệ"
+              options={[
+                { value: "ALL", label: "Tất cả liên hệ" },
+                { value: "FULL", label: "Đủ SĐT & Email" },
+                { value: "MISSING", label: "Thiếu thông tin" },
+              ]}
+            />
+          }
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "ID_DESC", label: "Mới nhất" },
+            { value: "ID_ASC", label: "Cũ nhất" },
+            { value: "NAME_ASC", label: "Tên A → Z" },
+            { value: "NAME_DESC", label: "Tên Z → A" },
+          ]}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={handleResetFilters}
+          resultText={
+            activeFilterCount > 0 || searchText
+              ? `Hiển thị ${displayedSuppliers.length} / ${suppliers.length} nhà cung cấp trên trang này`
+              : null
+          }
           onRefresh={() => setRefreshTick((t) => t + 1)}
           refreshLoading={loading}
           actionLabel="Thêm nhà cung cấp"
@@ -197,7 +285,7 @@ const Suppliers = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={suppliers}
+            items={displayedSuppliers}
             loading={loading}
             emptyText="Không có nhà cung cấp nào phù hợp."
             hint="Chạm vào nhà cung cấp để xem liên hệ, chỉnh sửa hoặc xóa."
@@ -222,7 +310,7 @@ const Suppliers = () => {
         ) : (
           <SuppliersTable
             loading={loading}
-            suppliers={suppliers}
+            suppliers={displayedSuppliers}
             handleEditData={handleEditData}
             handleDelete={handleDelete}
             showPagination={false}

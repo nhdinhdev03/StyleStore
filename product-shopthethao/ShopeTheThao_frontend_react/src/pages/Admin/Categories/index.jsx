@@ -1,6 +1,6 @@
-import React, { useState } from "react";
-import { Form, message } from "antd";
-import { FolderOpen } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Form, message, Select } from "antd";
+import { FolderOpen, FileText, Layers } from "lucide-react";
 import "../index.scss";
 import {
   AdminMobileList,
@@ -10,6 +10,7 @@ import {
   CategoryTable,
   CategoryModal,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import useCategories from "hooks/useCategories";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { matchesVietnamese } from "utils/vietnameseSearch";
@@ -20,6 +21,8 @@ const Categories = () => {
   const [editingCategory, setEditingCategory] = useState(null);
   const [mobileDetailCategory, setMobileDetailCategory] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [descFilter, setDescFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("ID_DESC");
   const [form] = Form.useForm();
 
 
@@ -85,9 +88,31 @@ const Categories = () => {
     setOpen(true);
   };
 
-  const filteredCategories = categories.filter((item) =>
-    matchesVietnamese(searchText, item?.name, item?.description, item?.slug)
-  );
+  const activeFilterCount =
+    (descFilter !== "ALL" ? 1 : 0) + (sortBy !== "ID_DESC" ? 1 : 0);
+
+  const filteredCategories = useMemo(() => {
+    let list = categories.filter((item) =>
+      matchesVietnamese(searchText, item?.name, item?.description, item?.slug)
+    );
+    if (descFilter === "HAS") {
+      list = list.filter((item) => Boolean(item?.description?.trim()));
+    } else if (descFilter === "EMPTY") {
+      list = list.filter((item) => !item?.description?.trim());
+    }
+    return [...list].sort((a, b) => {
+      if (sortBy === "ID_ASC") return Number(a?.id || 0) - Number(b?.id || 0);
+      if (sortBy === "NAME_ASC") return (a?.name || "").localeCompare(b?.name || "", "vi");
+      if (sortBy === "NAME_DESC") return (b?.name || "").localeCompare(a?.name || "", "vi");
+      return Number(b?.id || 0) - Number(a?.id || 0);
+    });
+  }, [categories, searchText, descFilter, sortBy]);
+
+  const handleResetFilters = () => {
+    handleSearch("");
+    setDescFilter("ALL");
+    setSortBy("ID_DESC");
+  };
 
   return (
     <div className="categories-page">
@@ -96,10 +121,68 @@ const Categories = () => {
           <h2 className="page-title">Quản lý danh mục</h2>
         </div>
 
+        <AdminStatStrip
+          loading={loading && categories.length === 0}
+          items={[
+            {
+              key: "total",
+              label: "Tổng danh mục",
+              value: totalItems,
+              hint: "Đồng bộ trên menu cửa hàng",
+              icon: FolderOpen,
+              tone: "neutral",
+            },
+            {
+              key: "described",
+              label: "Có mô tả (trang này)",
+              value: categories.filter((c) => Boolean(c?.description?.trim())).length,
+              hint: "Tối ưu hiển thị & SEO",
+              icon: FileText,
+              tone: "green",
+            },
+            {
+              key: "page",
+              label: "Hiển thị trang này",
+              value: filteredCategories.length,
+              hint: `Trang ${currentPage} / ${totalPages}`,
+              icon: Layers,
+              tone: "blue",
+            },
+          ]}
+        />
+
         <AdminPageToolbar
           searchValue={searchText}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm danh mục theo tên, slug, mô tả..."
+          extra={
+            <Select
+              value={descFilter}
+              onChange={setDescFilter}
+              className="w-full sm:w-[165px] !h-[42px]"
+              aria-label="Lọc theo mô tả"
+              options={[
+                { value: "ALL", label: "Tất cả mô tả" },
+                { value: "HAS", label: "Đã có mô tả" },
+                { value: "EMPTY", label: "Chưa có mô tả" },
+              ]}
+            />
+          }
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "ID_DESC", label: "Mới nhất" },
+            { value: "ID_ASC", label: "Cũ nhất" },
+            { value: "NAME_ASC", label: "Tên A → Z" },
+            { value: "NAME_DESC", label: "Tên Z → A" },
+          ]}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={handleResetFilters}
+          resultText={
+            activeFilterCount > 0 || searchText?.trim()
+              ? `Hiển thị ${filteredCategories.length} / ${categories.length} danh mục trên trang này`
+              : null
+          }
           onRefresh={refetch}
           refreshLoading={loading}
           actionLabel="Thêm danh mục"

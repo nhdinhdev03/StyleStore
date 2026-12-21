@@ -123,6 +123,7 @@ const AdminHeroSlides = () => {
 
   const [searchText, setSearchText] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("ORDER_ASC");
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSlide, setEditingSlide] = useState(null);
@@ -169,8 +170,13 @@ const AdminHeroSlides = () => {
     return { total: slides.length, live, scheduled, inactive };
   }, [slides]);
 
+  const isCustomOrderActive =
+    sortBy !== "ORDER_ASC" || statusFilter !== "ALL" || Boolean(searchText.trim());
+  const activeFilterCount =
+    (statusFilter !== "ALL" ? 1 : 0) + (sortBy !== "ORDER_ASC" ? 1 : 0);
+
   const filteredSlides = useMemo(() => {
-    return slides.filter((item) => {
+    const list = slides.filter((item) => {
       if (
         statusFilter !== "ALL" &&
         getSlideStatus(item).key !== statusFilter
@@ -187,7 +193,15 @@ const AdminHeroSlides = () => {
         item.subtitle
       );
     });
-  }, [slides, statusFilter, searchText]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "NEWEST") return Number(b.id || 0) - Number(a.id || 0);
+      if (sortBy === "NAME_ASC") {
+        return String(a.name || "").localeCompare(String(b.name || ""), "vi");
+      }
+      return Number(a.sortOrder ?? 9999) - Number(b.sortOrder ?? 9999);
+    });
+  }, [slides, statusFilter, searchText, sortBy]);
 
   const {
     currentPage,
@@ -533,10 +547,10 @@ const AdminHeroSlides = () => {
               {record.sortOrder ?? globalIdx + 1}
             </span>
             <div className="flex flex-col gap-0.5">
-              <Tooltip title="Đưa lên trước">
+              <Tooltip title={isCustomOrderActive ? "Đưa bộ lọc/sắp xếp về Mặc định để đổi thứ tự" : "Đưa lên trước"}>
                 <button
                   type="button"
-                  disabled={reordering || globalIdx <= 0}
+                  disabled={reordering || isCustomOrderActive || globalIdx <= 0}
                   onClick={() => handleMove(record, -1)}
                   aria-label="Đưa slide lên trước"
                   className="w-6 h-5 rounded border border-[#E2E8F0] bg-white hover:border-[#0B1324] text-ink disabled:opacity-30 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
@@ -544,10 +558,10 @@ const AdminHeroSlides = () => {
                   <ArrowUp size={11} />
                 </button>
               </Tooltip>
-              <Tooltip title="Đưa xuống sau">
+              <Tooltip title={isCustomOrderActive ? "Đưa bộ lọc/sắp xếp về Mặc định để đổi thứ tự" : "Đưa xuống sau"}>
                 <button
                   type="button"
-                  disabled={reordering || globalIdx === slides.length - 1}
+                  disabled={reordering || isCustomOrderActive || globalIdx === slides.length - 1}
                   onClick={() => handleMove(record, 1)}
                   aria-label="Đưa slide xuống sau"
                   className="w-6 h-5 rounded border border-[#E2E8F0] bg-white hover:border-[#0B1324] text-ink disabled:opacity-30 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
@@ -746,14 +760,20 @@ const AdminHeroSlides = () => {
       <AdminPageToolbar
         className="!mb-0"
         searchValue={searchText}
-        onSearchChange={setSearchText}
+        onSearchChange={(val) => {
+          setSearchText(val);
+          setCurrentPage(1);
+        }}
         searchPlaceholder="Tìm kiếm theo tên slide, tiêu đề, mô tả..."
         extra={
           <>
             <Select
               value={statusFilter}
-              onChange={setStatusFilter}
-              className="w-[155px] !h-[42px]"
+              onChange={(val) => {
+                setStatusFilter(val);
+                setCurrentPage(1);
+              }}
+              className="w-full sm:w-[160px] !h-[42px]"
               options={[
                 { value: "ALL", label: "Tất cả trạng thái" },
                 { value: "LIVE", label: "Đang hiển thị" },
@@ -765,20 +785,40 @@ const AdminHeroSlides = () => {
             <Button
               icon={<Play className="w-3.5 h-3.5" />}
               onClick={openFullSlideshowPreview}
-              className="!h-[42px] !rounded-lg"
+              className="w-full sm:w-auto !h-[42px] !rounded-lg"
             >
               Xem trước
             </Button>
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={fetchSlides}
-              loading={loading}
-              className="!h-[42px] !rounded-lg"
-            >
-              Làm mới
-            </Button>
           </>
         }
+        sortValue={sortBy}
+        onSortChange={(val) => {
+          setSortBy(val);
+          setCurrentPage(1);
+        }}
+        sortOptions={[
+          { value: "ORDER_ASC", label: "Thứ tự hiển thị" },
+          { value: "NEWEST", label: "Mới tạo nhất" },
+          { value: "NAME_ASC", label: "Tên A → Z" },
+        ]}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={() => {
+          setSearchText("");
+          setStatusFilter("ALL");
+          setSortBy("ORDER_ASC");
+          setCurrentPage(1);
+        }}
+        resultText={
+          isCustomOrderActive
+            ? `Tìm thấy ${filteredSlides.length} / ${slides.length} slide${
+                sortBy !== "ORDER_ASC" || statusFilter !== "ALL" || searchText.trim()
+                  ? " (đã khóa nút đổi thứ tự khi đang lọc/sắp xếp)"
+                  : ""
+              }`
+            : null
+        }
+        onRefresh={fetchSlides}
+        refreshLoading={loading}
         actionLabel="Thêm slide mới"
         actionIcon={<Plus className="w-4 h-4" />}
         onAction={openCreateModal}

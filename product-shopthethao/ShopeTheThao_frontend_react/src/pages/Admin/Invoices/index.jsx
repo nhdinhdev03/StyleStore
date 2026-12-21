@@ -59,6 +59,7 @@ import {
   AdminPageToolbar,
   AdminPaginationBar,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import ResponsiveRowActions from "components/Admin/common/ResponsiveRowActions";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import "./invoices.scss";
@@ -149,11 +150,13 @@ const Invoices = () => {
   const [cancelReasons, setCancelReasons] = useState([]);
   const [activeTab, setActiveTab] = useState("1");
 
-  // Search states for each tab
+  // Search, filter & sort states
   const [pendingSearchText, setPendingSearchText] = useState("");
   const [shippingSearchText, setShippingSearchText] = useState("");
   const [deliveredSearchText, setDeliveredSearchText] = useState("");
   const [cancelledSearchText, setCancelledSearchText] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("NEWEST");
 
   // Separate pagination states for each tab (default 10 rows for clearer scanning)
   const [pendingPagination, setPendingPagination] = useState({
@@ -972,32 +975,51 @@ const Invoices = () => {
     getActionColumn("cancelled"),
   ];
 
-  // Filter functions for each tab (supports Vietnamese accent-insensitive search)
-  const filterInvoicesByQuery = (list, query) => {
-    if (!query || !query.trim()) return list;
-    return list.filter((invoice) =>
-      matchesVietnamese(
-        query,
-        invoice.invoiceId,
-        invoice.id,
-        invoice.customerName,
-        invoice.address,
-        invoice.recipientPhone
-      )
-    );
+  // Filter & sort helper for each tab (supports Vietnamese accent-insensitive search)
+  const filterAndSortInvoices = (list, query) => {
+    let result = list;
+    if (query && query.trim()) {
+      result = result.filter((invoice) =>
+        matchesVietnamese(
+          query,
+          invoice.invoiceId,
+          invoice.id,
+          invoice.customerName,
+          invoice.recipientName,
+          invoice.address,
+          invoice.recipientPhone
+        )
+      );
+    }
+    if (paymentFilter !== "ALL") {
+      result = result.filter((invoice) => {
+        const method = String(invoice.paymentMethod || "COD").toUpperCase();
+        const isCod = method === "COD" || method === "TIỀN MẶT" || method === "CASH";
+        return paymentFilter === "COD" ? isCod : !isCod;
+      });
+    }
+    return [...result].sort((a, b) => {
+      if (sortBy === "OLDEST") {
+        return dayjs(a.orderDate || 0).valueOf() - dayjs(b.orderDate || 0).valueOf();
+      }
+      if (sortBy === "TOTAL_DESC") {
+        return Number(b.totalAmount || 0) - Number(a.totalAmount || 0);
+      }
+      if (sortBy === "TOTAL_ASC") {
+        return Number(a.totalAmount || 0) - Number(b.totalAmount || 0);
+      }
+      return dayjs(b.orderDate || 0).valueOf() - dayjs(a.orderDate || 0).valueOf();
+    });
   };
 
-  const getFilteredPendingInvoices = () =>
-    filterInvoicesByQuery(pendingInvoices, pendingSearchText);
+  const invoiceFilterCount =
+    (paymentFilter !== "ALL" ? 1 : 0) + (sortBy !== "NEWEST" ? 1 : 0);
 
-  const getFilteredShippingInvoices = () =>
-    filterInvoicesByQuery(shippingInvoices, shippingSearchText);
-
-  const getFilteredDeliveredInvoices = () =>
-    filterInvoicesByQuery(deliveredInvoices, deliveredSearchText);
-
-  const getFilteredCancelledInvoices = () =>
-    filterInvoicesByQuery(cancelledInvoices, cancelledSearchText);
+  const handleResetInvoiceFilters = () => {
+    handleSearch("");
+    setPaymentFilter("ALL");
+    setSortBy("NEWEST");
+  };
 
   // Handle search for the active tab
   const handleSearch = (value) => {
@@ -1024,8 +1046,9 @@ const Invoices = () => {
     setActiveTab(activeKey);
   };
 
-  const renderTabBody = (type, list, columns, searchVal, pagination, setPagination) => {
-    const mapped = list.map((item, index) => ({
+  const renderTabBody = (type, rawList, columns, searchVal, pagination, setPagination) => {
+    const filteredList = filterAndSortInvoices(rawList, searchVal);
+    const mapped = filteredList.map((item, index) => ({
       ...item,
       key: item.id || index,
     }));
@@ -1036,6 +1059,34 @@ const Invoices = () => {
           searchValue={searchVal}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm theo mã đơn (#INV...), tên khách, SĐT, địa chỉ..."
+          extra={
+            <Select
+              value={paymentFilter}
+              onChange={setPaymentFilter}
+              className="w-full sm:w-[175px] !h-[42px]"
+              aria-label="Lọc phương thức thanh toán"
+              options={[
+                { value: "ALL", label: "Tất cả thanh toán" },
+                { value: "COD", label: "COD / Tiền mặt" },
+                { value: "ONLINE", label: "Online / Chuyển khoản" },
+              ]}
+            />
+          }
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "NEWEST", label: "Mới nhất" },
+            { value: "OLDEST", label: "Cũ nhất" },
+            { value: "TOTAL_DESC", label: "Giá trị cao → thấp" },
+            { value: "TOTAL_ASC", label: "Giá trị thấp → cao" },
+          ]}
+          activeFilterCount={invoiceFilterCount}
+          onResetFilters={handleResetInvoiceFilters}
+          resultText={
+            invoiceFilterCount > 0 || searchVal?.trim()
+              ? `Hiển thị ${mapped.length} / ${rawList.length} đơn hàng trên trang này`
+              : null
+          }
           onRefresh={fetchInvoices}
           refreshLoading={loading}
         />
@@ -1164,7 +1215,7 @@ const Invoices = () => {
       label: renderTabLabel("Chờ xử lý", pendingPagination.totalItems, "pending"),
       children: renderTabBody(
         "pending",
-        getFilteredPendingInvoices(),
+        pendingInvoices,
         columnsPending,
         pendingSearchText,
         pendingPagination,
@@ -1176,7 +1227,7 @@ const Invoices = () => {
       label: renderTabLabel("Đang giao hàng", shippingPagination.totalItems, "shipping"),
       children: renderTabBody(
         "shipping",
-        getFilteredShippingInvoices(),
+        shippingInvoices,
         columnsShipping,
         shippingSearchText,
         shippingPagination,
@@ -1188,7 +1239,7 @@ const Invoices = () => {
       label: renderTabLabel("Đã giao hàng", deliveredPagination.totalItems, "delivered"),
       children: renderTabBody(
         "delivered",
-        getFilteredDeliveredInvoices(),
+        deliveredInvoices,
         columnsDelivered,
         deliveredSearchText,
         deliveredPagination,
@@ -1200,7 +1251,7 @@ const Invoices = () => {
       label: renderTabLabel("Đã hủy", cancelledPagination.totalItems, "cancelled"),
       children: renderTabBody(
         "cancelled",
-        getFilteredCancelledInvoices(),
+        cancelledInvoices,
         columnsCancelled,
         cancelledSearchText,
         cancelledPagination,
@@ -1580,50 +1631,48 @@ const Invoices = () => {
     );
   };
 
-  const orderStatsCards = [
+  const orderStatsItems = [
     {
       key: "1",
       label: "Chờ xác nhận",
-      count: pendingPagination.totalItems,
+      value: pendingPagination.totalItems,
       hint:
         pendingPagination.totalItems > 0
           ? "Cần kiểm tra & duyệt giao ngay"
           : "Không còn đơn chờ duyệt",
-      Icon: Clock,
-      activeBorder: "border-[#F59E0B] ring-2 ring-[#F59E0B]/20 bg-[#FFFBEB]/60",
-      iconWrap: "bg-[#FEF3C7] text-[#B45309]",
-      countColor: pendingPagination.totalItems > 0 ? "text-[#B45309]" : "text-[#0B1324]",
+      icon: Clock,
+      tone: "amber",
+      dot: pendingPagination.totalItems > 0,
       pulse: pendingPagination.totalItems > 0,
+      highlightValue: pendingPagination.totalItems > 0,
+      onClick: () => setActiveTab("1"),
     },
     {
       key: "2",
       label: "Đang giao hàng",
-      count: shippingPagination.totalItems,
+      value: shippingPagination.totalItems,
       hint: "Theo dõi vận chuyển",
-      Icon: Truck,
-      activeBorder: "border-[#3B82F6] ring-2 ring-[#3B82F6]/20 bg-[#EFF6FF]/60",
-      iconWrap: "bg-[#DBEAFE] text-[#1D4ED8]",
-      countColor: "text-[#1D4ED8]",
+      icon: Truck,
+      tone: "blue",
+      onClick: () => setActiveTab("2"),
     },
     {
       key: "3",
       label: "Đã giao thành công",
-      count: deliveredPagination.totalItems,
+      value: deliveredPagination.totalItems,
       hint: "Đơn hoàn tất",
-      Icon: CheckCircle2,
-      activeBorder: "border-[#10B981] ring-2 ring-[#10B981]/20 bg-[#ECFDF5]/60",
-      iconWrap: "bg-[#D1FAE5] text-[#047857]",
-      countColor: "text-[#047857]",
+      icon: CheckCircle2,
+      tone: "green",
+      onClick: () => setActiveTab("3"),
     },
     {
       key: "4",
       label: "Đã hủy / Hoàn trả",
-      count: cancelledPagination.totalItems,
+      value: cancelledPagination.totalItems,
       hint: "Có thể xem lý do hoặc khôi phục",
-      Icon: XCircle,
-      activeBorder: "border-[#EF4444] ring-2 ring-[#EF4444]/20 bg-[#FEF2F2]/60",
-      iconWrap: "bg-[#FEE2E2] text-[#B91C1C]",
-      countColor: "text-[#B91C1C]",
+      icon: XCircle,
+      tone: "red",
+      onClick: () => setActiveTab("4"),
     },
   ];
 
@@ -1650,41 +1699,11 @@ const Invoices = () => {
         </div>
 
         {/* Clickable Order Status KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-          {orderStatsCards.map(({ key, label, count, hint, Icon, activeBorder, iconWrap, countColor, pulse }) => {
-            const isActive = activeTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setActiveTab(key)}
-                className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-start justify-between gap-2.5 ${
-                  isActive
-                    ? activeBorder
-                    : "bg-[#FAFBFD] border-[#E2E8F0] hover:bg-white hover:border-[#CBD5E1]"
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                    {pulse && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#D97706] shrink-0" />
-                    )}
-                    <span className="truncate">{label}</span>
-                  </div>
-                  <div className={`text-2xl font-mono font-extrabold tabular-nums leading-tight mt-1 ${countColor}`}>
-                    {count.toLocaleString("vi-VN")}
-                  </div>
-                  <div className="text-[11px] text-[#64748B] truncate mt-0.5">
-                    {hint}
-                  </div>
-                </div>
-                <span className={`w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${iconWrap}`}>
-                  <Icon size={17} strokeWidth={2.2} aria-hidden="true" />
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <AdminStatStrip
+          items={orderStatsItems}
+          activeKey={activeTab}
+          loading={loading && pendingPagination.totalItems === 0 && shippingPagination.totalItems === 0}
+        />
 
         <Tabs activeKey={activeTab} items={items} onChange={handleTabChange} className="invoice-tabs" />
         <AdminMobileSheet

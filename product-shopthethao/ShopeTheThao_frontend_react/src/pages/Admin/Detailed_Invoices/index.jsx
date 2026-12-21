@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Table, Tag, Select, message, Space, Tooltip } from "antd";
-import { Eye, Printer, ShoppingBag } from "lucide-react";
+import { Eye, Printer, ShoppingBag, Receipt, Banknote, CreditCard, Wallet } from "lucide-react";
 import dayjs from "dayjs";
 import { getUploadImageUrl } from "config/env";
 import { formatVND } from "context/ShopContext";
@@ -15,6 +15,7 @@ import {
   AdminPageToolbar,
   AdminPaginationBar,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { matchesVietnamese } from "utils/vietnameseSearch";
@@ -38,6 +39,8 @@ const Detailed_Invoices = () => {
   const [refreshTick, setRefreshTick] = useState(0);
   const [searchText, setSearchText] = useState(() => searchParams.get("orderId") || "");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("NEWEST");
   const [mobileDetailLine, setMobileDetailLine] = useState(null);
 
   // Full invoice view / print modal state
@@ -117,15 +120,22 @@ const Detailed_Invoices = () => {
     setSearchText(value);
   };
 
-  const getFilteredInvoiceDetails = () => {
-    return detailedInvoices.filter((detail) => {
+  const activeFilterCount =
+    (paymentFilter !== "ALL" ? 1 : 0) +
+    (orderStatusFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "NEWEST" ? 1 : 0);
+
+  const filteredInvoiceDetails = useMemo(() => {
+    const list = detailedInvoices.filter((detail) => {
       if (paymentFilter !== "ALL") {
         const pm = (detail.paymentMethod || detail.invoice?.paymentMethod || "COD").toUpperCase();
         if (paymentFilter === "COD" && pm !== "COD" && pm !== "TIỀN MẶT") return false;
         if (paymentFilter === "ONLINE" && (pm === "COD" || pm === "TIỀN MẶT")) return false;
       }
-
-      if (!searchText) return true;
+      if (orderStatusFilter !== "ALL") {
+        if (String(detail.orderStatus || "").toUpperCase() !== orderStatusFilter) return false;
+      }
+      if (!searchText.trim()) return true;
 
       return matchesVietnamese(
         searchText,
@@ -147,6 +157,32 @@ const Detailed_Invoices = () => {
         detail.unitPrice
       );
     });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "TOTAL_DESC") {
+        return (
+          Number(b.unitPrice || 0) * Number(b.quantity || 0) -
+          Number(a.unitPrice || 0) * Number(a.quantity || 0)
+        );
+      }
+      if (sortBy === "TOTAL_ASC") {
+        return (
+          Number(a.unitPrice || 0) * Number(a.quantity || 0) -
+          Number(b.unitPrice || 0) * Number(b.quantity || 0)
+        );
+      }
+      if (sortBy === "QTY_DESC") {
+        return Number(b.quantity || 0) - Number(a.quantity || 0);
+      }
+      return dayjs(b.orderDate || 0).valueOf() - dayjs(a.orderDate || 0).valueOf();
+    });
+  }, [detailedInvoices, paymentFilter, orderStatusFilter, sortBy, searchText]);
+
+  const handleResetFilters = () => {
+    setSearchText("");
+    setPaymentFilter("ALL");
+    setOrderStatusFilter("ALL");
+    setSortBy("NEWEST");
   };
 
   const columns = [
@@ -364,6 +400,61 @@ const Detailed_Invoices = () => {
           </div>
         </div>
 
+        <AdminStatStrip
+          activeKey={paymentFilter === "ALL" ? null : paymentFilter}
+          loading={loading && detailedInvoices.length === 0}
+          items={[
+            {
+              key: "ALL",
+              label: "Tổng dòng hóa đơn",
+              value: totalItems,
+              hint: "Toàn bộ hệ thống",
+              icon: Receipt,
+              tone: "neutral",
+              onClick: () => setPaymentFilter("ALL"),
+            },
+            {
+              key: "REVENUE",
+              label: "Giá trị dòng (trang này)",
+              value: formatVND(
+                detailedInvoices.reduce(
+                  (sum, d) =>
+                    sum + Number(d.unitPrice || 0) * Number(d.quantity || 0),
+                  0
+                )
+              ),
+              valueSize: "md",
+              hint: `${detailedInvoices.length} dòng đang hiển thị`,
+              icon: Wallet,
+              tone: "amber",
+            },
+            {
+              key: "COD",
+              label: "COD / Tiền mặt",
+              value: detailedInvoices.filter((d) => {
+                const pm = (d.paymentMethod || d.invoice?.paymentMethod || "COD").toUpperCase();
+                return pm === "COD" || pm === "TIỀN MẶT";
+              }).length,
+              hint: "Bấm để lọc trang hiện tại",
+              icon: Banknote,
+              tone: "green",
+              onClick: () => setPaymentFilter("COD"),
+            },
+            {
+              key: "ONLINE",
+              label: "Online / Chuyển khoản",
+              value: detailedInvoices.filter((d) => {
+                const pm = (d.paymentMethod || d.invoice?.paymentMethod || "COD").toUpperCase();
+                return pm !== "COD" && pm !== "TIỀN MẶT";
+              }).length,
+              hint: "Bấm để lọc trang hiện tại",
+              icon: CreditCard,
+              tone: "blue",
+              onClick: () => setPaymentFilter("ONLINE"),
+            },
+          ]}
+        />
+
         <AdminPageToolbar
           searchValue={searchText}
           onSearchChange={handleSearch}
@@ -371,22 +462,53 @@ const Detailed_Invoices = () => {
           onRefresh={() => setRefreshTick((t) => t + 1)}
           refreshLoading={loading}
           extra={
-            <Select
-              value={paymentFilter}
-              onChange={setPaymentFilter}
-              className="w-full sm:w-[205px] !h-[42px]"
-              size="large"
-            >
-              <Select.Option value="ALL">Tất cả thanh toán</Select.Option>
-              <Select.Option value="COD">COD / Tiền mặt</Select.Option>
-              <Select.Option value="ONLINE">Chuyển khoản / Trực tuyến</Select.Option>
-            </Select>
+            <>
+              <Select
+                value={orderStatusFilter}
+                onChange={setOrderStatusFilter}
+                className="w-full sm:w-[165px] !h-[42px]"
+                aria-label="Lọc trạng thái đơn hàng"
+                options={[
+                  { value: "ALL", label: "Tất cả trạng thái" },
+                  { value: "PENDING", label: "Chờ xác nhận" },
+                  { value: "SHIPPING", label: "Đang giao" },
+                  { value: "DELIVERED", label: "Đã giao" },
+                  { value: "CANCELLED", label: "Đã hủy" },
+                ]}
+              />
+              <Select
+                value={paymentFilter}
+                onChange={setPaymentFilter}
+                className="w-full sm:w-[180px] !h-[42px]"
+                aria-label="Lọc phương thức thanh toán"
+                options={[
+                  { value: "ALL", label: "Tất cả thanh toán" },
+                  { value: "COD", label: "COD / Tiền mặt" },
+                  { value: "ONLINE", label: "Online / Chuyển khoản" },
+                ]}
+              />
+            </>
+          }
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "NEWEST", label: "Mới nhất" },
+            { value: "TOTAL_DESC", label: "Thành tiền cao → thấp" },
+            { value: "TOTAL_ASC", label: "Thành tiền thấp → cao" },
+            { value: "QTY_DESC", label: "Số lượng nhiều nhất" },
+          ]}
+          activeFilterCount={activeFilterCount}
+          onResetFilters={handleResetFilters}
+          resultText={
+            activeFilterCount > 0 || searchText.trim()
+              ? `Hiển thị ${filteredInvoiceDetails.length} / ${detailedInvoices.length} dòng hóa đơn trên trang này`
+              : null
           }
         />
 
         {isMobile ? (
           <AdminMobileList
-            items={getFilteredInvoiceDetails()}
+            items={filteredInvoiceDetails}
             loading={loading}
             emptyText="Không có dòng hóa đơn nào phù hợp."
             hint="Chạm vào dòng sản phẩm để xem đầy đủ thông tin và in hóa đơn A4."
@@ -437,7 +559,7 @@ const Detailed_Invoices = () => {
           <div className="table-container">
             <Table
               columns={columns}
-              dataSource={getFilteredInvoiceDetails()}
+              dataSource={filteredInvoiceDetails}
               rowKey="id"
               loading={loading}
               pagination={false}

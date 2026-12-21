@@ -27,6 +27,7 @@ const Verifications = () => {
   const [searchText, setSearchText] = useState("");
   const [dateRange, setDateRange] = useState(null);
   const [filterStatus, setFilterStatus] = useState("all");
+  const [sortBy, setSortBy] = useState("NEWEST");
   const [detailRecord, setDetailRecord] = useState(null);
 
   const {
@@ -42,9 +43,14 @@ const Verifications = () => {
     handlePageSizeChange,
   } = useVerificationsManagement();
 
+  const activeFilterCount =
+    (filterStatus !== "all" ? 1 : 0) +
+    (dateRange && dateRange[0] && dateRange[1] ? 1 : 0) +
+    (sortBy !== "NEWEST" ? 1 : 0);
+
   const filteredData = useMemo(() => {
     const safeList = Array.isArray(data) ? data : [];
-    return safeList.filter((item) => {
+    const list = safeList.filter((item) => {
       const acc = item?.account || {};
       if (searchText.trim()) {
         if (!matchesVietnamese(searchText, acc.fullname, acc.email, acc.phone, acc.id)) {
@@ -67,7 +73,22 @@ const Verifications = () => {
       }
       return true;
     });
-  }, [data, searchText, filterStatus, dateRange]);
+    return [...list].sort((a, b) => {
+      if (sortBy === "ATTEMPTS_DESC") {
+        return Number(b?.attemptCount ?? 0) - Number(a?.attemptCount ?? 0);
+      }
+      const aTime = dayjs(a?.createdAt || 0).valueOf();
+      const bTime = dayjs(b?.createdAt || 0).valueOf();
+      return sortBy === "OLDEST" ? aTime - bTime : bTime - aTime;
+    });
+  }, [data, searchText, filterStatus, dateRange, sortBy]);
+
+  const handleResetFilters = () => {
+    setSearchText("");
+    setDateRange(null);
+    setFilterStatus("all");
+    setSortBy("NEWEST");
+  };
 
   const cardsLoading = summaryLoading && !summary;
 
@@ -153,6 +174,20 @@ const Verifications = () => {
               ]}
             />
           </>
+        }
+        sortValue={sortBy}
+        onSortChange={setSortBy}
+        sortOptions={[
+          { value: "NEWEST", label: "Mới nhất" },
+          { value: "OLDEST", label: "Cũ nhất" },
+          { value: "ATTEMPTS_DESC", label: "Số lần thử cao nhất" },
+        ]}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={handleResetFilters}
+        resultText={
+          activeFilterCount > 0 || searchText.trim()
+            ? `Hiển thị ${filteredData.length} / ${Array.isArray(data) ? data.length : 0} lượt xác thực trên trang này`
+            : null
         }
       />
 

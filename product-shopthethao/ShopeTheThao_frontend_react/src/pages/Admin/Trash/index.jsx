@@ -12,8 +12,8 @@ import {
   Empty,
   message,
 } from "antd";
-import { ReloadOutlined, ExclamationCircleOutlined } from "@ant-design/icons";
-import { RotateCcw, Trash2, ShieldAlert } from "lucide-react";
+import { ExclamationCircleOutlined } from "@ant-design/icons";
+import { RotateCcw, Trash2, ShieldAlert, Package, Users, FolderOpen } from "lucide-react";
 import dayjs from "dayjs";
 import trashApi from "api/Admin/Trash/trashApi";
 import { useAuth } from "hooks/useAuth";
@@ -27,6 +27,7 @@ import {
   AdminPageToolbar,
   AdminPaginationBar,
 } from "components/Admin";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import useClientPagination from "hooks/useClientPagination";
 
@@ -95,6 +96,7 @@ const AdminTrash = () => {
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState(null);
   const [searchText, setSearchText] = useState("");
+  const [sortBy, setSortBy] = useState("DELETED_DESC");
   const [mobileDetailTrash, setMobileDetailTrash] = useState(null);
 
   const isAdmin = useMemo(() => {
@@ -182,19 +184,31 @@ const AdminTrash = () => {
     }
   };
 
+  const activeFilterCount = sortBy !== "DELETED_DESC" ? 1 : 0;
+
   const filteredItems = useMemo(() => {
-    if (!searchText.trim()) return items;
-    return items.filter((item) =>
-      matchesVietnamese(
-        searchText,
-        item.id,
-        item.title,
-        item.subtitle,
-        item.moduleLabel,
-        item.deletedBy
-      )
-    );
-  }, [items, searchText]);
+    const list = !searchText.trim()
+      ? items
+      : items.filter((item) =>
+          matchesVietnamese(
+            searchText,
+            item.id,
+            item.title,
+            item.subtitle,
+            item.moduleLabel,
+            item.deletedBy
+          )
+        );
+    return [...list].sort((a, b) => {
+      if (sortBy === "DELETED_ASC") {
+        return dayjs(a.deletedAt || 0).valueOf() - dayjs(b.deletedAt || 0).valueOf();
+      }
+      if (sortBy === "TITLE_ASC") {
+        return String(a.title || "").localeCompare(String(b.title || ""), "vi");
+      }
+      return dayjs(b.deletedAt || 0).valueOf() - dayjs(a.deletedAt || 0).valueOf();
+    });
+  }, [items, searchText, sortBy]);
 
   const {
     currentPage,
@@ -386,6 +400,57 @@ const AdminTrash = () => {
         </p>
       </div>
 
+      <AdminStatStrip
+        activeKey={activeModule}
+        loading={loading && items.length === 0}
+        className="!mb-0"
+        items={[
+          {
+            key: "ALL",
+            label: "Tổng mục trong thùng rác",
+            value: Number(counts.ALL || items.length || 0),
+            hint: "Có thể khôi phục về trạng thái cũ",
+            icon: Trash2,
+            tone: "neutral",
+            onClick: () => handleTabChange("ALL"),
+          },
+          {
+            key: "PRODUCTS",
+            label: "Sản phẩm",
+            value: Number(counts.PRODUCTS || 0),
+            hint: "Sản phẩm đã xóa mềm",
+            icon: Package,
+            tone: "amber",
+            dot: Number(counts.PRODUCTS || 0) > 0,
+            onClick: () => handleTabChange("PRODUCTS"),
+          },
+          {
+            key: "ACCOUNTS",
+            label: "Tài khoản",
+            value: Number(counts.ACCOUNTS || 0),
+            hint: "Tài khoản người dùng / nhân sự",
+            icon: Users,
+            tone: "red",
+            dot: Number(counts.ACCOUNTS || 0) > 0,
+            onClick: () => handleTabChange("ACCOUNTS"),
+          },
+          {
+            key: "CATEGORIES",
+            label: "Danh mục & khác",
+            value: Math.max(
+              0,
+              Number(counts.ALL || items.length || 0) -
+                Number(counts.PRODUCTS || 0) -
+                Number(counts.ACCOUNTS || 0)
+            ),
+            hint: "Danh mục, thương hiệu, size, NCC...",
+            icon: FolderOpen,
+            tone: "blue",
+            onClick: () => handleTabChange("CATEGORIES"),
+          },
+        ]}
+      />
+
       <Tabs
         activeKey={activeModule}
         onChange={handleTabChange}
@@ -398,21 +463,25 @@ const AdminTrash = () => {
         searchValue={searchText}
         onSearchChange={setSearchText}
         searchPlaceholder="Tìm theo tên, mã, người xóa (tiếng Việt không dấu)..."
-        extra={
-          <>
-            <span className="text-xs text-ink-muted tabular-nums">
-              <strong className="text-ink">{filteredItems.length}</strong> bản ghi
-            </span>
-            <Button
-              onClick={fetchTrash}
-              loading={loading}
-              icon={<ReloadOutlined />}
-              className="!h-[42px] !rounded-lg"
-            >
-              Làm mới
-            </Button>
-          </>
+        sortValue={sortBy}
+        onSortChange={setSortBy}
+        sortOptions={[
+          { value: "DELETED_DESC", label: "Xóa gần nhất" },
+          { value: "DELETED_ASC", label: "Xóa lâu nhất" },
+          { value: "TITLE_ASC", label: "Tên A → Z" },
+        ]}
+        activeFilterCount={activeFilterCount}
+        onResetFilters={() => {
+          setSearchText("");
+          setSortBy("DELETED_DESC");
+        }}
+        resultText={
+          filteredItems.length > 0 || activeFilterCount > 0 || searchText.trim()
+            ? `Hiển thị ${filteredItems.length} / ${items.length} bản ghi trong thùng rác`
+            : null
         }
+        onRefresh={fetchTrash}
+        refreshLoading={loading}
       />
 
       {isMobile ? (

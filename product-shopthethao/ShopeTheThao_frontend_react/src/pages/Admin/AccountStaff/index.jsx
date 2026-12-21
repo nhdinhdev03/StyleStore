@@ -77,6 +77,8 @@ const AccountStaff = () => {
   const [form] = Form.useForm();
   const [searchText, setSearchText] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("DEFAULT");
   const [availableRoles, setAvailableRoles] = useState([]);
   const [lockTarget, setLockTarget] = useState(null);
   const [lockLoading, setLockLoading] = useState(false);
@@ -557,26 +559,70 @@ const AccountStaff = () => {
     setSearchText(value);
   };
 
-  const getFilteredStaff = () => {
-    const visibleStaff = (staffState.accountsStaff || []).filter(
+  const activeFilterCount =
+    (roleFilter !== "ALL" ? 1 : 0) +
+    (statusFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "DEFAULT" ? 1 : 0);
+
+  const visibleStaffCount = useMemo(
+    () =>
+      (staffState.accountsStaff || []).filter(
+        (staff) =>
+          !(staff?.roles || []).some(
+            (r) => String(r?.name || "").toUpperCase() === "ADMIN"
+          )
+      ).length,
+    [staffState.accountsStaff]
+  );
+
+  const displayedStaff = useMemo(() => {
+    // Always protect and hide supreme ADMIN accounts from staff lists
+    let list = (staffState.accountsStaff || []).filter(
       (staff) =>
         !(staff?.roles || []).some(
           (r) => String(r?.name || "").toUpperCase() === "ADMIN"
         )
     );
-    if (!searchText) return visibleStaff;
+    if (statusFilter === "ACTIVE") {
+      list = list.filter((staff) => staff.status === 1);
+    } else if (statusFilter === "LOCKED") {
+      list = list.filter((staff) => staff.status !== 1);
+    }
+    if (searchText.trim()) {
+      list = list.filter((staff) =>
+        matchesVietnamese(
+          searchText,
+          staff.fullname,
+          staff.email,
+          staff.phone,
+          staff.address,
+          staff.id,
+          ...(staff.roles || []).map((r) => r.name)
+        )
+      );
+    }
+    if (sortBy === "NAME_ASC") {
+      return [...list].sort((a, b) =>
+        String(a.fullname || a.id || "").localeCompare(
+          String(b.fullname || b.id || ""),
+          "vi"
+        )
+      );
+    }
+    if (sortBy === "ID_ASC") {
+      return [...list].sort((a, b) =>
+        String(a.id || "").localeCompare(String(b.id || ""), "vi", { numeric: true })
+      );
+    }
+    return list;
+  }, [staffState.accountsStaff, statusFilter, searchText, sortBy]);
 
-    return visibleStaff.filter((staff) =>
-      matchesVietnamese(
-        searchText,
-        staff.fullname,
-        staff.email,
-        staff.phone,
-        staff.address,
-        staff.id,
-        ...(staff.roles || []).map((r) => r.name)
-      )
-    );
+  const handleResetFilters = () => {
+    setSearchText("");
+    setRoleFilter("ALL");
+    setStatusFilter("ALL");
+    setSortBy("DEFAULT");
+    setPagination((prev) => ({ ...prev, currentPage: 1 }));
   };
 
   return (
@@ -677,37 +723,67 @@ const AccountStaff = () => {
             onSearchChange={handleSearch}
             searchPlaceholder="Tìm theo tên, email, SĐT, chức vụ..."
             extra={
-              <Select
-                value={roleFilter}
-                onChange={(val) => {
-                  setRoleFilter(val);
-                  setPagination((prev) => ({ ...prev, currentPage: 1 }));
-                }}
-                className="w-full sm:w-[210px] !h-[42px]"
-                placeholder="Lọc theo chức vụ"
-              >
-                <Select.Option value="ALL">
-                  {roleFilter === "ALL"
-                    ? `Tất cả chức vụ (${pagination.totalItems})`
-                    : "Tất cả chức vụ"}
-                </Select.Option>
-                {availableRoles
-                  .filter(
-                    (r) =>
-                      !["ADMIN", "USER", "CUSTOMER", "GUEST", "VIP"].includes(
-                        String(r.name || "").toUpperCase()
-                      )
-                  )
-                  .map((r) => {
-                    const meta = getRoleMeta(r.name);
-                    return (
-                      <Select.Option key={r.id} value={r.name}>
-                        {meta.label} ({r.name})
-                      </Select.Option>
-                    );
-                  })}
-              </Select>
+              <>
+                <Select
+                  value={roleFilter}
+                  onChange={(val) => {
+                    setRoleFilter(val);
+                    setPagination((prev) => ({ ...prev, currentPage: 1 }));
+                  }}
+                  className="w-full sm:w-[195px] !h-[42px]"
+                  placeholder="Lọc theo chức vụ"
+                  aria-label="Lọc theo chức vụ"
+                >
+                  <Select.Option value="ALL">
+                    {roleFilter === "ALL"
+                      ? `Tất cả chức vụ (${pagination.totalItems})`
+                      : "Tất cả chức vụ"}
+                  </Select.Option>
+                  {availableRoles
+                    .filter(
+                      (r) =>
+                        !["ADMIN", "USER", "CUSTOMER", "GUEST", "VIP"].includes(
+                          String(r.name || "").toUpperCase()
+                        )
+                    )
+                    .map((r) => {
+                      const meta = getRoleMeta(r.name);
+                      return (
+                        <Select.Option key={r.id} value={r.name}>
+                          {meta.label} ({r.name})
+                        </Select.Option>
+                      );
+                    })}
+                </Select>
+                <Select
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  className="w-full sm:w-[155px] !h-[42px]"
+                  aria-label="Lọc trạng thái nhân viên"
+                  options={[
+                    { value: "ALL", label: "Tất cả trạng thái" },
+                    { value: "ACTIVE", label: "Đang hoạt động" },
+                    { value: "LOCKED", label: "Đã khóa" },
+                  ]}
+                />
+              </>
             }
+            sortValue={sortBy}
+            onSortChange={setSortBy}
+            sortOptions={[
+              { value: "DEFAULT", label: "Mặc định" },
+              { value: "NAME_ASC", label: "Họ tên A → Z" },
+              { value: "ID_ASC", label: "Mã NV A → Z" },
+            ]}
+            activeFilterCount={activeFilterCount}
+            onResetFilters={handleResetFilters}
+            resultText={
+              activeFilterCount > 0 || searchText.trim()
+                ? `Hiển thị ${displayedStaff.length} / ${visibleStaffCount} nhân viên trên trang này`
+                : null
+            }
+            onRefresh={() => setStaffState((prev) => ({ ...prev, refresh: !prev.refresh }))}
+            refreshLoading={staffState.loading}
             actionLabel={canCreateStaff ? "Thêm nhân viên" : undefined}
             actionIcon={<PlusOutlined />}
             onAction={
@@ -719,7 +795,7 @@ const AccountStaff = () => {
 
           {isMobile ? (
             <AdminMobileList
-              items={getFilteredStaff()}
+              items={displayedStaff}
               loading={staffState.loading}
               emptyText="Không có nhân sự nào phù hợp."
               hint="Chạm vào nhân viên để xem chức vụ, đổi vai trò, khóa hoặc sửa."
@@ -753,7 +829,7 @@ const AccountStaff = () => {
               <Table
                 rowKey="id"
                 loading={staffState.loading}
-                dataSource={getFilteredStaff()}
+                dataSource={displayedStaff}
                 columns={columns}
                 pagination={false}
                 scroll={{ x: 1300 }}

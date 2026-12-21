@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useMemo, useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Form,
   Modal,
+  Select,
   message,
   Table,
 } from "antd";
-import { ChevronRight, Package, Pencil, Plus } from "lucide-react";
+import { ChevronRight, Package, Pencil, Plus, CheckCircle2, AlertTriangle, Layers } from "lucide-react";
 
 import uploadApi from "api/service/uploadApi";
 import axiosClient from "api/global/axiosClient";
@@ -23,6 +24,7 @@ import {
 } from "components/Admin";
 import ProductMobileDetailDrawer from "components/Admin/Products/ProductMobileDetailDrawer";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
+import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import { getUploadImageUrl } from "config/env";
 import { ADMIN_ACTIONS } from "hooks/roles";
 import { canPerformAction, getStoredRoles } from "utils/roleManager";
@@ -56,6 +58,10 @@ const Products = () => {
   const [isFormChanged, setIsFormChanged] = useState(false);
   const originalProductRef = useRef(null);
   const [searchText, setSearchText] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [brandFilter, setBrandFilter] = useState("ALL");
+  const [stockFilter, setStockFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("ID_DESC");
 
   //api
   const sizes = useSizes();
@@ -581,6 +587,50 @@ const Products = () => {
     setCurrentPage(1);
   };
 
+  const productFilterCount =
+    (categoryFilter !== "ALL" ? 1 : 0) +
+    (brandFilter !== "ALL" ? 1 : 0) +
+    (stockFilter !== "ALL" ? 1 : 0) +
+    (sortBy !== "ID_DESC" ? 1 : 0);
+
+  const displayedProducts = useMemo(() => {
+    const getPrice = (p) => {
+      const prices = (p.sizes || []).map((s) => Number(s.price || 0)).filter((n) => n > 0);
+      return prices.length > 0 ? Math.min(...prices) : Number(p.price || 0);
+    };
+    const list = (products || []).filter((p) => {
+      if (categoryFilter !== "ALL" && String(p.categorie?.id ?? "") !== String(categoryFilter)) {
+        return false;
+      }
+      if (brandFilter !== "ALL" && String(p.brand?.id ?? "") !== String(brandFilter)) {
+        return false;
+      }
+      const stock = calculateTotalQuantity(p.sizes || []);
+      if (stockFilter === "IN" && stock <= 0) return false;
+      if (stockFilter === "LOW" && (stock <= 0 || stock > 10)) return false;
+      if (stockFilter === "OUT" && stock > 0) return false;
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === "ID_ASC") return Number(a.id || 0) - Number(b.id || 0);
+      if (sortBy === "NAME_ASC") return (a.name || "").localeCompare(b.name || "");
+      if (sortBy === "PRICE_ASC") return getPrice(a) - getPrice(b);
+      if (sortBy === "PRICE_DESC") return getPrice(b) - getPrice(a);
+      if (sortBy === "STOCK_DESC") return calculateTotalQuantity(b.sizes || []) - calculateTotalQuantity(a.sizes || []);
+      if (sortBy === "STOCK_ASC") return calculateTotalQuantity(a.sizes || []) - calculateTotalQuantity(b.sizes || []);
+      return Number(b.id || 0) - Number(a.id || 0);
+    });
+  }, [products, categoryFilter, brandFilter, stockFilter, sortBy]);
+
+  const handleResetProductFilters = () => {
+    setSearchText("");
+    setCategoryFilter("ALL");
+    setBrandFilter("ALL");
+    setStockFilter("ALL");
+    setSortBy("ID_DESC");
+    setCurrentPage(1);
+  };
+
   return (
     <div className="products-page">
       <div className="content-wrapper">
@@ -588,10 +638,112 @@ const Products = () => {
           <h2 className="page-title">Quản lý Sản phẩm</h2>
         </div>
 
+        <AdminStatStrip
+          loading={loading && products.length === 0}
+          items={[
+            {
+              key: "total",
+              label: "Tổng sản phẩm",
+              value: totalItems,
+              hint: `${categories?.length || 0} danh mục · ${brands?.length || 0} thương hiệu`,
+              icon: Package,
+              tone: "neutral",
+            },
+            {
+              key: "inStock",
+              label: "Còn hàng (trang này)",
+              value: products.filter((p) => calculateTotalQuantity(p.sizes || []) > 0).length,
+              hint: "Sẵn sàng bán ngoài cửa hàng",
+              icon: CheckCircle2,
+              tone: "green",
+            },
+            {
+              key: "outStock",
+              label: "Hết hàng (trang này)",
+              value: products.filter((p) => calculateTotalQuantity(p.sizes || []) <= 0).length,
+              hint: "Cần nhập thêm biến thể",
+              icon: AlertTriangle,
+              tone: "amber",
+              dot: products.some((p) => calculateTotalQuantity(p.sizes || []) <= 0),
+            },
+            {
+              key: "variants",
+              label: "Biến thể (trang này)",
+              value: products.reduce((sum, p) => sum + (Array.isArray(p.sizes) ? p.sizes.length : 0), 0),
+              hint: `Tổng tồn: ${products
+                .reduce((sum, p) => sum + calculateTotalQuantity(p.sizes || []), 0)
+                .toLocaleString("vi-VN")} SP`,
+              icon: Layers,
+              tone: "blue",
+            },
+          ]}
+        />
+
         <AdminPageToolbar
           searchValue={searchText}
           onSearchChange={handleSearch}
-          searchPlaceholder="Tìm kiếm sản phẩm theo tên, mô tả, tên danh mục..."
+          searchPlaceholder="Tìm sản phẩm theo tên, mô tả, danh mục..."
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={[
+            { value: "ID_DESC", label: "Mới nhất" },
+            { value: "ID_ASC", label: "Cũ nhất" },
+            { value: "NAME_ASC", label: "Tên A → Z" },
+            { value: "PRICE_ASC", label: "Giá thấp → cao" },
+            { value: "PRICE_DESC", label: "Giá cao → thấp" },
+            { value: "STOCK_DESC", label: "Tồn nhiều → ít" },
+            { value: "STOCK_ASC", label: "Tồn ít → nhiều" },
+          ]}
+          activeFilterCount={productFilterCount}
+          onResetFilters={handleResetProductFilters}
+          resultText={
+            productFilterCount > 0 || searchText
+              ? `Hiển thị ${displayedProducts.length} / ${products.length} sản phẩm trên trang này (tổng ${totalItems} SP)`
+              : null
+          }
+          extra={
+            <>
+              <Select
+                value={categoryFilter}
+                onChange={setCategoryFilter}
+                className="w-full sm:w-[165px] !h-[42px]"
+                showSearch
+                optionFilterProp="label"
+                options={[
+                  { value: "ALL", label: "Tất cả danh mục" },
+                  ...(categories || []).map((c) => ({
+                    value: String(c.id),
+                    label: c.name,
+                  })),
+                ]}
+              />
+              <Select
+                value={brandFilter}
+                onChange={setBrandFilter}
+                className="w-full sm:w-[160px] !h-[42px]"
+                showSearch
+                optionFilterProp="label"
+                options={[
+                  { value: "ALL", label: "Tất cả thương hiệu" },
+                  ...(brands || []).map((b) => ({
+                    value: String(b.id),
+                    label: b.name,
+                  })),
+                ]}
+              />
+              <Select
+                value={stockFilter}
+                onChange={setStockFilter}
+                className="w-full sm:w-[148px] !h-[42px]"
+                options={[
+                  { value: "ALL", label: "Mọi mức tồn" },
+                  { value: "IN", label: "Còn hàng" },
+                  { value: "LOW", label: "Sắp hết (≤10)" },
+                  { value: "OUT", label: "Hết hàng (0)" },
+                ]}
+              />
+            </>
+          }
           onRefresh={() => setWorkSomeThing((prev) => !prev)}
           refreshLoading={loading}
           actionLabel={canCreateProduct ? "Thêm sản phẩm" : undefined}
@@ -692,7 +844,7 @@ const Products = () => {
               </div>
             ) : (
               <div className="bg-white border border-[#E2E8F0] rounded-xl divide-y divide-[#E2E8F0] overflow-hidden">
-                {products.map((product, index) => {
+                {displayedProducts.map((product, index) => {
                   const stock = calculateTotalQuantity(product.sizes || []);
                   const effectiveStock =
                     Array.isArray(product.sizes) && product.sizes.length > 0
@@ -781,7 +933,7 @@ const Products = () => {
               columns={columns}
               loading={loading}
               scroll={{ x: 1460 }}
-              dataSource={products.map((product, index) => ({
+              dataSource={displayedProducts.map((product, index) => ({
                 ...product,
                 key: product.id ?? `product-${index}`,
                 totalQuantity: calculateTotalQuantity(product.sizes),
