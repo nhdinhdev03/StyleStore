@@ -162,7 +162,7 @@ export const ProductCard = ({
       >
         <Link
           to={detailUrl}
-          className="relative w-full sm:w-40 aspect-[4/5] rounded-xl overflow-hidden bg-[#EFEFF2] ring-1 ring-inset ring-black/[0.06] shrink-0"
+          className="relative w-full sm:w-40 aspect-[4/5] rounded-[10px] overflow-hidden bg-[#EFEFF2] ring-1 ring-inset ring-black/[0.06] shrink-0"
         >
           <ProductImage
             src={primaryImg}
@@ -370,7 +370,7 @@ export const ProductCard = ({
         {/* Desktop Hover Frosted Quick-Add Size Matrix */}
         {!isOutOfStock && (
           <div
-            className={`hidden md:flex flex-col gap-1.5 absolute inset-x-2 bottom-2 p-2.5 rounded-xl bg-white/95 backdrop-blur-md border border-[#0C0D10]/10 shadow-lg transition-all duration-200 ease-editorial ${
+            className={`hidden md:flex flex-col gap-1.5 absolute inset-x-2 bottom-2 p-2.5 rounded-[4px] bg-white/95 backdrop-blur-md border border-[#0C0D10]/10 shadow-lg transition-all duration-200 ease-editorial ${
               hovered || justAdded
                 ? "opacity-100 translate-y-0"
                 : "opacity-0 translate-y-3 pointer-events-none"

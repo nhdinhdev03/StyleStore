@@ -226,15 +226,18 @@ const HomeIndex = () => {
     [products],
   );
 
-  const newestProducts = useMemo(
-    () =>
-      [...activeProducts]
-        .sort(
-          (a, b) => compareByStockFirst(a, b) || Number(b.id) - Number(a.id),
-        )
-        .slice(0, 10),
-    [activeProducts],
-  );
+  const newestProducts = useMemo(() => {
+    const withRealImage = activeProducts.filter((p) => {
+      const src = String(p?.thumbnail || p?.images?.[0] || "").trim();
+      return src.length > 4 && !src.includes("logo") && !src.includes("placeholder");
+    });
+    const source = withRealImage.length >= 4 ? withRealImage : activeProducts;
+    return [...source]
+      .sort(
+        (a, b) => compareByStockFirst(a, b) || Number(b.id) - Number(a.id),
+      )
+      .slice(0, 10);
+  }, [activeProducts]);
 
   const categoryCards = useMemo(() => {
     const counts = activeProducts.reduce((acc, p) => {
@@ -502,24 +505,23 @@ const HomeIndex = () => {
         aria-labelledby="new-arrivals-heading"
       >
         <div className="relative z-10 ss-container">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 sm:mb-10">
-            <div className="flex flex-col gap-3">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8 sm:mb-10 pb-6 border-b border-[#0C0D10]/[0.08]">
+            <div className="flex flex-col gap-2">
               <h2
                 id="new-arrivals-heading"
-                className="font-display font-extrabold text-[clamp(2.2rem,4.6vw,3.6rem)] text-[#0C0D10] m-0 leading-[1.02] tracking-[-0.04em]"
+                className="font-display font-extrabold text-[clamp(2rem,4.2vw,3.25rem)] text-[#0C0D10] m-0 leading-[1.04] tracking-[-0.035em]"
               >
                 Hàng Mới Về
               </h2>
-              <p className="text-[14.5px] sm:text-[15.5px] text-[#4A4D55] m-0 max-w-xl leading-relaxed">
-                Các thiết kế vừa cập kho — ưu tiên sẵn size, đặt nhanh giao
-                trong 1–4 ngày toàn quốc.
+              <p className="text-[14px] sm:text-[15px] text-[#4A4D55] m-0 leading-relaxed">
+                Thiết kế vừa cập kho — ưu tiên sẵn size, giao nhanh 1–4 ngày.
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               <Link
                 to="/products?sort=newest"
-                className="group inline-flex items-center gap-2 min-h-[44px] px-6 rounded-full bg-[#0C0D10] text-white text-[12px] font-bold uppercase tracking-[0.1em] hover:bg-[#C8102E] transition-colors no-underline whitespace-nowrap"
+                className="group inline-flex items-center gap-2 min-h-[42px] px-5 sm:px-6 rounded-full bg-[#0C0D10] text-white text-[12px] font-bold uppercase tracking-[0.09em] hover:bg-[#C8102E] transition-colors no-underline whitespace-nowrap"
               >
                 <span>Xem tất cả</span>
                 <ArrowRight
@@ -527,37 +529,38 @@ const HomeIndex = () => {
                   aria-hidden="true"
                 />
               </Link>
-              {!prefersReducedMotion && newestProducts.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setNewDropAutoPlay((prev) => !prev)}
-                  aria-pressed={!newDropAutoPlay}
-                  aria-label={
-                    newDropAutoPlay
-                      ? "Tạm dừng tự động trượt"
-                      : "Bật tự động trượt"
-                  }
-                  title={newDropAutoPlay ? "Tạm dừng tự trượt" : "Bật tự trượt"}
-                  className={`w-11 h-11 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                    newDropAutoPlay
-                      ? "border-[#0C0D10]/20 bg-white text-[#0C0D10] hover:bg-[#0C0D10] hover:text-white"
-                      : "border-[#0C0D10] bg-[#0C0D10] text-white hover:bg-[#23262E]"
-                  }`}
-                >
-                  {newDropAutoPlay ? (
-                    <Pause className="w-4 h-4" aria-hidden="true" />
-                  ) : (
-                    <Play className="w-4 h-4 ml-0.5" aria-hidden="true" />
-                  )}
-                </button>
-              )}
-              <div className="hidden sm:inline-flex items-center border border-[#0C0D10]/20 rounded-full overflow-hidden bg-white shadow-sm">
+
+              <div className="inline-flex items-center rounded-full border border-[#0C0D10]/15 bg-white overflow-hidden divide-x divide-[#0C0D10]/10">
+                {!prefersReducedMotion && newestProducts.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setNewDropAutoPlay((prev) => !prev)}
+                    aria-pressed={!newDropAutoPlay}
+                    aria-label={
+                      newDropAutoPlay
+                        ? "Tạm dừng tự động trượt"
+                        : "Bật tự động trượt"
+                    }
+                    title={newDropAutoPlay ? "Tạm dừng tự trượt" : "Bật tự trượt"}
+                    className={`w-[42px] h-[42px] inline-flex items-center justify-center border-0 transition-colors cursor-pointer shrink-0 ${
+                      newDropAutoPlay
+                        ? "bg-transparent text-[#0C0D10] hover:bg-[#0C0D10] hover:text-white"
+                        : "bg-[#0C0D10] text-white hover:bg-[#23262E]"
+                    }`}
+                  >
+                    {newDropAutoPlay ? (
+                      <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 ml-0.5" aria-hidden="true" />
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => scrollCarousel(-1)}
                   disabled={!newDropScroll.canPrev}
                   aria-label="Trượt sang trái"
-                  className="w-11 h-11 text-[#0C0D10] inline-flex items-center justify-center border-0 border-r border-[#0C0D10]/15 bg-transparent hover:bg-[#0C0D10] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#0C0D10] disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="hidden sm:inline-flex w-[42px] h-[42px] text-[#0C0D10] items-center justify-center border-0 bg-transparent hover:bg-[#0C0D10] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#0C0D10] disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -566,7 +569,7 @@ const HomeIndex = () => {
                   onClick={() => scrollCarousel(1)}
                   disabled={!newDropScroll.canNext}
                   aria-label="Trượt sang phải"
-                  className="w-11 h-11 text-[#0C0D10] inline-flex items-center justify-center border-0 bg-transparent hover:bg-[#0C0D10] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#0C0D10] disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="hidden sm:inline-flex w-[42px] h-[42px] text-[#0C0D10] items-center justify-center border-0 bg-transparent hover:bg-[#0C0D10] hover:text-white disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[#0C0D10] disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -594,69 +597,74 @@ const HomeIndex = () => {
                 }}
                 onTouchStart={handleNewDropTouchStart}
                 onTouchEnd={handleNewDropTouchEnd}
-                className="flex overflow-x-auto snap-x snap-mandatory ss-no-scrollbar gap-3.5 sm:gap-4 pb-3 pt-1"
+                className="flex overflow-x-auto snap-x snap-mandatory ss-no-scrollbar gap-3.5 sm:gap-5 pb-2 pt-0.5"
               >
                 {newestProducts.map((product, idx) => {
-                  const available = isProductAvailable(product);
                   const isTopDrop = idx < 3;
                   return (
                     <div
                       key={`new-${product.id}`}
-                      className="w-[76vw] sm:w-[44vw] md:w-[31vw] lg:w-[23.8%] shrink-0 snap-start flex flex-col rounded-2xl bg-white p-2.5 sm:p-3 border border-[#0C0D10]/10 shadow-[0_14px_30px_-22px_rgba(12,13,16,0.22)] hover:border-[#C8102E]/45 hover:shadow-[0_22px_40px_-22px_rgba(200,16,46,0.26)] hover:-translate-y-0.5 transition-all duration-300"
+                      className="relative w-[74vw] sm:w-[44vw] md:w-[30vw] lg:w-[23.2%] shrink-0 snap-start"
                     >
-                      <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#0C0D10]/[0.06]">
-                        <span
-                          className={`inline-flex items-center gap-1.5 text-[10.5px] font-mono font-bold uppercase tracking-[0.12em] tabular-nums ${
-                            isTopDrop
-                              ? "px-2 py-0.5 rounded-full bg-[#C8102E] text-white"
-                              : "text-[#C8102E]"
-                          }`}
-                        >
-                          {!isTopDrop && (
-                            <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#C8102E]"
-                              aria-hidden="true"
-                            />
-                          )}
-                          Mới #{String(idx + 1).padStart(2, "0")}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10.5px] font-medium whitespace-nowrap ${
-                            available ? "text-[#047857]" : "text-[#666A73]"
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              available ? "bg-[#047857]" : "bg-[#9CA3AF]"
-                            }`}
-                            aria-hidden="true"
-                          />
-                          {available ? "Sẵn size" : "Hết hàng"}
-                        </span>
-                      </div>
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-mono font-bold uppercase tracking-[0.08em] tabular-nums ${
+                          isTopDrop
+                            ? "bg-[#0C0D10]/90 backdrop-blur-md text-white shadow-sm"
+                            : "bg-white/95 backdrop-blur-md text-[#0C0D10] ring-1 ring-inset ring-black/10"
+                        }`}
+                      >
+                        {isTopDrop && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#FF4D5E]" />
+                        )}
+                        {isTopDrop
+                          ? `Mới · ${String(idx + 1).padStart(2, "0")}`
+                          : String(idx + 1).padStart(2, "0")}
+                      </span>
                       <ProductCard
                         product={product}
                         priority={idx < 4}
                         onQuickView={setQuickViewProduct}
-                        className="flex-1"
                       />
                     </div>
                   );
                 })}
               </div>
 
-              {/* Interactive Horizontal Progress Rail */}
-              <div className="mt-5 flex items-center gap-4" aria-hidden="true">
-                <div className="flex-1 h-[2px] rounded-full bg-[#0C0D10]/10 overflow-hidden">
+              {/* Minimal Architectural Progress Rail */}
+              <div className="mt-7 flex items-center gap-4">
+                <span className="hidden sm:inline-flex items-center gap-1.5 text-[10.5px] font-mono font-semibold uppercase tracking-[0.14em] text-[#666A73] shrink-0">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isNewDropAutoActive
+                        ? "bg-[#047857] animate-pulse motion-reduce:animate-none"
+                        : "bg-[#A1A6B3]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {newDropAutoPlay ? "Tự trượt" : "Đang dừng"}
+                </span>
+                <div
+                  className="flex-1 h-[2px] rounded-full bg-[#0C0D10]/10 overflow-hidden"
+                  aria-hidden="true"
+                >
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#C8102E] to-[#E07A2F] transition-[width] duration-200 ease-out"
+                    className="h-full rounded-full bg-[#0C0D10] transition-[width] duration-200 ease-out"
                     style={{
                       width: `${Math.round(newDropScroll.progress * 100)}%`,
                     }}
                   />
                 </div>
-                <span className="text-[11px] font-mono font-bold text-[#4A4D55] tabular-nums shrink-0">
-                  {String(newestProducts.length).padStart(2, "0")} MẪU
+                <span className="text-[11px] font-mono font-bold text-[#0C0D10] tabular-nums shrink-0">
+                  {String(
+                    Math.min(
+                      newestProducts.length,
+                      Math.max(1, Math.round(newDropScroll.progress * newestProducts.length))
+                    )
+                  ).padStart(2, "0")}{" "}
+                  <span className="text-[#8B8F99]">
+                    / {String(newestProducts.length).padStart(2, "0")}
+                  </span>
                 </span>
               </div>
             </>
