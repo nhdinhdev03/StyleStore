@@ -188,6 +188,37 @@ textarea {
   padding-top: env(safe-area-inset-top);
 }
 
+/* Smooth CSS Grid Accordion for Storefront Footer (mobile-only collapse, always open md+) */
+.ss-footer-accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.ss-footer-accordion-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.ss-footer-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (min-width: 768px) {
+  .ss-footer-accordion-panel {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .ss-footer-accordion-inner {
+    overflow: visible;
+  }
+}
+
 /* Shimmer Skeleton */
 @keyframes ss-shimmer {
   0% {
