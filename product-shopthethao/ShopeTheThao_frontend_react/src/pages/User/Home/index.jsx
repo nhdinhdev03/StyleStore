@@ -473,7 +473,12 @@ const HomeIndex = () => {
          ================================================================ */}
       {heroLoading ? (
         <div
-          className="relative w-full min-h-[580px] sm:min-h-[680px] lg:min-h-[88vh] max-h-[920px] bg-[#0C0D10] overflow-hidden"
+          className="relative w-full bg-[#0C0D10] overflow-hidden"
+          style={{
+            height: "calc(100dvh - var(--ss-topbar-height, 0px))",
+            minHeight: "520px",
+            maxHeight: "1080px",
+          }}
           aria-busy="true"
           aria-label="Đang tải banner trang chủ"
         >

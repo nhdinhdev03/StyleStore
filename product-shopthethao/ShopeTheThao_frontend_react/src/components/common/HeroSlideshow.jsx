@@ -239,7 +239,22 @@ const HeroSlideshow = ({
       : previewDevice === "tablet"
       ? "min-h-[420px]"
       : "min-h-[340px] sm:min-h-[380px]"
-    : "min-h-[580px] sm:min-h-[680px] lg:min-h-[88vh] max-h-[920px]";
+    : "";
+
+  const stageHeightStyle = previewMode
+    ? undefined
+    : isLightTheme
+    ? {
+        height: "calc(100dvh - var(--ss-topbar-height, 0px))",
+        minHeight: "520px",
+        maxHeight: "1080px",
+      }
+    : {
+        height:
+          "calc(100dvh - var(--ss-topbar-height, 0px) - var(--ss-header-height, 64px))",
+        minHeight: "500px",
+        maxHeight: "1080px",
+      };
 
   const renderCta = (label, url, isPrimary) => {
     if (!label) return null;
@@ -378,7 +393,10 @@ const HeroSlideshow = ({
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
-      <div className={`relative ${stageHeightClass} flex items-end`}>
+      <div
+        className={`relative ${stageHeightClass} flex items-end`.trim()}
+        style={stageHeightStyle}
+      >
         {/* Background Layer with Smooth Overlapping Crossfade / Ken Burns / Slide */}
         <div className="absolute inset-0 overflow-hidden bg-[#0A0A0A]">
           <AnimatePresence initial={false}>
@@ -457,7 +475,7 @@ const HeroSlideshow = ({
               ? effectiveCompact
                 ? "px-5 pt-16 pb-20"
                 : "px-8 sm:px-12 pt-16 pb-20"
-              : "ss-container pt-28 pb-24 sm:pb-24 lg:pb-24"
+              : "ss-container pt-20 sm:pt-24 lg:pt-28 pb-20 sm:pb-24"
           }`}
         >
           <div
@@ -590,12 +608,12 @@ const HeroSlideshow = ({
           </div>
         </div>
 
-        {/* TRIONN-Signature Circular Scroll Cue (Desktop Storefront) */}
+        {/* TRIONN-Signature Circular Scroll Cue (Centered so it never collides with bottom-left Feedback FAB) */}
         {!previewMode && (
           <a
             href="#flagship-hub"
             aria-label="Cuộn xuống khám phá StyleStore"
-            className={`hidden md:inline-flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-md absolute bottom-6 left-6 lg:left-10 z-20 transition-all hover:translate-y-0.5 ${
+            className={`hidden md:inline-flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-md absolute bottom-6 left-1/2 -translate-x-1/2 z-20 transition-all hover:translate-y-0.5 ${
               isLightTheme
                 ? "border-white/30 bg-[#0C0D10]/35 text-white hover:bg-white hover:text-[#0C0D10]"
                 : "border-[#0C0D10]/25 bg-white/60 text-[#0C0D10] hover:bg-[#0C0D10] hover:text-white"

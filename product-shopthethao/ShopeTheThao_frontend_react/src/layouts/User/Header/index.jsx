@@ -203,6 +203,17 @@ const Header = ({ onMobileMenuToggle }) => {
   const activeTicker = visibleTopBars[safeTickerIdx] || null;
   const showTickerBar = tickerOpen && Boolean(activeTicker);
 
+  // Sync live ticker height so full-viewport HeroSlideshow fills 100dvh exactly
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--ss-topbar-height",
+      showTickerBar ? "34px" : "0px"
+    );
+    return () => {
+      document.documentElement.style.setProperty("--ss-topbar-height", "0px");
+    };
+  }, [showTickerBar]);
+
   // Rotate top announcement bar respecting item speed & pause/hover state
   useEffect(() => {
     if (!showTickerBar || tickerPaused || tickerHovered || visibleTopBars.length <= 1) {
