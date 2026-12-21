@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { message } from 'antd';
+import { toast as message } from "components/ui/Toast";
 import verifications from 'api/Admin/Verifications/verificationsApi';
 import accountsUserApi from 'api/Admin/AccountsUsers/accountsUserApi';
 

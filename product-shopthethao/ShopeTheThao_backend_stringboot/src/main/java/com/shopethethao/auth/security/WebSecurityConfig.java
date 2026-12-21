@@ -25,7 +25,14 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.shopethethao.auth.security.jwt.filter.AuthTokenFilter;
 import com.shopethethao.auth.security.jwt.handler.AuthEntryPointJwt;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import com.shopethethao.auth.security.oauth2google.CustomOAuth2UserService;
+import com.shopethethao.auth.security.oauth2google.HttpCookieOAuth2AuthorizationRequestRepository;
+import com.shopethethao.auth.security.oauth2google.OAuth2AuthenticationFailureHandler;
 import com.shopethethao.auth.security.oauth2google.OAuth2AuthenticationSuccessHandler;
 import com.shopethethao.auth.security.user.service.UserDetailsServiceImpl;
 
@@ -41,6 +48,15 @@ public class WebSecurityConfig {
 
     @Autowired
     private AuthEntryPointJwt unauthorizedHandler;
+
+    @Autowired
+    private HttpCookieOAuth2AuthorizationRequestRepository cookieAuthorizationRequestRepository;
+
+    @Autowired
+    private OAuth2AuthenticationFailureHandler oauth2AuthenticationFailureHandler;
+
+    @Autowired(required = false)
+    private ClientRegistrationRepository clientRegistrationRepository;
 
     WebSecurityConfig(CustomOAuth2UserService customOAuth2UserService, 
                      OAuth2AuthenticationSuccessHandler OAuth2AuthenticationSuccessHandler) {
@@ -78,6 +94,10 @@ public class WebSecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
+            .headers(headers -> headers
+                .frameOptions(frame -> frame.deny())
+                .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Opener-Policy", "same-origin-allow-popups")))
             .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> {
@@ -92,6 +112,7 @@ public class WebSecurityConfig {
                         "/api/auth/signup-email",
                         "/api/auth/google",
                         "/api/auth/google/config",
+                        "/api/auth/oauth2/exchange",
                         "/api/auth/login-otp/request",
                         "/api/auth/login-otp/verify",
                         "/api/auth/verify-account",
@@ -220,11 +241,24 @@ public class WebSecurityConfig {
 
                 auth.anyRequest().authenticated();
             })
-            .oauth2Login(oauth2 -> oauth2
-                .userInfoEndpoint(userInfo -> userInfo
-                    .userService(customOAuth2UserService))
-                .successHandler(OAuth2AuthenticationSuccessHandler)
-            );
+            .oauth2Login(oauth2 -> {
+                oauth2.authorizationEndpoint(authz -> {
+                    authz.authorizationRequestRepository(cookieAuthorizationRequestRepository);
+                    if (clientRegistrationRepository != null) {
+                        DefaultOAuth2AuthorizationRequestResolver resolver =
+                                new DefaultOAuth2AuthorizationRequestResolver(
+                                        clientRegistrationRepository,
+                                        "/oauth2/authorization");
+                        resolver.setAuthorizationRequestCustomizer(
+                                OAuth2AuthorizationRequestCustomizers.withPkce());
+                        authz.authorizationRequestResolver(resolver);
+                    }
+                });
+                oauth2.userInfoEndpoint(userInfo -> userInfo
+                        .userService(customOAuth2UserService));
+                oauth2.successHandler(OAuth2AuthenticationSuccessHandler);
+                oauth2.failureHandler(oauth2AuthenticationFailureHandler);
+            });
 
         http.authenticationProvider(authenticationProvider());
         http.addFilterBefore(authenticationJwtTokenFilter(), UsernamePasswordAuthenticationFilter.class);

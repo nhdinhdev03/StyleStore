@@ -1,5 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { message, Form } from "antd";
+import { Form } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { SlidersHorizontal, Hash, CheckCircle2 } from "lucide-react";
 import {
   AdminMobileList,

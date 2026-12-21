@@ -49,6 +49,7 @@ import com.shopethethao.auth.payload.response.TokenRefreshResponse;
 import com.shopethethao.auth.security.jwt.util.JwtUtils;
 import com.shopethethao.auth.security.oauth2google.GoogleAuthService;
 import com.shopethethao.auth.security.oauth2google.GoogleIdTokenVerifierService;
+import com.shopethethao.auth.security.oauth2google.OAuth2AuthCodeStore;
 import com.shopethethao.auth.security.oauth2google.VerifiedGoogleUser;
 import com.shopethethao.auth.security.token.RefreshTokenService;
 import com.shopethethao.auth.security.token.TokenManager;
@@ -118,6 +119,9 @@ public class AuthController {
 
     @Autowired
     private GoogleAuthService googleAuthService;
+
+    @Autowired
+    private OAuth2AuthCodeStore oauth2AuthCodeStore;
 
     @PostMapping("/signin")
     public ResponseEntity<?> authenticateUser(
@@ -285,6 +289,41 @@ public class AuthController {
         return ResponseEntity.ok(Map.of(
                 "enabled", googleIdTokenVerifierService.isConfigured(),
                 "clientId", googleIdTokenVerifierService.getConfiguredClientId()));
+    }
+
+    @PostMapping("/oauth2/exchange")
+    public ResponseEntity<?> exchangeOAuth2Code(
+            @RequestBody(required = false) Map<String, String> payload,
+            HttpServletRequest request) {
+        String rawCode = payload != null ? payload.get("code") : null;
+        Optional<OAuth2AuthCodeStore.PendingAuthCode> pendingOpt = oauth2AuthCodeStore.consume(rawCode);
+        if (pendingOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new MessageResponse("Mã xác thực Google không hợp lệ, đã sử dụng hoặc đã hết hạn."));
+        }
+
+        OAuth2AuthCodeStore.PendingAuthCode pending = pendingOpt.get();
+        Account account = accountDAO.findById(pending.accountId()).orElse(null);
+        if (account == null || account.getDeletedAt() != null
+                || (account.getStatus() != null && account.getStatus() != 1)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Tài khoản này hiện đang bị khóa hoặc đã bị vô hiệu hóa."));
+        }
+
+        if (pending.isNewUser()) {
+            userHistoryService.logUserActionSafely(
+                    account.getId(),
+                    UserActionType.SIGNUP,
+                    "Đăng ký tài khoản mới qua Google OAuth (" + account.getEmail() + ")",
+                    request.getRemoteAddr(),
+                    request.getHeader("User-Agent"),
+                    1);
+        }
+
+        JwtResponseDTO jwtResponse = issueJwtSession(account, request, "Google OAuth");
+        jwtResponse.setAuthProvider(account.getAuthProvider() != null ? account.getAuthProvider() : "GOOGLE");
+        jwtResponse.setIsNewUser(pending.isNewUser());
+        return ResponseEntity.ok(jwtResponse);
     }
 
     @PostMapping("/google")

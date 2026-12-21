@@ -58,6 +58,6 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 true);
 
         GoogleAuthService.GoogleAuthResult result = googleAuthService.authenticateOrRegister(verified);
-        return OAuth2UserPrincipal.create(result.account(), oAuth2User.getAttributes());
+        return OAuth2UserPrincipal.create(result.account(), oAuth2User.getAttributes(), result.isNewUser());
     }
 }

@@ -1,5 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { message, Form, Select, Tag, Tooltip } from "antd";
+import { Form, Select, Tag, Tooltip } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { Award, Mail, Phone } from "lucide-react";
 
 import brandsApi from "api/Admin/Brands/Brands";

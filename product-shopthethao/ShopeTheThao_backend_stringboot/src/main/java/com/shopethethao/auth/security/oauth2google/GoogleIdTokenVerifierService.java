@@ -83,6 +83,12 @@ public class GoogleIdTokenVerifierService {
             throw new InvalidCredentialsException("Mã xác thực Google không khớp với ứng dụng này.");
         }
 
+        String azp = jwt.getClaimAsString("azp");
+        if (azp != null && !azp.isBlank() && !googleClientId.equals(azp)) {
+            logger.warn("Google ID token rejected: authorized party (azp) mismatch");
+            throw new InvalidCredentialsException("Mã xác thực Google không khớp với client đã cấp phép.");
+        }
+
         Boolean emailVerified = jwt.getClaimAsBoolean("email_verified");
         if (!Boolean.TRUE.equals(emailVerified)) {
             throw new InvalidCredentialsException("Email Google chưa được xác minh. Vui lòng xác minh email trước khi đăng nhập.");

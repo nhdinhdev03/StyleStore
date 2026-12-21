@@ -1,5 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Form, message, Select } from "antd";
+import { Form, Select } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { FolderOpen, FileText, AlertCircle } from "lucide-react";
 import { categoriesApi } from "api/Admin";
 import "../index.scss";

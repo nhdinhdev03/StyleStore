@@ -12,7 +12,7 @@ import {
   CornerDownLeft,
   X,
 } from "lucide-react";
-import { message } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES, ADMIN_ROUTES } from "constants/routeConstants";
 import { Dropdown } from "components/ui";

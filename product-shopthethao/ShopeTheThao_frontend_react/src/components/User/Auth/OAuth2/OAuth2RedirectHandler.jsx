@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
-import { ROUTES, sanitizeRedirectPath } from "constants/routeConstants";
-import { getRedirectPath } from "utils/roleManager";
+import { ADMIN_PREFIX, ROUTES, sanitizeRedirectPath } from "constants/routeConstants";
+import { getLoginMessage, getRedirectPath } from "utils/roleManager";
 import authApi from "api/Admin/Auth/auth";
 import { Button, LoadingState } from "components/ui";
 import { AuthBrandLockup, SovereigntyMark } from "../AuthShared";
@@ -13,75 +13,79 @@ const OAuth2RedirectHandler = () => {
   const [error, setError] = useState(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const exchangedRef = useRef(false);
 
   useEffect(() => {
+    if (exchangedRef.current) return;
+    exchangedRef.current = true;
+
     const processOAuth2Response = async () => {
       try {
-        // Prefer URL hash fragment (#token=...) so tokens are not leaked in Referer/logs; fall back to query string
-        const rawSource =
+        const rawFragment =
           location.hash && location.hash.length > 1
             ? location.hash.substring(1)
-            : location.search && location.search.length > 1
-            ? location.search.substring(1)
             : "";
 
-        // Immediately strip sensitive tokens from browser history/URL bar
-        if (rawSource) {
+        // Immediately strip fragment/query from browser URL bar & history
+        if (location.hash || location.search) {
           window.history.replaceState(null, "", location.pathname);
         }
 
-        const params = new URLSearchParams(rawSource);
-        const token = params.get("token") || "";
-        const refreshToken = params.get("refreshToken") || "";
+        const params = new URLSearchParams(rawFragment);
         const errorParam = params.get("error") || "";
-        const userId = params.get("userId") || "";
-        const email = params.get("email") || "";
-        const name = params.get("name") || "";
-        const image = params.get("image") || "";
-        const rolesParam = params.get("roles") || "";
-        const authProvider = params.get("authProvider") || "GOOGLE";
-        const isNewUser = params.get("isNewUser") === "true";
-        const roles = rolesParam ? rolesParam.split(",").filter(Boolean) : [];
+        const code = params.get("code") || "";
 
         if (errorParam) {
-          setError(errorParam);
+          setError("Xác thực Google không thành công. Vui lòng thử lại.");
           setLoading(false);
           return;
         }
 
-        if (!token) {
-          setError("Không nhận được token xác thực từ Google.");
+        // Reject legacy direct-token URLs to prevent session-fixation via URL injection
+        if (!code) {
+          setError("Không nhận được mã xác thực một lần hợp lệ từ Google.");
           setLoading(false);
           return;
         }
 
-        const userData = {
-          id: userId,
-          fullname: name,
-          email,
-          image,
-          roles,
-          authProvider,
-          hasPassword: authProvider.includes("LOCAL"),
-        };
-
-        await authApi.processOAuth2Login(`Bearer ${token}`, refreshToken, userData);
+        const response = await authApi.exchangeOAuth2Code(code);
+        const roles = response?.roles || [];
+        const displayName =
+          response?.user?.fullname || response?.user?.email || response?.user?.id || "";
+        const isNewUser = Boolean(response?.isNewUser);
 
         message.success(
-          isNewUser ? "Đăng ký bằng Google thành công!" : "Đăng nhập bằng Google thành công!",
-          `Chào mừng ${name || email || "bạn"} đến với StyleStore.`,
+          isNewUser
+            ? "Đăng ký bằng Google thành công!"
+            : "Đăng nhập bằng Google thành công!",
+          displayName
+            ? isNewUser
+              ? `Chào mừng ${displayName} đến với StyleStore.`
+              : `${getLoginMessage(roles)} Xin chào ${displayName}.`
+            : getLoginMessage(roles),
           5000
         );
 
+        const defaultRedirect = getRedirectPath(roles);
         const savedRedirect = sanitizeRedirectPath(
           sessionStorage.getItem("postLoginRedirect"),
           null
         );
         sessionStorage.removeItem("postLoginRedirect");
-        const redirectPath = savedRedirect || getRedirectPath(roles);
-        navigate(redirectPath, { replace: true });
+
+        const target =
+          savedRedirect &&
+          (savedRedirect === ROUTES.USER.CHECKOUT ||
+            !defaultRedirect.startsWith(`/${ADMIN_PREFIX}`))
+            ? savedRedirect
+            : defaultRedirect;
+        navigate(target, { replace: true });
       } catch (err) {
-        setError("Đã xảy ra lỗi trong quá trình đăng nhập Google. Vui lòng thử lại.");
+        const serverMsg = err?.response?.data?.message;
+        setError(
+          serverMsg ||
+            "Đã xảy ra lỗi hoặc mã xác thực Google đã hết hạn. Vui lòng đăng nhập lại."
+        );
         setLoading(false);
       }
     };

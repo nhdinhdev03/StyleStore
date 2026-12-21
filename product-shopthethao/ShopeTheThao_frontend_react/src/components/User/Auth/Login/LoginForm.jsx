@@ -126,6 +126,8 @@ const LoginForm = () => {
     if (!oauthErr) return;
     const errorMap = {
       unverified_email: "Email Google chưa được xác minh.",
+      account_locked: "Tài khoản của bạn hiện đang bị khóa hoặc đã bị vô hiệu hóa.",
+      invalid_principal: "Thông tin xác thực Google không hợp lệ.",
       google_auth_failed: "Đăng nhập bằng Google thất bại. Vui lòng thử lại.",
       authentication_error: "Xác thực Google không thành công. Vui lòng thử lại.",
     };

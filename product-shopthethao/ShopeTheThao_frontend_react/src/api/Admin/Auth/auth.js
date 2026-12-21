@@ -55,6 +55,7 @@ const endpoints = {
   signupEmail: "auth/signup-email",
   googleLogin: "auth/google",
   googleConfig: "auth/google/config",
+  oauth2Exchange: "auth/oauth2/exchange",
   loginOtpRequest: "auth/login-otp/request",
   loginOtpVerify: "auth/login-otp/verify",
   logout: "auth/logout",
@@ -149,6 +150,18 @@ const authApi = {
     try {
       const response = await axiosClient.post(endpoints.googleLogin, {
         credential,
+      });
+      return persistAuthSession(response?.data);
+    } catch (error) {
+      clearAuthStorageOnly();
+      throw error;
+    }
+  },
+
+  exchangeOAuth2Code: async (code) => {
+    try {
+      const response = await axiosClient.post(endpoints.oauth2Exchange, {
+        code,
       });
       return persistAuthSession(response?.data);
     } catch (error) {

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Form, Input, InputNumber, Select, Button, Row, Col, Tooltip, message } from "antd";
+import { Form, Input, InputNumber, Select, Button, Row, Col, Tooltip } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { MinusCircleOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { vndFormatter, vndParser } from "utils/formatters";
 import { formatVND } from "context/ShopContext";

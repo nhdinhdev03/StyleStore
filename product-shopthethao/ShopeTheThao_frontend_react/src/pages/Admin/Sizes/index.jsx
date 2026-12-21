@@ -1,5 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Form, message } from "antd";
+import { Form } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { Ruler, ArrowUpDown, Hash } from "lucide-react";
 import sizeApi from "api/Admin/Sizes/SizesApi";
 import useClientPagination from "hooks/useClientPagination";

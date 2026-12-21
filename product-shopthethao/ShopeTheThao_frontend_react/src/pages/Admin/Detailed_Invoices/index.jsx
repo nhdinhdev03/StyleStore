@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button, Table, Tag, Select, message, Space, Tooltip } from "antd";
+import { Button, Table, Tag, Select, Space, Tooltip } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { Eye, Printer, ShoppingBag, Receipt, Banknote, CreditCard, Wallet } from "lucide-react";
 import dayjs from "dayjs";
 import { getUploadImageUrl } from "config/env";

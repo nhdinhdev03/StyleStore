@@ -10,7 +10,8 @@ import {
   Send,
   MessageSquare,
 } from "lucide-react";
-import { message, Modal, Input, Select, Tooltip, Button as AntButton } from "antd";
+import { Modal, Input, Select, Tooltip, Button as AntButton } from "antd";
+import { toast as message } from "components/ui/Toast";
 import axiosClient from "api/global/axiosClient";
 import { DataTable, ConfirmDialog, ErrorState } from "components/ui";
 import {

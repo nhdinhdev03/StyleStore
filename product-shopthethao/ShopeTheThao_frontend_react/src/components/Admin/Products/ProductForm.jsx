@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Form, Input, InputNumber, Select, Row, Col, Upload, Button, message } from "antd";
+import { Form, Input, InputNumber, Select, Row, Col, Upload, Button } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { LinkOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
 import SizeFields from "./FormFields/SizeFields";
 import uploadApi from "api/service/uploadApi";
