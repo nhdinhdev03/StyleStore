@@ -63,6 +63,8 @@ const Stock_Receipts = () => {
   const [supplierFilter, setSupplierFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("DATE_DESC");
   const [refreshTick, setRefreshTick] = useState(0);
+  const [globalStats, setGlobalStats] = useState({ total: 0, qty: 0, value: 0 });
+  const [statsLoading, setStatsLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [totalItems, setTotalItems] = useState(0);
@@ -79,10 +81,14 @@ const Stock_Receipts = () => {
     const fetchReceipts = async () => {
       setLoading(true);
       try {
+        const extraParams = {};
+        if (supplierFilter !== "ALL") extraParams.supplierId = Number(supplierFilter);
+        if (sortBy && sortBy !== "DATE_DESC") extraParams.sortBy = sortBy;
         const res = await stock_ReceiptsAPi.getByPage(
           currentPage,
           pageSize,
-          searchText
+          searchText,
+          extraParams
         );
         if (active) {
           setStockReceipts(Array.isArray(res?.data) ? res.data : []);
@@ -101,7 +107,7 @@ const Stock_Receipts = () => {
     return () => {
       active = false;
     };
-  }, [currentPage, pageSize, searchText, refreshTick]);
+  }, [currentPage, pageSize, searchText, supplierFilter, sortBy, refreshTick]);
 
   useEffect(() => {
     let active = true;
@@ -122,6 +128,34 @@ const Stock_Receipts = () => {
     };
 
     fetchLookups();
+    return () => {
+      active = false;
+    };
+  }, [refreshTick]);
+
+  useEffect(() => {
+    let active = true;
+    setStatsLoading(true);
+    stock_ReceiptsAPi
+      .getAll()
+      .then((res) => {
+        if (!active) return;
+        const all = Array.isArray(res?.data) ? res.data : [];
+        const summary = all.reduce(
+          (acc, r) => {
+            const { totalQty, totalValue } = computeReceiptTotals(r);
+            acc.qty += totalQty;
+            acc.value += totalValue;
+            return acc;
+          },
+          { total: all.length, qty: 0, value: 0 }
+        );
+        setGlobalStats(summary);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setStatsLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -167,7 +201,7 @@ const Stock_Receipts = () => {
     (supplierFilter !== "ALL" ? 1 : 0) + (sortBy !== "DATE_DESC" ? 1 : 0);
 
   const displayedReceipts = useMemo(() => {
-    const mapped = (stockReceipts || []).map((receipt) => {
+    return (stockReceipts || []).map((receipt) => {
       const { totalQty, totalValue } = computeReceiptTotals(receipt);
       return {
         ...receipt,
@@ -176,18 +210,7 @@ const Stock_Receipts = () => {
         computedTotalValue: totalValue,
       };
     });
-    const filtered =
-      supplierFilter === "ALL"
-        ? mapped
-        : mapped.filter((r) => String(r.supplierId ?? "") === String(supplierFilter));
-    return [...filtered].sort((a, b) => {
-      if (sortBy === "DATE_ASC") return Number(a.id || 0) - Number(b.id || 0);
-      if (sortBy === "VALUE_DESC") return b.computedTotalValue - a.computedTotalValue;
-      if (sortBy === "VALUE_ASC") return a.computedTotalValue - b.computedTotalValue;
-      if (sortBy === "QTY_DESC") return b.computedTotalQty - a.computedTotalQty;
-      return Number(b.id || 0) - Number(a.id || 0);
-    });
-  }, [stockReceipts, supplierFilter, sortBy]);
+  }, [stockReceipts]);
 
   const handleResetReceiptFilters = () => {
     setSearchInput("");
@@ -196,18 +219,6 @@ const Stock_Receipts = () => {
     setSortBy("DATE_DESC");
     setCurrentPage(1);
   };
-
-  const pageSummary = useMemo(() => {
-    return stockReceipts.reduce(
-      (acc, r) => {
-        const { totalQty, totalValue } = computeReceiptTotals(r);
-        acc.qty += totalQty;
-        acc.value += totalValue;
-        return acc;
-      },
-      { qty: 0, value: 0 }
-    );
-  }, [stockReceipts]);
 
   const handlePageSizeChange = (value) => {
     setPageSize(value);
@@ -520,30 +531,30 @@ const Stock_Receipts = () => {
 
         {/* Summary KPI Strip */}
         <AdminStatStrip
-          loading={loading && stockReceipts.length === 0}
+          loading={statsLoading && globalStats.total === 0}
           items={[
             {
               key: "total",
               label: "Tổng số phiếu nhập",
-              value: totalItems,
+              value: globalStats.total || totalItems,
               hint: "Toàn bộ chứng từ kho",
               icon: FileText,
               tone: "neutral",
             },
             {
               key: "qty",
-              label: "Số lượng nhập",
-              value: `${pageSummary.qty.toLocaleString("vi-VN")} SP`,
-              hint: "Tính trên trang hiện tại",
+              label: "Tổng SL đã nhập",
+              value: `${globalStats.qty.toLocaleString("vi-VN")} SP`,
+              hint: "Toàn bộ phiếu nhập kho",
               icon: Package,
               tone: "blue",
             },
             {
               key: "value",
-              label: "Giá trị nhập",
-              value: formatVND(pageSummary.value),
+              label: "Tổng giá trị nhập",
+              value: formatVND(globalStats.value),
               valueSize: "md",
-              hint: "Tính trên trang hiện tại",
+              hint: "Toàn bộ phiếu nhập kho",
               icon: Wallet,
               tone: "amber",
             },
@@ -563,7 +574,10 @@ const Stock_Receipts = () => {
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm mã phiếu, nhà cung cấp, thương hiệu, sản phẩm, ngày..."
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            setCurrentPage(1);
+          }}
           sortOptions={[
             { value: "DATE_DESC", label: "Mới nhất" },
             { value: "DATE_ASC", label: "Cũ nhất" },
@@ -575,13 +589,16 @@ const Stock_Receipts = () => {
           onResetFilters={handleResetReceiptFilters}
           resultText={
             receiptFilterCount > 0 || searchText
-              ? `Hiển thị ${displayedReceipts.length} / ${stockReceipts.length} phiếu trên trang này`
+              ? `Tìm thấy ${totalItems} / ${globalStats.total || totalItems} phiếu nhập phù hợp`
               : null
           }
           extra={
             <Select
               value={supplierFilter}
-              onChange={setSupplierFilter}
+              onChange={(val) => {
+                setSupplierFilter(val);
+                setCurrentPage(1);
+              }}
               showSearch
               optionFilterProp="label"
               className="w-full sm:w-[190px] !h-[42px]"

@@ -6,9 +6,16 @@ class AccountStaffApi extends BaseApi {
     super("accountStaff");
   }
 
-  async getByPageWithRole(page = 1, limit = 10, role = "ALL") {
+  async getByPageWithRole(page = 1, limit = 10, role = "ALL", filters = {}) {
     const res = await axiosClient.get(this.uri, {
-      params: { page, limit, role },
+      params: {
+        page,
+        limit,
+        role,
+        ...(filters.search ? { search: filters.search } : {}),
+        ...(filters.status && filters.status !== "ALL" ? { status: filters.status } : {}),
+        ...(filters.sortBy && filters.sortBy !== "DEFAULT" ? { sortBy: filters.sortBy } : {}),
+      },
     });
     return res.data;
   }

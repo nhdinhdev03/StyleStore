@@ -497,6 +497,53 @@
 }
 
 /* Mobile Admin responsiveness */
+.ss-admin-toolbar .ant-input-affix-wrapper {
+  height: 40px !important;
+  min-height: 40px !important;
+  border-radius: 9px !important;
+}
+
+.ss-admin-toolbar-filters > .ant-select {
+  min-width: 158px;
+  height: 40px !important;
+}
+
+.ss-admin-toolbar-filters > .ant-select .ant-select-selector,
+.ss-admin-toolbar-drawer .ant-select .ant-select-selector {
+  height: 40px !important;
+  min-height: 40px !important;
+  border-radius: 9px !important;
+  align-items: center;
+}
+
+.ss-admin-toolbar-filters > .ant-picker,
+.ss-admin-toolbar-drawer .ant-picker {
+  height: 40px !important;
+  min-height: 40px !important;
+  border-radius: 9px !important;
+}
+
+.ss-admin-toolbar-filters > .ant-btn {
+  height: 40px !important;
+  min-height: 40px !important;
+  border-radius: 9px !important;
+}
+
+.ss-admin-toolbar-drawer > * {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.ss-admin-toolbar-drawer > .ant-picker-range {
+  grid-column: 1 / -1;
+}
+
+.ss-admin-toolbar-drawer > .ant-btn {
+  height: 40px !important;
+  min-height: 40px !important;
+  border-radius: 9px !important;
+}
+
 @media (max-width: 640px) {
   [data-theme="admin"] .ss-admin-main .pagination-container {
     justify-content: center;
@@ -509,5 +556,17 @@
   [data-theme="admin"] .ss-admin-main .header-actions .add-button-container,
   [data-theme="admin"] .ss-admin-main .header-actions .add-btn {
     width: 100%;
+  }
+}
+
+/* Very small phones (iPhone 5 / SE 320px) — tighter admin container breathing room */
+@media (max-width: 360px) {
+  [data-theme="admin"] .ss-admin-main .ss-admin-workspace-card {
+    padding: 12px !important;
+    border-radius: 12px;
+  }
+
+  [data-theme="admin"] .ss-admin-main .page-title {
+    font-size: 1.125rem;
   }
 }

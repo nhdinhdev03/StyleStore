@@ -25,11 +25,12 @@ class BaseApi {
         return axiosClient.delete(`${this.uri}/${id}`);
     }
 
-    async getByPage(page = 1, limit = 10, search = '') {
+    async getByPage(page = 1, limit = 10, search = '', extraParams = {}) {
         const params = {
             page,
             limit,
             search,
+            ...(extraParams && typeof extraParams === 'object' ? extraParams : {}),
         };
         const res = await axiosClient.get(this.uri, { params });
         return res.data;

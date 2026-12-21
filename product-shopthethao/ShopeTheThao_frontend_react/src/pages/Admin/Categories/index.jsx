@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Form, message, Select } from "antd";
-import { FolderOpen, FileText, Layers } from "lucide-react";
+import { FolderOpen, FileText, AlertCircle } from "lucide-react";
+import { categoriesApi } from "api/Admin";
 import "../index.scss";
 import {
   AdminMobileList,
@@ -11,9 +12,9 @@ import {
   CategoryModal,
 } from "components/Admin";
 import AdminStatStrip from "components/Admin/common/AdminStatStrip";
-import useCategories from "hooks/useCategories";
+import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
-import { matchesVietnamese } from "utils/vietnameseSearch";
+import { normalizeVietnamese } from "utils/vietnameseSearch";
 
 const Categories = () => {
   const isMobile = useIsMobileViewport(768);
@@ -21,27 +22,87 @@ const Categories = () => {
   const [editingCategory, setEditingCategory] = useState(null);
   const [mobileDetailCategory, setMobileDetailCategory] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [allCategories, setAllCategories] = useState([]);
+  const [searchText, setSearchText] = useState("");
+  const deferredSearch = useDeferredValue(searchText);
   const [descFilter, setDescFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("ID_DESC");
   const [form] = Form.useForm();
 
+  const fetchAllCategories = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await categoriesApi.getAll();
+      const raw = Array.isArray(res?.data) ? res.data : [];
+      // Pre-compute normalized search text once for instant filtering
+      setAllCategories(
+        raw.map((item) => ({
+          ...item,
+          _searchIndex: normalizeVietnamese(
+            `${item?.id ?? ""} ${item?.name ?? ""} ${item?.slug ?? ""} ${item?.description ?? ""}`
+          ),
+        }))
+      );
+    } catch {
+      message.error("Không thể tải danh sách danh mục từ máy chủ.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const {
-    categories,
-    loading,
-    totalItems,
-    currentPage,
-    pageSize,
-    totalPages,
-    searchText,
-    createCategory,
-    updateCategory,
-    deleteCategory,
-    handlePageSizeChange,
-    setCurrentPage,
-    handleSearch,
-    refetch,
-  } = useCategories();
+  useEffect(() => {
+    fetchAllCategories();
+  }, [fetchAllCategories]);
+
+  const globalStats = useMemo(() => {
+    const described = allCategories.filter((c) => Boolean(c?.description?.trim())).length;
+    return {
+      total: allCategories.length,
+      described,
+      missingDesc: allCategories.length - described,
+    };
+  }, [allCategories]);
+
+  const createCategory = async (payload) => {
+    try {
+      await categoriesApi.create(payload);
+      message.success("Thêm danh mục thành công!");
+      await fetchAllCategories();
+      return true;
+    } catch {
+      message.error("Không thể thêm danh mục. Vui lòng thử lại!");
+      return false;
+    }
+  };
+
+  const updateCategory = async (id, payload) => {
+    try {
+      await categoriesApi.update(id, payload);
+      message.success("Cập nhật danh mục thành công!");
+      await fetchAllCategories();
+      return true;
+    } catch {
+      message.error("Không thể cập nhật danh mục. Vui lòng thử lại!");
+      return false;
+    }
+  };
+
+  const handleDeleteCategory = async (id) => {
+    try {
+      const response = await categoriesApi.delete(id);
+      message.success(response?.data || "Xóa danh mục thành công!");
+      await fetchAllCategories();
+    } catch (error) {
+      if (error.response?.status === 409) {
+        message.error(error.response.data || "Không thể xóa danh mục do dữ liệu tham chiếu!");
+      } else if (error.response?.status === 404) {
+        message.error("Danh mục không tồn tại hoặc đã bị xóa!");
+      } else {
+        message.error("Không thể xóa danh mục. Vui lòng thử lại!");
+      }
+    }
+  };
 
   const handleModalOk = async () => {
     if (submitting) return;
@@ -53,7 +114,7 @@ const Categories = () => {
         description: values.description?.trim(),
       };
 
-      const isDuplicate = categories.some(
+      const isDuplicate = allCategories.some(
         (category) =>
           (category.name || "").trim().toLowerCase() === payload.name.toLowerCase() &&
           (!editingCategory || category.id !== editingCategory.id)
@@ -92,9 +153,10 @@ const Categories = () => {
     (descFilter !== "ALL" ? 1 : 0) + (sortBy !== "ID_DESC" ? 1 : 0);
 
   const filteredCategories = useMemo(() => {
-    let list = categories.filter((item) =>
-      matchesVietnamese(searchText, item?.name, item?.description, item?.slug)
-    );
+    const needle = normalizeVietnamese(deferredSearch);
+    let list = needle
+      ? allCategories.filter((item) => item._searchIndex.includes(needle))
+      : allCategories;
     if (descFilter === "HAS") {
       list = list.filter((item) => Boolean(item?.description?.trim()));
     } else if (descFilter === "EMPTY") {
@@ -106,12 +168,29 @@ const Categories = () => {
       if (sortBy === "NAME_DESC") return (b?.name || "").localeCompare(a?.name || "", "vi");
       return Number(b?.id || 0) - Number(a?.id || 0);
     });
-  }, [categories, searchText, descFilter, sortBy]);
+  }, [allCategories, deferredSearch, descFilter, sortBy]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems,
+    totalPages,
+    paginatedData,
+    resetPage,
+  } = useClientPagination(filteredCategories, 10);
+
+  const handleSearch = (val) => {
+    setSearchText(val);
+    resetPage();
+  };
 
   const handleResetFilters = () => {
-    handleSearch("");
+    setSearchText("");
     setDescFilter("ALL");
     setSortBy("ID_DESC");
+    resetPage();
   };
 
   return (
@@ -122,31 +201,45 @@ const Categories = () => {
         </div>
 
         <AdminStatStrip
-          loading={loading && categories.length === 0}
+          activeKey={descFilter === "ALL" ? null : descFilter}
+          loading={loading && allCategories.length === 0}
           items={[
             {
               key: "total",
               label: "Tổng danh mục",
-              value: totalItems,
-              hint: "Đồng bộ trên menu cửa hàng",
+              value: globalStats.total,
+              hint: "Toàn bộ danh mục cửa hàng",
               icon: FolderOpen,
               tone: "neutral",
+              onClick: () => {
+                setDescFilter("ALL");
+                resetPage();
+              },
             },
             {
-              key: "described",
-              label: "Có mô tả (trang này)",
-              value: categories.filter((c) => Boolean(c?.description?.trim())).length,
-              hint: "Tối ưu hiển thị & SEO",
+              key: "HAS",
+              label: "Đã có mô tả",
+              value: globalStats.described,
+              hint: "Thống kê toàn bộ · Bấm để lọc",
               icon: FileText,
               tone: "green",
+              onClick: () => {
+                setDescFilter("HAS");
+                resetPage();
+              },
             },
             {
-              key: "page",
-              label: "Hiển thị trang này",
-              value: filteredCategories.length,
-              hint: `Trang ${currentPage} / ${totalPages}`,
-              icon: Layers,
-              tone: "blue",
+              key: "EMPTY",
+              label: "Chưa có mô tả",
+              value: globalStats.missingDesc,
+              hint: globalStats.missingDesc > 0 ? "Nên bổ sung mô tả SEO · Bấm để lọc" : "Đầy đủ mô tả toàn bộ",
+              icon: AlertCircle,
+              tone: globalStats.missingDesc > 0 ? "amber" : "blue",
+              dot: globalStats.missingDesc > 0,
+              onClick: () => {
+                setDescFilter("EMPTY");
+                resetPage();
+              },
             },
           ]}
         />
@@ -158,7 +251,10 @@ const Categories = () => {
           extra={
             <Select
               value={descFilter}
-              onChange={setDescFilter}
+              onChange={(val) => {
+                setDescFilter(val);
+                resetPage();
+              }}
               className="w-full sm:w-[165px] !h-[42px]"
               aria-label="Lọc theo mô tả"
               options={[
@@ -169,7 +265,10 @@ const Categories = () => {
             />
           }
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            resetPage();
+          }}
           sortOptions={[
             { value: "ID_DESC", label: "Mới nhất" },
             { value: "ID_ASC", label: "Cũ nhất" },
@@ -180,10 +279,10 @@ const Categories = () => {
           onResetFilters={handleResetFilters}
           resultText={
             activeFilterCount > 0 || searchText?.trim()
-              ? `Hiển thị ${filteredCategories.length} / ${categories.length} danh mục trên trang này`
+              ? `Tìm thấy ${filteredCategories.length} / ${allCategories.length} danh mục phù hợp`
               : null
           }
-          onRefresh={refetch}
+          onRefresh={fetchAllCategories}
           refreshLoading={loading}
           actionLabel="Thêm danh mục"
           onAction={() => {
@@ -208,7 +307,7 @@ const Categories = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={filteredCategories}
+            items={paginatedData}
             loading={loading}
             emptyText="Không có danh mục nào phù hợp."
             hint="Chạm vào danh mục để xem chi tiết, chỉnh sửa hoặc xóa."
@@ -232,10 +331,10 @@ const Categories = () => {
           />
         ) : (
           <CategoryTable
-            categories={filteredCategories}
+            categories={paginatedData}
             loading={loading}
             handleEditData={handleEditData}
-            handleDelete={deleteCategory}
+            handleDelete={handleDeleteCategory}
           />
         )}
 
@@ -252,7 +351,7 @@ const Categories = () => {
             { label: "Mô tả", value: mobileDetailCategory?.description || "Chưa có mô tả", fullWidth: true },
           ]}
           onEdit={mobileDetailCategory ? () => handleEditData(mobileDetailCategory) : null}
-          onDelete={mobileDetailCategory ? () => deleteCategory(mobileDetailCategory.id) : null}
+          onDelete={mobileDetailCategory ? () => handleDeleteCategory(mobileDetailCategory.id) : null}
           deleteTitle={`Xóa danh mục "${mobileDetailCategory?.name}"?`}
         />
 

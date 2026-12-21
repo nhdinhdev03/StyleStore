@@ -102,26 +102,51 @@ public class StockReceiptsAPI {
     public ResponseEntity<?> findAll(
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit,
-            @RequestParam("search") Optional<String> search) {
+            @RequestParam("search") Optional<String> search,
+            @RequestParam(value = "supplierId", required = false) Integer supplierId,
+            @RequestParam(value = "sortBy", defaultValue = "DATE_DESC") String sortBy) {
         try {
             if (pageNo.isPresent() && pageNo.get() == 0) {
                 return handleError("Trang không tồn tại", HttpStatus.NOT_FOUND);
             }
 
-            Pageable pageable = PageRequest.of(
-                    pageNo.orElse(1) - 1,
-                    limit.orElse(10),
-                    Sort.by(Sort.Order.desc("id")));
-
+            String normSort = sortBy == null ? "DATE_DESC" : sortBy.trim().toUpperCase();
             String keyword = search.map(String::trim).orElse("");
+            boolean hasSupplier = supplierId != null && supplierId > 0;
+            boolean hasComputedSort = "VALUE_DESC".equals(normSort)
+                    || "VALUE_ASC".equals(normSort)
+                    || "QTY_DESC".equals(normSort);
+
+            Sort sort = "DATE_ASC".equals(normSort)
+                    ? Sort.by(Sort.Order.asc("id"))
+                    : Sort.by(Sort.Order.desc("id"));
+
+            Pageable pageable = PageRequest.of(
+                    Math.max(0, pageNo.orElse(1) - 1),
+                    Math.min(Math.max(limit.orElse(10), 1), 100),
+                    sort);
+
             ResponseDTO<StockReceiptDTO> responseDTO = new ResponseDTO<>();
-            if (!keyword.isEmpty()) {
+            if (!keyword.isEmpty() || hasSupplier || hasComputedSort) {
                 DateTimeFormatter vnDateFmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-                List<StockReceiptDTO> matched = stockReceiptsDAO.findByDeletedAtIsNull(Sort.by(Sort.Order.desc("id")))
-                        .stream()
-                        .map(this::convertToDTO)
-                        .filter(dto -> matchesStockReceipt(dto, keyword, vnDateFmt))
-                        .collect(Collectors.toList());
+                List<StockReceiptDTO> matched = new ArrayList<>(
+                        stockReceiptsDAO.findByDeletedAtIsNull(sort)
+                                .stream()
+                                .map(this::convertToDTO)
+                                .filter(dto -> keyword.isEmpty() || matchesStockReceipt(dto, keyword, vnDateFmt))
+                                .filter(dto -> !hasSupplier || supplierId.equals(dto.getSupplierId()))
+                                .toList());
+
+                if (hasComputedSort) {
+                    Comparator<StockReceiptDTO> cmp = switch (normSort) {
+                        case "VALUE_DESC" -> Comparator.comparing(this::computeReceiptTotalValue).reversed();
+                        case "VALUE_ASC" -> Comparator.comparing(this::computeReceiptTotalValue);
+                        case "QTY_DESC" -> Comparator.comparingInt(this::computeReceiptTotalQty).reversed();
+                        default -> Comparator.comparing(dto -> dto.getId() != null ? dto.getId() : 0, Comparator.reverseOrder());
+                    };
+                    matched.sort(cmp);
+                }
+
                 Page<StockReceiptDTO> paged = VietnameseSearchUtil.toPage(matched, pageable);
                 responseDTO.setData(paged.getContent());
                 responseDTO.setTotalItems(paged.getTotalElements());
@@ -140,6 +165,29 @@ public class StockReceiptsAPI {
             logger.error("Error fetching stock receipts", e);
             return handleError("Lỗi máy chủ, vui lòng thử lại sau!", HttpStatus.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private int computeReceiptTotalQty(StockReceiptDTO dto) {
+        if (dto == null || dto.getReceiptProducts() == null) return 0;
+        int sum = 0;
+        for (ReceiptProductDTO p : dto.getReceiptProducts()) {
+            if (p != null && p.getQuantity() != null) sum += p.getQuantity();
+        }
+        return sum;
+    }
+
+    private BigDecimal computeReceiptTotalValue(StockReceiptDTO dto) {
+        if (dto == null || dto.getReceiptProducts() == null) return BigDecimal.ZERO;
+        BigDecimal sum = BigDecimal.ZERO;
+        for (ReceiptProductDTO p : dto.getReceiptProducts()) {
+            if (p == null) continue;
+            if (p.getTotalAmount() != null && p.getTotalAmount().compareTo(BigDecimal.ZERO) > 0) {
+                sum = sum.add(p.getTotalAmount());
+            } else if (p.getPrice() != null && p.getQuantity() != null) {
+                sum = sum.add(p.getPrice().multiply(BigDecimal.valueOf(p.getQuantity())));
+            }
+        }
+        return sum;
     }
 
     private boolean matchesStockReceipt(StockReceiptDTO dto, String keyword, DateTimeFormatter vnDateFmt) {

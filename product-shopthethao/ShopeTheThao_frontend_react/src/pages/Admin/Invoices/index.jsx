@@ -150,13 +150,30 @@ const Invoices = () => {
   const [cancelReasons, setCancelReasons] = useState([]);
   const [activeTab, setActiveTab] = useState("1");
 
-  // Search, filter & sort states
+  // Search, filter & sort states (server-side across ALL invoices in each status)
+  const [pendingSearchInput, setPendingSearchInput] = useState("");
+  const [shippingSearchInput, setShippingSearchInput] = useState("");
+  const [deliveredSearchInput, setDeliveredSearchInput] = useState("");
+  const [cancelledSearchInput, setCancelledSearchInput] = useState("");
   const [pendingSearchText, setPendingSearchText] = useState("");
   const [shippingSearchText, setShippingSearchText] = useState("");
   const [deliveredSearchText, setDeliveredSearchText] = useState("");
   const [cancelledSearchText, setCancelledSearchText] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("NEWEST");
+  const [statusCounts, setStatusCounts] = useState({
+    pending: 0,
+    shipping: 0,
+    delivered: 0,
+    cancelled: 0,
+  });
+  const searchTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
 
   // Separate pagination states for each tab (default 10 rows for clearer scanning)
   const [pendingPagination, setPendingPagination] = useState({
@@ -206,8 +223,21 @@ const Invoices = () => {
   // Form instances
   const [updateForm] = Form.useForm();
 
+  const refreshStatusCounts = async () => {
+    const counts = await invoicesApi.getStatusCounts();
+    if (counts) {
+      setStatusCounts({
+        pending: Number(counts.pending || 0),
+        shipping: Number(counts.shipping || 0),
+        delivered: Number(counts.delivered || 0),
+        cancelled: Number(counts.cancelled || 0),
+      });
+    }
+  };
+
   useEffect(() => {
     fetchCancelReasons();
+    refreshStatusCounts();
   }, []);
 
   useEffect(() => {
@@ -216,7 +246,8 @@ const Invoices = () => {
       try {
         const response = await invoicesApi.getPending(
           pendingPagination.currentPage,
-          pendingPagination.pageSize
+          pendingPagination.pageSize,
+          { search: pendingSearchText, payment: paymentFilter, sortBy }
         );
         setPendingInvoices(response.data);
         setPendingPagination(prev => ({ ...prev, totalItems: response.totalItems }));
@@ -228,16 +259,16 @@ const Invoices = () => {
     };
 
     fetchPendingInvoices();
-  }, [pendingPagination.currentPage, pendingPagination.pageSize]);
+  }, [pendingPagination.currentPage, pendingPagination.pageSize, pendingSearchText, paymentFilter, sortBy]);
 
-  // Similar useEffects for other statuses
   useEffect(() => {
     const fetchShippingInvoices = async () => {
       setLoading(true);
       try {
         const response = await invoicesApi.getShipping(
           shippingPagination.currentPage,
-          shippingPagination.pageSize
+          shippingPagination.pageSize,
+          { search: shippingSearchText, payment: paymentFilter, sortBy }
         );
         setShippingInvoices(response.data);
         setShippingPagination(prev => ({ ...prev, totalItems: response.totalItems }));
@@ -249,7 +280,7 @@ const Invoices = () => {
     };
 
     fetchShippingInvoices();
-  }, [shippingPagination.currentPage, shippingPagination.pageSize]);
+  }, [shippingPagination.currentPage, shippingPagination.pageSize, shippingSearchText, paymentFilter, sortBy]);
 
   useEffect(() => {
     const fetchDeliveredInvoices = async () => {
@@ -257,7 +288,8 @@ const Invoices = () => {
       try {
         const response = await invoicesApi.getDelivered(
           deliveredPagination.currentPage,
-          deliveredPagination.pageSize
+          deliveredPagination.pageSize,
+          { search: deliveredSearchText, payment: paymentFilter, sortBy }
         );
         setDeliveredInvoices(response.data);
         setDeliveredPagination(prev => ({ ...prev, totalItems: response.totalItems }));
@@ -269,7 +301,7 @@ const Invoices = () => {
     };
 
     fetchDeliveredInvoices();
-  }, [deliveredPagination.currentPage, deliveredPagination.pageSize]);
+  }, [deliveredPagination.currentPage, deliveredPagination.pageSize, deliveredSearchText, paymentFilter, sortBy]);
 
   useEffect(() => {
     const fetchCancelledInvoices = async () => {
@@ -277,7 +309,8 @@ const Invoices = () => {
       try {
         const response = await invoicesApi.getCancelled(
           cancelledPagination.currentPage,
-          cancelledPagination.pageSize
+          cancelledPagination.pageSize,
+          { search: cancelledSearchText, payment: paymentFilter, sortBy }
         );
         setCancelledInvoices(response.data);
         setCancelledPagination(prev => ({ ...prev, totalItems: response.totalItems }));
@@ -289,29 +322,34 @@ const Invoices = () => {
     };
 
     fetchCancelledInvoices();
-  }, [cancelledPagination.currentPage, cancelledPagination.pageSize]);
+  }, [cancelledPagination.currentPage, cancelledPagination.pageSize, cancelledSearchText, paymentFilter, sortBy]);
 
   const fetchInvoices = async () => {
     setLoading(true);
     try {
-      const [pendingRes, shippingRes, deliveredRes, cancelledRes] =
+      const [pendingRes, shippingRes, deliveredRes, cancelledRes, countsRes] =
         await Promise.all([
           invoicesApi.getPending(
             pendingPagination.currentPage,
-            pendingPagination.pageSize
+            pendingPagination.pageSize,
+            { search: pendingSearchText, payment: paymentFilter, sortBy }
           ),
           invoicesApi.getShipping(
             shippingPagination.currentPage,
-            shippingPagination.pageSize
+            shippingPagination.pageSize,
+            { search: shippingSearchText, payment: paymentFilter, sortBy }
           ),
           invoicesApi.getDelivered(
             deliveredPagination.currentPage,
-            deliveredPagination.pageSize
+            deliveredPagination.pageSize,
+            { search: deliveredSearchText, payment: paymentFilter, sortBy }
           ),
           invoicesApi.getCancelled(
             cancelledPagination.currentPage,
-            cancelledPagination.pageSize
+            cancelledPagination.pageSize,
+            { search: cancelledSearchText, payment: paymentFilter, sortBy }
           ),
+          invoicesApi.getStatusCounts(),
         ]);
       setPendingInvoices(pendingRes.data);
       setPendingPagination((prev) => ({
@@ -333,6 +371,14 @@ const Invoices = () => {
         ...prev,
         totalItems: cancelledRes.totalItems,
       }));
+      if (countsRes) {
+        setStatusCounts({
+          pending: Number(countsRes.pending || 0),
+          shipping: Number(countsRes.shipping || 0),
+          delivered: Number(countsRes.delivered || 0),
+          cancelled: Number(countsRes.cancelled || 0),
+        });
+      }
     } catch (error) {
       message.error("Không thể lấy danh sách hóa đơn!");
     } finally {
@@ -394,10 +440,19 @@ const Invoices = () => {
       const data = await DetailedInvoices(orderIdParam);
       const tabKey = mapStatusToTabKey(data?.status);
       setActiveTab(tabKey);
-      if (tabKey === "1") setPendingSearchText(orderIdParam);
-      else if (tabKey === "2") setShippingSearchText(orderIdParam);
-      else if (tabKey === "3") setDeliveredSearchText(orderIdParam);
-      else setCancelledSearchText(orderIdParam);
+      if (tabKey === "1") {
+        setPendingSearchInput(orderIdParam);
+        setPendingSearchText(orderIdParam);
+      } else if (tabKey === "2") {
+        setShippingSearchInput(orderIdParam);
+        setShippingSearchText(orderIdParam);
+      } else if (tabKey === "3") {
+        setDeliveredSearchInput(orderIdParam);
+        setDeliveredSearchText(orderIdParam);
+      } else {
+        setCancelledSearchInput(orderIdParam);
+        setCancelledSearchText(orderIdParam);
+      }
     })();
   }, [searchParams]);
   const updateInvoiceStatus = async (invoiceId, newStatus) => {
@@ -975,94 +1030,99 @@ const Invoices = () => {
     getActionColumn("cancelled"),
   ];
 
-  // Filter & sort helper for each tab (supports Vietnamese accent-insensitive search)
-  const filterAndSortInvoices = (list, query) => {
-    let result = list;
-    if (query && query.trim()) {
-      result = result.filter((invoice) =>
-        matchesVietnamese(
-          query,
-          invoice.invoiceId,
-          invoice.id,
-          invoice.customerName,
-          invoice.recipientName,
-          invoice.address,
-          invoice.recipientPhone
-        )
-      );
-    }
-    if (paymentFilter !== "ALL") {
-      result = result.filter((invoice) => {
-        const method = String(invoice.paymentMethod || "COD").toUpperCase();
-        const isCod = method === "COD" || method === "TIỀN MẶT" || method === "CASH";
-        return paymentFilter === "COD" ? isCod : !isCod;
-      });
-    }
-    return [...result].sort((a, b) => {
-      if (sortBy === "OLDEST") {
-        return dayjs(a.orderDate || 0).valueOf() - dayjs(b.orderDate || 0).valueOf();
-      }
-      if (sortBy === "TOTAL_DESC") {
-        return Number(b.totalAmount || 0) - Number(a.totalAmount || 0);
-      }
-      if (sortBy === "TOTAL_ASC") {
-        return Number(a.totalAmount || 0) - Number(b.totalAmount || 0);
-      }
-      return dayjs(b.orderDate || 0).valueOf() - dayjs(a.orderDate || 0).valueOf();
-    });
+  const resetAllTabPages = () => {
+    setPendingPagination((prev) => ({ ...prev, currentPage: 1 }));
+    setShippingPagination((prev) => ({ ...prev, currentPage: 1 }));
+    setDeliveredPagination((prev) => ({ ...prev, currentPage: 1 }));
+    setCancelledPagination((prev) => ({ ...prev, currentPage: 1 }));
   };
 
   const invoiceFilterCount =
     (paymentFilter !== "ALL" ? 1 : 0) + (sortBy !== "NEWEST" ? 1 : 0);
 
   const handleResetInvoiceFilters = () => {
-    handleSearch("");
-    setPaymentFilter("ALL");
-    setSortBy("NEWEST");
-  };
-
-  // Handle search for the active tab
-  const handleSearch = (value) => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     switch (activeTab) {
       case "1":
-        setPendingSearchText(value);
+        setPendingSearchInput("");
+        setPendingSearchText("");
+        setPendingPagination((prev) => ({ ...prev, currentPage: 1 }));
         break;
       case "2":
-        setShippingSearchText(value);
+        setShippingSearchInput("");
+        setShippingSearchText("");
+        setShippingPagination((prev) => ({ ...prev, currentPage: 1 }));
         break;
       case "3":
-        setDeliveredSearchText(value);
+        setDeliveredSearchInput("");
+        setDeliveredSearchText("");
+        setDeliveredPagination((prev) => ({ ...prev, currentPage: 1 }));
         break;
       case "4":
-        setCancelledSearchText(value);
+        setCancelledSearchInput("");
+        setCancelledSearchText("");
+        setCancelledPagination((prev) => ({ ...prev, currentPage: 1 }));
         break;
       default:
         break;
     }
+    setPaymentFilter("ALL");
+    setSortBy("NEWEST");
+    resetAllTabPages();
   };
 
-  // Clear search when changing tabs
+  // Handle debounced server-side search for the active tab
+  const handleSearch = (value) => {
+    const raw = String(value ?? "");
+    const targetTab = activeTab;
+    if (targetTab === "1") setPendingSearchInput(raw);
+    else if (targetTab === "2") setShippingSearchInput(raw);
+    else if (targetTab === "3") setDeliveredSearchInput(raw);
+    else if (targetTab === "4") setCancelledSearchInput(raw);
+
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      const trimmed = raw.trim();
+      if (targetTab === "1") {
+        setPendingSearchText(trimmed);
+        setPendingPagination((prev) => ({ ...prev, currentPage: 1 }));
+      } else if (targetTab === "2") {
+        setShippingSearchText(trimmed);
+        setShippingPagination((prev) => ({ ...prev, currentPage: 1 }));
+      } else if (targetTab === "3") {
+        setDeliveredSearchText(trimmed);
+        setDeliveredPagination((prev) => ({ ...prev, currentPage: 1 }));
+      } else if (targetTab === "4") {
+        setCancelledSearchText(trimmed);
+        setCancelledPagination((prev) => ({ ...prev, currentPage: 1 }));
+      }
+    }, 250);
+  };
+
   const handleTabChange = (activeKey) => {
     setActiveTab(activeKey);
   };
 
-  const renderTabBody = (type, rawList, columns, searchVal, pagination, setPagination) => {
-    const filteredList = filterAndSortInvoices(rawList, searchVal);
-    const mapped = filteredList.map((item, index) => ({
+  const renderTabBody = (type, rawList, columns, searchInputVal, searchVal, pagination, setPagination) => {
+    const mapped = rawList.map((item, index) => ({
       ...item,
       key: item.id || index,
     }));
+    const globalStatusTotal = statusCounts[type] ?? pagination.totalItems;
 
     return (
       <div className="tab-content">
         <AdminPageToolbar
-          searchValue={searchVal}
+          searchValue={searchInputVal}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm theo mã đơn (#INV...), tên khách, SĐT, địa chỉ..."
           extra={
             <Select
               value={paymentFilter}
-              onChange={setPaymentFilter}
+              onChange={(val) => {
+                setPaymentFilter(val);
+                resetAllTabPages();
+              }}
               className="w-full sm:w-[175px] !h-[42px]"
               aria-label="Lọc phương thức thanh toán"
               options={[
@@ -1073,7 +1133,10 @@ const Invoices = () => {
             />
           }
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            resetAllTabPages();
+          }}
           sortOptions={[
             { value: "NEWEST", label: "Mới nhất" },
             { value: "OLDEST", label: "Cũ nhất" },
@@ -1084,7 +1147,7 @@ const Invoices = () => {
           onResetFilters={handleResetInvoiceFilters}
           resultText={
             invoiceFilterCount > 0 || searchVal?.trim()
-              ? `Hiển thị ${mapped.length} / ${rawList.length} đơn hàng trên trang này`
+              ? `Tìm thấy ${pagination.totalItems} / ${globalStatusTotal} đơn hàng phù hợp`
               : null
           }
           onRefresh={fetchInvoices}
@@ -1208,15 +1271,16 @@ const Invoices = () => {
     );
   };
 
-  // Define tab items with live count pills
+  // Define tab items with global unfiltered count pills
   const items = [
     {
       key: "1",
-      label: renderTabLabel("Chờ xử lý", pendingPagination.totalItems, "pending"),
+      label: renderTabLabel("Chờ xử lý", statusCounts.pending, "pending"),
       children: renderTabBody(
         "pending",
         pendingInvoices,
         columnsPending,
+        pendingSearchInput,
         pendingSearchText,
         pendingPagination,
         setPendingPagination
@@ -1224,11 +1288,12 @@ const Invoices = () => {
     },
     {
       key: "2",
-      label: renderTabLabel("Đang giao hàng", shippingPagination.totalItems, "shipping"),
+      label: renderTabLabel("Đang giao hàng", statusCounts.shipping, "shipping"),
       children: renderTabBody(
         "shipping",
         shippingInvoices,
         columnsShipping,
+        shippingSearchInput,
         shippingSearchText,
         shippingPagination,
         setShippingPagination
@@ -1236,11 +1301,12 @@ const Invoices = () => {
     },
     {
       key: "3",
-      label: renderTabLabel("Đã giao hàng", deliveredPagination.totalItems, "delivered"),
+      label: renderTabLabel("Đã giao hàng", statusCounts.delivered, "delivered"),
       children: renderTabBody(
         "delivered",
         deliveredInvoices,
         columnsDelivered,
+        deliveredSearchInput,
         deliveredSearchText,
         deliveredPagination,
         setDeliveredPagination
@@ -1248,11 +1314,12 @@ const Invoices = () => {
     },
     {
       key: "4",
-      label: renderTabLabel("Đã hủy", cancelledPagination.totalItems, "cancelled"),
+      label: renderTabLabel("Đã hủy", statusCounts.cancelled, "cancelled"),
       children: renderTabBody(
         "cancelled",
         cancelledInvoices,
         columnsCancelled,
+        cancelledSearchInput,
         cancelledSearchText,
         cancelledPagination,
         setCancelledPagination
@@ -1635,22 +1702,22 @@ const Invoices = () => {
     {
       key: "1",
       label: "Chờ xác nhận",
-      value: pendingPagination.totalItems,
+      value: statusCounts.pending,
       hint:
-        pendingPagination.totalItems > 0
+        statusCounts.pending > 0
           ? "Cần kiểm tra & duyệt giao ngay"
           : "Không còn đơn chờ duyệt",
       icon: Clock,
       tone: "amber",
-      dot: pendingPagination.totalItems > 0,
-      pulse: pendingPagination.totalItems > 0,
-      highlightValue: pendingPagination.totalItems > 0,
+      dot: statusCounts.pending > 0,
+      pulse: statusCounts.pending > 0,
+      highlightValue: statusCounts.pending > 0,
       onClick: () => setActiveTab("1"),
     },
     {
       key: "2",
       label: "Đang giao hàng",
-      value: shippingPagination.totalItems,
+      value: statusCounts.shipping,
       hint: "Theo dõi vận chuyển",
       icon: Truck,
       tone: "blue",
@@ -1659,7 +1726,7 @@ const Invoices = () => {
     {
       key: "3",
       label: "Đã giao thành công",
-      value: deliveredPagination.totalItems,
+      value: statusCounts.delivered,
       hint: "Đơn hoàn tất",
       icon: CheckCircle2,
       tone: "green",
@@ -1668,7 +1735,7 @@ const Invoices = () => {
     {
       key: "4",
       label: "Đã hủy / Hoàn trả",
-      value: cancelledPagination.totalItems,
+      value: statusCounts.cancelled,
       hint: "Có thể xem lý do hoặc khôi phục",
       icon: XCircle,
       tone: "red",
@@ -1686,14 +1753,14 @@ const Invoices = () => {
               Kiểm tra nhanh thông tin người nhận, hình thức thanh toán và xác nhận đơn chỉ với 1 chạm
             </p>
           </div>
-          {pendingPagination.totalItems > 0 && (
+          {statusCounts.pending > 0 && (
             <button
               type="button"
               onClick={() => setActiveTab("1")}
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FEF3C7] border border-[#FDE68A] text-[#B45309] text-[12px] font-bold cursor-pointer hover:bg-[#FDE68A]/70 transition-colors"
             >
               <span className="w-2 h-2 rounded-full bg-[#D97706] ss-live-dot" />
-              {pendingPagination.totalItems} đơn đang chờ xác nhận
+              {statusCounts.pending} đơn đang chờ xác nhận
             </button>
           )}
         </div>
@@ -1702,7 +1769,7 @@ const Invoices = () => {
         <AdminStatStrip
           items={orderStatsItems}
           activeKey={activeTab}
-          loading={loading && pendingPagination.totalItems === 0 && shippingPagination.totalItems === 0}
+          loading={loading && statusCounts.pending === 0 && statusCounts.shipping === 0}
         />
 
         <Tabs activeKey={activeTab} items={items} onChange={handleTabChange} className="invoice-tabs" />

@@ -47,6 +47,14 @@ const Products = () => {
   const [loading, setLoading] = useState(false);
   const [products, setProducts] = useState([]);
   const [workSomeThing, setWorkSomeThing] = useState(false);
+  const [globalStats, setGlobalStats] = useState({
+    total: 0,
+    inStock: 0,
+    outStock: 0,
+    variants: 0,
+    totalUnits: 0,
+  });
+  const [statsLoading, setStatsLoading] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewImage, setPreviewImage] = useState("");
   const [FileList, setFileList] = useState([]);
@@ -57,7 +65,9 @@ const Products = () => {
   const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
   const [isFormChanged, setIsFormChanged] = useState(false);
   const originalProductRef = useRef(null);
+  const [searchInput, setSearchInput] = useState("");
   const [searchText, setSearchText] = useState("");
+  const searchTimerRef = useRef(null);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [brandFilter, setBrandFilter] = useState("ALL");
   const [stockFilter, setStockFilter] = useState("ALL");
@@ -90,16 +100,29 @@ const Products = () => {
   }, []);
 
   useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
       try {
+        const extraParams = {
+          stock: stockFilter,
+          sortKey: sortBy,
+        };
+        if (categoryFilter !== "ALL") extraParams.categoryId = Number(categoryFilter);
+        if (brandFilter !== "ALL") extraParams.brandId = Number(brandFilter);
         const resProducts = await productsApi.getByPage(
           currentPage,
           pageSize,
-          searchText
+          searchText,
+          extraParams
         );
-        setProducts(resProducts.data);
-        setTotalItems(resProducts.totalItems);
+        setProducts(resProducts.data || []);
+        setTotalItems(Number(resProducts.totalItems || 0));
       } catch (error) {
         setProducts([]);
         setTotalItems(0);
@@ -108,7 +131,47 @@ const Products = () => {
       }
     };
     fetchData();
-  }, [currentPage, pageSize, workSomeThing, searchText]);
+  }, [currentPage, pageSize, workSomeThing, searchText, categoryFilter, brandFilter, stockFilter, sortBy]);
+
+  useEffect(() => {
+    let active = true;
+    setStatsLoading(true);
+    productsApi
+      .getAll()
+      .then((res) => {
+        if (!active) return;
+        const all = Array.isArray(res?.data) ? res.data : [];
+        let inStock = 0;
+        let outStock = 0;
+        let variants = 0;
+        let totalUnits = 0;
+        all.forEach((p) => {
+          const sizesArr = Array.isArray(p?.sizes) ? p.sizes : [];
+          variants += sizesArr.length;
+          const qty = sizesArr.reduce(
+            (sum, s) => sum + Number(s?.quantity ?? 0),
+            0
+          );
+          totalUnits += qty;
+          if (qty > 0) inStock += 1;
+          else outStock += 1;
+        });
+        setGlobalStats({
+          total: all.length,
+          inStock,
+          outStock,
+          variants,
+          totalUnits,
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setStatsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [workSomeThing]);
 
   // Deep-link from ProductSizes (?productId=...&variantId=...&colorId=...&sku=...)
   useEffect(() => {
@@ -130,6 +193,7 @@ const Products = () => {
         const res = await productsApi.getById(productIdParam);
         const target = res?.data;
         if (!active || !target?.id) return;
+        setSearchInput(target.name || "");
         setSearchText(target.name || "");
         setCurrentPage(1);
         setFocusContext({
@@ -581,10 +645,14 @@ const Products = () => {
     isMobile,
   });
 
-  // Handle search functionality
+  // Handle search functionality with debounce across the full product catalog
   const handleSearch = (value) => {
-    setSearchText(value);
-    setCurrentPage(1);
+    setSearchInput(value);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      setSearchText(String(value || "").trim());
+      setCurrentPage(1);
+    }, 250);
   };
 
   const productFilterCount =
@@ -593,36 +661,12 @@ const Products = () => {
     (stockFilter !== "ALL" ? 1 : 0) +
     (sortBy !== "ID_DESC" ? 1 : 0);
 
-  const displayedProducts = useMemo(() => {
-    const getPrice = (p) => {
-      const prices = (p.sizes || []).map((s) => Number(s.price || 0)).filter((n) => n > 0);
-      return prices.length > 0 ? Math.min(...prices) : Number(p.price || 0);
-    };
-    const list = (products || []).filter((p) => {
-      if (categoryFilter !== "ALL" && String(p.categorie?.id ?? "") !== String(categoryFilter)) {
-        return false;
-      }
-      if (brandFilter !== "ALL" && String(p.brand?.id ?? "") !== String(brandFilter)) {
-        return false;
-      }
-      const stock = calculateTotalQuantity(p.sizes || []);
-      if (stockFilter === "IN" && stock <= 0) return false;
-      if (stockFilter === "LOW" && (stock <= 0 || stock > 10)) return false;
-      if (stockFilter === "OUT" && stock > 0) return false;
-      return true;
-    });
-    return [...list].sort((a, b) => {
-      if (sortBy === "ID_ASC") return Number(a.id || 0) - Number(b.id || 0);
-      if (sortBy === "NAME_ASC") return (a.name || "").localeCompare(b.name || "");
-      if (sortBy === "PRICE_ASC") return getPrice(a) - getPrice(b);
-      if (sortBy === "PRICE_DESC") return getPrice(b) - getPrice(a);
-      if (sortBy === "STOCK_DESC") return calculateTotalQuantity(b.sizes || []) - calculateTotalQuantity(a.sizes || []);
-      if (sortBy === "STOCK_ASC") return calculateTotalQuantity(a.sizes || []) - calculateTotalQuantity(b.sizes || []);
-      return Number(b.id || 0) - Number(a.id || 0);
-    });
-  }, [products, categoryFilter, brandFilter, stockFilter, sortBy]);
+  // Server already filters and sorts across ALL products in the database
+  const displayedProducts = products;
 
   const handleResetProductFilters = () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    setSearchInput("");
     setSearchText("");
     setCategoryFilter("ALL");
     setBrandFilter("ALL");
@@ -639,40 +683,51 @@ const Products = () => {
         </div>
 
         <AdminStatStrip
-          loading={loading && products.length === 0}
+          activeKey={stockFilter === "ALL" ? null : stockFilter}
+          loading={statsLoading && globalStats.total === 0}
           items={[
             {
               key: "total",
               label: "Tổng sản phẩm",
-              value: totalItems,
+              value: globalStats.total || totalItems,
               hint: `${categories?.length || 0} danh mục · ${brands?.length || 0} thương hiệu`,
               icon: Package,
               tone: "neutral",
+              onClick: () => {
+                setStockFilter("ALL");
+                setCurrentPage(1);
+              },
             },
             {
-              key: "inStock",
-              label: "Còn hàng (trang này)",
-              value: products.filter((p) => calculateTotalQuantity(p.sizes || []) > 0).length,
-              hint: "Sẵn sàng bán ngoài cửa hàng",
+              key: "IN",
+              label: "Còn hàng",
+              value: globalStats.inStock,
+              hint: "Toàn hệ thống · Bấm để lọc",
               icon: CheckCircle2,
               tone: "green",
+              onClick: () => {
+                setStockFilter("IN");
+                setCurrentPage(1);
+              },
             },
             {
-              key: "outStock",
-              label: "Hết hàng (trang này)",
-              value: products.filter((p) => calculateTotalQuantity(p.sizes || []) <= 0).length,
-              hint: "Cần nhập thêm biến thể",
+              key: "OUT",
+              label: "Hết hàng",
+              value: globalStats.outStock,
+              hint: globalStats.outStock > 0 ? "Cần nhập thêm biến thể · Bấm để lọc" : "Toàn bộ sản phẩm đều còn hàng",
               icon: AlertTriangle,
               tone: "amber",
-              dot: products.some((p) => calculateTotalQuantity(p.sizes || []) <= 0),
+              dot: globalStats.outStock > 0,
+              onClick: () => {
+                setStockFilter("OUT");
+                setCurrentPage(1);
+              },
             },
             {
               key: "variants",
-              label: "Biến thể (trang này)",
-              value: products.reduce((sum, p) => sum + (Array.isArray(p.sizes) ? p.sizes.length : 0), 0),
-              hint: `Tổng tồn: ${products
-                .reduce((sum, p) => sum + calculateTotalQuantity(p.sizes || []), 0)
-                .toLocaleString("vi-VN")} SP`,
+              label: "Tổng biến thể SKU",
+              value: globalStats.variants,
+              hint: `Tổng tồn: ${globalStats.totalUnits.toLocaleString("vi-VN")} SP`,
               icon: Layers,
               tone: "blue",
             },
@@ -680,11 +735,14 @@ const Products = () => {
         />
 
         <AdminPageToolbar
-          searchValue={searchText}
+          searchValue={searchInput}
           onSearchChange={handleSearch}
-          searchPlaceholder="Tìm sản phẩm theo tên, mô tả, danh mục..."
+          searchPlaceholder="Tìm sản phẩm theo tên, mô tả, SKU, size, màu, danh mục..."
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            setCurrentPage(1);
+          }}
           sortOptions={[
             { value: "ID_DESC", label: "Mới nhất" },
             { value: "ID_ASC", label: "Cũ nhất" },
@@ -698,15 +756,18 @@ const Products = () => {
           onResetFilters={handleResetProductFilters}
           resultText={
             productFilterCount > 0 || searchText
-              ? `Hiển thị ${displayedProducts.length} / ${products.length} sản phẩm trên trang này (tổng ${totalItems} SP)`
+              ? `Tìm thấy ${totalItems} / ${globalStats.total || totalItems} sản phẩm phù hợp`
               : null
           }
           extra={
             <>
               <Select
                 value={categoryFilter}
-                onChange={setCategoryFilter}
-                className="w-full sm:w-[165px] !h-[42px]"
+                onChange={(val) => {
+                  setCategoryFilter(val);
+                  setCurrentPage(1);
+                }}
+                className="w-full sm:w-[178px] !h-[40px]"
                 showSearch
                 optionFilterProp="label"
                 options={[
@@ -719,8 +780,11 @@ const Products = () => {
               />
               <Select
                 value={brandFilter}
-                onChange={setBrandFilter}
-                className="w-full sm:w-[160px] !h-[42px]"
+                onChange={(val) => {
+                  setBrandFilter(val);
+                  setCurrentPage(1);
+                }}
+                className="w-full sm:w-[186px] !h-[40px]"
                 showSearch
                 optionFilterProp="label"
                 options={[
@@ -733,8 +797,11 @@ const Products = () => {
               />
               <Select
                 value={stockFilter}
-                onChange={setStockFilter}
-                className="w-full sm:w-[148px] !h-[42px]"
+                onChange={(val) => {
+                  setStockFilter(val);
+                  setCurrentPage(1);
+                }}
+                className="w-full sm:w-[162px] !h-[40px]"
                 options={[
                   { value: "ALL", label: "Mọi mức tồn" },
                   { value: "IN", label: "Còn hàng" },

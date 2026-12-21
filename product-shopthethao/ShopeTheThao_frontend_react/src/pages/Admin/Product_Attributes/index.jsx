@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { message, Form } from "antd";
-import { SlidersHorizontal, Layers, CheckCircle2 } from "lucide-react";
+import { SlidersHorizontal, Hash, CheckCircle2 } from "lucide-react";
 import {
   AdminMobileList,
   AdminMobileSheet,
@@ -13,58 +13,56 @@ import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 
 import "./productattributes.scss";
 import { productattributesApi } from "api/Admin";
+import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
-import { matchesVietnamese } from "utils/vietnameseSearch";
+import { normalizeVietnamese } from "utils/vietnameseSearch";
 
 const ProductAttributes = () => {
   const isMobile = useIsMobileViewport(768);
-  const [totalItems, setTotalItems] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
-
   const [open, setOpen] = useState(false);
   const [editProductAttributes, setEditProductAttributes] = useState(null);
   const [mobileDetailItem, setMobileDetailItem] = useState(null);
-  const [workSomeThing, setWorkSomeThing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
-  const [productattributes, setProductAttributes] = useState([]);
+  const [allAttributes, setAllAttributes] = useState([]);
   const [searchInput, setSearchInput] = useState("");
-  const [searchText, setSearchText] = useState("");
+  const deferredSearch = useDeferredValue(searchInput);
   const [sortBy, setSortBy] = useState("ID_DESC");
-  const debounceRef = useRef(null);
 
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
+  const fetchAllAttributes = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await productattributesApi.getAll();
+      const raw = Array.isArray(res?.data) ? res.data : [];
+      setAllAttributes(
+        raw.map((item) => ({
+          ...item,
+          _searchIndex: normalizeVietnamese(`${item?.id ?? ""} ${item?.name ?? ""}`),
+        }))
+      );
+    } catch {
+      message.error("Không thể lấy danh sách thuộc tính. Vui lòng thử lại!");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const getList = async () => {
-      setLoading(true);
-      try {
-        const res = await productattributesApi.getByPage(currentPage, pageSize, searchText);
-        if (isMounted) {
-          setProductAttributes(Array.isArray(res?.data) ? res.data : []);
-          setTotalItems(Number(res?.totalItems || 0));
-        }
-      } catch (error) {
-        if (isMounted) {
-          message.error("Không thể lấy danh sách thuộc tính. Vui lòng thử lại!");
-        }
-      } finally {
-        if (isMounted) setLoading(false);
-      }
+    fetchAllAttributes();
+  }, [fetchAllAttributes]);
+
+  const globalStats = useMemo(() => {
+    const latest = allAttributes.reduce(
+      (best, cur) => (Number(cur?.id || 0) > Number(best?.id || 0) ? cur : best),
+      null
+    );
+    return {
+      total: allAttributes.length,
+      latestId: latest?.id ?? null,
+      latestName: latest?.name || "",
     };
-    getList();
-    return () => {
-      isMounted = false;
-    };
-  }, [currentPage, pageSize, searchText, workSomeThing]);
+  }, [allAttributes]);
 
   const handleModalOk = async () => {
     if (submitting) return;
@@ -82,7 +80,7 @@ const ProductAttributes = () => {
       setOpen(false);
       form.resetFields();
       setEditProductAttributes(null);
-      setWorkSomeThing((prev) => !prev);
+      await fetchAllAttributes();
     } catch (error) {
       if (error?.errorFields) return;
       message.error("Lỗi khi lưu thuộc tính sản phẩm!");
@@ -95,7 +93,7 @@ const ProductAttributes = () => {
     try {
       await productattributesApi.delete(id);
       message.success("Xóa thuộc tính thành công!");
-      setWorkSomeThing((prev) => !prev);
+      await fetchAllAttributes();
     } catch (error) {
       message.error("Không thể xóa thuộc tính!");
     }
@@ -117,40 +115,41 @@ const ProductAttributes = () => {
     handleResetForm();
   };
 
-  const handlePageSizeChange = (value) => {
-    setPageSize(value);
-    setCurrentPage(1);
-  };
-
-  const handleSearch = (value) => {
-    setSearchInput(value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setSearchText(value.trim());
-      setCurrentPage(1);
-    }, 300);
-  };
-
   const activeFilterCount = sortBy !== "ID_DESC" ? 1 : 0;
 
   const filteredAttributes = useMemo(() => {
-    const list = productattributes.filter((item) =>
-      matchesVietnamese(searchText, item?.name, item?.id)
-    );
+    const needle = normalizeVietnamese(deferredSearch);
+    const list = needle
+      ? allAttributes.filter((item) => item._searchIndex.includes(needle))
+      : allAttributes;
     return [...list].sort((a, b) => {
       if (sortBy === "ID_ASC") return Number(a?.id || 0) - Number(b?.id || 0);
       if (sortBy === "NAME_ASC") return (a?.name || "").localeCompare(b?.name || "", "vi");
       if (sortBy === "NAME_DESC") return (b?.name || "").localeCompare(a?.name || "", "vi");
       return Number(b?.id || 0) - Number(a?.id || 0);
     });
-  }, [productattributes, searchText, sortBy]);
+  }, [allAttributes, deferredSearch, sortBy]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems,
+    totalPages,
+    paginatedData,
+    resetPage,
+  } = useClientPagination(filteredAttributes, 10);
+
+  const handleSearch = (value) => {
+    setSearchInput(value);
+    resetPage();
+  };
 
   const handleResetFilters = () => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
     setSearchInput("");
-    setSearchText("");
     setSortBy("ID_DESC");
-    setCurrentPage(1);
+    resetPage();
   };
 
   return (
@@ -161,29 +160,29 @@ const ProductAttributes = () => {
         </div>
 
         <AdminStatStrip
-          loading={loading && productattributes.length === 0}
+          loading={loading && allAttributes.length === 0}
           items={[
             {
               key: "total",
               label: "Tổng thuộc tính",
-              value: totalItems,
-              hint: "Thông số kỹ thuật sản phẩm",
+              value: globalStats.total,
+              hint: "Toàn bộ thông số kỹ thuật sản phẩm",
               icon: SlidersHorizontal,
               tone: "neutral",
             },
             {
-              key: "showing",
-              label: "Đang hiển thị",
-              value: filteredAttributes.length,
-              hint: `Trang ${currentPage} / ${totalPages}`,
-              icon: Layers,
+              key: "latest",
+              label: "Thuộc tính mới nhất",
+              value: globalStats.latestId ? `#${globalStats.latestId}` : "—",
+              hint: globalStats.latestName || "Chưa có dữ liệu",
+              icon: Hash,
               tone: "blue",
             },
             {
               key: "status",
-              label: "Khớp tìm kiếm",
-              value: searchText ? filteredAttributes.length : totalItems,
-              hint: searchText ? `Từ khóa: "${searchText}"` : "Toàn bộ thuộc tính",
+              label: searchInput.trim() ? "Khớp từ khóa (toàn bộ)" : "Tổng hoạt động",
+              value: searchInput.trim() ? filteredAttributes.length : globalStats.total,
+              hint: searchInput.trim() ? `Từ khóa: "${searchInput.trim()}"` : "Toàn bộ thuộc tính hệ thống",
               icon: CheckCircle2,
               tone: "green",
             },
@@ -195,7 +194,10 @@ const ProductAttributes = () => {
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm thuộc tính sản phẩm..."
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            resetPage();
+          }}
           sortOptions={[
             { value: "ID_DESC", label: "Mới nhất" },
             { value: "ID_ASC", label: "Cũ nhất" },
@@ -205,11 +207,11 @@ const ProductAttributes = () => {
           activeFilterCount={activeFilterCount}
           onResetFilters={handleResetFilters}
           resultText={
-            activeFilterCount > 0 || searchText
-              ? `Hiển thị ${filteredAttributes.length} / ${productattributes.length} thuộc tính trên trang này`
+            activeFilterCount > 0 || searchInput.trim()
+              ? `Tìm thấy ${filteredAttributes.length} / ${allAttributes.length} thuộc tính phù hợp`
               : null
           }
-          onRefresh={() => setWorkSomeThing((prev) => !prev)}
+          onRefresh={fetchAllAttributes}
           refreshLoading={loading}
           actionLabel="Thêm thuộc tính"
           onAction={() => {
@@ -230,7 +232,7 @@ const ProductAttributes = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={filteredAttributes}
+            items={paginatedData}
             loading={loading}
             emptyText="Không có thuộc tính sản phẩm nào phù hợp."
             hint="Chạm vào thuộc tính để xem chi tiết, chỉnh sửa hoặc xóa."
@@ -245,7 +247,7 @@ const ProductAttributes = () => {
           />
         ) : (
           <ProductAttributesTable
-            productattributes={filteredAttributes}
+            productattributes={paginatedData}
             loading={loading}
             handleEditData={handleEditData}
             handleDelete={handleDelete}

@@ -29,7 +29,7 @@ import { ADMIN_ROUTES } from "constants/routeConstants";
 import dayjs from "dayjs";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { Lock, UserCheck, UserCog, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import "./accountsLock.scss";
@@ -49,6 +49,7 @@ const AccountsLock = () => {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [workSomeThing, setWorkSomeThing] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const searchTimerRef = useRef(null);
 
   // Add state for filters
   const [filters, setFilters] = useState({
@@ -68,17 +69,30 @@ const AccountsLock = () => {
   // Add state for filtered data
   const [filteredData, setFilteredData] = useState([]);
 
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
   // Add handlers
   const handleSearch = (value) => {
     setFilters((prev) => ({ ...prev, searchText: value }));
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      setSearchText(String(value || "").trim());
+      setCurrentPage(1);
+    }, 250);
   };
 
   const handleAccountTypeChange = (value) => {
     setFilters((prev) => ({ ...prev, accountType: value }));
+    setCurrentPage(1);
   };
 
   const handleLockDateChange = (value) => {
     setFilters((prev) => ({ ...prev, lockDate: value }));
+    setCurrentPage(1);
   };
 
   const handlePageSizeChange = (value) => {
@@ -87,6 +101,7 @@ const AccountsLock = () => {
   };
 
   const handleResetFilters = () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     setFilters({
       searchText: "",
       accountType: "all",
@@ -123,66 +138,6 @@ const AccountsLock = () => {
   };
 
   useEffect(() => {
-    if (editLock) {
-      const filtered = editLock.filter((item) => {
-        const matchesSearch = matchesVietnamese(
-          filters.searchText,
-          item.fullname,
-          item.email,
-          item.phone,
-          item.id,
-          item.singleLockReason,
-        );
-
-        const matchesType =
-          filters.accountType === "all" ||
-          (filters.accountType === "staff" &&
-            item.roles?.some((role) =>
-              !["USER", "CUSTOMER", "GUEST", "VIP"].includes(
-                String(role?.name || "").toUpperCase()
-              )
-            )) ||
-          (filters.accountType === "users" &&
-            !item.roles?.some((role) =>
-              !["USER", "CUSTOMER", "GUEST", "VIP"].includes(
-                String(role?.name || "").toUpperCase()
-              )
-            ));
-
-        let matchesDate = true;
-        if (filters.lockDate && filters.lockDate !== "all") {
-          const rawDate =
-            item.lockDate || item.lockReasons?.[0]?.createdAt || item.updatedAt;
-          if (rawDate) {
-            const diffDays = dayjs().diff(dayjs(rawDate), "day");
-            if (filters.lockDate === "today") matchesDate = diffDays <= 0;
-            else if (filters.lockDate === "week") matchesDate = diffDays <= 7;
-            else if (filters.lockDate === "month") matchesDate = diffDays <= 30;
-          }
-        }
-
-        return matchesSearch && matchesType && matchesDate;
-      });
-      const sorted = [...filtered].sort((a, b) => {
-        if (sortBy === "NAME_ASC") {
-          return String(a.fullname || a.id || "").localeCompare(
-            String(b.fullname || b.id || ""),
-            "vi"
-          );
-        }
-        const aTime = dayjs(
-          a.lockDate || a.lockReasons?.[0]?.createdAt || a.updatedAt || 0
-        ).valueOf();
-        const bTime = dayjs(
-          b.lockDate || b.lockReasons?.[0]?.createdAt || b.updatedAt || 0
-        ).valueOf();
-        return sortBy === "OLDEST" ? aTime - bTime : bTime - aTime;
-      });
-      setFilteredData(sorted);
-    }
-  }, [editLock, filters, sortBy]);
-
-  useEffect(() => {
     let isMounted = true;
     const getList = async () => {
       setLoading(true);
@@ -191,20 +146,25 @@ const AccountsLock = () => {
           currentPage,
           pageSize,
           searchText,
+          {
+            accountType: filters.accountType,
+            lockDate: filters.lockDate,
+            sortBy,
+          }
         );
         if (isMounted) {
-          // Transform the data to combine account and lockReason
-          const transformedData = res.data.map((item) => ({
+          // Server already searches (incl. lockReason), filters and sorts across ALL locked accounts
+          const transformedData = (res.data || []).map((item) => ({
             ...item.account,
             singleLockReason: item.lockReason,
+            lockDate: item.lockDate || item.account?.lockDate,
           }));
           setAccountsLock(transformedData);
           setFilteredData(transformedData);
-          setTotalItems(res.totalItems);
+          setTotalItems(Number(res.totalItems || 0));
 
-          // Check and adjust current page if needed
           if (
-            currentPage > Math.ceil(res.totalItems / pageSize) &&
+            currentPage > Math.ceil((res.totalItems || 0) / pageSize) &&
             res.totalItems > 0
           ) {
             setCurrentPage(Math.ceil(res.totalItems / pageSize));
@@ -222,7 +182,7 @@ const AccountsLock = () => {
     return () => {
       isMounted = false;
     };
-  }, [currentPage, pageSize, searchText, workSomeThing]);
+  }, [currentPage, pageSize, searchText, filters.accountType, filters.lockDate, sortBy, workSomeThing]);
 
   useEffect(() => {
     let isMounted = true;
@@ -377,7 +337,10 @@ const AccountsLock = () => {
             </>
           }
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            setCurrentPage(1);
+          }}
           sortOptions={[
             { value: "NEWEST", label: "Khóa gần nhất" },
             { value: "OLDEST", label: "Khóa lâu nhất" },
@@ -393,8 +356,8 @@ const AccountsLock = () => {
             filters.accountType !== "all" ||
             filters.lockDate !== "all" ||
             sortBy !== "NEWEST" ||
-            filters.searchText.trim()
-              ? `Hiển thị ${filteredData.length} / ${(editLock || []).length} tài khoản bị khóa trên trang này`
+            searchText
+              ? `Tìm thấy ${totalItems} tài khoản bị khóa phù hợp`
               : null
           }
           onRefresh={() => setWorkSomeThing((prev) => !prev)}

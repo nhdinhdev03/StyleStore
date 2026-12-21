@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   message,
@@ -75,7 +75,9 @@ const AccountStaff = () => {
   });
 
   const [form] = Form.useForm();
+  const [searchInput, setSearchInput] = useState("");
   const [searchText, setSearchText] = useState("");
+  const searchTimerRef = useRef(null);
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("DEFAULT");
@@ -105,6 +107,12 @@ const AccountStaff = () => {
       : 1;
   }, [pagination.totalItems, pagination.pageSize]);
 
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
   const fetchStaffData = useCallback(async () => {
     setStaffState((prev) => ({ ...prev, loading: true }));
     setSummaryLoading(true);
@@ -112,7 +120,12 @@ const AccountStaff = () => {
       accountsstaffApi.getByPageWithRole(
         pagination.currentPage,
         pagination.pageSize,
-        roleFilter
+        roleFilter,
+        {
+          search: searchText,
+          status: statusFilter,
+          sortBy,
+        }
       ),
       accountsUserApi.getSummary(),
     ]);
@@ -127,7 +140,7 @@ const AccountStaff = () => {
         }));
         setPagination((prev) => ({
           ...prev,
-          totalItems: res.totalItems,
+          totalItems: Number(res.totalItems || 0),
         }));
 
         if (pagination.currentPage > res.totalPages && res.totalPages > 0) {
@@ -148,7 +161,7 @@ const AccountStaff = () => {
       setSummary(summaryResult.value);
     }
     setSummaryLoading(false);
-  }, [pagination.currentPage, pagination.pageSize, roleFilter]);
+  }, [pagination.currentPage, pagination.pageSize, roleFilter, searchText, statusFilter, sortBy]);
 
   useEffect(() => {
     let active = true;
@@ -556,7 +569,12 @@ const AccountStaff = () => {
   ];
 
   const handleSearch = (value) => {
-    setSearchText(value);
+    setSearchInput(value);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      setSearchText(String(value || "").trim());
+      setPagination((prev) => ({ ...prev, currentPage: 1 }));
+    }, 250);
   };
 
   const activeFilterCount =
@@ -564,60 +582,21 @@ const AccountStaff = () => {
     (statusFilter !== "ALL" ? 1 : 0) +
     (sortBy !== "DEFAULT" ? 1 : 0);
 
-  const visibleStaffCount = useMemo(
+  // Server already filters/sorts ALL staff accounts; keep supreme ADMIN guard on UI too
+  const displayedStaff = useMemo(
     () =>
       (staffState.accountsStaff || []).filter(
         (staff) =>
           !(staff?.roles || []).some(
             (r) => String(r?.name || "").toUpperCase() === "ADMIN"
           )
-      ).length,
+      ),
     [staffState.accountsStaff]
   );
 
-  const displayedStaff = useMemo(() => {
-    // Always protect and hide supreme ADMIN accounts from staff lists
-    let list = (staffState.accountsStaff || []).filter(
-      (staff) =>
-        !(staff?.roles || []).some(
-          (r) => String(r?.name || "").toUpperCase() === "ADMIN"
-        )
-    );
-    if (statusFilter === "ACTIVE") {
-      list = list.filter((staff) => staff.status === 1);
-    } else if (statusFilter === "LOCKED") {
-      list = list.filter((staff) => staff.status !== 1);
-    }
-    if (searchText.trim()) {
-      list = list.filter((staff) =>
-        matchesVietnamese(
-          searchText,
-          staff.fullname,
-          staff.email,
-          staff.phone,
-          staff.address,
-          staff.id,
-          ...(staff.roles || []).map((r) => r.name)
-        )
-      );
-    }
-    if (sortBy === "NAME_ASC") {
-      return [...list].sort((a, b) =>
-        String(a.fullname || a.id || "").localeCompare(
-          String(b.fullname || b.id || ""),
-          "vi"
-        )
-      );
-    }
-    if (sortBy === "ID_ASC") {
-      return [...list].sort((a, b) =>
-        String(a.id || "").localeCompare(String(b.id || ""), "vi", { numeric: true })
-      );
-    }
-    return list;
-  }, [staffState.accountsStaff, statusFilter, searchText, sortBy]);
-
   const handleResetFilters = () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    setSearchInput("");
     setSearchText("");
     setRoleFilter("ALL");
     setStatusFilter("ALL");
@@ -719,9 +698,9 @@ const AccountStaff = () => {
           </Row>
 
           <AdminPageToolbar
-            searchValue={searchText}
+            searchValue={searchInput}
             onSearchChange={handleSearch}
-            searchPlaceholder="Tìm theo tên, email, SĐT, chức vụ..."
+            searchPlaceholder="Tìm theo ID, tên, email, SĐT, chức vụ..."
             extra={
               <>
                 <Select
@@ -735,9 +714,7 @@ const AccountStaff = () => {
                   aria-label="Lọc theo chức vụ"
                 >
                   <Select.Option value="ALL">
-                    {roleFilter === "ALL"
-                      ? `Tất cả chức vụ (${pagination.totalItems})`
-                      : "Tất cả chức vụ"}
+                    Tất cả chức vụ
                   </Select.Option>
                   {availableRoles
                     .filter(
@@ -757,7 +734,10 @@ const AccountStaff = () => {
                 </Select>
                 <Select
                   value={statusFilter}
-                  onChange={setStatusFilter}
+                  onChange={(val) => {
+                    setStatusFilter(val);
+                    setPagination((prev) => ({ ...prev, currentPage: 1 }));
+                  }}
                   className="w-full sm:w-[155px] !h-[42px]"
                   aria-label="Lọc trạng thái nhân viên"
                   options={[
@@ -769,7 +749,10 @@ const AccountStaff = () => {
               </>
             }
             sortValue={sortBy}
-            onSortChange={setSortBy}
+            onSortChange={(val) => {
+              setSortBy(val);
+              setPagination((prev) => ({ ...prev, currentPage: 1 }));
+            }}
             sortOptions={[
               { value: "DEFAULT", label: "Mặc định" },
               { value: "NAME_ASC", label: "Họ tên A → Z" },
@@ -778,8 +761,8 @@ const AccountStaff = () => {
             activeFilterCount={activeFilterCount}
             onResetFilters={handleResetFilters}
             resultText={
-              activeFilterCount > 0 || searchText.trim()
-                ? `Hiển thị ${displayedStaff.length} / ${visibleStaffCount} nhân viên trên trang này`
+              activeFilterCount > 0 || searchText
+                ? `Tìm thấy ${pagination.totalItems} nhân viên phù hợp`
                 : null
             }
             onRefresh={() => setStaffState((prev) => ({ ...prev, refresh: !prev.refresh }))}

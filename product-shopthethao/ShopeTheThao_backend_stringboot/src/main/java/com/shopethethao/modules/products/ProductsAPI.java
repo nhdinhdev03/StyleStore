@@ -3,6 +3,7 @@ package com.shopethethao.modules.products;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -111,6 +112,10 @@ public class ProductsAPI {
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit,
             @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "categoryId", required = false) Integer categoryId,
+            @RequestParam(value = "brandId", required = false) Integer brandId,
+            @RequestParam(value = "stock", defaultValue = "ALL") String stock,
+            @RequestParam(value = "sortKey", required = false) String sortKey,
             @RequestParam(value = "sortBy", defaultValue = "id") String sortBy,
             @RequestParam(value = "sortDir", defaultValue = "desc") String sortDir) {
         try {
@@ -120,21 +125,66 @@ public class ProductsAPI {
             }
             int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
 
-            String safeSortField = switch (sortBy) {
-                case "name", "createdAt", "updatedAt", "id" -> sortBy;
-                default -> "id";
-            };
-            Sort sort = sortDir.equalsIgnoreCase("asc")
-                    ? Sort.by(safeSortField).ascending()
-                    : Sort.by(safeSortField).descending();
+            String normalizedStock = stock == null ? "ALL" : stock.trim().toUpperCase();
+            String normalizedSortKey = sortKey == null ? "" : sortKey.trim().toUpperCase();
+
+            boolean hasSearch = search != null && !search.trim().isEmpty();
+            boolean hasCategory = categoryId != null && categoryId > 0;
+            boolean hasBrand = brandId != null && brandId > 0;
+            boolean hasStock = !normalizedStock.isEmpty() && !"ALL".equals(normalizedStock);
+            boolean hasComputedSort = "PRICE_ASC".equals(normalizedSortKey)
+                    || "PRICE_DESC".equals(normalizedSortKey)
+                    || "STOCK_DESC".equals(normalizedSortKey)
+                    || "STOCK_ASC".equals(normalizedSortKey)
+                    || "NAME_ASC".equals(normalizedSortKey);
+
+            Sort sort;
+            if ("ID_ASC".equals(normalizedSortKey)) {
+                sort = Sort.by("id").ascending();
+            } else if ("ID_DESC".equals(normalizedSortKey)) {
+                sort = Sort.by("id").descending();
+            } else {
+                String safeSortField = switch (sortBy) {
+                    case "name", "createdAt", "updatedAt", "id" -> sortBy;
+                    default -> "id";
+                };
+                sort = sortDir.equalsIgnoreCase("asc")
+                        ? Sort.by(safeSortField).ascending()
+                        : Sort.by(safeSortField).descending();
+            }
 
             Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
             Page<Product> page;
-            if (search != null && !search.trim().isEmpty()) {
-                String kw = search.trim();
-                List<Product> filtered = productsDAO.findByDeletedAtIsNull(sort).stream()
-                        .filter(p -> matchesProduct(p, kw))
-                        .toList();
+            if (hasSearch || hasCategory || hasBrand || hasStock || hasComputedSort) {
+                String kw = hasSearch ? search.trim() : "";
+                List<Product> filtered = new ArrayList<>(productsDAO.findByDeletedAtIsNull(sort).stream()
+                        .filter(p -> !hasSearch || matchesProduct(p, kw))
+                        .filter(p -> !hasCategory || (p.getCategorie() != null && categoryId.equals(p.getCategorie().getId())))
+                        .filter(p -> !hasBrand || (p.getBrand() != null && brandId.equals(p.getBrand().getId())))
+                        .filter(p -> {
+                            if (!hasStock) return true;
+                            int qty = getTotalProductQuantity(p);
+                            return switch (normalizedStock) {
+                                case "IN" -> qty > 0;
+                                case "LOW" -> qty > 0 && qty <= 10;
+                                case "OUT" -> qty <= 0;
+                                default -> true;
+                            };
+                        })
+                        .toList());
+
+                if (hasComputedSort) {
+                    Comparator<Product> cmp = switch (normalizedSortKey) {
+                        case "NAME_ASC" -> Comparator.comparing(
+                                p -> VietnameseSearchUtil.normalize(p.getName()));
+                        case "PRICE_ASC" -> Comparator.comparing(this::getMinProductPrice);
+                        case "PRICE_DESC" -> Comparator.comparing(this::getMinProductPrice).reversed();
+                        case "STOCK_ASC" -> Comparator.comparingInt(this::getTotalProductQuantity);
+                        case "STOCK_DESC" -> Comparator.comparingInt(this::getTotalProductQuantity).reversed();
+                        default -> Comparator.comparing(p -> p.getId() != null ? p.getId() : 0, Comparator.reverseOrder());
+                    };
+                    filtered.sort(cmp);
+                }
                 page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
                 page = productsDAO.findByDeletedAtIsNull(pageable);
@@ -150,6 +200,32 @@ public class ProductsAPI {
             logger.error("Error fetching paginated products", e);
             return new ResponseEntity<>("Server error, vui lòng thử lại sau!", HttpStatus.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private int getTotalProductQuantity(Product p) {
+        if (p == null || p.getSizes() == null) return 0;
+        int sum = 0;
+        for (ProductSize ps : p.getSizes()) {
+            if (ps != null) {
+                sum += ps.getQuantity();
+            }
+        }
+        return sum;
+    }
+
+    private BigDecimal getMinProductPrice(Product p) {
+        if (p == null) return BigDecimal.ZERO;
+        BigDecimal min = null;
+        if (p.getSizes() != null) {
+            for (ProductSize ps : p.getSizes()) {
+                if (ps != null && ps.getPrice() != null && ps.getPrice().compareTo(BigDecimal.ZERO) > 0) {
+                    if (min == null || ps.getPrice().compareTo(min) < 0) {
+                        min = ps.getPrice();
+                    }
+                }
+            }
+        }
+        return min != null ? min : BigDecimal.ZERO;
     }
 
     private boolean matchesProduct(Product p, String kw) {

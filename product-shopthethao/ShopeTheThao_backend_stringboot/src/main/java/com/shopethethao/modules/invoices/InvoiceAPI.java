@@ -1,6 +1,11 @@
 package com.shopethethao.modules.invoices;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -15,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,6 +42,7 @@ import com.shopethethao.modules.detailed_invoices.DetailedInvoicesDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.OrderCheckoutService;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -141,71 +148,165 @@ public class InvoiceAPI {
         return ResponseEntity.ok(dto);
     }
 
+    @GetMapping("/counts")
+    public ResponseEntity<Map<String, Long>> getStatusCounts() {
+        Pageable one = PageRequest.of(0, 1);
+        Map<String, Long> counts = new LinkedHashMap<>();
+        counts.put("pending", invoiceDAO.findByStatusIn(List.of(InvoiceStatus.PENDING, InvoiceStatus.CONFIRMED), one).getTotalElements());
+        counts.put("shipping", invoiceDAO.findByStatus(InvoiceStatus.SHIPPING, one).getTotalElements());
+        counts.put("delivered", invoiceDAO.findByStatus(InvoiceStatus.DELIVERED, one).getTotalElements());
+        counts.put("cancelled", invoiceDAO.findByStatusIn(List.of(InvoiceStatus.CANCELLED, InvoiceStatus.RETURNED), one).getTotalElements());
+        return ResponseEntity.ok(counts);
+    }
+
+    @Transactional(readOnly = true)
     @GetMapping("/pending")
     public ResponseEntity<?> getPendingInvoices(
             @RequestParam("page") Optional<Integer> pageNo,
-            @RequestParam("limit") Optional<Integer> limit) {
-        return getInvoicesByStatuses(List.of(InvoiceStatus.PENDING, InvoiceStatus.CONFIRMED), pageNo, limit);
+            @RequestParam("limit") Optional<Integer> limit,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "payment", defaultValue = "ALL") String payment,
+            @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
+        return getInvoicesByStatuses(List.of(InvoiceStatus.PENDING, InvoiceStatus.CONFIRMED), pageNo, limit, search, payment, sortBy);
     }
 
     @GetMapping("/confirmed")
     public ResponseEntity<?> getConfirmedInvoices(
             @RequestParam("page") Optional<Integer> pageNo,
-            @RequestParam("limit") Optional<Integer> limit) {
-        return getInvoicesByStatus(InvoiceStatus.CONFIRMED, pageNo, limit);
+            @RequestParam("limit") Optional<Integer> limit,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "payment", defaultValue = "ALL") String payment,
+            @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
+        return getInvoicesByStatus(InvoiceStatus.CONFIRMED, pageNo, limit, search, payment, sortBy);
     }
 
+    @Transactional(readOnly = true)
     @GetMapping("/shipping")
     public ResponseEntity<?> getShippingInvoices(
             @RequestParam("page") Optional<Integer> pageNo,
-            @RequestParam("limit") Optional<Integer> limit) {
-        return getInvoicesByStatus(InvoiceStatus.SHIPPING, pageNo, limit);
+            @RequestParam("limit") Optional<Integer> limit,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "payment", defaultValue = "ALL") String payment,
+            @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
+        return getInvoicesByStatus(InvoiceStatus.SHIPPING, pageNo, limit, search, payment, sortBy);
     }
 
+    @Transactional(readOnly = true)
     @GetMapping("/delivered")
     public ResponseEntity<?> getDeliveredInvoices(
             @RequestParam("page") Optional<Integer> pageNo,
-            @RequestParam("limit") Optional<Integer> limit) {
-        return getInvoicesByStatus(InvoiceStatus.DELIVERED, pageNo, limit);
+            @RequestParam("limit") Optional<Integer> limit,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "payment", defaultValue = "ALL") String payment,
+            @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
+        return getInvoicesByStatus(InvoiceStatus.DELIVERED, pageNo, limit, search, payment, sortBy);
     }
 
+    @Transactional(readOnly = true)
     @GetMapping("/cancelled")
     public ResponseEntity<?> getCancelledInvoices(
             @RequestParam("page") Optional<Integer> pageNo,
-            @RequestParam("limit") Optional<Integer> limit) {
-        return getInvoicesByStatuses(List.of(InvoiceStatus.CANCELLED, InvoiceStatus.RETURNED), pageNo, limit);
+            @RequestParam("limit") Optional<Integer> limit,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "payment", defaultValue = "ALL") String payment,
+            @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
+        return getInvoicesByStatuses(List.of(InvoiceStatus.CANCELLED, InvoiceStatus.RETURNED), pageNo, limit, search, payment, sortBy);
     }
 
     @GetMapping("/returned")
     public ResponseEntity<?> getReturnedInvoices(
             @RequestParam("page") Optional<Integer> pageNo,
-            @RequestParam("limit") Optional<Integer> limit) {
-        return getInvoicesByStatus(InvoiceStatus.RETURNED, pageNo, limit);
+            @RequestParam("limit") Optional<Integer> limit,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "payment", defaultValue = "ALL") String payment,
+            @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
+        return getInvoicesByStatus(InvoiceStatus.RETURNED, pageNo, limit, search, payment, sortBy);
     }
 
     private ResponseEntity<?> getInvoicesByStatus(
             InvoiceStatus status,
             Optional<Integer> pageNo,
-            Optional<Integer> limit) {
-        return getInvoicesByStatuses(List.of(status), pageNo, limit);
+            Optional<Integer> limit,
+            String search,
+            String payment,
+            String sortBy) {
+        return getInvoicesByStatuses(List.of(status), pageNo, limit, search, payment, sortBy);
     }
 
     private ResponseEntity<?> getInvoicesByStatuses(
             List<InvoiceStatus> statuses,
             Optional<Integer> pageNo,
-            Optional<Integer> limit) {
+            Optional<Integer> limit,
+            String search,
+            String payment,
+            String sortBy) {
         int pageNum = pageNo.orElse(1);
         if (pageNum < 1) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new MessageResponse("Số trang không hợp lệ."));
         }
         int pageSize = Math.min(Math.max(limit.orElse(10), 1), MAX_PAGE_SIZE);
-        Sort sort = Sort.by(Sort.Order.desc("id"));
+        String kw = search == null ? "" : search.trim();
+        String normPayment = payment == null ? "ALL" : payment.trim().toUpperCase();
+        String normSort = sortBy == null ? "NEWEST" : sortBy.trim().toUpperCase();
+
+        boolean hasFilter = !kw.isEmpty() || !"ALL".equals(normPayment);
+        boolean hasComputedSort = "TOTAL_DESC".equals(normSort) || "TOTAL_ASC".equals(normSort);
+
+        Sort sort = "OLDEST".equals(normSort)
+                ? Sort.by(Sort.Order.asc("id"))
+                : Sort.by(Sort.Order.desc("id"));
         Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
 
-        Page<Invoice> page = statuses.size() == 1
-                ? invoiceDAO.findByStatus(statuses.get(0), pageable)
-                : invoiceDAO.findByStatusIn(statuses, pageable);
+        Page<Invoice> page;
+        if (hasFilter || hasComputedSort) {
+            Page<Invoice> allInStatus = statuses.size() == 1
+                    ? invoiceDAO.findByStatus(statuses.get(0), PageRequest.of(0, 50000, sort))
+                    : invoiceDAO.findByStatusIn(statuses, PageRequest.of(0, 50000, sort));
+            List<Invoice> filtered = new ArrayList<>(allInStatus.getContent().stream()
+                    .filter(inv -> {
+                        if (!"ALL".equals(normPayment)) {
+                            String pm = inv.getPrimaryPaymentMethod() == null
+                                    ? "COD"
+                                    : inv.getPrimaryPaymentMethod().trim().toUpperCase();
+                            boolean isCod = "COD".equals(pm) || "TIỀN MẶT".equals(pm) || "CASH".equals(pm);
+                            if ("COD".equals(normPayment) && !isCod) return false;
+                            if ("ONLINE".equals(normPayment) && isCod) return false;
+                        }
+                        if (!kw.isEmpty()) {
+                            String code = inv.getId() != null ? String.format("#INV-%05d", inv.getId()) : "";
+                            String idStr = inv.getId() != null ? String.valueOf(inv.getId()) : "";
+                            String userName = inv.getUser() != null ? inv.getUser().getFullname() : null;
+                            String reason = inv.getCancelReason() != null ? inv.getCancelReason().getReason() : null;
+                            return VietnameseSearchUtil.matchesAny(
+                                    kw,
+                                    idStr,
+                                    "#" + idStr,
+                                    code,
+                                    inv.getRecipientName(),
+                                    userName,
+                                    inv.getRecipientPhone(),
+                                    inv.getAddress(),
+                                    reason);
+                        }
+                        return true;
+                    })
+                    .toList());
+            if ("TOTAL_DESC".equals(normSort)) {
+                filtered.sort(Comparator.comparing(
+                        inv -> inv.getTotalAmount() != null ? inv.getTotalAmount() : BigDecimal.ZERO,
+                        Comparator.reverseOrder()));
+            } else if ("TOTAL_ASC".equals(normSort)) {
+                filtered.sort(Comparator.comparing(
+                        inv -> inv.getTotalAmount() != null ? inv.getTotalAmount() : BigDecimal.ZERO));
+            }
+            page = VietnameseSearchUtil.toPage(filtered, pageable);
+        } else {
+            page = statuses.size() == 1
+                    ? invoiceDAO.findByStatus(statuses.get(0), pageable)
+                    : invoiceDAO.findByStatusIn(statuses, pageable);
+        }
+
         List<InvoiceListDTO> dtoList = page.getContent().stream()
                 .map(this::convertToListDTO)
                 .collect(Collectors.toList());

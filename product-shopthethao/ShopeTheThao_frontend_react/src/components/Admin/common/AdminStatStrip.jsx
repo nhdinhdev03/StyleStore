@@ -44,8 +44,8 @@ const TONE_MAP = {
 };
 
 const GRID_COLS = {
-  2: "grid-cols-1 sm:grid-cols-2",
-  3: "grid-cols-1 sm:grid-cols-3",
+  2: "grid-cols-1 min-[340px]:grid-cols-2",
+  3: "grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3",
   4: "grid-cols-2 lg:grid-cols-4",
 };
 
@@ -62,8 +62,8 @@ const AdminStatStrip = ({
     (items.length === 3 ? GRID_COLS[3] : GRID_COLS[4]);
 
   return (
-    <div className={`grid ${colClass} gap-3 ${className}`}>
-      {items.map((item) => {
+    <div className={`grid ${colClass} gap-2 sm:gap-3 ${className}`}>
+      {items.map((item, idx) => {
         const tone = TONE_MAP[item.tone || "neutral"] || TONE_MAP.neutral;
         const isActive =
           activeKey !== null &&
@@ -80,13 +80,15 @@ const AdminStatStrip = ({
             : item.value;
 
         const CardTag = isInteractive ? "button" : "div";
+        const spanLastThree =
+          items.length === 3 && idx === 2 ? "min-[360px]:col-span-2 sm:col-span-1" : "";
 
         return (
           <CardTag
             key={item.key || item.label}
             type={isInteractive ? "button" : undefined}
             onClick={item.onClick}
-            className={`text-left p-3.5 rounded-xl border transition-all flex items-start justify-between gap-2.5 min-w-0 ${
+            className={`text-left p-2.5 sm:p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 min-w-0 h-full ${spanLastThree} ${
               isInteractive ? "cursor-pointer" : ""
             } ${
               isActive
@@ -96,8 +98,9 @@ const AdminStatStrip = ({
                 : "bg-[#FAFBFD] border-[#E2E8F0]"
             }`}
           >
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+            {/* Top row: Full readable label + compact icon */}
+            <div className="flex items-start justify-between gap-1.5 w-full min-w-0">
+              <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.04em] text-[#64748B] leading-snug min-w-0 flex-1">
                 {item.dot && (
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dotColor} ${
@@ -106,14 +109,28 @@ const AdminStatStrip = ({
                     aria-hidden="true"
                   />
                 )}
-                <span className="truncate">{item.label}</span>
+                <span className="break-words">{item.label}</span>
               </div>
+              {Icon && (
+                <span
+                  className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${tone.iconWrap}`}
+                  aria-hidden="true"
+                >
+                  <Icon className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" strokeWidth={2.2} />
+                </span>
+              )}
+            </div>
+
+            {/* Full-width value & hint — zero truncation of numbers on 320px/360px phones */}
+            <div className="min-w-0 w-full">
               {loading ? (
-                <div className="h-7 w-16 rounded-md bg-[#E2E8F0] animate-pulse mt-1.5" />
+                <div className="h-6 sm:h-7 w-14 sm:w-16 rounded-md bg-[#E2E8F0] animate-pulse" />
               ) : (
                 <div
-                  className={`font-mono font-extrabold tabular-nums leading-tight mt-1 truncate ${
-                    item.valueSize === "md" ? "text-[18px] sm:text-[20px]" : "text-2xl"
+                  className={`font-mono font-extrabold tabular-nums leading-tight break-words ${
+                    item.valueSize === "md"
+                      ? "text-[14px] min-[380px]:text-[16px] sm:text-[20px]"
+                      : "text-[20px] sm:text-2xl"
                   } ${
                     item.highlightValue !== false ? tone.valueColor : "text-[#0B1324]"
                   }`}
@@ -122,19 +139,11 @@ const AdminStatStrip = ({
                 </div>
               )}
               {item.hint && (
-                <div className="text-[11px] text-[#64748B] truncate mt-0.5">
+                <div className="text-[10.5px] sm:text-[11px] text-[#64748B] leading-snug mt-0.5 break-words">
                   {item.hint}
                 </div>
               )}
             </div>
-            {Icon && (
-              <span
-                className={`w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${tone.iconWrap}`}
-                aria-hidden="true"
-              >
-                <Icon size={17} strokeWidth={2.2} />
-              </span>
-            )}
           </CardTag>
         );
       })}

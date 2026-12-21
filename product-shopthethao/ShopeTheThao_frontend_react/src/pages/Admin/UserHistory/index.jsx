@@ -614,7 +614,7 @@ const UserHistory = () => {
           />
         )}
 
-        {/* Unified Toolbar */}
+        {/* Unified Toolbar (all filters collapse into mobile drawer automatically!) */}
         <AdminPageToolbar
           className="!mb-0"
           searchValue={searchText}
@@ -624,20 +624,65 @@ const UserHistory = () => {
           }}
           searchPlaceholder="Tìm tên, email, ID, IP, nội dung..."
           extra={
-            <Select
-              className="w-full sm:w-[155px] !h-[42px]"
-              value={readFilter}
-              aria-label="Lọc trạng thái xem"
-              onChange={(val) => {
-                setReadFilter(val);
-                setCurrentPage(1);
-              }}
-              options={[
-                { value: "ALL", label: "Tất cả (đọc/chưa)" },
-                { value: "UNREAD", label: "Chưa xem" },
-                { value: "READ", label: "Đã xem" },
-              ]}
-            />
+            <>
+              <Select
+                className="w-full sm:w-[165px] !h-[40px]"
+                value={roleFilter}
+                options={roleFilterOptions}
+                onChange={(val) => {
+                  setRoleFilter(val);
+                  setCurrentPage(1);
+                }}
+              />
+              <Select
+                className="w-full sm:w-[185px] !h-[40px]"
+                value={actionFilter}
+                options={actionOptions}
+                onChange={(val) => {
+                  setActionFilter(val);
+                  setCurrentPage(1);
+                }}
+                showSearch
+                optionFilterProp="label"
+              />
+              <Select
+                className="w-full sm:w-[155px] !h-[40px]"
+                value={statusFilter}
+                onChange={(val) => {
+                  setStatusFilter(val);
+                  setCurrentPage(1);
+                }}
+                options={[
+                  { value: "ALL", label: "Mọi kết quả" },
+                  { value: "1", label: "Thành công" },
+                  { value: "0", label: "Thất bại" },
+                ]}
+              />
+              <Select
+                className="w-full sm:w-[155px] !h-[40px]"
+                value={readFilter}
+                aria-label="Lọc trạng thái xem"
+                onChange={(val) => {
+                  setReadFilter(val);
+                  setCurrentPage(1);
+                }}
+                options={[
+                  { value: "ALL", label: "Đọc & chưa đọc" },
+                  { value: "UNREAD", label: "Chưa xem" },
+                  { value: "READ", label: "Đã xem" },
+                ]}
+              />
+              <RangePicker
+                className="w-full sm:w-[240px] !h-[40px]"
+                value={dateRange}
+                format="DD/MM/YYYY"
+                placeholder={["Từ ngày", "Đến ngày"]}
+                onChange={(dates) => {
+                  setDateRange(dates);
+                  setCurrentPage(1);
+                }}
+              />
+            </>
           }
           sortValue={sortBy}
           onSortChange={(val) => {
@@ -665,54 +710,9 @@ const UserHistory = () => {
               ? `Tìm thấy ${filteredHistories.length} / ${histories.length} bản ghi nhật ký phù hợp`
               : null
           }
+          onRefresh={fetchHistories}
+          refreshLoading={loading}
         />
-
-        {/* Secondary Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <Select
-            style={{ width: "100%" }}
-            value={roleFilter}
-            options={roleFilterOptions}
-            onChange={(val) => {
-              setRoleFilter(val);
-              setCurrentPage(1);
-            }}
-          />
-          <Select
-            style={{ width: "100%" }}
-            value={actionFilter}
-            options={actionOptions}
-            onChange={(val) => {
-              setActionFilter(val);
-              setCurrentPage(1);
-            }}
-            showSearch
-            optionFilterProp="label"
-          />
-          <Select
-            style={{ width: "100%" }}
-            value={statusFilter}
-            onChange={(val) => {
-              setStatusFilter(val);
-              setCurrentPage(1);
-            }}
-            options={[
-              { value: "ALL", label: "Mọi kết quả" },
-              { value: "1", label: "Thành công" },
-              { value: "0", label: "Thất bại" },
-            ]}
-          />
-          <RangePicker
-            style={{ width: "100%" }}
-            value={dateRange}
-            format="DD/MM/YYYY"
-            placeholder={["Từ ngày", "Đến ngày"]}
-            onChange={(dates) => {
-              setDateRange(dates);
-              setCurrentPage(1);
-            }}
-          />
-        </div>
 
         {isMobile ? (
           <AdminMobileList

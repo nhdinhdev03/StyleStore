@@ -1,11 +1,13 @@
 package com.shopethethao.modules.lock_reasons;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -54,55 +56,113 @@ public class LockReasonsAPI {
     public ResponseEntity<?> getLockedAccounts(
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit,
-            @RequestParam("search") Optional<String> search) {
+            @RequestParam("search") Optional<String> search,
+            @RequestParam(value = "accountType", defaultValue = "all") String accountType,
+            @RequestParam(value = "lockDate", defaultValue = "all") String lockDate,
+            @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
         try {
             if (pageNo.isPresent() && pageNo.get() == 0) {
                 return new ResponseEntity<>("Trang không tồn tại", HttpStatus.NOT_FOUND);
             }
-            
+
+            int pageNum = Math.max(1, pageNo.orElse(1));
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
+            String kw = search.map(String::trim).orElse("");
+            String normType = accountType == null ? "all" : accountType.trim().toLowerCase();
+            String normDate = lockDate == null ? "all" : lockDate.trim().toLowerCase();
+            String normSort = sortBy == null ? "NEWEST" : sortBy.trim().toUpperCase();
+
+            // Load lock reasons BEFORE filtering so search matches lockReason across ALL locked accounts
+            List<LockReasons> lockReasons = lockReasonRepository.findAll();
+            Map<String, String> accountLockReasons = new HashMap<>();
+            Map<String, Date> accountLockDates = new HashMap<>();
+            for (LockReasons lockReason : lockReasons) {
+                if (lockReason.getAccount() == null) continue;
+                String accId = lockReason.getAccount().getId();
+                accountLockReasons.put(accId, lockReason.getReason());
+                if (lockReason.getCreatedAt() != null) {
+                    Date existing = accountLockDates.get(accId);
+                    if (existing == null || lockReason.getCreatedAt().after(existing)) {
+                        accountLockDates.put(accId, lockReason.getCreatedAt());
+                    }
+                }
+            }
+
+            Set<String> customerRoleNames = Set.of("USER", "CUSTOMER", "GUEST", "VIP");
             Sort sort = Sort.by(Sort.Order.desc("createdDate"));
-            Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
-            
+            Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
+            boolean hasCustomQuery = !kw.isEmpty()
+                    || !"all".equals(normType)
+                    || !"all".equals(normDate)
+                    || !"NEWEST".equals(normSort);
+
             Page<Account> page;
-            if (search.isPresent() && !search.get().trim().isEmpty()) {
-                String kw = search.get().trim();
+            if (hasCustomQuery) {
+                long nowMs = System.currentTimeMillis();
                 List<Account> allLocked = accountDao
-                        .findByStatusExcludingRole(0, ERole.ADMIN, PageRequest.of(0, 5000, sort))
+                        .findByStatusExcludingRole(0, ERole.ADMIN, PageRequest.of(0, 10000, sort))
                         .getContent();
-                List<Account> filtered = allLocked.stream()
-                        .filter(acc -> VietnameseSearchUtil.matchesAny(
+                List<Account> filtered = new ArrayList<>(allLocked.stream()
+                        .filter(acc -> {
+                            boolean isStaff = acc.getRoles() != null && acc.getRoles().stream()
+                                    .anyMatch(r -> r != null && r.getName() != null
+                                            && !customerRoleNames.contains(r.getName().name().toUpperCase()));
+                            if ("staff".equals(normType) && !isStaff) return false;
+                            if ("users".equals(normType) && isStaff) return false;
+                            return true;
+                        })
+                        .filter(acc -> {
+                            if ("all".equals(normDate)) return true;
+                            Date d = accountLockDates.getOrDefault(acc.getId(), acc.getCreatedDate());
+                            if (d == null) return false;
+                            long diffDays = (nowMs - d.getTime()) / (1000L * 60 * 60 * 24);
+                            return switch (normDate) {
+                                case "today" -> diffDays <= 0;
+                                case "week" -> diffDays <= 7;
+                                case "month" -> diffDays <= 30;
+                                default -> true;
+                            };
+                        })
+                        .filter(acc -> kw.isEmpty() || VietnameseSearchUtil.matchesAny(
                                 kw,
                                 acc.getId(),
                                 acc.getFullname(),
                                 acc.getEmail(),
                                 acc.getPhone(),
-                                acc.getAddress()))
-                        .toList();
+                                acc.getAddress(),
+                                accountLockReasons.get(acc.getId())))
+                        .toList());
+
+                if ("NAME_ASC".equals(normSort)) {
+                    filtered.sort(Comparator.comparing(acc ->
+                            VietnameseSearchUtil.normalize(acc.getFullname() != null ? acc.getFullname() : acc.getId())));
+                } else {
+                    Comparator<Account> byLockDate = Comparator.comparing(acc -> {
+                        Date d = accountLockDates.getOrDefault(acc.getId(), acc.getCreatedDate());
+                        return d != null ? d.getTime() : 0L;
+                    });
+                    filtered.sort("OLDEST".equals(normSort) ? byLockDate : byLockDate.reversed());
+                }
+
                 page = VietnameseSearchUtil.toPage(filtered, pageable);
             } else {
                 page = accountDao.findByStatusExcludingRole(0, ERole.ADMIN, pageable);
             }
 
-            // Get all lock reasons
-            List<LockReasons> lockReasons = lockReasonRepository.findAll();
-            Map<String, String> accountLockReasons = new HashMap<>();
-            for (LockReasons lockReason : lockReasons) {
-                accountLockReasons.put(lockReason.getAccount().getId(), lockReason.getReason());
-            }
-            
             List<Map<String, Object>> result = new ArrayList<>();
             for (Account account : page.getContent()) {
                 Map<String, Object> accountInfo = new HashMap<>();
                 accountInfo.put("account", account);
                 accountInfo.put("lockReason", accountLockReasons.get(account.getId()));
+                accountInfo.put("lockDate", accountLockDates.get(account.getId()));
                 result.add(accountInfo);
             }
-            
+
             ResponseDTO<Map<String, Object>> responseDTO = new ResponseDTO<>();
             responseDTO.setData(result);
             responseDTO.setTotalItems(page.getTotalElements());
             responseDTO.setTotalPages(page.getTotalPages());
-            
+
             return ResponseEntity.ok(responseDTO);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

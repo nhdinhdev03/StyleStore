@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { message, Modal, Form, Select } from "antd";
 import { Pencil, Truck, Phone, Mail } from "lucide-react";
 import { suppliersApi } from "api/Admin";
@@ -13,58 +13,56 @@ import {
 } from "components/Admin";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 import AdminStatStrip from "components/Admin/common/AdminStatStrip";
+import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
+import { normalizeVietnamese } from "utils/vietnameseSearch";
 
 const Suppliers = () => {
   const isMobile = useIsMobileViewport(768);
-  const [totalItems, setTotalItems] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [editSupplier, setEditSupplier] = useState(null);
   const [mobileDetailSupplier, setMobileDetailSupplier] = useState(null);
   const [searchInput, setSearchInput] = useState("");
-  const [searchText, setSearchText] = useState("");
-  const [suppliers, setSuppliers] = useState([]);
+  const deferredSearch = useDeferredValue(searchInput);
+  const [allSuppliers, setAllSuppliers] = useState([]);
   const [open, setOpen] = useState(false);
-  const [refreshTick, setRefreshTick] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [contactFilter, setContactFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("ID_DESC");
   const [form] = Form.useForm();
-  const debounceRef = useRef(null);
 
-  const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
-
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
+  const fetchAllSuppliers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await suppliersApi.getAll();
+      const raw = Array.isArray(res?.data) ? res.data : [];
+      setAllSuppliers(
+        raw.map((s) => ({
+          ...s,
+          _searchIndex: normalizeVietnamese(
+            `${s?.id ?? ""} ${s?.name ?? ""} ${s?.phoneNumber ?? ""} ${s?.email ?? ""} ${s?.address ?? ""}`
+          ),
+        }))
+      );
+    } catch {
+      message.error("Không thể tải danh sách nhà cung cấp từ máy chủ.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const getList = async () => {
-      setLoading(true);
-      try {
-        const res = await suppliersApi.getByPage(currentPage, pageSize, searchText);
-        if (isMounted) {
-          setSuppliers(Array.isArray(res?.data) ? res.data : []);
-          setTotalItems(Number(res?.totalItems || 0));
-        }
-      } catch (error) {
-        if (isMounted) {
-          message.error("Không thể tải danh sách nhà cung cấp từ máy chủ.");
-        }
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-    getList();
-    return () => {
-      isMounted = false;
-    };
-  }, [currentPage, pageSize, searchText, refreshTick]);
+    fetchAllSuppliers();
+  }, [fetchAllSuppliers]);
+
+  const globalStats = useMemo(
+    () => ({
+      total: allSuppliers.length,
+      withPhone: allSuppliers.filter((s) => Boolean(s?.phoneNumber?.trim())).length,
+      withEmail: allSuppliers.filter((s) => Boolean(s?.email?.trim())).length,
+    }),
+    [allSuppliers]
+  );
 
   const handleAddNew = () => {
     setEditSupplier(null);
@@ -82,7 +80,7 @@ const Suppliers = () => {
     try {
       await suppliersApi.delete(id);
       message.success("Xóa nhà cung cấp thành công!");
-      setRefreshTick((t) => t + 1);
+      await fetchAllSuppliers();
     } catch (error) {
       const serverMsg =
         typeof error?.response?.data === "string"
@@ -120,7 +118,7 @@ const Suppliers = () => {
       setOpen(false);
       form.resetFields();
       setEditSupplier(null);
-      setRefreshTick((t) => t + 1);
+      await fetchAllSuppliers();
     } catch (error) {
       if (error?.errorFields) return;
       const serverMsg =
@@ -133,25 +131,14 @@ const Suppliers = () => {
     }
   };
 
-  const handlePageSizeChange = (value) => {
-    setPageSize(value);
-    setCurrentPage(1);
-  };
-
-  const handleSearchChange = (value) => {
-    setSearchInput(value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setSearchText(value.trim());
-      setCurrentPage(1);
-    }, 300);
-  };
-
   const activeFilterCount =
     (contactFilter !== "ALL" ? 1 : 0) + (sortBy !== "ID_DESC" ? 1 : 0);
 
   const displayedSuppliers = useMemo(() => {
-    let list = suppliers;
+    const needle = normalizeVietnamese(deferredSearch);
+    let list = needle
+      ? allSuppliers.filter((s) => s._searchIndex.includes(needle))
+      : allSuppliers;
     if (contactFilter === "FULL") {
       list = list.filter((s) => Boolean(s?.phoneNumber?.trim()) && Boolean(s?.email?.trim()));
     } else if (contactFilter === "MISSING") {
@@ -163,15 +150,29 @@ const Suppliers = () => {
       if (sortBy === "NAME_DESC") return (b?.name || "").localeCompare(a?.name || "", "vi");
       return Number(b?.id || 0) - Number(a?.id || 0);
     });
-  }, [suppliers, contactFilter, sortBy]);
+  }, [allSuppliers, deferredSearch, contactFilter, sortBy]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems,
+    totalPages,
+    paginatedData,
+    resetPage,
+  } = useClientPagination(displayedSuppliers, 10);
+
+  const handleSearchChange = (value) => {
+    setSearchInput(value);
+    resetPage();
+  };
 
   const handleResetFilters = () => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
     setSearchInput("");
-    setSearchText("");
     setContactFilter("ALL");
     setSortBy("ID_DESC");
-    setCurrentPage(1);
+    resetPage();
   };
 
   return (
@@ -187,29 +188,29 @@ const Suppliers = () => {
         </div>
 
         <AdminStatStrip
-          loading={loading && suppliers.length === 0}
+          loading={loading && allSuppliers.length === 0}
           items={[
             {
               key: "total",
               label: "Tổng nhà cung cấp",
-              value: totalItems,
-              hint: "Đối tác nhập kho chính thức",
+              value: globalStats.total,
+              hint: "Toàn bộ đối tác nhập kho",
               icon: Truck,
               tone: "neutral",
             },
             {
               key: "phone",
               label: "Có SĐT liên hệ",
-              value: suppliers.filter((s) => Boolean(s?.phoneNumber)).length,
-              hint: "Tính trên trang hiện tại",
+              value: globalStats.withPhone,
+              hint: "Thống kê toàn bộ nhà cung cấp",
               icon: Phone,
               tone: "blue",
             },
             {
               key: "email",
               label: "Có email liên hệ",
-              value: suppliers.filter((s) => Boolean(s?.email)).length,
-              hint: "Tính trên trang hiện tại",
+              value: globalStats.withEmail,
+              hint: "Thống kê toàn bộ nhà cung cấp",
               icon: Mail,
               tone: "green",
             },
@@ -223,7 +224,10 @@ const Suppliers = () => {
           extra={
             <Select
               value={contactFilter}
-              onChange={setContactFilter}
+              onChange={(val) => {
+                setContactFilter(val);
+                resetPage();
+              }}
               className="w-full sm:w-[175px] !h-[42px]"
               aria-label="Lọc theo thông tin liên hệ"
               options={[
@@ -234,7 +238,10 @@ const Suppliers = () => {
             />
           }
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            resetPage();
+          }}
           sortOptions={[
             { value: "ID_DESC", label: "Mới nhất" },
             { value: "ID_ASC", label: "Cũ nhất" },
@@ -244,11 +251,11 @@ const Suppliers = () => {
           activeFilterCount={activeFilterCount}
           onResetFilters={handleResetFilters}
           resultText={
-            activeFilterCount > 0 || searchText
-              ? `Hiển thị ${displayedSuppliers.length} / ${suppliers.length} nhà cung cấp trên trang này`
+            activeFilterCount > 0 || searchInput.trim()
+              ? `Tìm thấy ${displayedSuppliers.length} / ${allSuppliers.length} nhà cung cấp phù hợp`
               : null
           }
-          onRefresh={() => setRefreshTick((t) => t + 1)}
+          onRefresh={fetchAllSuppliers}
           refreshLoading={loading}
           actionLabel="Thêm nhà cung cấp"
           onAction={handleAddNew}
@@ -285,7 +292,7 @@ const Suppliers = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={displayedSuppliers}
+            items={paginatedData}
             loading={loading}
             emptyText="Không có nhà cung cấp nào phù hợp."
             hint="Chạm vào nhà cung cấp để xem liên hệ, chỉnh sửa hoặc xóa."
@@ -310,7 +317,7 @@ const Suppliers = () => {
         ) : (
           <SuppliersTable
             loading={loading}
-            suppliers={displayedSuppliers}
+            suppliers={paginatedData}
             handleEditData={handleEditData}
             handleDelete={handleDelete}
             showPagination={false}

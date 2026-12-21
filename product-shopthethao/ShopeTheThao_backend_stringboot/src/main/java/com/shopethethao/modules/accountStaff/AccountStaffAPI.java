@@ -43,6 +43,7 @@ import com.shopethethao.dto.AccountsUserDto;
 import com.shopethethao.dto.PAGEAUTHDTO;
 import com.shopethethao.dto.UpdateAccountRolesRequest;
 import com.shopethethao.modules.account.Account;
+import com.shopethethao.utils.VietnameseSearchUtil;
 import com.shopethethao.modules.account.AccountAPI;
 import com.shopethethao.modules.account.AccountDAO;
 import com.shopethethao.modules.lock_reasons.LockReasons;
@@ -100,21 +101,21 @@ public class AccountStaffAPI {
     public ResponseEntity<?> getAllUsers(
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit,
-            @RequestParam(value = "role", defaultValue = "STAFF") String roleName) {
+            @RequestParam(value = "role", defaultValue = "STAFF") String roleName,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "status", defaultValue = "ALL") String status,
+            @RequestParam(value = "sortBy", defaultValue = "DEFAULT") String sortBy) {
         try {
-            int page = pageNo.orElse(1);
-            int pageSize = limit.orElse(10);
+            int page = Math.max(1, pageNo.orElse(1));
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
             boolean fetchAllStaffRoles = roleName == null || roleName.trim().isEmpty()
                     || "ALL".equalsIgnoreCase(roleName.trim());
 
+            ERole targetRoleEnum = null;
             Role role = null;
-            long totalItems;
-            if (fetchAllStaffRoles) {
-                totalItems = accountDao.countDistinctByRoleNamesAndStatusExcludingRole(
-                        STAFF_ROLE_NAMES, 1, ERole.ADMIN);
-            } else {
-                ERole roleEnum = ERole.fromString(roleName);
-                if (roleEnum == ERole.ADMIN) {
+            if (!fetchAllStaffRoles) {
+                targetRoleEnum = ERole.fromString(roleName);
+                if (targetRoleEnum == ERole.ADMIN) {
                     PAGEAUTHDTO<Account> empty = new PAGEAUTHDTO<>();
                     empty.setData(List.of());
                     empty.setTotalItems(0L);
@@ -122,34 +123,87 @@ public class AccountStaffAPI {
                     empty.setCurrentPage(1);
                     return ResponseEntity.ok(empty);
                 }
-                role = roleDAO.findByName(roleEnum)
+                role = roleDAO.findByName(targetRoleEnum)
                         .orElseThrow(() -> new RuntimeException("Error: Role " + roleName + " không tìm thấy"));
-                totalItems = accountDao.countByRolesAndStatusExcludingRole(role, 1, ERole.ADMIN);
             }
 
-            // Calculate total pages
-            int totalPages = (int) Math.ceil((double) totalItems / pageSize);
+            String kw = search == null ? "" : search.trim();
+            String normStatus = status == null ? "ALL" : status.trim().toUpperCase();
+            String normSort = sortBy == null ? "DEFAULT" : sortBy.trim().toUpperCase();
+            boolean hasCustomQuery = !kw.isEmpty() || !"ALL".equals(normStatus) || !"DEFAULT".equals(normSort);
 
-            // Adjust page number if current page would be empty
-            if (page > totalPages && totalPages > 0) {
-                page = totalPages;
+            Page<Account> accountPage;
+            if (!hasCustomQuery) {
+                long totalItems = fetchAllStaffRoles
+                        ? accountDao.countDistinctByRoleNamesAndStatusExcludingRole(STAFF_ROLE_NAMES, 1, ERole.ADMIN)
+                        : accountDao.countByRolesAndStatusExcludingRole(role, 1, ERole.ADMIN);
+                int totalPages = (int) Math.ceil((double) totalItems / pageSize);
+                if (page > totalPages && totalPages > 0) page = totalPages;
+
+                Sort sort = Sort.by(
+                        Sort.Order.desc("createdDate"),
+                        Sort.Order.desc("id"));
+                Pageable pageable = PageRequest.of(page - 1, pageSize, sort);
+                accountPage = fetchAllStaffRoles
+                        ? accountDao.findDistinctByRoleNamesAndStatusExcludingRole(STAFF_ROLE_NAMES, 1, ERole.ADMIN, pageable)
+                        : accountDao.findByRolesAndStatusExcludingRole(role, 1, ERole.ADMIN, pageable);
+            } else {
+                final ERole matchRole = targetRoleEnum;
+                List<Account> allStaff = new ArrayList<>(accountDao.findByDeletedAtIsNull().stream()
+                        .filter(acc -> acc.getRoles() == null
+                                || acc.getRoles().stream().noneMatch(r -> r != null && r.getName() == ERole.ADMIN))
+                        .filter(acc -> {
+                            if (acc.getRoles() == null || acc.getRoles().isEmpty()) return false;
+                            if (fetchAllStaffRoles) {
+                                return acc.getRoles().stream().anyMatch(r -> r != null && STAFF_ROLE_NAMES.contains(r.getName()));
+                            }
+                            return acc.getRoles().stream().anyMatch(r -> r != null && r.getName() == matchRole);
+                        })
+                        .filter(acc -> {
+                            if ("ACTIVE".equals(normStatus)) return Integer.valueOf(1).equals(acc.getStatus());
+                            if ("LOCKED".equals(normStatus)) return !Integer.valueOf(1).equals(acc.getStatus());
+                            return true;
+                        })
+                        .filter(acc -> {
+                            if (kw.isEmpty()) return true;
+                            List<String> fields = new ArrayList<>();
+                            fields.add(acc.getId());
+                            fields.add(acc.getFullname());
+                            fields.add(acc.getEmail());
+                            fields.add(acc.getPhone());
+                            fields.add(acc.getAddress());
+                            if (acc.getRoles() != null) {
+                                acc.getRoles().forEach(r -> {
+                                    if (r != null && r.getName() != null) fields.add(r.getName().name());
+                                });
+                            }
+                            return VietnameseSearchUtil.matchesAny(kw, fields.toArray(new String[0]));
+                        })
+                        .toList());
+
+                if ("NAME_ASC".equals(normSort)) {
+                    allStaff.sort(Comparator.comparing(acc ->
+                            VietnameseSearchUtil.normalize(acc.getFullname() != null ? acc.getFullname() : acc.getId())));
+                } else if ("ID_ASC".equals(normSort)) {
+                    allStaff.sort(Comparator.comparing(
+                            acc -> acc.getId() != null ? acc.getId() : "",
+                            String.CASE_INSENSITIVE_ORDER));
+                } else {
+                    allStaff.sort(Comparator
+                            .comparing((Account acc) -> acc.getCreatedDate() != null ? acc.getCreatedDate().getTime() : 0L)
+                            .reversed()
+                            .thenComparing(acc -> acc.getId() != null ? acc.getId() : "", Comparator.reverseOrder()));
+                }
+
+                int totalPages = (int) Math.ceil((double) allStaff.size() / pageSize);
+                if (page > totalPages && totalPages > 0) page = totalPages;
+                accountPage = VietnameseSearchUtil.toPage(allStaff, PageRequest.of(page - 1, pageSize));
             }
-
-            Sort sort = Sort.by(
-                    Sort.Order.desc("createdDate"),
-                    Sort.Order.desc("id"));
-
-            Pageable pageable = PageRequest.of(page - 1, pageSize, sort);
-            Page<Account> accountPage = fetchAllStaffRoles
-                    ? accountDao.findDistinctByRoleNamesAndStatusExcludingRole(
-                            STAFF_ROLE_NAMES, 1, ERole.ADMIN, pageable)
-                    : accountDao.findByRolesAndStatusExcludingRole(role, 1, ERole.ADMIN, pageable);
-            List<Account> accounts = accountPage.getContent();
 
             PAGEAUTHDTO<Account> responseDTO = new PAGEAUTHDTO<>();
-            responseDTO.setData(accounts);
-            responseDTO.setTotalItems(totalItems);
-            responseDTO.setTotalPages(totalPages);
+            responseDTO.setData(accountPage.getContent());
+            responseDTO.setTotalItems(accountPage.getTotalElements());
+            responseDTO.setTotalPages(accountPage.getTotalPages());
             responseDTO.setCurrentPage(page);
             return ResponseEntity.ok(responseDTO);
         } catch (Exception e) {

@@ -773,7 +773,7 @@ const AdminHeroSlides = () => {
                 setStatusFilter(val);
                 setCurrentPage(1);
               }}
-              className="w-full sm:w-[160px] !h-[42px]"
+              className="w-full sm:w-[172px] !h-[40px]"
               options={[
                 { value: "ALL", label: "Tất cả trạng thái" },
                 { value: "LIVE", label: "Đang hiển thị" },
@@ -785,7 +785,7 @@ const AdminHeroSlides = () => {
             <Button
               icon={<Play className="w-3.5 h-3.5" />}
               onClick={openFullSlideshowPreview}
-              className="w-full sm:w-auto !h-[42px] !rounded-lg"
+              className="w-full sm:w-auto !h-[40px] !rounded-lg"
             >
               Xem trước
             </Button>

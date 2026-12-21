@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,7 @@ import com.shopethethao.modules.lock_reasons.LockReasons;
 import com.shopethethao.modules.lock_reasons.LockReasonsDAO;
 import com.shopethethao.modules.role.Role;
 import com.shopethethao.modules.role.RoleDAO;
+import com.shopethethao.utils.VietnameseSearchUtil;
 import com.shopethethao.modules.role.ERole;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.modules.verification.Verifications;
@@ -224,15 +226,19 @@ public class AccountAPI {
         return ResponseEntity.ok(accounts);
     }
 
-    // Lấy danh sách tài khoản có phân trang (ẩn tài khoản tối cao ADMIN)
+    // Lấy danh sách tài khoản có phân trang + tìm kiếm/lọc/sắp xếp toàn bộ (ẩn tài khoản tối cao ADMIN)
     @GetMapping
     public ResponseEntity<?> getAllUsers(
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit,
-            @RequestParam(value = "role", defaultValue = "USER") String roleName) {
+            @RequestParam(value = "role", defaultValue = "USER") String roleName,
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "status", defaultValue = "ALL") String status,
+            @RequestParam(value = "verified", defaultValue = "ALL") String verified,
+            @RequestParam(value = "sortBy", defaultValue = "DEFAULT") String sortBy) {
         try {
-            int page = pageNo.orElse(1);
-            int pageSize = limit.orElse(10);
+            int page = Math.max(1, pageNo.orElse(1));
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
             ERole roleEnum = ERole.fromString(roleName);
             if (roleEnum == ERole.ADMIN) {
                 PAGEAUTHDTO<Account> empty = new PAGEAUTHDTO<>();
@@ -245,30 +251,75 @@ public class AccountAPI {
             Role role = roleDAO.findByName(roleEnum)
                     .orElseThrow(() -> new RuntimeException("Error: Role " + roleName + " không tìm thấy"));
 
-            // Count total items first (excluding supreme ADMIN accounts)
-            long totalItems = accountDao.countByRolesAndStatusExcludingRole(role, 1, ERole.ADMIN);
+            String kw = search == null ? "" : search.trim();
+            String normStatus = status == null ? "ALL" : status.trim().toUpperCase();
+            String normVerified = verified == null ? "ALL" : verified.trim().toUpperCase();
+            String normSort = sortBy == null ? "DEFAULT" : sortBy.trim().toUpperCase();
 
-            // Calculate total pages
-            int totalPages = (int) Math.ceil((double) totalItems / pageSize);
+            boolean hasCustomQuery = !kw.isEmpty()
+                    || !"ALL".equals(normStatus)
+                    || !"ALL".equals(normVerified)
+                    || !"DEFAULT".equals(normSort);
 
-            // Adjust page number if current page would be empty
-            if (page > totalPages && totalPages > 0) {
-                page = totalPages;
-            }
-
-            Sort sort = Sort.by(
+            Sort defaultSort = Sort.by(
                     Sort.Order.desc("createdDate"),
                     Sort.Order.desc("id"));
 
-            Pageable pageable = PageRequest.of(page - 1, pageSize, sort);
-            Page<Account> accountPage = accountDao.findByRolesAndStatusExcludingRole(
-                    role, 1, ERole.ADMIN, pageable);
-            List<Account> accounts = accountPage.getContent();
+            Page<Account> accountPage;
+            if (!hasCustomQuery) {
+                long totalItems = accountDao.countByRolesAndStatusExcludingRole(role, 1, ERole.ADMIN);
+                int totalPages = (int) Math.ceil((double) totalItems / pageSize);
+                if (page > totalPages && totalPages > 0) page = totalPages;
+                Pageable pageable = PageRequest.of(page - 1, pageSize, defaultSort);
+                accountPage = accountDao.findByRolesAndStatusExcludingRole(role, 1, ERole.ADMIN, pageable);
+            } else {
+                List<Account> allAccounts = new ArrayList<>(accountDao.findByDeletedAtIsNull().stream()
+                        .filter(acc -> !isAdminAccount(acc))
+                        .filter(acc -> acc.getRoles() != null
+                                && acc.getRoles().stream().anyMatch(r -> r != null && r.getName() == roleEnum))
+                        .filter(acc -> {
+                            if ("ACTIVE".equals(normStatus)) return Integer.valueOf(1).equals(acc.getStatus());
+                            if ("LOCKED".equals(normStatus)) return !Integer.valueOf(1).equals(acc.getStatus());
+                            return true;
+                        })
+                        .filter(acc -> {
+                            if ("YES".equals(normVerified)) return Boolean.TRUE.equals(acc.getVerified());
+                            if ("NO".equals(normVerified)) return !Boolean.TRUE.equals(acc.getVerified());
+                            return true;
+                        })
+                        .filter(acc -> kw.isEmpty() || VietnameseSearchUtil.matchesAny(
+                                kw,
+                                acc.getId(),
+                                acc.getFullname(),
+                                acc.getEmail(),
+                                acc.getPhone(),
+                                acc.getAddress()))
+                        .toList());
+
+                if ("NAME_ASC".equals(normSort)) {
+                    allAccounts.sort(Comparator.comparing(acc ->
+                            VietnameseSearchUtil.normalize(acc.getFullname() != null ? acc.getFullname() : acc.getId())));
+                } else if ("ID_ASC".equals(normSort)) {
+                    allAccounts.sort(Comparator.comparing(
+                            acc -> acc.getId() != null ? acc.getId() : "",
+                            String.CASE_INSENSITIVE_ORDER));
+                } else {
+                    allAccounts.sort(Comparator
+                            .comparing((Account acc) -> acc.getCreatedDate() != null ? acc.getCreatedDate().getTime() : 0L)
+                            .reversed()
+                            .thenComparing(acc -> acc.getId() != null ? acc.getId() : "", Comparator.reverseOrder()));
+                }
+
+                int totalPages = (int) Math.ceil((double) allAccounts.size() / pageSize);
+                if (page > totalPages && totalPages > 0) page = totalPages;
+                Pageable pageable = PageRequest.of(page - 1, pageSize);
+                accountPage = VietnameseSearchUtil.toPage(allAccounts, pageable);
+            }
 
             PAGEAUTHDTO<Account> responseDTO = new PAGEAUTHDTO<>();
-            responseDTO.setData(accounts);
-            responseDTO.setTotalItems(totalItems);
-            responseDTO.setTotalPages(totalPages);
+            responseDTO.setData(accountPage.getContent());
+            responseDTO.setTotalItems(accountPage.getTotalElements());
+            responseDTO.setTotalPages(accountPage.getTotalPages());
             responseDTO.setCurrentPage(page);
             return ResponseEntity.ok(responseDTO);
         } catch (Exception e) {

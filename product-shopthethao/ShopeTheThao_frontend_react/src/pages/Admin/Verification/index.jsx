@@ -1,8 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Table, Row, Select, Col, DatePicker, Modal, Tag, Button } from "antd";
 import { Users, CheckCircle2, Clock, Lock, ShieldCheck, ArrowUpRight } from "lucide-react";
-import dayjs from "dayjs";
 import { useVerificationsManagement } from "hooks/useVerificationsManagement";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import {
@@ -17,18 +16,22 @@ import AccountInfoCard from "components/Admin/Verification/AccountInfoCard";
 import { AccountStatusTag } from "components/Admin/Accounts/AccountStatusBadges";
 import UserStatCard from "components/Admin/Accounts/UserStatCard";
 import { ADMIN_ROUTES } from "constants/routeConstants";
-import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const { RangePicker } = DatePicker;
 
 const Verifications = () => {
   const isMobile = useIsMobileViewport(768);
   const navigate = useNavigate();
+  const [searchInput, setSearchInput] = useState("");
   const [searchText, setSearchText] = useState("");
+  const searchTimerRef = useRef(null);
   const [dateRange, setDateRange] = useState(null);
   const [filterStatus, setFilterStatus] = useState("all");
   const [sortBy, setSortBy] = useState("NEWEST");
   const [detailRecord, setDetailRecord] = useState(null);
+
+  const fromDate = dateRange && dateRange[0] ? dateRange[0].format("YYYY-MM-DD") : "";
+  const toDate = dateRange && dateRange[1] ? dateRange[1].format("YYYY-MM-DD") : "";
 
   const {
     data,
@@ -41,53 +44,46 @@ const Verifications = () => {
     pageSize,
     setCurrentPage,
     handlePageSizeChange,
-  } = useVerificationsManagement();
+    refetch,
+  } = useVerificationsManagement({
+    search: searchText,
+    status: filterStatus,
+    fromDate,
+    toDate,
+    sortBy,
+  });
+
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
+  const handleSearch = (val) => {
+    setSearchInput(val);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      setSearchText(String(val || "").trim());
+      setCurrentPage(1);
+    }, 250);
+  };
 
   const activeFilterCount =
     (filterStatus !== "all" ? 1 : 0) +
-    (dateRange && dateRange[0] && dateRange[1] ? 1 : 0) +
+    (fromDate && toDate ? 1 : 0) +
     (sortBy !== "NEWEST" ? 1 : 0);
 
-  const filteredData = useMemo(() => {
-    const safeList = Array.isArray(data) ? data : [];
-    const list = safeList.filter((item) => {
-      const acc = item?.account || {};
-      if (searchText.trim()) {
-        if (!matchesVietnamese(searchText, acc.fullname, acc.email, acc.phone, acc.id)) {
-          return false;
-        }
-      }
-
-      if (filterStatus === "verified" && !acc.verified) return false;
-      if (filterStatus === "unverified" && acc.verified) return false;
-      if (filterStatus === "blocked" && acc.status !== 0) return false;
-
-      if (dateRange && dateRange[0] && dateRange[1] && item?.createdAt) {
-        const created = dayjs(item.createdAt);
-        if (
-          created.isBefore(dateRange[0].startOf("day")) ||
-          created.isAfter(dateRange[1].endOf("day"))
-        ) {
-          return false;
-        }
-      }
-      return true;
-    });
-    return [...list].sort((a, b) => {
-      if (sortBy === "ATTEMPTS_DESC") {
-        return Number(b?.attemptCount ?? 0) - Number(a?.attemptCount ?? 0);
-      }
-      const aTime = dayjs(a?.createdAt || 0).valueOf();
-      const bTime = dayjs(b?.createdAt || 0).valueOf();
-      return sortBy === "OLDEST" ? aTime - bTime : bTime - aTime;
-    });
-  }, [data, searchText, filterStatus, dateRange, sortBy]);
+  // Server already filters/sorts across ALL verification records
+  const filteredData = Array.isArray(data) ? data : [];
 
   const handleResetFilters = () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    setSearchInput("");
     setSearchText("");
     setDateRange(null);
     setFilterStatus("all");
     setSortBy("NEWEST");
+    setCurrentPage(1);
   };
 
   const cardsLoading = summaryLoading && !summary;
@@ -151,21 +147,27 @@ const Verifications = () => {
 
       <AdminPageToolbar
         className="!mb-0"
-        searchValue={searchText}
-        onSearchChange={setSearchText}
-        searchPlaceholder="Tìm theo tên, email, SĐT..."
+        searchValue={searchInput}
+        onSearchChange={handleSearch}
+        searchPlaceholder="Tìm theo ID, tên, email, SĐT, mục đích OTP..."
         extra={
           <>
             <RangePicker
               className="w-full sm:w-[240px] !h-[42px]"
               value={dateRange}
-              onChange={(dates) => setDateRange(dates)}
+              onChange={(dates) => {
+                setDateRange(dates);
+                setCurrentPage(1);
+              }}
               placeholder={["Từ ngày", "Đến ngày"]}
             />
             <Select
               value={filterStatus}
               className="w-full sm:w-[175px] !h-[42px]"
-              onChange={(value) => setFilterStatus(value)}
+              onChange={(value) => {
+                setFilterStatus(value);
+                setCurrentPage(1);
+              }}
               options={[
                 { value: "all", label: "Tất cả trạng thái" },
                 { value: "verified", label: "Đã xác thực" },
@@ -176,7 +178,10 @@ const Verifications = () => {
           </>
         }
         sortValue={sortBy}
-        onSortChange={setSortBy}
+        onSortChange={(val) => {
+          setSortBy(val);
+          setCurrentPage(1);
+        }}
         sortOptions={[
           { value: "NEWEST", label: "Mới nhất" },
           { value: "OLDEST", label: "Cũ nhất" },
@@ -185,10 +190,12 @@ const Verifications = () => {
         activeFilterCount={activeFilterCount}
         onResetFilters={handleResetFilters}
         resultText={
-          activeFilterCount > 0 || searchText.trim()
-            ? `Hiển thị ${filteredData.length} / ${Array.isArray(data) ? data.length : 0} lượt xác thực trên trang này`
+          activeFilterCount > 0 || searchText
+            ? `Tìm thấy ${totalItems} lượt xác thực phù hợp`
             : null
         }
+        onRefresh={refetch}
+        refreshLoading={loading}
       />
 
       {isMobile ? (

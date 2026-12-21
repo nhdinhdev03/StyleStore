@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { message, Form, Select, Tag, Tooltip } from "antd";
 import { Award, Mail, Phone } from "lucide-react";
 
@@ -13,59 +13,57 @@ import {
   BrandsTable,
 } from "components/Admin";
 import AdminStatStrip from "components/Admin/common/AdminStatStrip";
+import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
+import { normalizeVietnamese } from "utils/vietnameseSearch";
 import "./brands.scss";
 
 const Brands = () => {
   const isMobile = useIsMobileViewport(768);
-  const [totalItems, setTotalItems] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
-
   const [searchInput, setSearchInput] = useState("");
-  const [searchText, setSearchText] = useState("");
-  const [brands, setBrands] = useState([]);
+  const deferredSearch = useDeferredValue(searchInput);
+  const [allBrands, setAllBrands] = useState([]);
   const [open, setOpen] = useState(false);
   const [editBrand, setEditBrand] = useState(null);
   const [mobileDetailBrand, setMobileDetailBrand] = useState(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [refreshTick, setRefreshTick] = useState(0);
   const [countryFilter, setCountryFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("ID_DESC");
   const [form] = Form.useForm();
-  const debounceRef = useRef(null);
 
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
+  const fetchAllBrands = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await brandsApi.getAll();
+      const raw = Array.isArray(res?.data) ? res.data : [];
+      setAllBrands(
+        raw.map((b) => ({
+          ...b,
+          _searchIndex: normalizeVietnamese(
+            `${b?.id ?? ""} ${b?.name ?? ""} ${b?.phoneNumber ?? ""} ${b?.email ?? ""} ${b?.address ?? ""}`
+          ),
+        }))
+      );
+    } catch {
+      message.error("Không thể tải danh sách thương hiệu từ máy chủ.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
-    const getList = async () => {
-      setLoading(true);
-      try {
-        const res = await brandsApi.getByPage(currentPage, pageSize, searchText);
-        if (isMounted) {
-          setBrands(Array.isArray(res?.data) ? res.data : []);
-          setTotalItems(Number(res?.totalItems || 0));
-        }
-      } catch (error) {
-        if (isMounted) {
-          message.error("Không thể tải danh sách thương hiệu từ máy chủ.");
-        }
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-    getList();
-    return () => {
-      isMounted = false;
-    };
-  }, [currentPage, pageSize, searchText, refreshTick]);
+    fetchAllBrands();
+  }, [fetchAllBrands]);
+
+  const globalStats = useMemo(
+    () => ({
+      total: allBrands.length,
+      withPhone: allBrands.filter((b) => Boolean(b?.phoneNumber?.trim())).length,
+      withEmail: allBrands.filter((b) => Boolean(b?.email?.trim())).length,
+    }),
+    [allBrands]
+  );
 
   const handleAddNew = () => {
     setEditBrand(null);
@@ -83,7 +81,7 @@ const Brands = () => {
     try {
       await brandsApi.delete(id);
       message.success("Xóa thương hiệu thành công!");
-      setRefreshTick((t) => t + 1);
+      await fetchAllBrands();
     } catch (error) {
       const serverMsg =
         typeof error?.response?.data === "string"
@@ -118,7 +116,7 @@ const Brands = () => {
         await brandsApi.create(payload);
         message.success("Thêm thương hiệu thành công!");
       }
-      setRefreshTick((t) => t + 1);
+      await fetchAllBrands();
       setOpen(false);
       form.resetFields();
       setEditBrand(null);
@@ -134,35 +132,24 @@ const Brands = () => {
     }
   };
 
-  const handlePageSizeChange = (value) => {
-    setPageSize(value);
-    setCurrentPage(1);
-  };
-
-  const handleSearchChange = (value) => {
-    setSearchInput(value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setSearchText(value.trim());
-      setCurrentPage(1);
-    }, 300);
-  };
-
   const countryOptions = useMemo(() => {
     const addresses = Array.from(
-      new Set(brands.map((b) => b?.address?.trim()).filter(Boolean))
+      new Set(allBrands.map((b) => b?.address?.trim()).filter(Boolean))
     ).sort((a, b) => a.localeCompare(b, "vi"));
     return [
       { value: "ALL", label: "Tất cả quốc gia" },
       ...addresses.map((addr) => ({ value: addr, label: addr })),
     ];
-  }, [brands]);
+  }, [allBrands]);
 
   const activeFilterCount =
     (countryFilter !== "ALL" ? 1 : 0) + (sortBy !== "ID_DESC" ? 1 : 0);
 
   const displayedBrands = useMemo(() => {
-    let list = brands;
+    const needle = normalizeVietnamese(deferredSearch);
+    let list = needle
+      ? allBrands.filter((b) => b._searchIndex.includes(needle))
+      : allBrands;
     if (countryFilter !== "ALL") {
       list = list.filter((b) => (b?.address || "").trim() === countryFilter);
     }
@@ -172,15 +159,29 @@ const Brands = () => {
       if (sortBy === "NAME_DESC") return (b?.name || "").localeCompare(a?.name || "", "vi");
       return Number(b?.id || 0) - Number(a?.id || 0);
     });
-  }, [brands, countryFilter, sortBy]);
+  }, [allBrands, deferredSearch, countryFilter, sortBy]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems,
+    totalPages,
+    paginatedData,
+    resetPage,
+  } = useClientPagination(displayedBrands, 10);
+
+  const handleSearchChange = (value) => {
+    setSearchInput(value);
+    resetPage();
+  };
 
   const handleResetFilters = () => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
     setSearchInput("");
-    setSearchText("");
     setCountryFilter("ALL");
     setSortBy("ID_DESC");
-    setCurrentPage(1);
+    resetPage();
   };
 
   const columns = [
@@ -273,29 +274,29 @@ const Brands = () => {
         </div>
 
         <AdminStatStrip
-          loading={loading && brands.length === 0}
+          loading={loading && allBrands.length === 0}
           items={[
             {
               key: "total",
               label: "Tổng thương hiệu",
-              value: totalItems,
-              hint: "Đồng bộ trên cửa hàng & kho",
+              value: globalStats.total,
+              hint: "Toàn bộ hệ thống & cửa hàng",
               icon: Award,
               tone: "neutral",
             },
             {
               key: "phone",
               label: "Có SĐT liên hệ",
-              value: brands.filter((b) => Boolean(b?.phoneNumber)).length,
-              hint: "Tính trên trang hiện tại",
+              value: globalStats.withPhone,
+              hint: "Thống kê toàn bộ thương hiệu",
               icon: Phone,
               tone: "blue",
             },
             {
               key: "email",
               label: "Có email đối tác",
-              value: brands.filter((b) => Boolean(b?.email)).length,
-              hint: "Tính trên trang hiện tại",
+              value: globalStats.withEmail,
+              hint: "Thống kê toàn bộ thương hiệu",
               icon: Mail,
               tone: "green",
             },
@@ -309,7 +310,10 @@ const Brands = () => {
           extra={
             <Select
               value={countryFilter}
-              onChange={setCountryFilter}
+              onChange={(val) => {
+                setCountryFilter(val);
+                resetPage();
+              }}
               className="w-full sm:w-[170px] !h-[42px]"
               options={countryOptions}
               showSearch
@@ -318,7 +322,10 @@ const Brands = () => {
             />
           }
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            resetPage();
+          }}
           sortOptions={[
             { value: "ID_DESC", label: "Mới nhất" },
             { value: "ID_ASC", label: "Cũ nhất" },
@@ -328,11 +335,11 @@ const Brands = () => {
           activeFilterCount={activeFilterCount}
           onResetFilters={handleResetFilters}
           resultText={
-            activeFilterCount > 0 || searchText
-              ? `Hiển thị ${displayedBrands.length} / ${brands.length} thương hiệu trên trang này`
+            activeFilterCount > 0 || searchInput.trim()
+              ? `Tìm thấy ${displayedBrands.length} / ${allBrands.length} thương hiệu phù hợp`
               : null
           }
-          onRefresh={() => setRefreshTick((t) => t + 1)}
+          onRefresh={fetchAllBrands}
           refreshLoading={loading}
           actionLabel="Thêm thương hiệu"
           onAction={handleAddNew}
@@ -340,7 +347,7 @@ const Brands = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={displayedBrands}
+            items={paginatedData}
             loading={loading}
             emptyText="Không có thương hiệu nào phù hợp."
             hint="Chạm vào thương hiệu để xem thông tin liên hệ, chỉnh sửa hoặc xóa."
@@ -368,7 +375,7 @@ const Brands = () => {
             )}
           />
         ) : (
-          <BrandsTable brands={displayedBrands} loading={loading} columns={columns} />
+          <BrandsTable brands={paginatedData} loading={loading} columns={columns} />
         )}
 
         <AdminMobileSheet

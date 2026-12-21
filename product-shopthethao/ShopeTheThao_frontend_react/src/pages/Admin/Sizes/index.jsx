@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from "react";
-import { Form } from "antd";
-import { Ruler, ArrowUpDown, Layers } from "lucide-react";
-import { useSizeManagement } from "hooks/useSizeManagement";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Form, message } from "antd";
+import { Ruler, ArrowUpDown, Hash } from "lucide-react";
+import sizeApi from "api/Admin/Sizes/SizesApi";
+import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
+import { normalizeVietnamese } from "utils/vietnameseSearch";
 import "./size.scss";
 import {
   AdminMobileList,
@@ -20,25 +22,79 @@ const Sizes = () => {
   const [editSize, setEditSize] = useState(null);
   const [mobileDetailSize, setMobileDetailSize] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [allSizes, setAllSizes] = useState([]);
+  const [searchText, setSearchText] = useState("");
+  const deferredSearch = useDeferredValue(searchText);
   const [sortBy, setSortBy] = useState("ORDER_ASC");
   const [form] = Form.useForm();
 
-  const {
-    size,
-    loading,
-    totalItems,
-    totalPages,
-    currentPage,
-    pageSize,
-    setCurrentPage,
-    handlePageSizeChange,
-    createSize,
-    updateSize,
-    deleteSize,
-    searchText,
-    handleSearch,
-    refetch,
-  } = useSizeManagement();
+  const fetchAllSizes = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await sizeApi.getAll();
+      const raw = Array.isArray(res?.data) ? res.data : [];
+      setAllSizes(
+        raw.map((s) => ({
+          ...s,
+          _searchIndex: normalizeVietnamese(`${s?.id ?? ""} ${s?.name ?? ""}`),
+        }))
+      );
+    } catch {
+      message.error("Không thể tải danh sách kích thước từ máy chủ.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAllSizes();
+  }, [fetchAllSizes]);
+
+  const globalStats = useMemo(() => {
+    const orders = allSizes.map((s) => Number(s?.sortOrder ?? 0));
+    return {
+      total: allSizes.length,
+      maxOrder: orders.length > 0 ? Math.max(...orders) : 0,
+      minOrder: orders.length > 0 ? Math.min(...orders) : 0,
+    };
+  }, [allSizes]);
+
+  const createSize = async (payload) => {
+    try {
+      await sizeApi.create(payload);
+      message.success("Thêm kích thước thành công!");
+      await fetchAllSizes();
+      return true;
+    } catch {
+      message.error("Lỗi khi lưu kích thước!");
+      return false;
+    }
+  };
+
+  const updateSize = async (id, payload) => {
+    try {
+      await sizeApi.update(id, payload);
+      message.success("Cập nhật kích thước thành công!");
+      await fetchAllSizes();
+      return true;
+    } catch {
+      message.error("Lỗi khi lưu kích thước!");
+      return false;
+    }
+  };
+
+  const handleDeleteSize = async (id) => {
+    try {
+      await sizeApi.delete(id);
+      message.success("Xóa kích thước thành công!");
+      await fetchAllSizes();
+      return true;
+    } catch {
+      message.error("Không thể xóa kích thước!");
+      return false;
+    }
+  };
 
   const handleModalOk = async () => {
     if (submitting) return;
@@ -75,18 +131,39 @@ const Sizes = () => {
   const activeFilterCount = sortBy !== "ORDER_ASC" ? 1 : 0;
 
   const displayedSizes = useMemo(() => {
-    return [...size].sort((a, b) => {
+    const needle = normalizeVietnamese(deferredSearch);
+    const list = needle
+      ? allSizes.filter((s) => s._searchIndex.includes(needle))
+      : allSizes;
+    return [...list].sort((a, b) => {
       if (sortBy === "ORDER_DESC") return Number(b?.sortOrder ?? 0) - Number(a?.sortOrder ?? 0);
       if (sortBy === "NAME_ASC") return (a?.name || "").localeCompare(b?.name || "", "vi", { numeric: true });
       if (sortBy === "ID_DESC") return Number(b?.id || 0) - Number(a?.id || 0);
       if (sortBy === "ID_ASC") return Number(a?.id || 0) - Number(b?.id || 0);
       return Number(a?.sortOrder ?? 0) - Number(b?.sortOrder ?? 0);
     });
-  }, [size, sortBy]);
+  }, [allSizes, deferredSearch, sortBy]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems,
+    totalPages,
+    paginatedData,
+    resetPage,
+  } = useClientPagination(displayedSizes, 10);
+
+  const handleSearch = (val) => {
+    setSearchText(val);
+    resetPage();
+  };
 
   const handleResetFilters = () => {
-    handleSearch("");
+    setSearchText("");
     setSortBy("ORDER_ASC");
+    resetPage();
   };
 
   return (
@@ -97,33 +174,30 @@ const Sizes = () => {
         </div>
 
         <AdminStatStrip
-          loading={loading && size.length === 0}
+          loading={loading && allSizes.length === 0}
           items={[
             {
               key: "total",
               label: "Tổng kích thước",
-              value: totalItems,
-              hint: "Sẵn dùng cho biến thể sản phẩm",
+              value: globalStats.total,
+              hint: "Toàn bộ kích cỡ trong hệ thống",
               icon: Ruler,
               tone: "neutral",
             },
             {
               key: "maxOrder",
               label: "Thứ tự cao nhất",
-              value:
-                size.length > 0
-                  ? Math.max(...size.map((s) => Number(s?.sortOrder ?? 0)))
-                  : 0,
-              hint: "Tính trên trang hiện tại",
+              value: globalStats.maxOrder,
+              hint: "Thống kê toàn bộ kích cỡ",
               icon: ArrowUpDown,
               tone: "blue",
             },
             {
-              key: "page",
-              label: "Hiển thị trang này",
-              value: size.length,
-              hint: `Trang ${currentPage} / ${totalPages}`,
-              icon: Layers,
+              key: "minOrder",
+              label: "Thứ tự bắt đầu",
+              value: globalStats.minOrder,
+              hint: "Vị trí ưu tiên hiển thị đầu",
+              icon: Hash,
               tone: "green",
             },
           ]}
@@ -134,7 +208,10 @@ const Sizes = () => {
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm theo ID hoặc tên kích thước..."
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            resetPage();
+          }}
           sortOptions={[
             { value: "ORDER_ASC", label: "Thứ tự tăng dần" },
             { value: "ORDER_DESC", label: "Thứ tự giảm dần" },
@@ -146,10 +223,10 @@ const Sizes = () => {
           onResetFilters={handleResetFilters}
           resultText={
             activeFilterCount > 0 || searchText?.trim()
-              ? `Hiển thị ${displayedSizes.length} / ${size.length} kích cỡ trên trang này`
+              ? `Tìm thấy ${displayedSizes.length} / ${allSizes.length} kích cỡ phù hợp`
               : null
           }
-          onRefresh={refetch}
+          onRefresh={fetchAllSizes}
           refreshLoading={loading}
           actionLabel="Thêm kích thước"
           onAction={() => {
@@ -174,7 +251,7 @@ const Sizes = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={displayedSizes}
+            items={paginatedData}
             loading={loading}
             emptyText="Không có kích thước nào phù hợp."
             hint="Chạm vào kích thước để xem chi tiết, chỉnh sửa hoặc xóa."
@@ -194,9 +271,9 @@ const Sizes = () => {
         ) : (
           <div className="table-container">
             <SizeTable
-              sizeData={displayedSizes}
+              sizeData={paginatedData}
               handleEditData={handleEditData}
-              handleDelete={deleteSize}
+              handleDelete={handleDeleteSize}
               loading={loading}
             />
           </div>
@@ -219,7 +296,7 @@ const Sizes = () => {
             { label: "Thứ tự hiển thị", value: mobileDetailSize?.sortOrder ?? 0, mono: true, fullWidth: true },
           ]}
           onEdit={mobileDetailSize ? () => handleEditData(mobileDetailSize) : null}
-          onDelete={mobileDetailSize ? () => deleteSize(mobileDetailSize.id) : null}
+          onDelete={mobileDetailSize ? () => handleDeleteSize(mobileDetailSize.id) : null}
           deleteTitle={`Xóa kích cỡ "${mobileDetailSize?.name}"?`}
         />
 

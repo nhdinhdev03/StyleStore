@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Button, Input, Select, Tooltip } from "antd";
 import {
   FilterOutlined,
@@ -6,11 +6,14 @@ import {
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
-import { ArrowUpDown, RotateCcw } from "lucide-react";
+import { ArrowUpDown, ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 /**
  * Unified Admin Search + Filters + Sort + Reset + Refresh + Primary Action Toolbar.
- * Mobile-first: stacked full-width controls on phones, crisp horizontal row on desktop.
+ * Responsive across 320px phones, phablets, tablets (iPad), and wide desktops:
+ * - Mobile (<640px): Compact 2-row header with collapsible filter drawer (keeps table/list visible above the fold).
+ * - Tablet/Desktop (>=640px): Search + Refresh + Primary Action always stay cleanly anchored on Row 1;
+ *   Filters + Sort + Reset flow neatly in Row 2 with zero orphan wrapped buttons.
  */
 const AdminPageToolbar = ({
   searchValue,
@@ -34,9 +37,15 @@ const AdminPageToolbar = ({
   extra = null,
   className = "",
 }) => {
-  const hasActiveFilters =
-    Number(activeFilterCount) > 0 ||
-    (typeof searchValue === "string" && searchValue.trim().length > 0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const count = Number(activeFilterCount) || 0;
+  const hasSearch = typeof searchValue === "string" && searchValue.trim().length > 0;
+  const hasActiveFilters = count > 0 || hasSearch;
+  const hasSort = Array.isArray(sortOptions) && sortOptions.length > 0 && Boolean(onSortChange);
+  const hasExtra = Boolean(extra);
+  const hasAnyFilterControl = hasExtra || hasSort;
+  const useMobileDrawer = hasExtra;
 
   const actionButton =
     actionLabel && onAction ? (
@@ -45,15 +54,64 @@ const AdminPageToolbar = ({
         icon={actionIcon}
         disabled={actionDisabled}
         onClick={onAction}
-        className="w-full sm:w-auto !h-[42px] !px-4 !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324] shrink-0"
+        className="!h-[40px] !px-3 sm:!px-4 !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324] shrink-0 whitespace-nowrap !text-[12.5px] sm:!text-[13px] max-w-full overflow-hidden"
       >
-        {actionLabel}
+        <span className="truncate">{actionLabel}</span>
       </Button>
     ) : null;
 
+  const refreshButton = onRefresh ? (
+    <Tooltip title="Làm mới dữ liệu">
+      <Button
+        icon={<ReloadOutlined spin={refreshLoading} />}
+        onClick={onRefresh}
+        disabled={refreshLoading}
+        aria-label="Làm mới dữ liệu"
+        className="!h-[40px] !w-[40px] !p-0 !rounded-lg shrink-0 inline-flex items-center justify-center"
+      />
+    </Tooltip>
+  ) : null;
+
+  const sortSelect = hasSort ? (
+    <Select
+      value={sortValue}
+      onChange={onSortChange}
+      placeholder={sortPlaceholder}
+      suffixIcon={<ArrowUpDown size={13} className="text-[#64748B]" />}
+      className="w-full sm:w-[170px] !h-[40px]"
+      options={sortOptions}
+      aria-label="Sắp xếp danh sách"
+    />
+  ) : null;
+
+  const resetButton =
+    onResetFilters && hasActiveFilters ? (
+      <Tooltip title="Xóa toàn bộ bộ lọc & sắp xếp">
+        <Button
+          icon={<RotateCcw size={13} />}
+          onClick={onResetFilters}
+          className="!h-[40px] !px-3 !rounded-lg !font-semibold !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2] hover:!bg-[#FEE2E2] inline-flex items-center justify-center gap-1.5 shrink-0"
+        >
+          <span>
+            Đặt lại{count > 0 ? ` (${count})` : ""}
+          </span>
+        </Button>
+      </Tooltip>
+    ) : null;
+
+  const wrappedAction =
+    actionTooltip && actionButton ? (
+      <Tooltip title={actionTooltip}>
+        <span className="inline-flex min-w-0 max-w-full">{actionButton}</span>
+      </Tooltip>
+    ) : (
+      actionButton
+    );
+
   return (
-    <div className={`flex flex-col gap-2 mb-4 ${className}`}>
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-2.5">
+    <div className={`ss-admin-toolbar flex flex-col gap-2 mb-4 ${className}`}>
+      {/* ROW 1 — Search (full width on mobile, flex-1 on >=640px) + Refresh & Action anchored cleanly on >=640px */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
         {showSearch && (
           <Input
             allowClear
@@ -61,69 +119,123 @@ const AdminPageToolbar = ({
             onChange={(e) => onSearchChange?.(e.target.value)}
             prefix={<SearchOutlined className="text-[#94A3B8]" />}
             placeholder={searchPlaceholder}
-            className="w-full sm:flex-1 sm:min-w-[210px] !h-[42px] !rounded-lg"
+            className="w-full sm:flex-1 sm:min-w-[200px] !h-[40px] !rounded-lg"
           />
         )}
 
-        {(extra || (Array.isArray(sortOptions) && sortOptions.length > 0) || (onResetFilters && hasActiveFilters)) && (
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
-            {extra}
-
-            {Array.isArray(sortOptions) && sortOptions.length > 0 && onSortChange && (
-              <Select
-                value={sortValue}
-                onChange={onSortChange}
-                placeholder={sortPlaceholder}
-                suffixIcon={<ArrowUpDown size={13} className="text-[#64748B]" />}
-                className="w-full sm:w-[175px] !h-[42px]"
-                options={sortOptions}
-                aria-label="Sắp xếp danh sách"
-              />
-            )}
-
-            {onResetFilters && hasActiveFilters && (
-              <Tooltip title="Xóa toàn bộ bộ lọc & sắp xếp">
-                <Button
-                  icon={<RotateCcw size={13} />}
-                  onClick={onResetFilters}
-                  className="!h-[42px] !px-3 !rounded-lg !font-semibold !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2] hover:!bg-[#FEE2E2] inline-flex items-center gap-1.5 shrink-0"
-                >
-                  Đặt lại
-                  {Number(activeFilterCount) > 0 ? ` (${activeFilterCount})` : ""}
-                </Button>
-              </Tooltip>
-            )}
+        {/* Desktop / Tablet inline Refresh + Primary Action (never wraps onto orphan Row 3!) */}
+        {(refreshButton || wrappedAction) && (
+          <div className="hidden sm:flex items-center gap-2 shrink-0 sm:ml-auto">
+            {refreshButton}
+            {wrappedAction}
           </div>
         )}
 
-        {(onRefresh || actionButton) && (
-          <div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
-            {onRefresh && (
-              <Tooltip title="Làm mới dữ liệu">
-                <Button
-                  icon={<ReloadOutlined spin={refreshLoading} />}
-                  onClick={onRefresh}
-                  disabled={refreshLoading}
-                  aria-label="Làm mới dữ liệu"
-                  className="!h-[42px] !w-[42px] !p-0 !rounded-lg shrink-0 inline-flex items-center justify-center"
-                />
-              </Tooltip>
-            )}
-            {actionTooltip && actionButton ? (
-              <Tooltip title={actionTooltip} className="flex-1 sm:flex-none">
-                <span className="inline-flex w-full sm:w-auto">{actionButton}</span>
-              </Tooltip>
-            ) : (
-              actionButton
-            )}
+        {/* Mobile (<640px) compact 1-row controls bar */}
+        {(hasAnyFilterControl || refreshButton || wrappedAction) && (
+          <div className="flex sm:hidden items-center gap-1.5 w-full min-w-0">
+            {useMobileDrawer ? (
+              <Button
+                onClick={() => setFiltersOpen((prev) => !prev)}
+                aria-expanded={filtersOpen}
+                aria-label="Mở hoặc thu gọn bộ lọc"
+                className={`!h-[40px] !px-2.5 !rounded-lg shrink-0 inline-flex items-center gap-1.5 !text-[12.5px] !font-semibold ${
+                  filtersOpen || count > 0
+                    ? "!bg-[#0B1324] !text-white !border-[#0B1324]"
+                    : "!bg-white !text-[#0B1324] !border-[#CBD5E1]"
+                }`}
+              >
+                <SlidersHorizontal size={13.5} aria-hidden="true" />
+                <span>Lọc{count > 0 ? ` (${count})` : ""}</span>
+                {filtersOpen ? (
+                  <ChevronUp size={13} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={13} aria-hidden="true" />
+                )}
+              </Button>
+            ) : hasSort ? (
+              <div className="flex-1 min-w-0">{sortSelect}</div>
+            ) : null}
+
+            {refreshButton}
+
+            {wrappedAction ? (
+              <div className="flex-1 min-w-0 flex justify-end">{wrappedAction}</div>
+            ) : useMobileDrawer && onResetFilters && hasActiveFilters ? (
+              <Button
+                icon={<RotateCcw size={13} />}
+                onClick={onResetFilters}
+                className="flex-1 min-w-0 !h-[40px] !px-2.5 !rounded-lg !font-semibold !text-[12.5px] !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2] inline-flex items-center justify-center gap-1"
+              >
+                <span className="truncate">Đặt lại{count > 0 ? ` (${count})` : ""}</span>
+              </Button>
+            ) : null}
           </div>
         )}
       </div>
 
-      {resultText && (
-        <div className="flex items-center gap-1.5 text-[11.5px] text-[#64748B] px-0.5">
-          <FilterOutlined className="text-[11px]" />
-          <span>{resultText}</span>
+      {/* Mobile collapsible Filter & Sort Drawer */}
+      {useMobileDrawer && filtersOpen && (
+        <div className="sm:hidden p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col gap-2">
+          <div className="ss-admin-toolbar-drawer grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+            {extra}
+            {sortSelect}
+          </div>
+          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#E2E8F0]">
+            {onResetFilters && hasActiveFilters ? (
+              <Button
+                icon={<RotateCcw size={13} />}
+                onClick={onResetFilters}
+                className="flex-1 !h-[36px] !px-2.5 !rounded-lg !text-[12.5px] !font-semibold !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2]"
+              >
+                Đặt lại{count > 0 ? ` (${count})` : ""}
+              </Button>
+            ) : (
+              <span className="text-[11px] text-[#64748B]">
+                Lọc trên toàn bộ dữ liệu hệ thống
+              </span>
+            )}
+            <Button
+              type="primary"
+              onClick={() => setFiltersOpen(false)}
+              className="!h-[36px] !px-4 !rounded-lg !text-[12.5px] !font-semibold !bg-[#0B1324] !border-[#0B1324] shrink-0"
+            >
+              Xong
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Desktop / Tablet Row 2 — Filters + Sort + Dynamic Reset */}
+      {(hasExtra || hasSort || (onResetFilters && hasActiveFilters)) && (
+        <div className="ss-admin-toolbar-filters hidden sm:flex flex-wrap items-center gap-2">
+          {extra}
+          {sortSelect}
+          {resetButton}
+        </div>
+      )}
+
+      {/* Summary Bar — Count + quick 1-tap Reset on mobile even while filter drawer is closed */}
+      {(resultText || (hasActiveFilters && onResetFilters)) && (
+        <div className="flex items-center justify-between gap-2 px-0.5 min-h-[20px]">
+          {resultText ? (
+            <div className="flex items-center gap-1.5 text-[11.5px] text-[#64748B] min-w-0">
+              <FilterOutlined className="text-[11px] shrink-0" />
+              <span className="truncate">{resultText}</span>
+            </div>
+          ) : (
+            <span />
+          )}
+          {onResetFilters && hasActiveFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="sm:hidden inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#B83B23] bg-transparent border-0 p-0 cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <RotateCcw size={11.5} aria-hidden="true" />
+              Đặt lại{count > 0 ? ` (${count})` : ""}
+            </button>
+          )}
         </div>
       )}
     </div>

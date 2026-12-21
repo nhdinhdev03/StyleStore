@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import {
   Table,
   Modal,
@@ -10,7 +10,8 @@ import {
 } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { Pencil, Shield, ShieldPlus, Lock, CheckCircle2 } from "lucide-react";
-import { useRolesManagement } from "hooks/useRolesManagement";
+import { rolesApi } from "api/Admin";
+import useClientPagination from "hooks/useClientPagination";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import {
   AdminMobileList,
@@ -24,7 +25,7 @@ import "./roles.scss";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 import { useAvailableRoles } from 'hooks/useAvailableRoles';
 import { getRoleMeta } from "hooks/roles";
-import { matchesVietnamese } from "utils/vietnameseSearch";
+import { normalizeVietnamese } from "utils/vietnameseSearch";
 
 const Roles = () => {
   const isMobile = useIsMobileViewport(768);
@@ -32,24 +33,87 @@ const Roles = () => {
   const [editRole, setEditRole] = useState(null);
   const [mobileDetailRole, setMobileDetailRole] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [roles, setRoles] = useState([]);
   const [form] = Form.useForm();
   const [searchText, setSearchText] = useState("");
+  const deferredSearch = useDeferredValue(searchText);
   const [sortBy, setSortBy] = useState("ID_ASC");
 
-  const {
-    roles,
-    loading,
-    totalItems,
-    totalPages,
-    currentPage,
-    pageSize,
-    setCurrentPage,
-    handlePageSizeChange,
-    createRole,
-    updateRole,
-    deleteRole,
-    refetch,
-  } = useRolesManagement();
+  const refetch = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await rolesApi.getAll();
+      const raw = Array.isArray(res?.data) ? res.data : [];
+      // Always protect and hide supreme ADMIN role
+      setRoles(
+        raw
+          .filter((role) => String(role?.name || "").toUpperCase() !== "ADMIN")
+          .map((role) => ({
+            ...role,
+            _searchIndex: normalizeVietnamese(
+              `${role?.id ?? ""} ${role?.name ?? ""} ${role?.description ?? ""}`
+            ),
+          }))
+      );
+    } catch {
+      message.error("Không thể lấy danh sách vai trò. Vui lòng thử lại!");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refetch();
+  }, [refetch]);
+
+  const createRole = async (values) => {
+    try {
+      await rolesApi.create(values);
+      message.success("Thêm vai trò thành công!");
+      await refetch();
+      return true;
+    } catch (error) {
+      message.error(
+        typeof error?.response?.data === "string"
+          ? error.response.data
+          : error?.response?.data?.message || "Lỗi khi thêm vai trò!"
+      );
+      return false;
+    }
+  };
+
+  const updateRole = async (id, values) => {
+    try {
+      await rolesApi.update(id, values);
+      message.success("Cập nhật vai trò thành công!");
+      await refetch();
+      return true;
+    } catch (error) {
+      message.error(
+        typeof error?.response?.data === "string"
+          ? error.response.data
+          : error?.response?.data?.message || "Lỗi khi cập nhật vai trò!"
+      );
+      return false;
+    }
+  };
+
+  const deleteRole = async (id) => {
+    try {
+      await rolesApi.delete(id);
+      message.success("Xóa vai trò thành công!");
+      await refetch();
+      return true;
+    } catch (error) {
+      message.error(
+        typeof error?.response?.data === "string"
+          ? error.response.data
+          : error?.response?.data?.message || "Không thể xóa vai trò!"
+      );
+      return false;
+    }
+  };
 
   const availableRoles = useAvailableRoles(roles);
 
@@ -99,28 +163,16 @@ const Roles = () => {
   // Handle search input change
   const handleSearch = (value) => {
     setSearchText(value);
+    resetPage();
   };
-
-  const visibleRoleCount = useMemo(
-    () =>
-      (roles || []).filter(
-        (role) => String(role?.name || "").toUpperCase() !== "ADMIN"
-      ).length,
-    [roles]
-  );
 
   const activeFilterCount = sortBy !== "ID_ASC" ? 1 : 0;
 
   const filteredRoles = useMemo(() => {
-    // Always protect and hide supreme ADMIN role from management list
-    let list = (roles || []).filter(
-      (role) => String(role?.name || "").toUpperCase() !== "ADMIN"
-    );
-    if (searchText.trim()) {
-      list = list.filter((role) =>
-        matchesVietnamese(searchText, role.name, role.description, role.id)
-      );
-    }
+    const needle = normalizeVietnamese(deferredSearch);
+    const list = needle
+      ? roles.filter((role) => role._searchIndex.includes(needle))
+      : roles;
     return [...list].sort((a, b) => {
       if (sortBy === "ID_DESC") return Number(b.id || 0) - Number(a.id || 0);
       if (sortBy === "NAME_ASC") {
@@ -128,7 +180,20 @@ const Roles = () => {
       }
       return Number(a.id || 0) - Number(b.id || 0);
     });
-  }, [roles, searchText, sortBy]);
+  }, [roles, deferredSearch, sortBy]);
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    handlePageSizeChange,
+    totalItems,
+    totalPages,
+    paginatedData,
+    resetPage,
+  } = useClientPagination(filteredRoles, 10);
+
+  const visibleRoleCount = roles.length;
 
   const columns = [
     {
@@ -217,7 +282,10 @@ const Roles = () => {
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm kiếm theo tên, mô tả vai trò..."
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            resetPage();
+          }}
           sortOptions={[
             { value: "ID_ASC", label: "ID tăng dần" },
             { value: "ID_DESC", label: "ID giảm dần" },
@@ -227,10 +295,11 @@ const Roles = () => {
           onResetFilters={() => {
             setSearchText("");
             setSortBy("ID_ASC");
+            resetPage();
           }}
           resultText={
             activeFilterCount > 0 || searchText.trim()
-              ? `Hiển thị ${filteredRoles.length} / ${visibleRoleCount} vai trò cho phép`
+              ? `Tìm thấy ${filteredRoles.length} / ${visibleRoleCount} vai trò cho phép`
               : null
           }
           onRefresh={refetch}
@@ -324,7 +393,7 @@ const Roles = () => {
 
         {isMobile ? (
           <AdminMobileList
-            items={filteredRoles}
+            items={paginatedData}
             loading={loading}
             emptyText="Không có vai trò nào phù hợp."
             hint="Chạm vào vai trò để xem mô tả, chỉnh sửa hoặc xóa."
@@ -344,7 +413,7 @@ const Roles = () => {
               columns={columns}
               loading={loading}
               scroll={{ x: 700 }}
-              dataSource={filteredRoles.map((role) => ({
+              dataSource={paginatedData.map((role) => ({
                 ...role,
                 key: role.id,
               }))}

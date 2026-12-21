@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   message,
@@ -66,7 +66,9 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   const [FileList, setFileList] = useState([]);
   const [statusChecked, setStatusChecked] = useState(editUser?.status === 1);
   const [isStatusEditable, setIsStatusEditable] = useState(false);
+  const [searchInput, setSearchInput] = useState("");
   const [searchText, setSearchText] = useState("");
+  const searchTimerRef = useRef(null);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [verifiedFilter, setVerifiedFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("DEFAULT");
@@ -74,12 +76,24 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   const [lockLoading, setLockLoading] = useState(false);
 
   useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     let isMounted = true;
     const getList = async () => {
       setLoading(true);
       setSummaryLoading(true);
       const [pageResult, summaryResult] = await Promise.allSettled([
-        accountsUserApi.getByPage(currentPage, pageSize),
+        accountsUserApi.getByPageWithFilters(currentPage, pageSize, {
+          role: "USER",
+          search: searchText,
+          status: statusFilter,
+          verified: verifiedFilter,
+          sortBy,
+        }),
         accountsUserApi.getSummary(),
       ]);
 
@@ -89,7 +103,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
         const res = pageResult.value;
         if (res.data && Array.isArray(res.data)) {
           setUser(res.data);
-          setTotalItems(res.totalItems);
+          setTotalItems(Number(res.totalItems || 0));
           if (currentPage > res.totalPages && res.totalPages > 0) {
             setCurrentPage(res.totalPages);
           }
@@ -111,7 +125,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
     return () => {
       isMounted = false;
     };
-  }, [currentPage, pageSize, refresh]);
+  }, [currentPage, pageSize, searchText, statusFilter, verifiedFilter, sortBy, refresh]);
 
   const handleChange = async ({ fileList }) => {
     setFileList(fileList);
@@ -341,7 +355,12 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   };
 
   const handleSearch = (value) => {
-    setSearchText(value);
+    setSearchInput(value);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      setSearchText(String(value || "").trim());
+      setCurrentPage(1);
+    }, 250);
   };
 
   const activeFilterCount =
@@ -349,68 +368,26 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
     (verifiedFilter !== "ALL" ? 1 : 0) +
     (sortBy !== "DEFAULT" ? 1 : 0);
 
-  const visibleAccountCount = useMemo(
+  // Server already filters/sorts ALL customer records; keep supreme ADMIN guard on UI too
+  const displayedUsers = useMemo(
     () =>
       (user || []).filter(
         (account) =>
           !(account?.roles || []).some(
             (r) => String(r?.name || "").toUpperCase() === "ADMIN"
           )
-      ).length,
+      ),
     [user]
   );
 
-  const displayedUsers = useMemo(() => {
-    // Always protect and hide supreme ADMIN accounts from management lists
-    let list = (user || []).filter(
-      (account) =>
-        !(account?.roles || []).some(
-          (r) => String(r?.name || "").toUpperCase() === "ADMIN"
-        )
-    );
-    if (statusFilter === "ACTIVE") {
-      list = list.filter((account) => account.status === 1);
-    } else if (statusFilter === "LOCKED") {
-      list = list.filter((account) => account.status !== 1);
-    }
-    if (verifiedFilter === "YES") {
-      list = list.filter((account) => Boolean(account.verified));
-    } else if (verifiedFilter === "NO") {
-      list = list.filter((account) => !account.verified);
-    }
-    if (searchText.trim()) {
-      list = list.filter((account) =>
-        matchesVietnamese(
-          searchText,
-          account.fullname,
-          account.email,
-          account.phone,
-          account.address,
-          account.id
-        )
-      );
-    }
-    if (sortBy === "NAME_ASC") {
-      return [...list].sort((a, b) =>
-        String(a.fullname || a.id || "").localeCompare(
-          String(b.fullname || b.id || ""),
-          "vi"
-        )
-      );
-    }
-    if (sortBy === "ID_ASC") {
-      return [...list].sort((a, b) =>
-        String(a.id || "").localeCompare(String(b.id || ""), "vi", { numeric: true })
-      );
-    }
-    return list;
-  }, [user, statusFilter, verifiedFilter, searchText, sortBy]);
-
   const handleResetFilters = () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    setSearchInput("");
     setSearchText("");
     setStatusFilter("ALL");
     setVerifiedFilter("ALL");
     setSortBy("DEFAULT");
+    setCurrentPage(1);
   };
 
   const columns = [
@@ -605,14 +582,17 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
         </Row>
 
         <AdminPageToolbar
-          searchValue={searchText}
+          searchValue={searchInput}
           onSearchChange={handleSearch}
-          searchPlaceholder="Tìm kiếm theo tên, email, số điện thoại..."
+          searchPlaceholder="Tìm kiếm theo ID, tên, email, SĐT, địa chỉ..."
           extra={
             <>
               <Select
                 value={statusFilter}
-                onChange={setStatusFilter}
+                onChange={(val) => {
+                  setStatusFilter(val);
+                  setCurrentPage(1);
+                }}
                 className="w-full sm:w-[155px] !h-[42px]"
                 aria-label="Lọc trạng thái tài khoản"
                 options={[
@@ -623,7 +603,10 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
               />
               <Select
                 value={verifiedFilter}
-                onChange={setVerifiedFilter}
+                onChange={(val) => {
+                  setVerifiedFilter(val);
+                  setCurrentPage(1);
+                }}
                 className="w-full sm:w-[155px] !h-[42px]"
                 aria-label="Lọc trạng thái xác thực"
                 options={[
@@ -635,7 +618,10 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
             </>
           }
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            setCurrentPage(1);
+          }}
           sortOptions={[
             { value: "DEFAULT", label: "Mặc định" },
             { value: "NAME_ASC", label: "Họ tên A → Z" },
@@ -644,8 +630,8 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           activeFilterCount={activeFilterCount}
           onResetFilters={handleResetFilters}
           resultText={
-            activeFilterCount > 0 || searchText.trim()
-              ? `Hiển thị ${displayedUsers.length} / ${visibleAccountCount} khách hàng trên trang này`
+            activeFilterCount > 0 || searchText
+              ? `Tìm thấy ${totalItems} khách hàng phù hợp`
               : null
           }
           onRefresh={() => setRefresh((prev) => !prev)}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Table, Tag, Select, message, Space, Tooltip } from "antd";
 import { Eye, Printer, ShoppingBag, Receipt, Banknote, CreditCard, Wallet } from "lucide-react";
@@ -37,7 +37,17 @@ const Detailed_Invoices = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [globalStats, setGlobalStats] = useState({
+    total: 0,
+    totalValue: 0,
+    totalQty: 0,
+    codCount: 0,
+    onlineCount: 0,
+  });
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [searchInput, setSearchInput] = useState(() => searchParams.get("orderId") || "");
   const [searchText, setSearchText] = useState(() => searchParams.get("orderId") || "");
+  const searchTimerRef = useRef(null);
   const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [orderStatusFilter, setOrderStatusFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("NEWEST");
@@ -50,9 +60,17 @@ const Detailed_Invoices = () => {
   const [autoPrint, setAutoPrint] = useState(false);
 
   useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     const orderIdParam = searchParams.get("orderId");
     if (orderIdParam) {
+      setSearchInput(orderIdParam);
       setSearchText(orderIdParam);
+      setCurrentPage(1);
     }
   }, [searchParams]);
 
@@ -63,7 +81,16 @@ const Detailed_Invoices = () => {
     const getList = async () => {
       setLoading(true);
       try {
-        const res = await detailedInvoicesAPI.getByPage(currentPage, pageSize);
+        const res = await detailedInvoicesAPI.getByPage(
+          currentPage,
+          pageSize,
+          searchText,
+          {
+            payment: paymentFilter,
+            status: orderStatusFilter,
+            sortBy,
+          }
+        );
         if (isMounted) {
           setDetailedInvoices(Array.isArray(res?.data) ? res.data : []);
           setTotalItems(Number(res?.totalItems) || 0);
@@ -78,7 +105,44 @@ const Detailed_Invoices = () => {
     return () => {
       isMounted = false;
     };
-  }, [currentPage, pageSize, refreshTick]);
+  }, [currentPage, pageSize, searchText, paymentFilter, orderStatusFilter, sortBy, refreshTick]);
+
+  useEffect(() => {
+    let active = true;
+    setStatsLoading(true);
+    detailedInvoicesAPI
+      .getAll()
+      .then((res) => {
+        if (!active) return;
+        const all = Array.isArray(res?.data) ? res.data : [];
+        let totalValue = 0;
+        let totalQty = 0;
+        let codCount = 0;
+        let onlineCount = 0;
+        all.forEach((d) => {
+          const qty = Number(d?.quantity || 0);
+          totalQty += qty;
+          totalValue += Number(d?.unitPrice || 0) * qty;
+          const pm = String(d?.paymentMethod || d?.invoice?.paymentMethod || "COD").toUpperCase();
+          if (pm === "COD" || pm === "TIỀN MẶT" || pm === "CASH") codCount += 1;
+          else onlineCount += 1;
+        });
+        setGlobalStats({
+          total: all.length,
+          totalValue,
+          totalQty,
+          codCount,
+          onlineCount,
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setStatsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [refreshTick]);
 
   const openInvoicePreview = useCallback(async (record, triggerPrint = false) => {
     const targetInvoiceId = record?.invoiceId || record?.invoice?.id;
@@ -117,7 +181,12 @@ const Detailed_Invoices = () => {
   };
 
   const handleSearch = (value) => {
-    setSearchText(value);
+    setSearchInput(value);
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      setSearchText(String(value || "").trim());
+      setCurrentPage(1);
+    }, 250);
   };
 
   const activeFilterCount =
@@ -125,64 +194,17 @@ const Detailed_Invoices = () => {
     (orderStatusFilter !== "ALL" ? 1 : 0) +
     (sortBy !== "NEWEST" ? 1 : 0);
 
-  const filteredInvoiceDetails = useMemo(() => {
-    const list = detailedInvoices.filter((detail) => {
-      if (paymentFilter !== "ALL") {
-        const pm = (detail.paymentMethod || detail.invoice?.paymentMethod || "COD").toUpperCase();
-        if (paymentFilter === "COD" && pm !== "COD" && pm !== "TIỀN MẶT") return false;
-        if (paymentFilter === "ONLINE" && (pm === "COD" || pm === "TIỀN MẶT")) return false;
-      }
-      if (orderStatusFilter !== "ALL") {
-        if (String(detail.orderStatus || "").toUpperCase() !== orderStatusFilter) return false;
-      }
-      if (!searchText.trim()) return true;
-
-      return matchesVietnamese(
-        searchText,
-        detail.productName,
-        detail.product?.name,
-        detail.productSku,
-        detail.sku,
-        detail.sizeName,
-        detail.colorName,
-        detail.size?.name,
-        detail.product?.categorie?.name,
-        detail.customerName,
-        detail.customerPhone,
-        detail.id,
-        detail.invoiceId,
-        detail.invoice?.id,
-        `INV-${String(detail.invoiceId || "").padStart(5, "0")}`,
-        detail.quantity,
-        detail.unitPrice
-      );
-    });
-
-    return [...list].sort((a, b) => {
-      if (sortBy === "TOTAL_DESC") {
-        return (
-          Number(b.unitPrice || 0) * Number(b.quantity || 0) -
-          Number(a.unitPrice || 0) * Number(a.quantity || 0)
-        );
-      }
-      if (sortBy === "TOTAL_ASC") {
-        return (
-          Number(a.unitPrice || 0) * Number(a.quantity || 0) -
-          Number(b.unitPrice || 0) * Number(b.quantity || 0)
-        );
-      }
-      if (sortBy === "QTY_DESC") {
-        return Number(b.quantity || 0) - Number(a.quantity || 0);
-      }
-      return dayjs(b.orderDate || 0).valueOf() - dayjs(a.orderDate || 0).valueOf();
-    });
-  }, [detailedInvoices, paymentFilter, orderStatusFilter, sortBy, searchText]);
+  // Server already filters and sorts across ALL invoice line items
+  const filteredInvoiceDetails = detailedInvoices;
 
   const handleResetFilters = () => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    setSearchInput("");
     setSearchText("");
     setPaymentFilter("ALL");
     setOrderStatusFilter("ALL");
     setSortBy("NEWEST");
+    setCurrentPage(1);
   };
 
   const columns = [
@@ -402,61 +424,58 @@ const Detailed_Invoices = () => {
 
         <AdminStatStrip
           activeKey={paymentFilter === "ALL" ? null : paymentFilter}
-          loading={loading && detailedInvoices.length === 0}
+          loading={statsLoading && globalStats.total === 0}
           items={[
             {
               key: "ALL",
               label: "Tổng dòng hóa đơn",
-              value: totalItems,
+              value: globalStats.total || totalItems,
               hint: "Toàn bộ hệ thống",
               icon: Receipt,
               tone: "neutral",
-              onClick: () => setPaymentFilter("ALL"),
+              onClick: () => {
+                setPaymentFilter("ALL");
+                setCurrentPage(1);
+              },
             },
             {
               key: "REVENUE",
-              label: "Giá trị dòng (trang này)",
-              value: formatVND(
-                detailedInvoices.reduce(
-                  (sum, d) =>
-                    sum + Number(d.unitPrice || 0) * Number(d.quantity || 0),
-                  0
-                )
-              ),
+              label: "Tổng giá trị dòng",
+              value: formatVND(globalStats.totalValue),
               valueSize: "md",
-              hint: `${detailedInvoices.length} dòng đang hiển thị`,
+              hint: `${globalStats.totalQty.toLocaleString("vi-VN")} SP trên toàn hệ thống`,
               icon: Wallet,
               tone: "amber",
             },
             {
               key: "COD",
               label: "COD / Tiền mặt",
-              value: detailedInvoices.filter((d) => {
-                const pm = (d.paymentMethod || d.invoice?.paymentMethod || "COD").toUpperCase();
-                return pm === "COD" || pm === "TIỀN MẶT";
-              }).length,
-              hint: "Bấm để lọc trang hiện tại",
+              value: globalStats.codCount,
+              hint: "Toàn bộ hệ thống · Bấm để lọc",
               icon: Banknote,
               tone: "green",
-              onClick: () => setPaymentFilter("COD"),
+              onClick: () => {
+                setPaymentFilter("COD");
+                setCurrentPage(1);
+              },
             },
             {
               key: "ONLINE",
               label: "Online / Chuyển khoản",
-              value: detailedInvoices.filter((d) => {
-                const pm = (d.paymentMethod || d.invoice?.paymentMethod || "COD").toUpperCase();
-                return pm !== "COD" && pm !== "TIỀN MẶT";
-              }).length,
-              hint: "Bấm để lọc trang hiện tại",
+              value: globalStats.onlineCount,
+              hint: "Toàn bộ hệ thống · Bấm để lọc",
               icon: CreditCard,
               tone: "blue",
-              onClick: () => setPaymentFilter("ONLINE"),
+              onClick: () => {
+                setPaymentFilter("ONLINE");
+                setCurrentPage(1);
+              },
             },
           ]}
         />
 
         <AdminPageToolbar
-          searchValue={searchText}
+          searchValue={searchInput}
           onSearchChange={handleSearch}
           searchPlaceholder="Tìm theo mã đơn (#INV...), khách hàng, SĐT, sản phẩm, SKU, size..."
           onRefresh={() => setRefreshTick((t) => t + 1)}
@@ -465,7 +484,10 @@ const Detailed_Invoices = () => {
             <>
               <Select
                 value={orderStatusFilter}
-                onChange={setOrderStatusFilter}
+                onChange={(val) => {
+                  setOrderStatusFilter(val);
+                  setCurrentPage(1);
+                }}
                 className="w-full sm:w-[165px] !h-[42px]"
                 aria-label="Lọc trạng thái đơn hàng"
                 options={[
@@ -478,7 +500,10 @@ const Detailed_Invoices = () => {
               />
               <Select
                 value={paymentFilter}
-                onChange={setPaymentFilter}
+                onChange={(val) => {
+                  setPaymentFilter(val);
+                  setCurrentPage(1);
+                }}
                 className="w-full sm:w-[180px] !h-[42px]"
                 aria-label="Lọc phương thức thanh toán"
                 options={[
@@ -490,7 +515,10 @@ const Detailed_Invoices = () => {
             </>
           }
           sortValue={sortBy}
-          onSortChange={setSortBy}
+          onSortChange={(val) => {
+            setSortBy(val);
+            setCurrentPage(1);
+          }}
           sortOptions={[
             { value: "NEWEST", label: "Mới nhất" },
             { value: "TOTAL_DESC", label: "Thành tiền cao → thấp" },
@@ -500,8 +528,8 @@ const Detailed_Invoices = () => {
           activeFilterCount={activeFilterCount}
           onResetFilters={handleResetFilters}
           resultText={
-            activeFilterCount > 0 || searchText.trim()
-              ? `Hiển thị ${filteredInvoiceDetails.length} / ${detailedInvoices.length} dòng hóa đơn trên trang này`
+            activeFilterCount > 0 || searchText
+              ? `Tìm thấy ${totalItems} / ${globalStats.total || totalItems} dòng hóa đơn phù hợp`
               : null
           }
         />
