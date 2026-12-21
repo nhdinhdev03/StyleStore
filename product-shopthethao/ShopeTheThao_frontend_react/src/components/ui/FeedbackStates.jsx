@@ -77,7 +77,7 @@ export const EmptyState = ({
   className = "",
 }) => (
   <div
-    className={`flex flex-col items-center justify-center text-center py-14 px-6 rounded-[var(--ss-control-radius,4px)] border border-dashed border-line bg-surface ${className}`}
+    className={`flex flex-col items-center justify-center text-center py-14 px-6 rounded-[var(--ss-radius-lg,16px)] border border-dashed border-line bg-surface ${className}`}
   >
     <div
       className="w-12 h-12 rounded-full bg-surface-subtle text-ink-muted flex items-center justify-center mb-4"
@@ -104,7 +104,7 @@ export const ErrorState = ({
 }) => (
   <div
     role="alert"
-    className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-[var(--ss-control-radius,4px)] border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)]/50 ${className}`}
+    className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-[var(--ss-radius-lg,16px)] border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)]/50 ${className}`}
   >
     <div
       className="w-12 h-12 rounded-full bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] flex items-center justify-center mb-4"

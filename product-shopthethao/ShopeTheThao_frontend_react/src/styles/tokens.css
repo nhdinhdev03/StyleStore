@@ -330,6 +330,7 @@
   --ss-btn-shadow: none;
   --ss-btn-shadow-hover: none;
   --ss-control-radius: 9999px;
+  --ss-field-radius: 12px;
 }
 
 /* Monumental Editorial Display Headings (crisp Vietnamese legibility, zero condensed crowding) */
@@ -374,6 +375,7 @@
   --ss-btn-shadow: 0 6px 18px -6px rgba(11, 19, 36, 0.42);
   --ss-btn-shadow-hover: 0 10px 24px -6px rgba(11, 19, 36, 0.5);
   --ss-control-radius: 10px;
+  --ss-field-radius: 10px;
   --bg-canvas: #f2f4f8;
   --ss-bg: #f2f4f8;
   --ss-bg-rgb: 242 244 248;

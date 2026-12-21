@@ -4,7 +4,7 @@ import { AlertCircle, ChevronDown, Eye, EyeOff, Check } from "lucide-react";
 const baseInputClasses = (hasError, disabled, density = "user") =>
   [
     density === "admin" ? "min-h-[38px] py-2 text-sm" : "min-h-[46px] py-2.5 text-[16px] sm:text-sm",
-    "w-full bg-surface-subtle/60 text-ink [border-radius:var(--ss-control-radius,6px)] border px-3.5",
+    "w-full bg-surface-subtle/60 text-ink [border-radius:var(--ss-field-radius,10px)] border px-3.5",
     "placeholder:text-ink-muted/85 transition-[border-color,box-shadow,background-color] duration-fast",
     "focus:outline-none focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/10",
     hasError

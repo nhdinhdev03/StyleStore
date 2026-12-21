@@ -190,14 +190,14 @@ const FeedbackModal = ({ triggerButton = null }) => {
       >
         {submittedData ? (
           <div className="flex flex-col items-center text-center py-5">
-            <div className="w-14 h-14 rounded-[2px] bg-[#0A0A0A] text-white flex items-center justify-center mb-4">
+            <div className="w-14 h-14 rounded-2xl bg-[#0A0A0A] text-white flex items-center justify-center mb-4">
               <Check className="w-7 h-7 stroke-[2.5]" aria-hidden="true" />
             </div>
             <h3 className="ss-athletic-heading text-[26px] text-[#0A0A0A] tracking-[0.01em]">
               Đã tiếp nhận góp ý
             </h3>
             {submittedData.topic && (
-              <span className="mt-2 inline-flex items-center px-2.5 py-1 rounded-[2px] bg-[#F5F5F5] border border-[#E5E5E5] text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#0A0A0A]">
+              <span className="mt-2 inline-flex items-center px-3 py-1 rounded-full bg-[#F5F5F5] border border-[#E5E5E5] text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#0A0A0A]">
                 {submittedData.topic}
               </span>
             )}
@@ -277,7 +277,7 @@ const FeedbackModal = ({ triggerButton = null }) => {
                       aria-pressed={active}
                       onClick={() => setTopic(active ? "" : item)}
                       className={[
-                        "min-h-[34px] px-3 rounded-[2px] border text-[12.5px] font-medium transition-colors duration-fast cursor-pointer whitespace-nowrap",
+                        "min-h-[34px] px-3.5 rounded-full border text-[12.5px] font-medium transition-colors duration-fast cursor-pointer whitespace-nowrap",
                         "disabled:opacity-50 disabled:cursor-not-allowed",
                         active
                           ? "bg-[#0A0A0A] border-[#0A0A0A] text-white"
@@ -317,11 +317,11 @@ const FeedbackModal = ({ triggerButton = null }) => {
                 required
                 rows={4}
                 maxLength={MAX_MESSAGE_LENGTH}
-                placeholder="câu hỏi sản phẩm hoặc đề xuất cải thiện..."
+                placeholder="Câu hỏi sản phẩm hoặc đề xuất cải thiện..."
                 value={content}
                 error={errors.content}
                 disabled={submitting}
-                textareaClassName="resize-none leading-relaxed"
+                textareaClassName="resize-none leading-relaxed py-3"
                 onChange={(e) => {
                   setContent(e.target.value);
                   if (errors.content) setErrors((p) => ({ ...p, content: "" }));
@@ -355,7 +355,7 @@ const FeedbackModal = ({ triggerButton = null }) => {
             {submitError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 px-3 py-2.5 rounded-[2px] bg-[#FEF2F2] border border-[#FECACA] text-[12.5px] text-[#B91C1C]"
+                className="flex items-start gap-2 px-3 py-2.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-[12.5px] text-[#B91C1C]"
               >
                 <AlertCircle
                   className="w-4 h-4 shrink-0 mt-0.5"
