@@ -1,9 +1,9 @@
 ﻿/* ============================================================================
    SQLDUAN.sql — Schema hợp nhất hoàn chỉnh cho StyleStore (ProductShop)
-   - Gộp toàn bộ schema từ SQLDUAN gốc + migration v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v11.
-   - Bao gồm: 32 bảng, 2 table type, 1 view, 3 stored procedure, 3 trigger.
+   - Gộp toàn bộ schema từ SQLDUAN gốc + migration v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v11 + đồng bộ BE hiện tại (Motion_Showcase_Items & TOP_BAR Site_Announcements).
+   - Bao gồm: 34 bảng, 2 table type, 1 view, 3 stored procedure, 3 trigger.
    - Tương thích: Microsoft SQL Server 2016 SP1+ (Collation: Vietnamese_CI_AS).
-   - Chạy file này TRƯỚC, sau đó chạy DULIEU.sql để nạp dữ liệu khởi tạo.
+   - Thứ tự chạy: SQLDUAN.sql -> DIA_GIOI_VN.sql (địa giới hành chính VN); DULIEU.sql là dữ liệu mẫu tùy chọn.
    - An toàn: Nếu database đã có bảng dbo.Accounts, script tự dừng (không ghi đè).
    ============================================================================ */
 SET ANSI_NULLS ON;
@@ -41,7 +41,7 @@ CREATE TYPE [dbo].[ReceiptItemList] AS TABLE (
 );
 GO
 
-/* ===================== 2. TABLES (32 BẢNG HOẠT ĐỘNG) ===================== */
+/* ===================== 2. TABLES (34 BẢNG HOẠT ĐỘNG) ===================== */
 CREATE TABLE [dbo].[Account_Addresses] (
     [id] INT IDENTITY(1, 1) NOT NULL,
     [account_id] NVARCHAR(100) NOT NULL,
@@ -216,6 +216,20 @@ CREATE TABLE [dbo].[lock_reasons] (
 );
 GO
 
+CREATE TABLE [dbo].[Motion_Showcase_Items] (
+    [id] INT IDENTITY(1, 1) NOT NULL,
+    [product_id] INT NOT NULL,
+    [tab_group] VARCHAR(20) NOT NULL CONSTRAINT [DF_Motion_Showcase_Tab] DEFAULT ('ALL'),
+    [custom_tag] NVARCHAR(40) NULL,
+    [custom_title] NVARCHAR(120) NULL,
+    [aura_theme] VARCHAR(20) NOT NULL CONSTRAINT [DF_Motion_Showcase_Aura] DEFAULT ('AUTO'),
+    [sort_order] INT NOT NULL CONSTRAINT [DF_Motion_Showcase_SortOrder] DEFAULT ((1)),
+    [is_active] BIT NOT NULL CONSTRAINT [DF_Motion_Showcase_Active] DEFAULT ((1)),
+    [created_at] DATETIME2(7) NOT NULL CONSTRAINT [DF_Motion_Showcase_CreatedAt] DEFAULT (sysdatetime()),
+    [updated_at] DATETIME2(7) NOT NULL CONSTRAINT [DF_Motion_Showcase_UpdatedAt] DEFAULT (sysdatetime())
+);
+GO
+
 CREATE TABLE [dbo].[Product_Attribute_Mappings] (
     [product_id] INT NOT NULL,
     [attribute_id] INT NOT NULL,
@@ -347,6 +361,7 @@ GO
 CREATE TABLE [dbo].[Site_Announcements] (
     [id] INT IDENTITY(1, 1) NOT NULL,
     [name] NVARCHAR(120) NOT NULL,
+    [display_type] VARCHAR(20) NOT NULL CONSTRAINT [DF_Site_Announcements_DisplayType] DEFAULT ('POPUP'),
     [render_mode] VARCHAR(20) NOT NULL CONSTRAINT [DF_Site_Announcements_Mode] DEFAULT ('TEMPLATE'),
     [theme_preset] VARCHAR(40) NOT NULL CONSTRAINT [DF_Site_Announcements_Theme] DEFAULT ('TET'),
     [badge_text] NVARCHAR(100) NULL,
@@ -368,7 +383,12 @@ CREATE TABLE [dbo].[Site_Announcements] (
     [created_at] DATETIME2(7) NOT NULL CONSTRAINT [DF_Site_Announcements_CreatedAt] DEFAULT (sysdatetime()),
     [updated_at] DATETIME2(7) NOT NULL CONSTRAINT [DF_Site_Announcements_UpdatedAt] DEFAULT (sysdatetime()),
     [custom_js] NVARCHAR(MAX) NULL,
-    [popup_size] VARCHAR(20) NOT NULL CONSTRAINT [DF_Site_Announcements_Size] DEFAULT ('LARGE')
+    [popup_size] VARCHAR(20) NOT NULL CONSTRAINT [DF_Site_Announcements_Size] DEFAULT ('LARGE'),
+    [ticker_bg_color] VARCHAR(30) NULL,
+    [ticker_text_color] VARCHAR(30) NULL,
+    [ticker_accent_color] VARCHAR(30) NULL,
+    [ticker_animation] VARCHAR(20) NOT NULL CONSTRAINT [DF_Site_Announcements_TickerAnim] DEFAULT ('FADE'),
+    [ticker_speed_ms] INT NOT NULL CONSTRAINT [DF_Site_Announcements_TickerSpeed] DEFAULT ((4500))
 );
 GO
 
@@ -488,6 +508,8 @@ ALTER TABLE [dbo].[Invoice_Status_History] ADD CONSTRAINT [PK__Invoice___3213E83
 ALTER TABLE [dbo].[Invoices] ADD CONSTRAINT [UQ_Invoices_Idempotency] UNIQUE NONCLUSTERED ([user_id], [idempotency_key]);
 ALTER TABLE [dbo].[Invoices] ADD CONSTRAINT [PK__Invoices__3213E83FEACCF4C8] PRIMARY KEY CLUSTERED ([id]);
 ALTER TABLE [dbo].[lock_reasons] ADD CONSTRAINT [PK__lock_rea__3213E83F1F774D89] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Motion_Showcase_Items] ADD CONSTRAINT [PK_Motion_Showcase_Items] PRIMARY KEY CLUSTERED ([id]);
+ALTER TABLE [dbo].[Motion_Showcase_Items] ADD CONSTRAINT [UQ_Motion_Showcase_Product] UNIQUE NONCLUSTERED ([product_id]);
 ALTER TABLE [dbo].[Product_Attribute_Mappings] ADD CONSTRAINT [PK__Product___EE0B716EA0B3E3CE] PRIMARY KEY CLUSTERED ([product_id], [attribute_id]);
 ALTER TABLE [dbo].[Product_Attributes] ADD CONSTRAINT [UQ__Product___72E12F1B02360147] UNIQUE NONCLUSTERED ([name]);
 ALTER TABLE [dbo].[Product_Attributes] ADD CONSTRAINT [PK__Product___3213E83F5CCB626A] PRIMARY KEY CLUSTERED ([id]);
@@ -580,6 +602,14 @@ ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_Durati
 ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_Duration];
 ALTER TABLE [dbo].[Hero_Slides] WITH CHECK ADD CONSTRAINT [CK_Hero_Slides_Time] CHECK ([starts_at] IS NULL OR [ends_at] IS NULL OR [ends_at] > [starts_at]);
 ALTER TABLE [dbo].[Hero_Slides] CHECK CONSTRAINT [CK_Hero_Slides_Time];
+ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_DisplayType] CHECK ([display_type] IN ('POPUP', 'TOP_BAR'));
+ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_DisplayType];
+ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_TickerAnim] CHECK ([ticker_animation] IN ('FADE', 'SLIDE', 'MARQUEE'));
+ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_TickerAnim];
+ALTER TABLE [dbo].[Motion_Showcase_Items] WITH CHECK ADD CONSTRAINT [CK_Motion_Showcase_Tab] CHECK ([tab_group] IN ('ALL', 'RUNNING', 'APPAREL', 'DEALS'));
+ALTER TABLE [dbo].[Motion_Showcase_Items] CHECK CONSTRAINT [CK_Motion_Showcase_Tab];
+ALTER TABLE [dbo].[Motion_Showcase_Items] WITH CHECK ADD CONSTRAINT [CK_Motion_Showcase_Aura] CHECK ([aura_theme] IN ('AUTO', 'AMBER', 'CRIMSON', 'SLATE'));
+ALTER TABLE [dbo].[Motion_Showcase_Items] CHECK CONSTRAINT [CK_Motion_Showcase_Aura];
 ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Freq] CHECK ([display_frequency]='EVERY_VISIT' OR [display_frequency]='ONCE_PER_DAY' OR [display_frequency]='ONCE_PER_SESSION');
 ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_Freq];
 ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Mode] CHECK ([render_mode]='CUSTOM_CODE' OR [render_mode]='TEMPLATE');
@@ -720,7 +750,9 @@ CREATE NONCLUSTERED INDEX [idx_provinces_unit] ON [dbo].[provinces] ([administra
 CREATE NONCLUSTERED INDEX [IX_ReceiptProducts_Variant] ON [dbo].[Receipt_Products] ([variant_id]);
 CREATE NONCLUSTERED INDEX [IX_RefreshToken_User] ON [dbo].[RefreshToken] ([user_id]);
 CREATE NONCLUSTERED INDEX [IX_Hero_Slides_Active] ON [dbo].[Hero_Slides] ([is_active], [sort_order] ASC, [id] ASC);
+CREATE NONCLUSTERED INDEX [IX_Motion_Showcase_Active] ON [dbo].[Motion_Showcase_Items] ([is_active], [sort_order] ASC, [id] ASC);
 CREATE NONCLUSTERED INDEX [IX_Site_Announcements_Active] ON [dbo].[Site_Announcements] ([is_active], [priority] DESC, [id] DESC);
+CREATE NONCLUSTERED INDEX [IX_Site_Announcements_Type_Active] ON [dbo].[Site_Announcements] ([display_type], [is_active], [priority] DESC, [id] DESC);
 CREATE NONCLUSTERED INDEX [IX_Sizes_DeletedAt] ON [dbo].[Sizes] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
 CREATE NONCLUSTERED INDEX [IX_Receipts_CreatedBy] ON [dbo].[Stock_Receipts] ([created_by]);
 CREATE NONCLUSTERED INDEX [IX_Receipts_OrderDate] ON [dbo].[Stock_Receipts] ([order_date] DESC);
@@ -1144,7 +1176,7 @@ BEGIN
 END
 GO
 
-PRINT N'Hoàn tất khởi tạo schema ProductShop (SQLDUAN.sql). Tiếp theo hãy chạy DULIEU.sql.';
+PRINT N'Hoàn tất khởi tạo schema ProductShop (SQLDUAN.sql - 34 bảng). Tiếp theo chạy DIA_GIOI_VN.sql (và DULIEU.sql nếu cần dữ liệu mẫu).';
 GO
 SET NOEXEC OFF;
 GO
