@@ -8,6 +8,8 @@ class UserHistorySSEService {
     this.maxReconnectAttempts = 3;
     this.baseReconnectDelay = 2000;
     this.reconnectTimeouts = { auth: null, admin: null };
+    this.connectTimers = { auth: null, admin: null };
+    this.closeTimers = { auth: null, admin: null };
     this.lastAuthData = null;
     this.lastAdminData = null;
     this.isAuthConnecting = false;
@@ -48,32 +50,71 @@ class UserHistorySSEService {
 
   subscribeToAuthActivities(callback) {
     this.callbacks.auth.push(callback);
+    if (this.closeTimers.auth) {
+      clearTimeout(this.closeTimers.auth);
+      this.closeTimers.auth = null;
+    }
     if (this.lastAuthData) {
       setTimeout(() => callback(this.lastAuthData), 0);
     }
-    if (!this.authEventSource && !this.isAuthConnecting) {
-      this.connectToAuthStream();
+    if (!this.authEventSource && !this.isAuthConnecting && !this.connectTimers.auth) {
+      // Short debounce avoids duplicate/aborted EventSource opens under React 18 StrictMode
+      this.connectTimers.auth = setTimeout(() => {
+        this.connectTimers.auth = null;
+        if (this.callbacks.auth.length > 0 && !this.authEventSource && !this.isAuthConnecting) {
+          this.connectToAuthStream();
+        }
+      }, 120);
     }
     return () => {
       this.callbacks.auth = this.callbacks.auth.filter((cb) => cb !== callback);
       if (this.callbacks.auth.length === 0) {
-        this.closeAuthConnection();
+        if (this.connectTimers.auth) {
+          clearTimeout(this.connectTimers.auth);
+          this.connectTimers.auth = null;
+        }
+        if (this.closeTimers.auth) clearTimeout(this.closeTimers.auth);
+        this.closeTimers.auth = setTimeout(() => {
+          this.closeTimers.auth = null;
+          if (this.callbacks.auth.length === 0) {
+            this.closeAuthConnection();
+          }
+        }, 180);
       }
     };
   }
 
   subscribeToAdminActivities(callback) {
     this.callbacks.admin.push(callback);
+    if (this.closeTimers.admin) {
+      clearTimeout(this.closeTimers.admin);
+      this.closeTimers.admin = null;
+    }
     if (this.lastAdminData) {
       setTimeout(() => callback(this.lastAdminData), 0);
     }
-    if (!this.adminEventSource && !this.isAdminConnecting) {
-      this.connectToAdminStream();
+    if (!this.adminEventSource && !this.isAdminConnecting && !this.connectTimers.admin) {
+      this.connectTimers.admin = setTimeout(() => {
+        this.connectTimers.admin = null;
+        if (this.callbacks.admin.length > 0 && !this.adminEventSource && !this.isAdminConnecting) {
+          this.connectToAdminStream();
+        }
+      }, 120);
     }
     return () => {
       this.callbacks.admin = this.callbacks.admin.filter((cb) => cb !== callback);
       if (this.callbacks.admin.length === 0) {
-        this.closeAdminConnection();
+        if (this.connectTimers.admin) {
+          clearTimeout(this.connectTimers.admin);
+          this.connectTimers.admin = null;
+        }
+        if (this.closeTimers.admin) clearTimeout(this.closeTimers.admin);
+        this.closeTimers.admin = setTimeout(() => {
+          this.closeTimers.admin = null;
+          if (this.callbacks.admin.length === 0) {
+            this.closeAdminConnection();
+          }
+        }, 180);
       }
     };
   }
@@ -222,6 +263,14 @@ class UserHistorySSEService {
   }
 
   closeAuthConnection() {
+    if (this.connectTimers.auth) {
+      clearTimeout(this.connectTimers.auth);
+      this.connectTimers.auth = null;
+    }
+    if (this.closeTimers.auth) {
+      clearTimeout(this.closeTimers.auth);
+      this.closeTimers.auth = null;
+    }
     if (this.authEventSource) {
       this.authEventSource.close();
       this.authEventSource = null;
@@ -234,6 +283,14 @@ class UserHistorySSEService {
   }
 
   closeAdminConnection() {
+    if (this.connectTimers.admin) {
+      clearTimeout(this.connectTimers.admin);
+      this.connectTimers.admin = null;
+    }
+    if (this.closeTimers.admin) {
+      clearTimeout(this.closeTimers.admin);
+      this.closeTimers.admin = null;
+    }
     if (this.adminEventSource) {
       this.adminEventSource.close();
       this.adminEventSource = null;

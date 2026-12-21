@@ -103,9 +103,10 @@ public class UserHistoryAPI {
         }
 
         try {
-            userHistoryService.sendInitialAuthActivitiesToEmitter(emitter, viewer);
+            Map<String, List<?>> initialData = Map.of("content", userHistoryService.getLatestAuthActivities(viewer));
+            sseService.scheduleInitialEvents(emitter, "AUTH_ACTIVITY", initialData);
         } catch (Exception e) {
-            logger.debug("Failed to send initial auth activities to {}: {}", clientIp, e.getMessage());
+            logger.debug("Failed to prepare initial auth activities for {}: {}", clientIp, e.getMessage());
             sseService.completeEmitterSafely(emitter);
         }
 
@@ -126,9 +127,10 @@ public class UserHistoryAPI {
         }
 
         try {
-            userHistoryService.sendInitialAdminActivitiesToEmitter(emitter);
+            Map<String, List<?>> initialData = Map.of("content", userHistoryService.getLatestAdminActivities());
+            sseService.scheduleInitialEvents(emitter, "ADMIN_ACTIVITY", initialData);
         } catch (Exception e) {
-            logger.debug("Failed to send initial admin activities to {}: {}", clientIp, e.getMessage());
+            logger.debug("Failed to prepare initial admin activities for {}: {}", clientIp, e.getMessage());
             sseService.completeEmitterSafely(emitter);
         }
 

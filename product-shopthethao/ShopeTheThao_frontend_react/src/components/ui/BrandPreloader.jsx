@@ -470,6 +470,11 @@ export const BrandPreloader = () => {
     }
 
     if (prefersReduced || shouldSkip || (hasPlayedRef.current && !forceReplay)) {
+      if (shouldSkip) {
+        // Mark handled so redirecting from /oauth2/redirect to /admin or /
+        // never triggers a second full-screen loader immediately after OAuth loading.
+        hasPlayedRef.current = true;
+      }
       setPhaseSafe("done");
       return undefined;
     }

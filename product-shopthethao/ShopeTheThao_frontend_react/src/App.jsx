@@ -21,7 +21,6 @@ import HolidayAnnouncementModal from "./components/User/HolidayAnnouncementModal
 import {
   ToastProvider,
   toast,
-  LoadingState,
   BrandPreloader,
   AdminWorkspaceSkeleton,
   StorefrontPageSkeleton,
@@ -244,7 +243,18 @@ const App = () => {
                         path={path}
                         element={
                           <PrivateRoute>
-                            <Suspense fallback={<LoadingState fullPage label="Đang tải bảng điều khiển quản trị..." />}>
+                            <Suspense
+                              fallback={
+                                <div
+                                  data-theme="admin"
+                                  className="min-h-dvh w-full bg-canvas p-4 sm:p-6 lg:p-8"
+                                >
+                                  <div className="max-w-[1600px] mx-auto bg-surface border border-line rounded-xl p-4 sm:p-6">
+                                    <AdminWorkspaceSkeleton />
+                                  </div>
+                                </div>
+                              }
+                            >
                               <LayoutWrapper>
                                 <Suspense fallback={<AdminWorkspaceSkeleton />}>
                                   <Component />

@@ -16,6 +16,7 @@ import org.springframework.web.context.request.async.AsyncRequestNotUsableExcept
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
@@ -101,8 +102,15 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({AsyncRequestNotUsableException.class, AsyncRequestTimeoutException.class})
-    public void handleAsyncDisconnect(Exception ex) {
+    public void handleAsyncDisconnect(Exception ex, HttpServletRequest request) {
         // Normal when SSE client closes tab, reloads, or stream times out — do not write JSON to text/event-stream
+        if (request != null && request.isAsyncStarted()) {
+            try {
+                request.getAsyncContext().complete();
+            } catch (Exception ignored) {
+                // Already completed or recycled
+            }
+        }
         logger.debug("SSE/Async connection closed or timed out: {}", ex.getMessage());
     }
 

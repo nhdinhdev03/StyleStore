@@ -37,14 +37,15 @@ public class UserHistorySSEService {
     private final ConcurrentHashMap<SseEmitter, EmitterState> emitterStates = new ConcurrentHashMap<>();
     private final CopyOnWriteArrayList<AuthSubscription> authEmitters = new CopyOnWriteArrayList<>();
     private final CopyOnWriteArrayList<SseEmitter> adminEmitters = new CopyOnWriteArrayList<>();
-    private final ScheduledExecutorService heartbeatExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "SSE-Heartbeat-Thread");
+    private final ScheduledExecutorService heartbeatExecutor = Executors.newScheduledThreadPool(2, r -> {
+        Thread t = new Thread(r, "SSE-Worker-Thread");
         t.setDaemon(true);
         return t;
     });
 
     private static final long TIMEOUT = 120_000L; // 2 phút
     private static final long HEARTBEAT_DELAY = 15; // 15 giây
+    private static final long INITIAL_SEND_DELAY_MS = 80; // Let Spring finish startAsync() first
     private static final int MAX_EMITTERS = 100;
 
     public UserHistorySSEService() {
@@ -112,13 +113,9 @@ public class UserHistorySSEService {
         });
 
         authEmitters.add(sub);
-
-        boolean ok = sendEventSafely(emitter, "INIT", "Connection established", null);
-        if (!ok) {
-            cleanup.run();
-            return null;
-        }
-        logger.debug("Successfully initialized auth emitter for user {} (level {})", viewerUserId, viewerRoleLevel);
+        // Do NOT call emitter.send() synchronously before controller returns —
+        // let Spring finish startAsync() cleanly first to avoid Tomcat 10 RecycleRequiredException.
+        logger.debug("Created auth emitter for user {} (level {})", viewerUserId, viewerRoleLevel);
         return emitter;
     }
 
@@ -159,14 +156,32 @@ public class UserHistorySSEService {
         });
 
         adminEmitters.add(emitter);
-
-        boolean ok = sendEventSafely(emitter, "INIT", "Connection established", null);
-        if (!ok) {
-            cleanup.run();
-            return null;
-        }
-        logger.debug("Successfully initialized admin emitter");
+        // Do NOT call emitter.send() synchronously before controller returns —
+        // let Spring finish startAsync() cleanly first to avoid Tomcat 10 RecycleRequiredException.
+        logger.debug("Created admin emitter");
         return emitter;
+    }
+
+    /**
+     * Dispatches INIT and initial snapshot slightly after controller return so
+     * ResponseBodyEmitterReturnValueHandler finishes startAsync() cleanly first.
+     */
+    public void scheduleInitialEvents(SseEmitter emitter, String eventName, Object data) {
+        if (emitter == null) return;
+        String eventId = String.valueOf(System.currentTimeMillis());
+        try {
+            heartbeatExecutor.schedule(() -> {
+                if (!sendEventSafely(emitter, "INIT", "Connection established", null)) {
+                    return;
+                }
+                if (data != null && eventName != null) {
+                    sendEventSafely(emitter, eventName, data, eventId);
+                }
+            }, INITIAL_SEND_DELAY_MS, TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            log.debug("Failed to schedule initial SSE events: {}", e.getMessage());
+            completeEmitterSafely(emitter);
+        }
     }
 
     /**
