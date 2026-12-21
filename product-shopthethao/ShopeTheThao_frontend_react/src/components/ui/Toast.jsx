@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from "lucide-react";
+import { ADMIN_PREFIX } from "constants/routeConstants";
 
 const ToastContext = createContext(null);
 
@@ -70,7 +71,12 @@ export const ToastProvider = ({ children }) => {
     ({ title, description, tone = "info", duration = 3600 }) => {
       if (!title) return null;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, title, description, tone }]);
+      const theme =
+        typeof window !== "undefined" &&
+        window.location.pathname.startsWith(`/${ADMIN_PREFIX}`)
+          ? "admin"
+          : "store";
+      setToasts((prev) => [...prev.slice(-3), { id, title, description, tone, theme }]);
       if (duration > 0) {
         const timer = setTimeout(() => dismiss(id), duration);
         timersRef.current.set(id, timer);
@@ -118,6 +124,7 @@ export const ToastProvider = ({ children }) => {
             return (
               <motion.div
                 key={item.id}
+                data-theme={item.theme || "store"}
                 role="status"
                 initial={{ opacity: 0, x: 24, scale: 0.96 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}

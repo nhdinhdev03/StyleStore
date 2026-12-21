@@ -1209,6 +1209,7 @@ const Seefulldetails = () => {
       {/* Interactive Size Guide Modal (ICONDENIM-inspired) */}
       <Modal
         open={sizeGuideOpen}
+        theme="store"
         onClose={() => setSizeGuideOpen(false)}
         title="Hướng dẫn chọn kích cỡ chuẩn StyleStore"
         description="Tham khảo bảng quy đổi theo chiều cao, cân nặng (Quần áo) hoặc chiều dài bàn chân (Giày thể thao)."

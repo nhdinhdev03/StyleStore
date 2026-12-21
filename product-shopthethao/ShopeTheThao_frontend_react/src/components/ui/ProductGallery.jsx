@@ -357,6 +357,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
         typeof document !== "undefined" &&
         createPortal(
           <div
+            data-theme="store"
             role="dialog"
             aria-modal="true"
             aria-label={`Phóng to hình ảnh ${productName}`}

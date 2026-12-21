@@ -4,7 +4,7 @@ import { ArrowLeft, Compass } from "lucide-react";
 import { ROUTES } from "constants/routeConstants";
 
 const NotFound = () => (
-  <div className="min-h-[65dvh] flex items-center justify-center px-4 py-16 bg-canvas">
+  <div data-theme="store" className="min-h-[65dvh] flex items-center justify-center px-4 py-16 bg-canvas">
     <div className="max-w-md w-full text-center bg-surface border border-line rounded-lg p-8 sm:p-10 shadow-ss-xs">
       <div className="w-12 h-12 mx-auto rounded-full bg-surface-subtle text-ink flex items-center justify-center mb-4">
         <Compass className="w-6 h-6" aria-hidden="true" />

@@ -193,6 +193,7 @@ const HolidayAnnouncementModal = () => {
   if (isFullViewport) {
     return (
       <div
+        data-theme="store"
         role="dialog"
         aria-modal="true"
         aria-label={announcement.title || announcement.name || "Thông báo sự kiện"}
@@ -234,6 +235,7 @@ const HolidayAnnouncementModal = () => {
 
   return (
     <div
+      data-theme="store"
       role="dialog"
       aria-modal="true"
       aria-label={announcement.title || announcement.name || "Thông báo sự kiện"}

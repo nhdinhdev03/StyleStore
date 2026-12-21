@@ -24,8 +24,14 @@ class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError) {
+      const isAdminPath =
+        typeof window !== "undefined" &&
+        window.location.pathname.startsWith("/admin");
       return (
-        <div className="min-h-dvh flex items-center justify-center px-4 py-16 bg-canvas text-ink">
+        <div
+          data-theme={isAdminPath ? "admin" : "store"}
+          className="min-h-dvh flex items-center justify-center px-4 py-16 bg-canvas text-ink"
+        >
           <div className="max-w-md w-full bg-surface border border-line rounded-lg p-8 text-center shadow-ss-sm">
             <div className="w-12 h-12 mx-auto rounded-full bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] flex items-center justify-center mb-4">
               <AlertTriangle className="w-6 h-6" aria-hidden="true" />

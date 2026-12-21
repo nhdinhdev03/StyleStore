@@ -105,6 +105,7 @@ const QuickView = ({ product, onClose }) => {
   return (
     <Modal
       open={Boolean(product)}
+      theme="store"
       onClose={onClose}
       title="Xem nhanh sản phẩm"
       size="lg"

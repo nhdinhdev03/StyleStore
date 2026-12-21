@@ -321,16 +321,26 @@
   --ss-font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --ss-container-max: 1520px;
 
-  /* Refined TRIONN Sculptural Radii */
-  --ss-radius-xs: 6px;
-  --ss-radius-sm: 10px;
-  --ss-radius-md: 14px;
-  --ss-radius-lg: 18px;
-  --ss-radius-xl: 24px;
+  /* Sharp Architectural Square Radii (Storefront-wide 0px) */
+  --ss-radius-xs: 0px;
+  --ss-radius-sm: 0px;
+  --ss-radius-md: 0px;
+  --ss-radius-lg: 0px;
+  --ss-radius-xl: 0px;
   --ss-btn-shadow: none;
   --ss-btn-shadow-hover: none;
-  --ss-control-radius: 9999px;
-  --ss-field-radius: 12px;
+  --ss-control-radius: 0px;
+  --ss-field-radius: 0px;
+}
+
+/* Enforce razor-sharp 0px square geometry across every User storefront element */
+[data-theme="store"][class*="rounded"],
+[data-theme="store"] [class*="rounded"]:not(.animate-spin):not(.ss-loader-orbit):not(.ss-loader-halo):not([data-keep-round="true"]),
+[data-theme="store"] .ss-skeleton,
+[data-theme="store"] .ss-skip-link,
+[data-theme="store"] .ss-loader-bar-fill,
+[data-theme="store"] .ss-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 0px !important;
 }
 
 /* Monumental Editorial Display Headings (crisp Vietnamese legibility, zero condensed crowding) */

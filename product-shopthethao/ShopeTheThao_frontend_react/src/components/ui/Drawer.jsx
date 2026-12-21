@@ -11,6 +11,7 @@ export const Drawer = ({
   placement = "right",
   widthClass = "w-full max-w-[400px]",
   footer = null,
+  theme = "store",
   children,
 }) => {
   const panelRef = useRef(null);
@@ -67,7 +68,7 @@ export const Drawer = ({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-drawer" role="presentation">
+        <div data-theme={theme} className="fixed inset-0 z-drawer" role="presentation">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
