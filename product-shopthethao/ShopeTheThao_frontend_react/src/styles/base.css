@@ -289,34 +289,6 @@ textarea {
   }
 }
 
-/* Infinite kinetic marquee ribbon */
-@keyframes ss-trionn-marquee-scroll {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-.ss-trionn-marquee {
-  overflow: hidden;
-  width: 100%;
-  user-select: none;
-}
-
-.ss-trionn-marquee-track {
-  display: flex;
-  align-items: center;
-  width: max-content;
-  will-change: transform;
-  animation: ss-trionn-marquee-scroll 28s linear infinite;
-}
-
-.ss-trionn-marquee:hover .ss-trionn-marquee-track {
-  animation-play-state: paused;
-}
-
 /* Monumental TRIONN louvered horizontal-scanline footer wordmark */
 .ss-louvered-wordmark {
   display: block;
@@ -355,80 +327,13 @@ textarea {
   }
 }
 
-/* Subtle monumental stacked discipline hover feel */
-.ss-trionn-stack-item {
-  transition:
-    color 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    -webkit-text-stroke-color 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ss-trionn-outline-text {
-  color: transparent;
-  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.55);
-}
-
-.ss-trionn-outline-dark {
-  color: transparent;
-  -webkit-text-stroke: 1.6px rgba(12, 13, 16, 0.28);
-}
-
-@media (min-width: 1024px) {
-  .ss-trionn-outline-desktop {
-    color: transparent;
-    -webkit-text-stroke: 1.6px rgba(12, 13, 16, 0.26);
-  }
-}
-
-@media (hover: hover) {
-  .ss-trionn-stack-item:hover {
-    color: #0c0d10;
-    -webkit-text-stroke: 0px transparent;
-    transform: translateX(8px);
-  }
-}
-
 /* Subtle architectural dot matrix surface for dark Bento cards */
 .ss-dot-grid-dark {
   background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
-/* Slow ambient orbit for Manifesto prism glow */
-@keyframes ss-prism-float {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate3d(0, -10px, 0) rotate(1.5deg);
-  }
-}
-
-@keyframes ss-spark-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.ss-prism-float {
-  will-change: transform;
-  animation: ss-prism-float 7.5s ease-in-out infinite;
-}
-
-.ss-spark-spin {
-  display: inline-block;
-  will-change: transform;
-  animation: ss-spark-spin 12s linear infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .ss-trionn-marquee-track,
-  .ss-prism-float,
-  .ss-spark-spin {
-    animation: none;
-  }
-
   .ss-footer-accordion-panel {
     transition: none;
   }

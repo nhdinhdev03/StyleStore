@@ -6,10 +6,9 @@ import React, {
   useState,
 } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
-  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Headphones,
@@ -47,40 +46,6 @@ const TRUST_HIGHLIGHTS = [
   { icon: RotateCcw, label: "Đổi size tận nhà 30 ngày", to: "/policy/returns" },
   { icon: ShieldCheck, label: "Chính hãng 100%", to: "/about" },
   { icon: Headphones, label: "Tư vấn 1900 6868", to: "/contact" },
-];
-
-const DISCIPLINE_STACK = [
-  {
-    index: "01",
-    label: "CHẠY BỘ",
-    sub: "Siêu nhẹ · Hoàn trả năng lượng",
-    image:
-      "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fm=webp&fit=crop&w=800&q=80",
-    to: "/products?q=ch%E1%BA%A1y",
-  },
-  {
-    index: "02",
-    label: "TẬP LUYỆN",
-    sub: "Co giãn 4 chiều · Phom chuẩn",
-    image:
-      "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fm=webp&fit=crop&w=800&q=80",
-    to: "/products?sort=bestseller",
-  },
-  {
-    index: "03",
-    label: "BÓNG ĐÁ",
-    sub: "Đội tuyển · Câu lạc bộ",
-    image:
-      "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fm=webp&fit=crop&w=800&q=80",
-    to: "/products?q=b%C3%B3ng",
-  },
-  {
-    index: "04",
-    label: "PHỤ KIỆN",
-    sub: "Túi, vớ, nón & kính thể thao",
-    image: "/images/auth-editorial.jpg",
-    to: "/products?sort=newest",
-  },
 ];
 
 const TRAINING_MODALITIES = {
@@ -161,7 +126,6 @@ const HomeIndex = () => {
   const [selectedCategoryTab, setSelectedCategoryTab] = useState("ALL");
   const [selectedBrandTab, setSelectedBrandTab] = useState("ALL");
   const [trainingMode, setTrainingMode] = useState("ALL");
-  const [activeDiscipline, setActiveDiscipline] = useState(0);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const prefersReducedMotion = useReducedMotion();
   const [newDropAutoPlay, setNewDropAutoPlay] = useState(true);
@@ -701,115 +665,10 @@ const HomeIndex = () => {
       </section>
 
       {/* ================================================================
-          6. INTERACTIVE STACKED DISCIPLINE SHOWCASE (Unified Surface)
+          5. PURE WHITE GALLERY — SẢN PHẨM NỔI BẬT
          ================================================================ */}
-      <section
-        className="relative bg-[#F4F4F6] border-y border-[#0C0D10]/[0.08] overflow-hidden"
-        aria-label="Khám phá theo bộ môn"
-      >
-        <div className="relative z-10 ss-container py-12 sm:py-16 lg:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className="lg:col-span-7 flex flex-col divide-y divide-[#0C0D10]/10 border-y border-[#0C0D10]/10">
-              {DISCIPLINE_STACK.map((item, idx) => {
-                const isActive = activeDiscipline === idx;
-                return (
-                  <Link
-                    key={item.label}
-                    to={item.to}
-                    onMouseEnter={() => setActiveDiscipline(idx)}
-                    onFocus={() => setActiveDiscipline(idx)}
-                    className="group flex items-center justify-between gap-4 py-4 sm:py-5 no-underline"
-                  >
-                    <div className="flex items-baseline gap-4 sm:gap-6 min-w-0">
-                      <span
-                        className={`text-[12px] font-mono font-bold shrink-0 transition-colors ${
-                          isActive ? "text-[#E07A2F]" : "text-[#666A73]"
-                        }`}
-                      >
-                        {item.index}
-                      </span>
-                      <div className="min-w-0">
-                        <span
-                          className={`block ss-trionn-stack-item font-display font-extrabold text-[clamp(2.1rem,5.8vw,4.6rem)] leading-[1.12] tracking-[-0.035em] ${
-                            isActive
-                              ? "text-[#0C0D10]"
-                              : "text-[#0C0D10] ss-trionn-outline-desktop"
-                          }`}
-                        >
-                          {item.label}
-                        </span>
-                        <span className="block text-[12.5px] sm:text-[13.5px] text-[#4A4D55] mt-0.5">
-                          {item.sub}
-                        </span>
-                      </div>
-                    </div>
-                    <span
-                      className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full border inline-flex items-center justify-center shrink-0 transition-all duration-200 ${
-                        isActive
-                          ? "bg-[#0C0D10] border-[#0C0D10] text-white"
-                          : "bg-white border-[#0C0D10]/15 text-[#0C0D10] group-hover:bg-[#0C0D10] group-hover:text-white"
-                      }`}
-                      aria-hidden="true"
-                    >
-                      <ArrowUpRight className="w-5 h-5" />
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-
-            {/* Live Hover-Synced Rounded Editorial Preview Card */}
-            <div className="hidden lg:block lg:col-span-5">
-              <Link
-                to={DISCIPLINE_STACK[activeDiscipline].to}
-                className="group relative block aspect-[4/5] w-full max-w-[420px] ml-auto rounded-3xl overflow-hidden bg-[#0C0D10] ring-1 ring-inset ring-black/10 shadow-[0_28px_64px_-24px_rgba(12,13,16,0.35)] no-underline"
-              >
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={DISCIPLINE_STACK[activeDiscipline].label}
-                    initial={{ opacity: 0, scale: 1.05 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.98 }}
-                    transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute inset-0"
-                  >
-                    <ProductImage
-                      src={DISCIPLINE_STACK[activeDiscipline].image}
-                      alt={DISCIPLINE_STACK[activeDiscipline].label}
-                      className="w-full h-full object-cover"
-                    />
-                  </motion.div>
-                </AnimatePresence>
-                <div
-                  className="absolute inset-0 bg-gradient-to-t from-[#0C0D10]/90 via-[#0C0D10]/20 to-transparent"
-                  aria-hidden="true"
-                />
-                <div className="absolute inset-x-0 bottom-0 p-7 flex items-end justify-between gap-4 text-white">
-                  <div>
-                    <span className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#E07A2F]">
-                      {DISCIPLINE_STACK[activeDiscipline].index} / 04
-                    </span>
-                    <p className="font-display font-extrabold text-3xl leading-[1.1] mt-1 m-0">
-                      {DISCIPLINE_STACK[activeDiscipline].label}
-                    </p>
-                    <p className="text-[13.5px] text-white/80 mt-1 m-0">
-                      {DISCIPLINE_STACK[activeDiscipline].sub}
-                    </p>
-                  </div>
-                  <span className="w-11 h-11 rounded-full bg-white text-[#0C0D10] inline-flex items-center justify-center shrink-0 group-hover:bg-[#E07A2F] group-hover:text-white transition-colors">
-                    <ArrowRight className="w-5 h-5" aria-hidden="true" />
-                  </span>
-                </div>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================
-          6. PURE WHITE GALLERY — SẢN PHẨM NỔI BẬT
-         ================================================================ */}
-      <section className="ss-container py-12 sm:py-16 lg:py-20 bg-white">
+      <section className="bg-white border-t border-[#0C0D10]/[0.08]">
+        <div className="ss-container py-12 sm:py-16 lg:py-20">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 mb-7 border-b border-[#0C0D10]/10">
           <div>
             <p className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#666A73] m-0">
@@ -958,6 +817,7 @@ const HomeIndex = () => {
             </div>
           </>
         )}
+        </div>
       </section>
 
       {/* ================================================================
