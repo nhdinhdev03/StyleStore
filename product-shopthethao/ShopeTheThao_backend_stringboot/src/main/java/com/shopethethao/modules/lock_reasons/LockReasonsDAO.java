@@ -1,4 +1,7 @@
 package com.shopethethao.modules.lock_reasons;
+
+import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,6 +19,9 @@ public interface LockReasonsDAO extends JpaRepository<LockReasons, Integer> {
     
     @Query("SELECT lr FROM LockReasons lr JOIN lr.account a WHERE a.status = 0 AND a.fullname LIKE %?1%")
     Page<LockReasons> searchLockedAccountsByName(String fullname, Pageable pageable);
+
+    @Query("SELECT lr.account.id, lr.reason, lr.createdAt FROM LockReasons lr WHERE lr.account IS NOT NULL ORDER BY lr.createdAt ASC, lr.id ASC")
+    List<Object[]> findAllReasonSummaries();
 
     @Modifying
     @Transactional

@@ -11,14 +11,12 @@ import {
   Row,
   Select,
   Slider,
-  Space,
   Switch,
   Table,
   Tabs,
   Tag,
   Tooltip,
 } from "antd";
-import { ReloadOutlined } from "@ant-design/icons";
 import {
   ArrowDown,
   ArrowUp,

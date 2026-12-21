@@ -7,7 +7,7 @@ import { getUploadImageUrl } from "config/env";
 import { formatVND } from "context/ShopContext";
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import detailedInvoicesAPI from "api/Admin/DetailedInvoices/detailedInvoicesAPI";
-import invoicesApi from "api/Admin/Invoices/InvoicesApi";
+import invoicesApi from "api/Admin/invoices/InvoicesApi";
 import "./detailedInvoices.scss";
 import {
   AdminMobileList,
@@ -18,7 +18,6 @@ import {
 import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
-import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const ORDER_STATUS_TAG = {
   PENDING: { label: "Chờ xác nhận", color: "gold" },

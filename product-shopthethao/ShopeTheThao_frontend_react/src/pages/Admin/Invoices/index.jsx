@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getUploadImageUrl } from "config/env";
-import { matchesVietnamese } from "utils/vietnameseSearch";
 import {
   Table,
   message,

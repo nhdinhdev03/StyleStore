@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -52,6 +53,7 @@ public class LockReasonsAPI {
     private UserHistoryService userHistoryService;
     
 
+    @Transactional(readOnly = true)
     @GetMapping
     public ResponseEntity<?> getLockedAccounts(
             @RequestParam("page") Optional<Integer> pageNo,
@@ -72,19 +74,26 @@ public class LockReasonsAPI {
             String normDate = lockDate == null ? "all" : lockDate.trim().toLowerCase();
             String normSort = sortBy == null ? "NEWEST" : sortBy.trim().toUpperCase();
 
-            // Load lock reasons BEFORE filtering so search matches lockReason across ALL locked accounts
-            List<LockReasons> lockReasons = lockReasonRepository.findAll();
+            // Scalar projection avoids putting lazy Account$HibernateProxy into Hibernate's L1 cache
+            List<Object[]> lockReasonRows = lockReasonRepository.findAllReasonSummaries();
             Map<String, String> accountLockReasons = new HashMap<>();
             Map<String, Date> accountLockDates = new HashMap<>();
-            for (LockReasons lockReason : lockReasons) {
-                if (lockReason.getAccount() == null) continue;
-                String accId = lockReason.getAccount().getId();
-                accountLockReasons.put(accId, lockReason.getReason());
-                if (lockReason.getCreatedAt() != null) {
-                    Date existing = accountLockDates.get(accId);
-                    if (existing == null || lockReason.getCreatedAt().after(existing)) {
-                        accountLockDates.put(accId, lockReason.getCreatedAt());
+            for (Object[] row : lockReasonRows) {
+                String accId = (String) row[0];
+                String reason = (String) row[1];
+                Date createdAt = (Date) row[2];
+                if (accId == null) continue;
+                Date existingDate = accountLockDates.get(accId);
+                boolean isNewer = existingDate == null || (createdAt != null && !createdAt.before(existingDate));
+                if (isNewer) {
+                    if (reason != null && !reason.isBlank()) {
+                        accountLockReasons.put(accId, reason);
                     }
+                    if (createdAt != null) {
+                        accountLockDates.put(accId, createdAt);
+                    }
+                } else if (!accountLockReasons.containsKey(accId) && reason != null && !reason.isBlank()) {
+                    accountLockReasons.put(accId, reason);
                 }
             }
 
@@ -151,10 +160,11 @@ public class LockReasonsAPI {
 
             List<Map<String, Object>> result = new ArrayList<>();
             for (Account account : page.getContent()) {
+                Account unwrapped = (Account) Hibernate.unproxy(account);
                 Map<String, Object> accountInfo = new HashMap<>();
-                accountInfo.put("account", account);
-                accountInfo.put("lockReason", accountLockReasons.get(account.getId()));
-                accountInfo.put("lockDate", accountLockDates.get(account.getId()));
+                accountInfo.put("account", unwrapped);
+                accountInfo.put("lockReason", accountLockReasons.get(unwrapped.getId()));
+                accountInfo.put("lockDate", accountLockDates.get(unwrapped.getId()));
                 result.add(accountInfo);
             }
 

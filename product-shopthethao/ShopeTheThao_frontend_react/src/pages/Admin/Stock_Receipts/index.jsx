@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Table, message, Button, Row, Modal, Form, Col, Select, Tag } from "antd";
+import { Table, message, Button, Modal, Form, Select, Tag } from "antd";
 import { FileText, Pencil, Plus, Printer, Package, Truck, Wallet } from "lucide-react";
 import { productsApi, suppliersApi, stock_ReceiptsAPi } from "api/Admin";
 import "./stock_receipts.scss";

@@ -26,12 +26,10 @@ import {
   AdminPaginationBar,
 } from "components/Admin";
 import { ADMIN_ROUTES } from "constants/routeConstants";
-import dayjs from "dayjs";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 import { Lock, UserCheck, UserCog, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { matchesVietnamese } from "utils/vietnameseSearch";
 import "./accountsLock.scss";
 
 const AccountsLock = () => {
@@ -42,7 +40,6 @@ const AccountsLock = () => {
   const [pageSize, setPageSize] = useState(5);
   const totalPages = totalItems > 0 ? Math.ceil(totalItems / pageSize) : 1;
 
-  const [editLock, setAccountsLock] = useState(null);
   const [mobileDetailLocked, setMobileDetailLocked] = useState(null);
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState(null);
@@ -159,7 +156,6 @@ const AccountsLock = () => {
             singleLockReason: item.lockReason,
             lockDate: item.lockDate || item.account?.lockDate,
           }));
-          setAccountsLock(transformedData);
           setFilteredData(transformedData);
           setTotalItems(Number(res.totalItems || 0));
 
@@ -172,10 +168,13 @@ const AccountsLock = () => {
           setLoading(false);
         }
       } catch (error) {
-        message.error(
-          "Không thể lấy danh sách tài khoản bị khóa. Vui lòng thử lại!",
-        );
-        setLoading(false);
+        if (isMounted) {
+          message.error(
+            error?.response?.data?.message ||
+              "Không thể lấy danh sách tài khoản bị khóa. Vui lòng thử lại!",
+          );
+          setLoading(false);
+        }
       }
     };
     getList();
@@ -210,6 +209,7 @@ const AccountsLock = () => {
 
   // Add renderLockReasons function before the return statement
   const renderLockReasons = (accountData) => {
+    if (!accountData) return null;
     if (accountData.lockReasons && accountData.lockReasons.length > 0) {
       return accountData.lockReasons.map((reason) => (
         <Alert

@@ -14,10 +14,6 @@ class UserHistoryAPI extends BaseApi {
     return axiosClient.get(this.uri + "/admin-activities");
   }
 
-  async getAdminActivities() {
-    return this.getAlladminactivities();
-  }
-
   async markAsRead(historyId) {
     return axiosClient.post(`${this.uri}/${historyId}/mark-as-read`);
   }
@@ -33,17 +29,6 @@ class UserHistoryAPI extends BaseApi {
   async getUnreadCount() {
     return axiosClient.get(`${this.uri}/unread-count`);
   }
-
-  async getActivityDetails(historyId) {
-    return axiosClient.get(`${this.uri}/${historyId}`);
-  }
-
-  // async getAll() {
-  //   return axiosClient.get("/api/user-history");
-  // }
-  // async updateReadStatu(id) {
-  //   return axiosClient.put(`/api/user-history/${id}/read-status`);
-  // }
 }
 
 const userHistoryApi = new UserHistoryAPI();

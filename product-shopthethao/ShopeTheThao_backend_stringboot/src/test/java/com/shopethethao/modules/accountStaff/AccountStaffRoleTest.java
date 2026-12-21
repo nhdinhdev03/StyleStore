@@ -183,14 +183,18 @@ class AccountStaffRoleTest {
     @Test
     void getAllUsersWithRoleAllQueriesDistinctStaffRoles() {
         Account mgr = account("mgr1", role(2L, ERole.MANAGER));
-        when(accountDao.countDistinctByRoleNamesAndStatus(AccountStaffAPI.STAFF_ROLE_NAMES, 1)).thenReturn(1L);
-        when(accountDao.findDistinctByRoleNamesAndStatus(eq(AccountStaffAPI.STAFF_ROLE_NAMES), eq(1), any(Pageable.class)))
+        when(accountDao.countDistinctByRoleNamesAndStatusExcludingRole(
+                AccountStaffAPI.STAFF_ROLE_NAMES, 1, ERole.ADMIN)).thenReturn(1L);
+        when(accountDao.findDistinctByRoleNamesAndStatusExcludingRole(
+                eq(AccountStaffAPI.STAFF_ROLE_NAMES), eq(1), eq(ERole.ADMIN), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(mgr)));
 
-        ResponseEntity<?> res = accountStaffAPI.getAllUsers(Optional.of(1), Optional.of(10), "ALL");
+        ResponseEntity<?> res = accountStaffAPI.getAllUsers(
+                Optional.of(1), Optional.of(10), "ALL", null, "ALL", "DEFAULT");
 
         assertEquals(HttpStatus.OK, res.getStatusCode());
-        verify(accountDao).findDistinctByRoleNamesAndStatus(eq(AccountStaffAPI.STAFF_ROLE_NAMES), eq(1), any(Pageable.class));
+        verify(accountDao).findDistinctByRoleNamesAndStatusExcludingRole(
+                eq(AccountStaffAPI.STAFF_ROLE_NAMES), eq(1), eq(ERole.ADMIN), any(Pageable.class));
         assertNotNull(res.getBody());
     }
 }

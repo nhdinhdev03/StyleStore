@@ -8,8 +8,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -46,7 +44,6 @@ public class CategorieAPI {
     @Autowired
     private AdminLogService adminLogService;
 
-    private static final Logger logger = LoggerFactory.getLogger(CategorieAPI.class);
     private static final String MODULE_PREFIX = "CATEGORIE";
 
     // Lấy toàn bộ danh mục (không phân trang)
