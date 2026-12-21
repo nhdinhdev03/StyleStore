@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  Sparkles,
+} from "lucide-react";
 import {
   compareByStockFirst,
   isProductAvailable,
@@ -10,9 +18,32 @@ import {
 import { ROUTES } from "constants/routeConstants";
 import { ProductImage } from "components/ui";
 
+const FILTER_TABS = [
+  { key: "ALL", label: "Tất cả" },
+  { key: "RUNNING", label: "Chạy bộ & Giày" },
+  { key: "APPAREL", label: "Trang phục" },
+  { key: "DEALS", label: "Ưu đãi" },
+];
+
 const hasRealThumbnail = (product) => {
   const src = String(product?.thumbnail || product?.images?.[0] || "").trim();
   return src.length > 4 && !src.includes("logo") && !src.includes("placeholder");
+};
+
+const isProductDiscounted = (p) => {
+  const sale = getDiscountedPrice(p);
+  const compare = Number(p.compareAtPrice ?? 0);
+  const pct = Number(p.discountPercentage ?? p.discount ?? 0);
+  return compare > sale || pct > 0;
+};
+
+const getDiscountPct = (p) => {
+  const sale = getDiscountedPrice(p);
+  const compare = Number(p.compareAtPrice ?? 0);
+  if (compare > sale && compare > 0) {
+    return Math.round(((compare - sale) / compare) * 100);
+  }
+  return Math.round(Number(p.discountPercentage ?? p.discount ?? 0));
 };
 
 const wrapOffset = (val, total) => {
@@ -23,8 +54,11 @@ const wrapOffset = (val, total) => {
 };
 
 /**
- * TRIONN-Inspired "SPORT IN MOTION" 3D Curved Cylindrical Gallery
- * GPU-composited rAF transform updates directly on DOM refs (0 React re-renders per frame).
+ * Architectural 3D Motion Studio ("SPORT IN MOTION")
+ * - Sculpted obsidian-carbon stage with reactive ambient aura per centered card
+ * - 12-col Swiss editorial header with interactive collection filter lens
+ * - Portrait 3:4 3D cylindrical cover-flow deck (60fps direct DOM rAF, 0 React re-renders/frame)
+ * - Frosted-glass bottom command dock synced to centered card (clear of fixed corner FABs)
  */
 const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
   const sectionRef = useRef(null);
@@ -33,13 +67,28 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
   const phaseRef = useRef(0);
   const targetShiftRef = useRef(0);
   const isHoveredRef = useRef(false);
+  const pointerDownRef = useRef(false);
   const isDraggingRef = useRef(false);
   const dragStartXRef = useRef(0);
+  const dragStartYRef = useRef(0);
   const dragStartPhaseRef = useRef(0);
   const dragMovedRef = useRef(false);
+  const touchHoldRef = useRef(false);
+  const touchResumeTimerRef = useRef(null);
+  const lastRenderedPhaseRef = useRef(null);
+  const lastStageWidthRef = useRef(0);
   const inViewRef = useRef(true);
   const autoPlayRef = useRef(true);
+  const lastActiveIdxRef = useRef(0);
 
+  useEffect(() => {
+    return () => {
+      if (touchResumeTimerRef.current) clearTimeout(touchResumeTimerRef.current);
+    };
+  }, []);
+
+  const [activeFilter, setActiveFilter] = useState("ALL");
+  const [activeIndex, setActiveIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
   const [prefersReduced, setPrefersReduced] = useState(false);
 
@@ -56,133 +105,165 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     return () => mq.removeEventListener?.("change", onChange);
   }, []);
 
+  const validCatalog = useMemo(() => {
+    const imaged = [...products]
+      .filter((p) => hasRealThumbnail(p))
+      .sort((a, b) => compareByStockFirst(a, b));
+    const realistic = imaged.filter(
+      (p) => isProductAvailable(p) && Number(getDiscountedPrice(p)) < 100000000
+    );
+    return realistic.length >= 6 ? realistic : imaged;
+  }, [products]);
+
   const discountedCount = useMemo(
-    () =>
-      products.filter((p) => {
-        const sale = getDiscountedPrice(p);
-        const compare = Number(p.compareAtPrice ?? 0);
-        const pct = Number(p.discountPercentage ?? p.discount ?? 0);
-        return compare > sale || pct > 0;
-      }).length,
+    () => products.filter(isProductDiscounted).length,
     [products]
   );
 
   const runningCount = useMemo(
     () =>
       products.filter((p) =>
-        /chạy|run|giày/i.test(`${p.name || ""} ${p.category || ""}`)
+        /chạy|run|giày|sneaker|shoe/i.test(`${p.name || ""} ${p.category || ""}`)
       ).length,
     [products]
   );
 
-  // Interleave real imaged products with dark editorial & crimson graphic cards for TRIONN visual rhythm
+  // Build curated portrait deck respecting the active filter lens
   const galleryItems = useMemo(() => {
-    const validProducts = [...products]
-      .filter((p) => hasRealThumbnail(p))
-      .sort((a, b) => compareByStockFirst(a, b));
+    let filtered = validCatalog;
+    if (activeFilter === "RUNNING") {
+      const m = validCatalog.filter((p) =>
+        /chạy|run|giày|sneaker|vớ|nón/i.test(`${p.name || ""} ${p.category || ""}`)
+      );
+      if (m.length >= 3) filtered = m;
+    } else if (activeFilter === "APPAREL") {
+      const m = validCatalog.filter((p) =>
+        /áo|quần|khoác|bóng|tập|shirt|short|pant|jacket/i.test(
+          `${p.name || ""} ${p.category || ""}`
+        )
+      );
+      if (m.length >= 3) filtered = m;
+    } else if (activeFilter === "DEALS") {
+      const m = validCatalog.filter(isProductDiscounted);
+      if (m.length >= 3) filtered = m;
+    }
 
-    // Prefer diverse categories & real available stock
-    const preferred = validProducts.filter(
-      (p) => isProductAvailable(p) && Number(getDiscountedPrice(p)) < 100000000
-    );
-    const source = preferred.length >= 6 ? preferred : validProducts;
-    const pickedProducts = [];
-    const usedCats = new Set();
-
-    for (const p of source) {
-      if (pickedProducts.length >= 8) break;
+    // Pick diverse categories first for visual variety
+    const picked = [];
+    const seenCats = new Set();
+    for (const p of filtered) {
+      if (picked.length >= 8) break;
       const cat = p.category || `__c_${p.id}`;
-      if (!usedCats.has(cat)) {
-        usedCats.add(cat);
-        pickedProducts.push(p);
+      if (!seenCats.has(cat)) {
+        seenCats.add(cat);
+        picked.push(p);
       }
     }
-    for (const p of source) {
-      if (pickedProducts.length >= 8) break;
-      if (!pickedProducts.some((item) => item.id === p.id)) {
-        pickedProducts.push(p);
-      }
+    for (const p of filtered) {
+      if (picked.length >= 8) break;
+      if (!picked.some((x) => x.id === p.id)) picked.push(p);
     }
 
-    const runnerCard = {
-      id: "ed-runner",
+    const runnerPoster = {
+      id: "poster-runner",
       kind: "editorial-photo",
-      tag: "HIỆU SUẤT",
+      aura: "amber",
+      tag: "BST HIỆU SUẤT",
       title: "Chạy bộ & Tốc độ",
-      subtitle: runningCount > 0 ? `${runningCount}+ thiết kế siêu nhẹ` : "Hoàn trả năng lượng",
+      subtitle:
+        runningCount > 0
+          ? `${runningCount}+ mẫu siêu nhẹ, bám đường tối ưu`
+          : "Siêu nhẹ · Hoàn trả năng lượng",
+      priceText: "Khám phá BST",
       image: "/images/bento-runner.jpg",
       to: "/products?q=ch%E1%BA%A1y",
     };
 
-    const outletCard = {
-      id: "ed-outlet",
+    const outletPoster = {
+      id: "poster-outlet",
       kind: "crimson",
-      tag: "ƯU ĐÃI ĐẶC BIỆT",
+      aura: "crimson",
+      tag: "GIÁ TỐT MỖI NGÀY",
       title: "OUTLET",
-      subtitle: discountedCount > 0 ? `${discountedCount} mẫu đang giảm giá` : "Giá tốt mỗi ngày",
+      subtitle:
+        discountedCount > 0
+          ? `${discountedCount} mẫu chính hãng đang giảm giá`
+          : "Săn ưu đãi thể thao chính hãng",
+      priceText: discountedCount > 0 ? `${discountedCount} ưu đãi` : "Xem ưu đãi",
       to: "/products?sort=price-asc",
     };
 
-    const dropCard = {
-      id: "ed-drop",
-      kind: "obsidian",
-      tag: "KHO TRỰC TUYẾN",
-      title: products.length > 0 ? `${products.length}+` : "100+",
-      subtitle: "Mẫu chính hãng sẵn giao nhanh",
-      to: "/products?sort=newest",
-    };
-
-    if (pickedProducts.length === 0) {
-      return [runnerCard, outletCard, dropCard, runnerCard, outletCard, dropCard, runnerCard, outletCard, dropCard].map(
-        (item, idx) => ({ ...item, id: `${item.id}-${idx}` })
-      );
-    }
-
-    const toProductItem = (p, idx) => ({
+    const toProductCard = (p, idx) => ({
       id: `prod-${p.id}-${idx}`,
-      kind: idx % 4 === 1 ? "product-dark" : "product-light",
+      kind: "product",
+      aura: isProductDiscounted(p) ? "crimson" : idx % 2 === 0 ? "amber" : "slate",
       product: p,
+      tag: p.brand || p.category || "StyleStore",
+      title: p.name,
+      subtitle: p.category || p.brand || "Chính hãng 100%",
+      priceText: p.hasPriceRange
+        ? `Từ ${formatVND(getDiscountedPrice(p))}`
+        : formatVND(getDiscountedPrice(p)),
+      discountPct: getDiscountPct(p),
       to: ROUTES.SHOP.DETAILS(p.id),
     });
 
-    const pItems = pickedProducts.map(toProductItem);
-    const composed = [];
-    if (pItems[0]) composed.push(pItems[0]);
-    composed.push(runnerCard);
-    if (pItems[1]) composed.push(pItems[1]);
-    if (pItems[2]) composed.push(pItems[2]);
-    composed.push(outletCard);
-    if (pItems[3]) composed.push(pItems[3]);
-    if (pItems[4]) composed.push(pItems[4]);
-    composed.push(dropCard);
-    for (let i = 5; i < pItems.length; i++) {
-      composed.push(pItems[i]);
+    const pCards = picked.map(toProductCard);
+    if (pCards.length === 0) {
+      return Array.from({ length: 8 }, (_, idx) => ({
+        ...(idx % 2 === 0 ? runnerPoster : outletPoster),
+        id: `fallback-${idx}`,
+      }));
     }
 
-    // Ensure enough cards (>= 10) for full seamless edge-to-edge 3D cylinder
-    let padIdx = 0;
-    while (composed.length < 10 && pItems.length > 0) {
-      const clone = pItems[padIdx % pItems.length];
-      composed.push({ ...clone, id: `${clone.id}-dup-${padIdx}` });
-      padIdx += 1;
+    const composed = [];
+    if (activeFilter === "ALL") {
+      if (pCards[0]) composed.push(pCards[0]);
+      composed.push(runnerPoster);
+      if (pCards[1]) composed.push(pCards[1]);
+      if (pCards[2]) composed.push(pCards[2]);
+      composed.push(outletPoster);
+      for (let i = 3; i < pCards.length; i++) composed.push(pCards[i]);
+    } else if (activeFilter === "RUNNING") {
+      composed.push(runnerPoster, ...pCards);
+    } else if (activeFilter === "DEALS") {
+      composed.push(outletPoster, ...pCards);
+    } else {
+      composed.push(...pCards, runnerPoster);
+    }
+
+    // Pad gracefully to >= 9 items so the 3D cylinder always wraps seamlessly edge-to-edge
+    let pad = 0;
+    while (composed.length < 9 && pCards.length > 0) {
+      const clone = pCards[pad % pCards.length];
+      composed.push({ ...clone, id: `${clone.id}-loop-${pad}` });
+      pad += 1;
     }
     return composed;
-  }, [products, runningCount, discountedCount]);
+  }, [validCatalog, activeFilter, runningCount, discountedCount]);
 
-  // Apply 3D concave cylindrical arc transforms directly to card DOM nodes
-  const layoutCards = useCallback((phase, stageWidth) => {
-    const total = cardRefs.current.length;
+  // Reset phase smoothly when filter lens switches
+  useEffect(() => {
+    phaseRef.current = 0;
+    targetShiftRef.current = 0;
+    lastActiveIdxRef.current = 0;
+    setActiveIndex(0);
+  }, [activeFilter]);
+
+  const layoutCards = useCallback((phase, stageWidth, total) => {
     if (total === 0) return;
 
     const isMobile = stageWidth < 640;
     const isTablet = stageWidth >= 640 && stageWidth < 1024;
-    const radiusX = isMobile ? 600 : isTablet ? 960 : 1320;
-    const radiusZ = isMobile ? 160 : isTablet ? 260 : 340;
-    const stepRad = isMobile ? 0.34 : isTablet ? 0.265 : 0.218;
-    const tiltY = isMobile ? 10 : isTablet ? 14 : 18;
-    const arcCurve = isMobile ? 5 : 8;
-    const baseOffsetY = isMobile ? 4 : -14;
-    const visibleSpan = isMobile ? 2.4 : isTablet ? 3.2 : 4.2;
+    // Sculpted convex-to-concave architectural arc: center card hero-forward, sides sweep smoothly back
+    const radiusX = isMobile ? 520 : isTablet ? 860 : 1240;
+    const radiusZ = isMobile ? 150 : isTablet ? 220 : 290;
+    const stepRad = isMobile ? 0.42 : isTablet ? 0.305 : 0.245;
+    const arcDropY = isMobile ? 64 : isTablet ? 90 : 120;
+    const visibleSpan = isMobile ? 2.2 : isTablet ? 2.9 : 3.6;
+
+    let closestIdx = 0;
+    let closestDist = Infinity;
 
     for (let i = 0; i < total; i++) {
       const el = cardRefs.current[i];
@@ -190,8 +271,12 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
 
       const t = wrapOffset(i - phase, total);
       const absT = Math.abs(t);
+      if (absT < closestDist) {
+        closestDist = absT;
+        closestIdx = i;
+      }
 
-      if (absT > visibleSpan + 0.6) {
+      if (absT > visibleSpan + 0.55) {
         el.style.opacity = "0";
         el.style.pointerEvents = "none";
         el.style.visibility = "hidden";
@@ -200,26 +285,34 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
 
       const angle = t * stepRad;
       const x = Math.sin(angle) * radiusX;
-      // Gentle rising concave ribbon with clean vertical clearance above bottom caption
-      const y = -t * tiltY - t * t * arcCurve * 0.2 + baseOffsetY;
-      const z = (1 - Math.cos(angle)) * radiusZ;
-      const rotateY = -((angle * 180) / Math.PI) * (isMobile ? 0.9 : 1.04);
-      const rotateZ = Math.max(-7.5, Math.min(7.5, -t * 1.15));
+      // Gentle arched bridge: center card sits highest & closest; flanking cards fan smoothly outward & back
+      const y = (1 - Math.cos(angle)) * arcDropY - 10;
+      const z = -(1 - Math.cos(angle)) * radiusZ;
+      // Fold perspective depth into scale and keep z=0 on a flat 2D z-index hit-test plane
+      const depthScale = 1350 / (1350 + Math.abs(z));
+      const scale = Math.max(0.76, (1.04 - absT * 0.03) * depthScale);
+      const rotateY = -((angle * 180) / Math.PI) * (isMobile ? 0.65 : 0.72);
+      const rotateZ = Math.max(-5, Math.min(5, t * 1.45));
 
-      let opacity = 1;
-      if (absT > visibleSpan - 0.8) {
-        opacity = Math.max(0, 1 - (absT - (visibleSpan - 0.8)) / 1.15);
+      let opacity = Math.max(0.42, 1 - absT * 0.16);
+      if (absT > visibleSpan - 0.65) {
+        opacity *= Math.max(0, 1 - (absT - (visibleSpan - 0.65)) / 0.85);
       }
 
       el.style.visibility = "visible";
       el.style.opacity = opacity.toFixed(3);
       el.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
-      el.style.zIndex = String(Math.round(120 - absT * 12));
-      el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${rotateY.toFixed(2)}deg) rotateZ(${rotateZ.toFixed(2)}deg)`;
+      el.style.zIndex = String(Math.round(140 - absT * 20));
+      el.dataset.active = absT < 0.42 ? "true" : "false";
+      el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) perspective(1350px) rotateY(${rotateY.toFixed(2)}deg) rotateZ(${rotateZ.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+    }
+
+    if (closestIdx !== lastActiveIdxRef.current) {
+      lastActiveIdxRef.current = closestIdx;
+      setActiveIndex(closestIdx);
     }
   }, []);
 
-  // Observe visibility to pause animation off-screen
   useEffect(() => {
     const node = sectionRef.current;
     if (!node || typeof IntersectionObserver === "undefined") return undefined;
@@ -233,11 +326,11 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     return () => observer.disconnect();
   }, []);
 
-  // Main 60fps animation loop
   useEffect(() => {
-    cardRefs.current = cardRefs.current.slice(0, galleryItems.length);
+    const total = galleryItems.length;
+    cardRefs.current = cardRefs.current.slice(0, total);
     const stageEl = stageRef.current;
-    if (!stageEl) return undefined;
+    if (!stageEl || total === 0) return undefined;
 
     let rafId = null;
     let lastTime = performance.now();
@@ -245,30 +338,50 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
 
     const handleResize = () => {
       stageWidth = stageEl.clientWidth || window.innerWidth;
-      layoutCards(phaseRef.current, stageWidth);
+      lastRenderedPhaseRef.current = phaseRef.current;
+      lastStageWidthRef.current = stageWidth;
+      layoutCards(phaseRef.current, stageWidth, total);
     };
 
     window.addEventListener("resize", handleResize);
-    layoutCards(phaseRef.current, stageWidth);
+    lastRenderedPhaseRef.current = phaseRef.current;
+    lastStageWidthRef.current = stageWidth;
+    layoutCards(phaseRef.current, stageWidth, total);
 
     const tick = (now) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (!isDraggingRef.current) {
+      if (!isDraggingRef.current && !pointerDownRef.current) {
         if (Math.abs(targetShiftRef.current) > 0.002) {
-          const step = targetShiftRef.current * Math.min(1, dt * 8);
+          const step = targetShiftRef.current * Math.min(1, dt * 8.5);
           phaseRef.current += step;
           targetShiftRef.current -= step;
         } else {
           targetShiftRef.current = 0;
-          if (!prefersReduced && autoPlayRef.current && !isHoveredRef.current && inViewRef.current && !document.hidden) {
-            phaseRef.current += dt * 0.16;
+          if (
+            !prefersReduced &&
+            autoPlayRef.current &&
+            !isHoveredRef.current &&
+            !touchHoldRef.current &&
+            inViewRef.current &&
+            !document.hidden
+          ) {
+            phaseRef.current += dt * 0.145;
           }
         }
       }
 
-      layoutCards(phaseRef.current, stageWidth);
+      // Skip DOM transform writes when stationary to prevent Chromium 3D hit-test invalidation on clicks
+      const phaseChanged =
+        lastRenderedPhaseRef.current === null ||
+        Math.abs(phaseRef.current - lastRenderedPhaseRef.current) > 0.0001;
+      const widthChanged = stageWidth !== lastStageWidthRef.current;
+      if (phaseChanged || widthChanged) {
+        lastRenderedPhaseRef.current = phaseRef.current;
+        lastStageWidthRef.current = stageWidth;
+        layoutCards(phaseRef.current, stageWidth, total);
+      }
       rafId = requestAnimationFrame(tick);
     };
 
@@ -283,267 +396,325 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     targetShiftRef.current += dir;
   }, []);
 
+  const jumpToIndex = useCallback(
+    (targetIdx) => {
+      const total = galleryItems.length;
+      if (total === 0) return;
+      const diff = wrapOffset(targetIdx - phaseRef.current, total);
+      targetShiftRef.current = diff;
+    },
+    [galleryItems.length]
+  );
+
   const handlePointerDown = (e) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
-    isDraggingRef.current = true;
+    if (touchResumeTimerRef.current) clearTimeout(touchResumeTimerRef.current);
+    pointerDownRef.current = true;
+    touchHoldRef.current = true;
+    isDraggingRef.current = false;
     dragMovedRef.current = false;
     dragStartXRef.current = e.clientX;
+    dragStartYRef.current = e.clientY;
     dragStartPhaseRef.current = phaseRef.current;
     targetShiftRef.current = 0;
   };
 
   const handlePointerMove = (e) => {
-    if (!isDraggingRef.current) return;
+    if (!pointerDownRef.current) return;
     const dx = e.clientX - dragStartXRef.current;
-    if (Math.abs(dx) > 6) {
-      dragMovedRef.current = true;
+    const dy = e.clientY - dragStartYRef.current;
+    if (!isDraggingRef.current) {
+      // Forgiving 14px horizontal threshold so micro-jitter never swallows normal clicks/taps
+      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        isDraggingRef.current = true;
+        dragMovedRef.current = true;
+      } else {
+        return;
+      }
     }
     const stageWidth = stageRef.current?.clientWidth || window.innerWidth;
-    const sensitivity = stageWidth < 640 ? 220 : 320;
+    const sensitivity = stageWidth < 640 ? 210 : 300;
     phaseRef.current = dragStartPhaseRef.current - dx / sensitivity;
   };
 
   const endDrag = () => {
+    if (!pointerDownRef.current && !isDraggingRef.current) return;
+    pointerDownRef.current = false;
     isDraggingRef.current = false;
-    setTimeout(() => {
-      dragMovedRef.current = false;
-    }, 50);
+    if (touchResumeTimerRef.current) clearTimeout(touchResumeTimerRef.current);
+    touchResumeTimerRef.current = setTimeout(() => {
+      touchHoldRef.current = false;
+    }, 2000);
   };
 
   const handleCardClickCapture = (e) => {
     if (dragMovedRef.current) {
       e.preventDefault();
       e.stopPropagation();
+      dragMovedRef.current = false;
     }
   };
+
+  const activeItem = galleryItems[activeIndex % Math.max(1, galleryItems.length)] || galleryItems[0];
+  const auraColor =
+    activeItem?.aura === "crimson"
+      ? "rgba(200, 16, 46, 0.22)"
+      : activeItem?.aura === "slate"
+      ? "rgba(148, 163, 184, 0.18)"
+      : "rgba(224, 122, 47, 0.22)";
 
   return (
     <section
       id="flagship-hub"
       ref={sectionRef}
-      aria-label="Khám phá chuyển động StyleStore"
-      className="relative overflow-hidden select-none text-[#1D1F24]"
-      style={{
-        backgroundColor: "#C8C9CD",
-        backgroundImage:
-          "radial-gradient(ellipse 68% 58% at 50% 42%, #D7D8DC 0%, #C7C8CC 58%, #BCBDC2 100%)",
-      }}
+      aria-label="Không gian chuyển động StyleStore"
+      className="relative overflow-hidden select-none bg-[#0D0F14] text-[#F5F5F7] py-12 sm:py-16 lg:py-20"
     >
-      {/* Subtle architectural hairline sweep arcs echoing TRIONN's studio composition */}
-      <svg
-        className="pointer-events-none absolute -top-10 -left-24 w-[440px] sm:w-[580px] h-[360px] text-[#0C0D10]/[0.16]"
-        viewBox="0 0 600 380"
-        fill="none"
+      {/* Dynamic Studio Ambient Spotlight synced to the centered card */}
+      <div
+        className="pointer-events-none absolute inset-0 transition-opacity duration-700"
+        style={{
+          background: `radial-gradient(ellipse 56% 52% at 50% 52%, ${auraColor} 0%, rgba(13,15,20,0) 70%), linear-gradient(180deg, #0B0D12 0%, #11141C 52%, #0B0D12 100%)`,
+        }}
+        aria-hidden="true"
+      />
+
+      {/* Giant Architectural Ghost Watermark behind the 3D Stage */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-[48%] -translate-y-1/2 flex justify-center overflow-hidden"
         aria-hidden="true"
       >
-        <path
-          d="M-30 92 C 180 18, 220 110, 420 120"
-          stroke="currentColor"
-          strokeWidth="1"
-        />
-        <path
-          d="M12 248 C 120 198, 260 228, 520 198"
-          stroke="currentColor"
-          strokeWidth="1"
-        />
-      </svg>
+        <span
+          className="font-display font-extrabold uppercase whitespace-nowrap leading-none tracking-[-0.05em] text-[clamp(5.5rem,18vw,17rem)]"
+          style={{
+            color: "transparent",
+            WebkitTextStroke: "1px rgba(255,255,255,0.06)",
+          }}
+        >
+          IN MOTION
+        </span>
+      </div>
 
-      {/* Main Immersive Stage */}
-      <div className="relative flex flex-col justify-between min-h-[560px] sm:min-h-[650px] lg:min-h-[710px] pt-14 sm:pt-20 pb-10 sm:pb-12">
-        {/* Staggered Monumental Typography */}
-        <div className="relative z-10 ss-container pointer-events-none">
-          <div className="max-w-4xl mx-auto text-center">
-            <h2 className="font-display font-medium sm:font-semibold uppercase tracking-[-0.04em] leading-[0.88] text-[#2F3238] m-0">
-              <span className="block text-[clamp(3rem,8.4vw,7.4rem)] -translate-x-[6%] sm:-translate-x-[12%]">
-                SPORT IN
+      {/* 1. COMPACT 12-COL SWISS EDITORIAL HEADER + FILTER LENS */}
+      <div className="relative z-20 ss-container">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-end pb-6 sm:pb-8 border-b border-white/10">
+          <div className="lg:col-span-7 flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/15 text-[10.5px] font-mono font-bold uppercase tracking-[0.16em] text-[#E07A2F]">
+                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                Lookbook 3D · SS26
               </span>
-              <span className="my-2 sm:my-3 block font-sans text-[11px] sm:text-[12.5px] font-semibold uppercase tracking-[0.14em] leading-[1.35] text-[#26282E]/85">
-                Khám phá trang bị thể thao
-                <br />
-                chính hãng sẵn kho.
+              <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-white/50 tabular-nums">
+                {products.length > 0 ? `${products.length}+ thiết kế sẵn kho` : "Chính hãng 100%"}
               </span>
-              <span className="block text-[clamp(3rem,8.4vw,7.4rem)] translate-x-[5%] sm:translate-x-[11%]">
+            </div>
+
+            <h2 className="font-display font-extrabold uppercase tracking-[-0.04em] leading-[0.94] text-[clamp(2.35rem,5.2vw,4.5rem)] m-0">
+              <span className="text-white">SPORT IN </span>
+              <span
+                style={{
+                  color: "transparent",
+                  WebkitTextStroke: "1.5px rgba(255,255,255,0.72)",
+                }}
+              >
                 MOTION
               </span>
             </h2>
           </div>
-        </div>
 
-        {/* True 3D Curved Cylindrical Card Ribbon */}
-        <div
-          ref={stageRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={endDrag}
-          onPointerLeave={endDrag}
-          onPointerCancel={endDrag}
-          onMouseEnter={() => {
-            isHoveredRef.current = true;
-          }}
-          onMouseLeave={() => {
-            isHoveredRef.current = false;
-          }}
-          className="relative z-20 w-full h-[250px] sm:h-[295px] lg:h-[325px] -mt-2 sm:-mt-6 lg:-mt-8 cursor-grab active:cursor-grabbing"
-          style={{
-            perspective: "1200px",
-            perspectiveOrigin: "50% 44%",
-            transformStyle: "preserve-3d",
-          }}
-        >
-          {catalogLoading && galleryItems.length === 0 ? null : (
-            <div className="relative w-full h-full" style={{ transformStyle: "preserve-3d" }}>
-              {galleryItems.map((item, idx) => (
-                <div
-                  key={item.id}
-                  ref={(node) => {
-                    cardRefs.current[idx] = node;
-                  }}
-                  className="absolute top-1/2 left-1/2 w-[172px] sm:w-[216px] lg:w-[244px] aspect-[4/3] will-change-transform"
-                  style={{
-                    backfaceVisibility: "hidden",
-                  }}
-                >
-                  {item.kind === "editorial-photo" ? (
-                    <Link
-                      to={item.to}
-                      draggable={false}
-                      onClickCapture={handleCardClickCapture}
-                      className="group relative block w-full h-full rounded-xl overflow-hidden bg-[#0C0D10] text-white shadow-[0_24px_50px_-20px_rgba(12,13,16,0.55)] ring-1 ring-inset ring-white/15 no-underline"
-                    >
-                      <img
-                        src={item.image}
-                        alt={item.title}
-                        draggable={false}
-                        loading="lazy"
-                        className="absolute inset-0 w-full h-full object-cover object-right opacity-90 group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div
-                        className="absolute inset-0 bg-gradient-to-t from-[#0C0D10]/90 via-[#0C0D10]/25 to-transparent"
-                        aria-hidden="true"
-                      />
-                      <div className="relative z-10 h-full p-3.5 sm:p-4 flex flex-col justify-between">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[9.5px] sm:text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#E07A2F]">
-                            {item.tag}
-                          </span>
-                          <ArrowUpRight className="w-4 h-4 text-white/80" aria-hidden="true" />
-                        </div>
-                        <div>
-                          <p className="font-display font-extrabold text-[15px] sm:text-[18px] leading-[1.1] m-0">
-                            {item.title}
-                          </p>
-                          <p className="text-[11px] sm:text-[12px] text-white/75 mt-1 m-0">
-                            {item.subtitle}
-                          </p>
-                        </div>
-                      </div>
-                    </Link>
-                  ) : item.kind === "crimson" ? (
-                    <Link
-                      to={item.to}
-                      draggable={false}
-                      onClickCapture={handleCardClickCapture}
-                      className="group relative flex flex-col justify-between w-full h-full rounded-xl overflow-hidden bg-[#C8102E] text-white p-3.5 sm:p-5 shadow-[0_24px_50px_-20px_rgba(120,10,28,0.5)] ring-1 ring-inset ring-white/20 no-underline"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[9.5px] sm:text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-white/80">
-                          {item.tag}
-                        </span>
-                        <ArrowUpRight className="w-4 h-4 text-white/90" aria-hidden="true" />
-                      </div>
-                      <div>
-                        <p className="font-display font-extrabold text-[1.9rem] sm:text-[2.45rem] leading-none tracking-[-0.04em] m-0">
-                          {item.title}
-                        </p>
-                        <p className="text-[11px] sm:text-[12px] text-white/85 mt-1.5 m-0">
-                          {item.subtitle}
-                        </p>
-                      </div>
-                    </Link>
-                  ) : item.kind === "obsidian" ? (
-                    <Link
-                      to={item.to}
-                      draggable={false}
-                      onClickCapture={handleCardClickCapture}
-                      className="group relative flex flex-col justify-between w-full h-full rounded-xl overflow-hidden bg-[#12141A] ss-dot-grid-dark text-white p-3.5 sm:p-5 shadow-[0_24px_50px_-20px_rgba(12,13,16,0.55)] ring-1 ring-inset ring-white/15 no-underline"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[9.5px] sm:text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#E07A2F]">
-                          {item.tag}
-                        </span>
-                        <ArrowUpRight className="w-4 h-4 text-white/80" aria-hidden="true" />
-                      </div>
-                      <div>
-                        <p className="font-display font-extrabold text-[2rem] sm:text-[2.55rem] leading-none tracking-[-0.04em] tabular-nums m-0">
-                          {item.title}
-                        </p>
-                        <p className="text-[11px] sm:text-[12px] text-white/75 mt-1.5 m-0">
-                          {item.subtitle}
-                        </p>
-                      </div>
-                    </Link>
-                  ) : (
-                    <Link
-                      to={item.to}
-                      draggable={false}
-                      onClickCapture={handleCardClickCapture}
-                      className={`group relative flex flex-col w-full h-full rounded-xl overflow-hidden shadow-[0_22px_46px_-20px_rgba(12,13,16,0.42)] no-underline transition-transform duration-200 hover:-translate-y-1 ${
-                        item.kind === "product-dark"
-                          ? "bg-[#181A20] text-white ring-1 ring-inset ring-white/15"
-                          : "bg-white text-[#0C0D10] ring-1 ring-inset ring-black/10"
-                      }`}
-                    >
-                      <div
-                        className={`relative flex-1 min-h-0 overflow-hidden ${
-                          item.kind === "product-dark" ? "p-2 bg-[#181A20]" : "p-2 bg-[#F5F5F7]"
-                        }`}
-                      >
-                        <div className="w-full h-full rounded-lg overflow-hidden bg-white">
-                          <ProductImage
-                            src={item.product.thumbnail || item.product.images?.[0]}
-                            alt={item.product.name}
-                            draggable={false}
-                            className="w-full h-full object-contain object-center p-1 group-hover:scale-[1.06] transition-transform duration-500"
-                          />
-                        </div>
-                        <span className="absolute top-3 left-3 px-2 py-0.5 rounded-full bg-[#0C0D10]/80 backdrop-blur-sm text-white text-[9px] font-mono font-bold uppercase tracking-[0.08em] truncate max-w-[70%]">
-                          {item.product.brand || item.product.category || "StyleStore"}
-                        </span>
-                      </div>
-                      <div className="px-3 py-2 sm:py-2.5 flex items-center justify-between gap-2 shrink-0">
-                        <span className="text-[11px] sm:text-[12px] font-semibold truncate min-w-0">
-                          {item.product.name}
-                        </span>
-                        <span
-                          className={`text-[10.5px] sm:text-[11.5px] font-mono font-bold shrink-0 tabular-nums ${
-                            item.kind === "product-dark" ? "text-[#E07A2F]" : "text-[#0C0D10]"
-                          }`}
-                        >
-                          {formatVND(getDiscountedPrice(item.product))}
-                        </span>
-                      </div>
-                    </Link>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Bottom Editorial Caption + Micro Controls + Hairline CTA */}
-        <div className="relative z-30 ss-container pt-6 sm:pt-10">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <p className="text-[12.5px] sm:text-[13.5px] leading-[1.45] text-[#26282E]/85 max-w-[290px] m-0">
-              Tuyển chọn giày, trang phục tập và phụ kiện chính hãng — kéo hoặc chạm thẻ để khám phá ngay.
+          <div className="lg:col-span-5 flex flex-col lg:items-end gap-3.5">
+            <p className="text-[13.5px] sm:text-[14.5px] text-white/70 leading-relaxed max-w-md lg:text-right m-0">
+              Kéo hoặc xoay dải trưng bày 3D để khám phá các thiết kế nổi bật — chạm trực tiếp vào thẻ để xem chi tiết &amp; đặt nhanh.
             </p>
 
-            {/* Discreet Manual Orbit Controls */}
-            <div className="flex items-center gap-2 self-start sm:self-center">
+            {/* Interactive Collection Filter Lens */}
+            <div
+              role="tablist"
+              aria-label="Lọc bộ sưu tập trưng bày 3D"
+              className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.06] border border-white/15 overflow-x-auto max-w-full ss-no-scrollbar"
+            >
+              {FILTER_TABS.map(({ key, label }) => {
+                const active = activeFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveFilter(key)}
+                    className={`px-3.5 min-h-[34px] rounded-full text-[11.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border-0 cursor-pointer transition-all ${
+                      active
+                        ? "bg-white text-[#0C0D10] shadow-sm"
+                        : "bg-transparent text-white/70 hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. SCULPTED PORTRAIT 3:4 KINETIC 3D PERSPECTIVE DECK */}
+      <div
+        ref={stageRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerLeave={endDrag}
+        onPointerCancel={endDrag}
+        onMouseEnter={() => {
+          isHoveredRef.current = true;
+        }}
+        onMouseLeave={() => {
+          isHoveredRef.current = false;
+        }}
+        className="relative z-20 w-full h-[360px] sm:h-[420px] lg:h-[465px] mt-4 sm:mt-6 cursor-grab active:cursor-grabbing"
+        style={{
+          touchAction: "pan-y",
+        }}
+      >
+        {catalogLoading && galleryItems.length === 0 ? null : (
+          <div className="pointer-events-none relative w-full h-full">
+            {galleryItems.map((item, idx) => (
+              <div
+                key={item.id}
+                ref={(node) => {
+                  cardRefs.current[idx] = node;
+                }}
+                data-active={idx === activeIndex ? "true" : "false"}
+                className="group/card absolute top-1/2 left-1/2 w-[196px] sm:w-[238px] lg:w-[272px] aspect-[3/4] will-change-transform"
+              >
+                {item.kind === "editorial-photo" ? (
+                  <Link
+                    to={item.to}
+                    draggable={false}
+                    onClickCapture={handleCardClickCapture}
+                    className="group relative flex flex-col justify-between w-full h-full rounded-[22px] overflow-hidden bg-[#141720] text-white shadow-[0_32px_64px_-22px_rgba(0,0,0,0.8)] ring-1 ring-inset ring-white/20 no-underline cursor-pointer"
+                  >
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      draggable={false}
+                      loading="lazy"
+                      className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-90 group-hover:scale-[1.06] transition-transform duration-700"
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090B10]/95 via-[#090B10]/30 to-[#090B10]/20"
+                      aria-hidden="true"
+                    />
+                    <div className="pointer-events-none relative z-10 p-4 sm:p-5 flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-1 rounded-full bg-[#0C0D10]/70 backdrop-blur-md border border-white/15 text-[9.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#E07A2F]">
+                        {item.tag}
+                      </span>
+                      <span className="w-8 h-8 rounded-full bg-white text-[#0C0D10] inline-flex items-center justify-center group-hover:bg-[#E07A2F] group-hover:text-white transition-colors">
+                        <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <div className="relative z-10 p-4 sm:p-5">
+                      <p className="font-display font-extrabold text-[22px] sm:text-[26px] leading-[1.06] tracking-[-0.03em] m-0">
+                        {item.title}
+                      </p>
+                      <p className="text-[12px] sm:text-[13px] text-white/80 mt-1.5 m-0">
+                        {item.subtitle}
+                      </p>
+                    </div>
+                  </Link>
+                ) : item.kind === "crimson" ? (
+                  <Link
+                    to={item.to}
+                    draggable={false}
+                    onClickCapture={handleCardClickCapture}
+                    className="group relative flex flex-col justify-between w-full h-full rounded-[22px] overflow-hidden bg-gradient-to-br from-[#D41434] via-[#C8102E] to-[#910B21] text-white p-4 sm:p-5 shadow-[0_32px_64px_-22px_rgba(140,12,32,0.7)] ring-1 ring-inset ring-white/25 no-underline cursor-pointer"
+                  >
+                    <div
+                      className="pointer-events-none absolute -right-12 -bottom-12 w-48 h-48 rounded-full bg-white/10"
+                      aria-hidden="true"
+                    />
+                    <div className="relative z-10 flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-sm text-[9.5px] font-mono font-bold uppercase tracking-[0.14em] text-white">
+                        {item.tag}
+                      </span>
+                      <span className="w-8 h-8 rounded-full bg-white text-[#C8102E] inline-flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <div className="relative z-10">
+                      <p className="font-display font-extrabold text-[2.6rem] sm:text-[3.3rem] leading-[0.95] tracking-[-0.05em] m-0">
+                        {item.title}
+                      </p>
+                      <p className="text-[12.5px] sm:text-[13.5px] text-white/90 mt-2.5 m-0">
+                        {item.subtitle}
+                      </p>
+                      <span className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-[0.12em] text-white border-b border-white/60 pb-0.5">
+                        Săn ngay
+                        <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </Link>
+                ) : (
+                  <Link
+                    to={item.to}
+                    draggable={false}
+                    onClickCapture={handleCardClickCapture}
+                    className="group relative flex flex-col w-full h-full rounded-[22px] overflow-hidden bg-white text-[#0C0D10] shadow-[0_32px_64px_-24px_rgba(0,0,0,0.78)] ring-1 ring-inset ring-white/30 no-underline cursor-pointer"
+                  >
+                    {/* Full-bleed Portrait Studio Image Surface (Zero Gray Sidebars) */}
+                    <div className="pointer-events-none relative flex-1 min-h-0 bg-[#F4F5F7] overflow-hidden">
+                      <ProductImage
+                        src={item.product.thumbnail || item.product.images?.[0]}
+                        alt={item.title}
+                        draggable={false}
+                        className="w-full h-full object-cover object-top group-hover:scale-[1.05] transition-transform duration-500"
+                      />
+                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                        <span className="px-2.5 py-1 rounded-full bg-[#0C0D10]/85 backdrop-blur-md text-white text-[9.5px] font-mono font-bold uppercase tracking-[0.1em] truncate max-w-[68%]">
+                          {item.tag}
+                        </span>
+                        {item.discountPct > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#C8102E] text-white text-[10px] font-mono font-bold tabular-nums shrink-0">
+                            -{item.discountPct}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Sculpted Editorial Caption Footer */}
+                    <div className="pointer-events-none px-3.5 sm:px-4 py-3 bg-white border-t border-[#0C0D10]/[0.06] flex flex-col gap-1 shrink-0">
+                      <p className="text-[12.5px] sm:text-[13.5px] font-bold text-[#0C0D10] leading-snug truncate m-0">
+                        {item.title}
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[12.5px] sm:text-[13.5px] font-mono font-extrabold text-[#0C0D10] tabular-nums">
+                          {item.priceText}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#E07A2F] group-hover:translate-x-0.5 transition-transform">
+                          Xem
+                          <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 3. FROSTED-GLASS LIVE COMMAND DOCK (Safe horizontal clearance from fixed corner FABs) */}
+      <div className="relative z-30 ss-container pt-6 sm:pt-8">
+        <div className="flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-6 md:pl-24 md:pr-14">
+          {/* Interactive Centered-Card Live Readout + Orbit Controls */}
+          <div className="w-full lg:w-auto flex flex-col sm:flex-row items-center gap-3 sm:gap-4 px-4 sm:px-5 py-2.5 rounded-2xl sm:rounded-full bg-white/[0.06] backdrop-blur-xl border border-white/15">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => nudge(-1)}
                 aria-label="Xoay sang trái"
-                className="w-9 h-9 rounded-full border border-[#0C0D10]/20 bg-white/60 backdrop-blur-md text-[#0C0D10] inline-flex items-center justify-center hover:bg-[#0C0D10] hover:text-white transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full border border-white/20 bg-white/[0.06] text-white inline-flex items-center justify-center hover:bg-white hover:text-[#0C0D10] transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -555,8 +726,8 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                   aria-label={autoPlay ? "Tạm dừng dải ảnh 3D" : "Chạy dải ảnh 3D"}
                   className={`w-9 h-9 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer ${
                     autoPlay
-                      ? "border-[#0C0D10]/20 bg-white/60 backdrop-blur-md text-[#0C0D10] hover:bg-[#0C0D10] hover:text-white"
-                      : "border-[#0C0D10] bg-[#0C0D10] text-white"
+                      ? "border-white/20 bg-white/[0.06] text-white hover:bg-white hover:text-[#0C0D10]"
+                      : "border-[#E07A2F] bg-[#E07A2F] text-white"
                   }`}
                 >
                   {autoPlay ? (
@@ -570,15 +741,63 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                 type="button"
                 onClick={() => nudge(1)}
                 aria-label="Xoay sang phải"
-                className="w-9 h-9 rounded-full border border-[#0C0D10]/20 bg-white/60 backdrop-blur-md text-[#0C0D10] inline-flex items-center justify-center hover:bg-[#0C0D10] hover:text-white transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full border border-white/20 bg-white/[0.06] text-white inline-flex items-center justify-center hover:bg-white hover:text-[#0C0D10] transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
+            {activeItem && (
+              <>
+                <span className="hidden sm:block w-px h-6 bg-white/15 shrink-0" aria-hidden="true" />
+                <Link
+                  to={activeItem.to}
+                  className="group flex items-center gap-3 min-w-0 max-w-full sm:max-w-[340px] lg:max-w-[380px] no-underline text-white"
+                >
+                  <span className="text-[11px] font-mono font-bold text-[#E07A2F] tabular-nums shrink-0">
+                    {String((activeIndex % galleryItems.length) + 1).padStart(2, "0")}/
+                    {String(galleryItems.length).padStart(2, "0")}
+                  </span>
+                  <span className="text-[13px] font-semibold truncate group-hover:text-[#E07A2F] transition-colors">
+                    {activeItem.title}
+                  </span>
+                  <span className="text-[12px] font-mono font-bold text-white/80 tabular-nums shrink-0">
+                    {activeItem.priceText}
+                  </span>
+                  <ArrowUpRight
+                    className="w-4 h-4 text-white/60 group-hover:text-[#E07A2F] shrink-0 transition-colors"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </>
+            )}
+          </div>
+
+          {/* Interactive Progress Dots + Primary Catalog CTA */}
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
+            <div className="hidden md:flex items-center gap-1.5" aria-label="Vị trí thẻ trưng bày">
+              {galleryItems.map((item, idx) => {
+                const isCurrent = idx === activeIndex % galleryItems.length;
+                return (
+                  <button
+                    key={`dot-${item.id}`}
+                    type="button"
+                    onClick={() => jumpToIndex(idx)}
+                    aria-label={`Chuyển đến ${item.title}`}
+                    aria-current={isCurrent ? "true" : undefined}
+                    className={`h-1.5 rounded-full border-0 p-0 cursor-pointer transition-all duration-300 ${
+                      isCurrent
+                        ? "w-7 bg-[#E07A2F]"
+                        : "w-1.5 bg-white/25 hover:bg-white/60"
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
             <Link
               to="/products"
-              className="ss-trionn-cta-link text-[#1D1F24] no-underline whitespace-nowrap self-start sm:self-end"
+              className="ss-trionn-cta-link text-white hover:text-[#E07A2F] no-underline whitespace-nowrap"
             >
               <span>Xem tất cả sản phẩm</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

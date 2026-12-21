@@ -327,12 +327,6 @@ textarea {
   }
 }
 
-/* Subtle architectural dot matrix surface for dark Bento cards */
-.ss-dot-grid-dark {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
-  background-size: 16px 16px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ss-footer-accordion-panel {
     transition: none;
