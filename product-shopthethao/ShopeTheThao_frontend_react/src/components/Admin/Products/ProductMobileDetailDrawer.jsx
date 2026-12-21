@@ -2,12 +2,12 @@ import React, { useState, useEffect } from "react";
 import { Button, Drawer, Image, Popconfirm, Tag } from "antd";
 import {
   ChevronDown,
+  ChevronLeft,
   ChevronUp,
   Edit3,
   ExternalLink,
   Package,
   Trash2,
-  X,
 } from "lucide-react";
 import { getUploadImageUrl } from "config/env";
 import { formatVND } from "context/ShopContext";
@@ -23,18 +23,25 @@ const resolveTotalStock = (record) => {
   return Math.max(0, Number(record?.quantity ?? record?.totalQuantity ?? 0));
 };
 
-const resolvePriceDisplay = (record) => {
+const resolvePriceRange = (record) => {
   const sizePrices = Array.isArray(record?.sizes)
     ? record.sizes.map((s) => Number(s.price ?? 0)).filter((p) => p > 0)
     : [];
   if (sizePrices.length > 0) {
     const min = Math.min(...sizePrices);
     const max = Math.max(...sizePrices);
-    return min === max
-      ? formatVND(min)
-      : `${formatVND(min)} – ${formatVND(max)}`;
+    return { min, max, hasRange: min !== max };
   }
-  return formatVND(record?.price || 0);
+  const base = Number(record?.price || 0);
+  return { min: base, max: base, hasRange: false };
+};
+
+const getColorHex = (color) => {
+  const raw = color?.hexCode || color?.hex || color?.colorCode || "";
+  if (typeof raw === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(raw.trim())) {
+    return raw.trim();
+  }
+  return null;
 };
 
 const ProductMobileDetailDrawer = ({
@@ -47,227 +54,307 @@ const ProductMobileDetailDrawer = ({
   canDelete = false,
 }) => {
   const [showAllVariants, setShowAllVariants] = useState(false);
+  const [expandDescription, setExpandDescription] = useState(false);
 
   useEffect(() => {
     setShowAllVariants(false);
+    setExpandDescription(false);
   }, [product?.id, open]);
 
   if (!product) return null;
 
   const totalStock = resolveTotalStock(product);
   const isAvailable = totalStock > 0 && product.status !== false;
+  const isLowStock = isAvailable && totalStock <= 10;
+  const priceRange = resolvePriceRange(product);
   const images = Array.isArray(product.images) ? product.images : [];
   const variants = Array.isArray(product.sizes) ? product.sizes : [];
   const visibleVariants = showAllVariants ? variants : variants.slice(0, 4);
   const hiddenVariantCount = Math.max(0, variants.length - 4);
+  const rawDesc = typeof product.description === "string" ? product.description.trim() : "";
+  const isLongDesc = rawDesc.length > 150;
+  const displayDesc = isLongDesc && !expandDescription ? `${rawDesc.slice(0, 150).trim()}…` : rawDesc;
 
   return (
     <Drawer
       open={open}
       onClose={onClose}
       placement="bottom"
-      height="86dvh"
+      height="100dvh"
+      zIndex={1100}
       closable={false}
       destroyOnClose
+      rootClassName="ss-admin-mobile-sheet"
       styles={{
         wrapper: {
-          borderTopLeftRadius: 16,
-          borderTopRightRadius: 16,
+          borderRadius: 0,
           overflow: "hidden",
+          height: "100dvh",
+          maxHeight: "100dvh",
+          boxShadow: "none",
+        },
+        content: {
+          borderRadius: 0,
+          overflow: "hidden",
+          background: "#FFFFFF",
         },
         body: {
           padding: 0,
           display: "flex",
           flexDirection: "column",
           height: "100%",
+          minHeight: 0,
           background: "#FFFFFF",
         },
       }}
     >
-      {/* Top Drag Handle & Header */}
-      <div className="shrink-0 px-4 pt-2.5 pb-3 border-b border-[#E2E8F0] bg-white">
-        <div
-          className="w-10 h-1 rounded-full bg-[#CBD5E1] mx-auto mb-3"
-          aria-hidden="true"
-        />
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5 mb-1">
-              <span className="text-[11px] font-mono font-bold text-[#64748B] bg-[#F1F5F9] px-1.5 py-0.5 rounded">
-                #{product.id}
-              </span>
-              <Tag
-                color={isAvailable ? "success" : "error"}
-                className="!m-0 !text-[11px] !font-semibold !leading-tight"
-              >
-                {isAvailable ? "Còn hàng" : "Hết hàng"}
-              </Tag>
-              {product.productStatus && product.productStatus !== "ACTIVE" && (
-                <Tag color="default" className="!m-0 !text-[11px]">
-                  {product.productStatus}
-                </Tag>
-              )}
-            </div>
-            <h3 className="text-[16px] font-bold text-[#0B1324] leading-snug m-0 break-words">
-              {product.name || "Không có tên sản phẩm"}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng chi tiết sản phẩm"
-            className="w-9 h-9 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] border-0 inline-flex items-center justify-center shrink-0 cursor-pointer"
+      {/* Compact Sticky Native-Style Top Bar */}
+      <div className="ss-admin-mobile-sheet-topbar flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Quay lại danh sách sản phẩm"
+          className="h-9 pl-1 pr-2.5 -ml-1.5 rounded-xl bg-transparent hover:bg-[#F1F5F9] active:scale-95 text-[#0B1324] border-0 inline-flex items-center gap-1 text-[14px] font-bold cursor-pointer transition-all shrink-0"
+        >
+          <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+          <span>Quay lại</span>
+        </button>
+
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-[11px] font-mono font-bold text-[#334155] bg-[#EEF2F7] border border-[#DCE3EE] px-2 py-0.5 rounded-md shrink-0">
+            #{product.id}
+          </span>
+          <Tag
+            color={!isAvailable ? "error" : isLowStock ? "warning" : "success"}
+            className="!m-0 !text-[11px] !font-bold !leading-tight !rounded-md !px-2 !py-0.5 shrink-0"
           >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+            {!isAvailable ? "Hết hàng" : isLowStock ? "Sắp hết" : "Còn hàng"}
+          </Tag>
         </div>
       </div>
 
       {/* Scrollable Detail Content */}
-      <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 flex flex-col gap-4">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 flex flex-col gap-4">
+        {/* Product Title Block (scrolls with content to maximize viewport space) */}
+        <div className="pb-3 border-b border-[#E2E8F0]">
+          <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+            {variants.length > 0 && (
+              <span className="text-[11px] font-semibold text-[#475569] bg-[#F4F7FB] border border-[#DCE3EE] px-2 py-0.5 rounded-md">
+                {variants.length} biến thể
+              </span>
+            )}
+            {product.productStatus && product.productStatus !== "ACTIVE" && (
+              <Tag color="default" className="!m-0 !text-[11px] !rounded-md">
+                {product.productStatus}
+              </Tag>
+            )}
+          </div>
+          <h3 className="text-[18px] font-extrabold text-[#0B1324] leading-[1.35] m-0 break-words tracking-[-0.02em]">
+            {product.name || "Không có tên sản phẩm"}
+          </h3>
+        </div>
         {/* Image Gallery Strip */}
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#64748B] mb-2 m-0">
-            Hình ảnh ({images.length})
-          </p>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#334155] m-0">
+              Hình ảnh ({images.length})
+            </p>
+            {images.length > 3 && (
+              <span className="text-[11px] font-medium text-[#64748B]">
+                Vuốt để xem thêm
+              </span>
+            )}
+          </div>
           {images.length > 0 ? (
             <Image.PreviewGroup>
-              <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+              <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1 snap-x snap-mandatory ss-no-scrollbar">
                 {images.map((img, idx) => (
                   <div
                     key={img.id ?? idx}
-                    className="relative shrink-0 rounded-lg overflow-hidden border border-[#E2E8F0] bg-[#F8FAFC]"
+                    className="relative shrink-0 snap-start w-[94px] rounded-xl overflow-hidden border border-[#D8E1EC] bg-white shadow-[0_1px_2px_rgba(11,19,36,0.05)]"
                   >
-                    <Image
-                      width={96}
-                      height={96}
-                      src={getUploadImageUrl(img.imageUrl)}
-                      alt={product.name || "Ảnh sản phẩm"}
-                      style={{ objectFit: "cover", display: "block" }}
-                    />
+                    <div className="w-[94px] h-[94px] p-1 flex items-center justify-center bg-[#FAFBFD]">
+                      <Image
+                        width={84}
+                        height={84}
+                        src={getUploadImageUrl(img.imageUrl)}
+                        alt={product.name || "Ảnh sản phẩm"}
+                        style={{ objectFit: "contain", display: "block" }}
+                      />
+                    </div>
                     {idx === 0 && (
-                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#0B1324]/80 text-white pointer-events-none">
+                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-[#0B1324] text-white shadow-sm pointer-events-none leading-none">
                         Chính
                       </span>
+                    )}
+                    {img.color?.name && (
+                      <div className="px-1.5 py-1 bg-[#F4F7FB] border-t border-[#E2E8F0] text-[10px] font-semibold text-[#334155] truncate text-center">
+                        {img.color.name}
+                      </div>
                     )}
                   </div>
                 ))}
               </div>
             </Image.PreviewGroup>
           ) : (
-            <div className="h-20 rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-center gap-2 text-xs text-[#64748B]">
+            <div className="h-20 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F4F7FB] flex items-center justify-center gap-2 text-xs font-medium text-[#475569]">
               <Package className="w-4 h-4" aria-hidden="true" />
               <span>Chưa có hình ảnh</span>
             </div>
           )}
         </div>
 
-        {/* Key Metrics Grid */}
+        {/* Key Metrics Bento Grid */}
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-            <span className="block text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748B]">
+          <div className="p-3.5 rounded-xl bg-[#F4F7FB] border border-[#D8E1EC] min-w-0">
+            <span className="block text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#475569]">
               Giá hiển thị
             </span>
-            <span className="block text-[13.5px] font-mono font-extrabold text-[#0B1324] mt-0.5 tabular-nums">
-              {resolvePriceDisplay(product)}
-            </span>
+            {priceRange.hasRange ? (
+              <div className="mt-1 flex flex-col">
+                <span className="text-[14px] font-mono font-extrabold text-[#0B1324] tabular-nums leading-tight whitespace-nowrap">
+                  {formatVND(priceRange.min)}
+                </span>
+                <span className="text-[11.5px] font-mono font-semibold text-[#475569] tabular-nums leading-tight mt-0.5 whitespace-nowrap">
+                  đến {formatVND(priceRange.max)}
+                </span>
+              </div>
+            ) : (
+              <span className="block text-[14.5px] font-mono font-extrabold text-[#0B1324] mt-1 tabular-nums whitespace-nowrap">
+                {formatVND(priceRange.min)}
+              </span>
+            )}
           </div>
-          <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-            <span className="block text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748B]">
+          <div className="p-3.5 rounded-xl bg-[#F4F7FB] border border-[#D8E1EC] min-w-0">
+            <span className="block text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#475569]">
               Tổng tồn kho
             </span>
             <span
-              className={`block text-[15px] font-mono font-extrabold mt-0.5 tabular-nums ${
+              className={`block text-[16px] font-mono font-extrabold mt-1 tabular-nums leading-tight ${
                 totalStock === 0
-                  ? "text-[#DC2626]"
-                  : totalStock <= 5
-                  ? "text-[#D97706]"
-                  : "text-[#059669]"
+                  ? "text-[#B91C1C]"
+                  : totalStock <= 10
+                  ? "text-[#B45309]"
+                  : "text-[#047857]"
               }`}
             >
-              {totalStock} SP
+              {totalStock.toLocaleString("vi-VN")} SP
+            </span>
+            <span className="block text-[11px] font-medium text-[#475569] mt-0.5">
+              {totalStock === 0
+                ? "Cần nhập thêm"
+                : totalStock <= 10
+                ? "Tồn kho thấp"
+                : "Sẵn sàng bán"}
             </span>
           </div>
-          <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-            <span className="block text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748B]">
+          <div className="p-3.5 rounded-xl bg-[#F4F7FB] border border-[#D8E1EC] min-w-0">
+            <span className="block text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#475569]">
               Danh mục
             </span>
-            <span className="block text-[13px] font-bold text-[#0B1324] mt-0.5 break-words">
+            <span className="block text-[13.5px] font-bold text-[#0B1324] mt-1 break-words leading-snug">
               {product.categorie?.name || "Chưa phân loại"}
             </span>
           </div>
-          <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-            <span className="block text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748B]">
+          <div className="p-3.5 rounded-xl bg-[#F4F7FB] border border-[#D8E1EC] min-w-0">
+            <span className="block text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#475569]">
               Thương hiệu
             </span>
-            <span className="block text-[13px] font-bold text-[#0B1324] mt-0.5 break-words">
+            <span className="block text-[13.5px] font-bold text-[#0B1324] mt-1 break-words leading-snug">
               {product.brand?.name || "Không có"}
             </span>
           </div>
         </div>
 
         {/* Description */}
-        {product.description && (
+        {rawDesc && (
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#64748B] mb-1.5 m-0">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#334155] mb-2 m-0">
               Mô tả sản phẩm
             </p>
-            <p className="text-[13px] leading-relaxed text-[#334155] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3 m-0 whitespace-pre-wrap break-words">
-              {product.description}
-            </p>
+            <div className="bg-[#F4F7FB] border border-[#D8E1EC] rounded-xl p-3.5">
+              <p className="text-[13px] leading-[1.6] text-[#1E293B] m-0 whitespace-pre-wrap break-words">
+                {displayDesc}
+              </p>
+              {isLongDesc && (
+                <button
+                  type="button"
+                  onClick={() => setExpandDescription((prev) => !prev)}
+                  className="mt-2 p-0 bg-transparent border-0 text-[12px] font-bold text-[#1D4ED8] hover:underline cursor-pointer"
+                >
+                  {expandDescription ? "Thu gọn mô tả" : "Xem thêm mô tả"}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         {/* Variants Breakdown */}
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#64748B] mb-2 m-0">
-            Biến thể ({variants.length})
-          </p>
+        <div className="pb-2">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.07em] text-[#334155] m-0">
+              Biến thể ({variants.length})
+            </p>
+            {hiddenVariantCount > 0 && !showAllVariants && (
+              <span className="text-[11px] font-medium text-[#64748B]">
+                Hiển thị {visibleVariants.length}/{variants.length}
+              </span>
+            )}
+          </div>
           {variants.length > 0 ? (
             <div className="flex flex-col gap-2">
               {visibleVariants.map((v, idx) => {
                 const qty = Math.max(0, Number(v.quantity ?? 0));
                 const price = Number(v.price ?? product.price ?? 0);
                 const compareAt = Number(v.compareAtPrice ?? 0);
+                const colorHex = getColorHex(v.color);
                 return (
                   <div
                     key={v.id || idx}
-                    className="p-3 rounded-lg border border-[#E2E8F0] bg-white flex items-center justify-between gap-3"
+                    className="p-3 rounded-xl border border-[#D8E1EC] bg-white shadow-[0_1px_2px_rgba(11,19,36,0.04)] flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-bold text-[#0B1324] m-0">
-                        {v.size?.name || "Size mặc định"}
-                        {v.color?.name ? (
-                          <span className="font-medium text-[#475569]">
-                            {" "}
-                            · {v.color.name}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EEF2F7] border border-[#DCE3EE] text-[12px] font-extrabold text-[#0B1324]">
+                          {v.size?.name || "Mặc định"}
+                        </span>
+                        {v.color?.name && (
+                          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#334155]">
+                            {colorHex && (
+                              <span
+                                className="w-3 h-3 rounded-full border border-black/15 shrink-0"
+                                style={{ backgroundColor: colorHex }}
+                                aria-hidden="true"
+                              />
+                            )}
+                            {v.color.name}
                           </span>
-                        ) : null}
-                      </p>
+                        )}
+                      </div>
                       {v.sku && (
-                        <p className="text-[11px] font-mono text-[#64748B] m-0 mt-0.5 truncate">
+                        <p className="text-[11px] font-mono font-medium text-[#475569] m-0 mt-1 truncate">
                           SKU: {v.sku}
                         </p>
                       )}
                     </div>
-                    <div className="text-right shrink-0">
+                    <div className="text-right shrink-0 flex flex-col items-end">
                       <div className="flex items-baseline justify-end gap-1.5">
                         {compareAt > price && (
-                          <span className="text-[11px] font-mono text-[#94A3B8] line-through tabular-nums">
+                          <span className="text-[11px] font-mono text-[#64748B] line-through tabular-nums">
                             {formatVND(compareAt)}
                           </span>
                         )}
-                        <span className="text-[13px] font-mono font-bold text-[#0B1324] tabular-nums">
+                        <span className="text-[13px] font-mono font-extrabold text-[#0B1324] tabular-nums whitespace-nowrap">
                           {formatVND(price)}
                         </span>
                       </div>
                       <span
-                        className={`inline-block text-[11px] font-mono font-bold mt-0.5 ${
+                        className={`inline-flex items-center mt-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold leading-none ${
                           qty === 0
-                            ? "text-[#DC2626]"
+                            ? "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]"
                             : qty <= 5
-                            ? "text-[#D97706]"
-                            : "text-[#059669]"
+                            ? "bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]"
+                            : "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]"
                         }`}
                       >
                         Kho: {qty} SP
@@ -280,7 +367,7 @@ const ProductMobileDetailDrawer = ({
                 <button
                   type="button"
                   onClick={() => setShowAllVariants((prev) => !prev)}
-                  className="w-full py-2.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="w-full py-2.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-[12.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   {showAllVariants ? (
                     <>
@@ -297,22 +384,22 @@ const ProductMobileDetailDrawer = ({
               )}
             </div>
           ) : (
-            <p className="text-xs text-[#64748B] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3 m-0">
+            <p className="text-[12.5px] font-medium text-[#475569] bg-[#F4F7FB] border border-[#D8E1EC] rounded-xl p-3.5 m-0">
               Chưa có biến thể riêng (tồn kho chung: {totalStock} SP).
             </p>
           )}
         </div>
       </div>
 
-      {/* Sticky Bottom Action Bar */}
-      <div className="shrink-0 px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-[#E2E8F0] bg-white flex items-center gap-2">
+      {/* Sticky Bottom Action Bar with Safe-Area Clearance */}
+      <div className="ss-admin-mobile-sheet-footer flex items-center gap-2">
         <a
           href={ROUTES.SHOP.DETAILS(product.id)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#334155] text-[13px] font-semibold hover:border-[#0B1324] hover:text-[#0B1324] shrink-0 no-underline"
+          className="inline-flex items-center justify-center gap-1.5 h-[44px] px-3 xs:px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-[#0B1324] text-[13px] font-bold hover:border-[#0B1324] hover:bg-[#F4F7FB] active:scale-[0.98] shrink-0 no-underline transition-all"
         >
-          <ExternalLink className="w-4 h-4" aria-hidden="true" />
+          <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Shop</span>
         </a>
 
@@ -324,7 +411,7 @@ const ProductMobileDetailDrawer = ({
               onClose();
               onEdit?.(product);
             }}
-            className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+            className="flex-1 min-w-0 !h-[44px] !rounded-xl !text-[13.5px] !font-bold !bg-[#0B1324] !border-[#0B1324] !text-white shadow-sm"
           >
             Chỉnh sửa
           </Button>
@@ -345,7 +432,7 @@ const ProductMobileDetailDrawer = ({
             <Button
               danger
               icon={<Trash2 className="w-4 h-4" />}
-              className="!h-[42px] !px-3.5 !rounded-lg !font-semibold shrink-0"
+              className="!h-[44px] !px-3.5 !rounded-xl !text-[13px] !font-bold !border-[#FCA5A5] !bg-[#FEF2F2] !text-[#B91C1C] hover:!bg-[#FEE2E2] shrink-0"
             >
               Xóa
             </Button>
