@@ -15,6 +15,30 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface UserHistoryDAO extends JpaRepository<UserHistory, Long>, JpaSpecificationExecutor<UserHistory> {
 
+    @Query("SELECT h.idHistory FROM UserHistory h ORDER BY h.historyDateTime DESC, h.idHistory DESC")
+    List<Long> findLatestIds(Pageable pageable);
+
+    @Query("SELECT h.idHistory FROM UserHistory h " +
+           "WHERE h.actionType IN :actionTypes " +
+           "ORDER BY h.historyDateTime DESC, h.idHistory DESC")
+    List<Long> findLatestIdsByActionTypeIn(
+            @Param("actionTypes") List<UserActionType> actionTypes,
+            Pageable pageable);
+
+    @Query("SELECT h.idHistory FROM UserHistory h " +
+           "WHERE h.actionType NOT IN :actionTypes " +
+           "ORDER BY h.historyDateTime DESC, h.idHistory DESC")
+    List<Long> findLatestIdsByActionTypeNotIn(
+            @Param("actionTypes") List<UserActionType> actionTypes,
+            Pageable pageable);
+
+    @Query("SELECT DISTINCT h FROM UserHistory h " +
+           "LEFT JOIN FETCH h.account a " +
+           "LEFT JOIN FETCH a.roles " +
+           "WHERE h.idHistory IN :ids " +
+           "ORDER BY h.historyDateTime DESC, h.idHistory DESC")
+    List<UserHistory> findByIdsWithAccountOrderByDateDesc(@Param("ids") List<Long> ids);
+
     @Query("SELECT DISTINCT h FROM UserHistory h " +
            "LEFT JOIN FETCH h.account a " +
            "LEFT JOIN FETCH a.roles " +

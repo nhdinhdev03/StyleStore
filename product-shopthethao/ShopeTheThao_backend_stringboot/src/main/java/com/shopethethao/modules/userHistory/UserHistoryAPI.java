@@ -18,12 +18,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
 import com.shopethethao.dto.UserHistoryDTO;
+import com.shopethethao.service.UserHistoryCleanupService;
 import com.shopethethao.service.UserHistorySSEService;
 import com.shopethethao.service.UserHistoryService;
 
@@ -37,11 +40,16 @@ public class UserHistoryAPI {
 
     private final UserHistoryService userHistoryService;
     private final UserHistorySSEService sseService;
+    private final UserHistoryCleanupService cleanupService;
 
     @Autowired
-    public UserHistoryAPI(UserHistoryService userHistoryService, UserHistorySSEService sseService) {
+    public UserHistoryAPI(
+            UserHistoryService userHistoryService,
+            UserHistorySSEService sseService,
+            UserHistoryCleanupService cleanupService) {
         this.userHistoryService = userHistoryService;
         this.sseService = sseService;
+        this.cleanupService = cleanupService;
     }
 
     private UserHistoryService.ViewerContext resolveViewer() {
@@ -222,6 +230,57 @@ public class UserHistoryAPI {
         } catch (Exception e) {
             logger.error("Error fetching SSE status: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/retention")
+    public ResponseEntity<?> getRetentionStatus() {
+        try {
+            return ResponseEntity.ok(cleanupService.getStatus());
+        } catch (Exception e) {
+            logger.error("Error fetching retention status: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Không thể tải cấu hình tự động dọn rác."));
+        }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PutMapping("/retention")
+    public ResponseEntity<?> updateRetentionPolicy(
+            @RequestBody UserHistoryCleanupService.RetentionPolicy policy) {
+        try {
+            return ResponseEntity.ok(cleanupService.updatePolicy(policy));
+        } catch (Exception e) {
+            logger.error("Error updating retention policy: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Không thể lưu cấu hình tự động dọn rác."));
+        }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/retention/preview")
+    public ResponseEntity<?> previewRetentionPolicy(
+            @RequestBody UserHistoryCleanupService.RetentionPolicy policy) {
+        try {
+            return ResponseEntity.ok(cleanupService.previewPolicy(policy));
+        } catch (Exception e) {
+            logger.error("Error previewing retention policy: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Không thể ước tính số bản ghi cần dọn."));
+        }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/retention/cleanup-now")
+    public ResponseEntity<?> cleanupNow(
+            @RequestBody(required = false) UserHistoryCleanupService.RetentionPolicy policy) {
+        try {
+            return ResponseEntity.ok(cleanupService.cleanupNow(policy));
+        } catch (Exception e) {
+            logger.error("Error running manual activity log cleanup: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Không thể thực hiện dọn rác nhật ký."));
         }
     }
 }

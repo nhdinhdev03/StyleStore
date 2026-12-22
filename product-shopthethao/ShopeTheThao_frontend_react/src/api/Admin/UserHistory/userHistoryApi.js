@@ -29,6 +29,22 @@ class UserHistoryAPI extends BaseApi {
   async getUnreadCount() {
     return axiosClient.get(`${this.uri}/unread-count`);
   }
+
+  async getRetentionStatus() {
+    return axiosClient.get(`${this.uri}/retention`);
+  }
+
+  async updateRetentionPolicy(policy) {
+    return axiosClient.put(`${this.uri}/retention`, policy);
+  }
+
+  async previewRetentionPolicy(policy) {
+    return axiosClient.post(`${this.uri}/retention/preview`, policy);
+  }
+
+  async runRetentionCleanupNow(policy) {
+    return axiosClient.post(`${this.uri}/retention/cleanup-now`, policy || null);
+  }
 }
 
 const userHistoryApi = new UserHistoryAPI();

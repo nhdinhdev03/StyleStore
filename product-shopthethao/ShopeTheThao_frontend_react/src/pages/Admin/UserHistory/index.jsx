@@ -25,6 +25,7 @@ import {
   Monitor,
   Smartphone,
   Globe,
+  Trash2,
 } from "lucide-react";
 import "./user_historis.scss";
 import { userHistoryApi } from "api/Admin";
@@ -34,6 +35,7 @@ import { toast as message } from "components/ui/Toast";
 import { Avatar, resolveProductImage } from "components/ui";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import UserHistoryDetailModal from "./UserHistoryDetailModal";
+import RetentionSettingsModal from "./RetentionSettingsModal";
 import {
   AdminMobileList,
   AdminPageToolbar,
@@ -85,6 +87,7 @@ const UserHistory = () => {
   const [dateRange, setDateRange] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [retentionOpen, setRetentionOpen] = useState(false);
 
   useEffect(() => {
     if (!isAdmin && activeTab !== "auth") {
@@ -554,6 +557,15 @@ const UserHistory = () => {
             </p>
           </div>
           <Space wrap>
+            {isAdmin && (
+              <AntButton
+                icon={<Trash2 size={14} />}
+                onClick={() => setRetentionOpen(true)}
+                className="!inline-flex !items-center !gap-1.5"
+              >
+                Tự động dọn rác
+              </AntButton>
+            )}
             <AntButton
               icon={<ReloadOutlined />}
               onClick={fetchHistories}
@@ -798,6 +810,14 @@ const UserHistory = () => {
         record={selectedRecord}
         onClose={handleModalClose}
       />
+
+      {isAdmin && (
+        <RetentionSettingsModal
+          open={retentionOpen}
+          onClose={() => setRetentionOpen(false)}
+          onCleaned={fetchHistories}
+        />
+      )}
     </div>
   );
 };

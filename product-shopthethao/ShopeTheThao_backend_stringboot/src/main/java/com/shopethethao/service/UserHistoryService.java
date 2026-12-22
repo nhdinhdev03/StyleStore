@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.GrantedAuthority;
@@ -331,10 +332,16 @@ public class UserHistoryService {
         if (viewer == null) {
             return Collections.emptyList();
         }
-        List<UserHistory> histories = viewer.isAdmin()
-                ? userHistoryDAO.findAllWithAccountOrderByDateDesc()
-                : userHistoryDAO.findByActionTypeInWithAccountOrderByDateDesc(UserActionType.AUTH_ACTION_TYPES);
-        return histories.stream()
+        // Push limit to SQL Server via ID-only pagination so large tables never load into JVM RAM.
+        int fetchWindow = viewer.isAdmin() ? MAX_LIST_ITEMS : MAX_LIST_ITEMS * 2;
+        Pageable pageable = PageRequest.of(0, fetchWindow);
+        List<Long> ids = viewer.isAdmin()
+                ? userHistoryDAO.findLatestIds(pageable)
+                : userHistoryDAO.findLatestIdsByActionTypeIn(UserActionType.AUTH_ACTION_TYPES, pageable);
+        if (ids.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return userHistoryDAO.findByIdsWithAccountOrderByDateDesc(ids).stream()
                 .filter(h -> canViewerSee(h, viewer))
                 .limit(MAX_LIST_ITEMS)
                 .map(this::convertToDTO)
@@ -374,7 +381,13 @@ public class UserHistoryService {
             if (viewer == null) {
                 return Collections.emptyList();
             }
-            return userHistoryDAO.findByActionTypeInWithAccountOrderByDateDesc(UserActionType.AUTH_ACTION_TYPES)
+            List<Long> ids = userHistoryDAO.findLatestIdsByActionTypeIn(
+                    UserActionType.AUTH_ACTION_TYPES,
+                    PageRequest.of(0, MAX_STREAM_ITEMS * 3));
+            if (ids.isEmpty()) {
+                return Collections.emptyList();
+            }
+            return userHistoryDAO.findByIdsWithAccountOrderByDateDesc(ids)
                     .stream()
                     .filter(h -> canViewerSee(h, viewer))
                     .limit(MAX_STREAM_ITEMS)
@@ -389,7 +402,13 @@ public class UserHistoryService {
     @Transactional(readOnly = true)
     public List<UserHistoryDTO> getLatestAdminActivities() {
         try {
-            return userHistoryDAO.findByActionTypeNotInWithAccountOrderByDateDesc(UserActionType.AUTH_ACTION_TYPES)
+            List<Long> ids = userHistoryDAO.findLatestIdsByActionTypeNotIn(
+                    UserActionType.AUTH_ACTION_TYPES,
+                    PageRequest.of(0, MAX_STREAM_ITEMS));
+            if (ids.isEmpty()) {
+                return Collections.emptyList();
+            }
+            return userHistoryDAO.findByIdsWithAccountOrderByDateDesc(ids)
                     .stream()
                     .limit(MAX_STREAM_ITEMS)
                     .map(this::convertToDTO)
