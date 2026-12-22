@@ -77,7 +77,6 @@ const HeroSlideshow = ({
   );
 
   const [[activeIndex, direction], setSlideState] = useState([0, 1]);
-  const [paused, setPaused] = useState(false);
   const [failedUrls, setFailedUrls] = useState({});
   const touchStartXRef = useRef(null);
 
@@ -120,9 +119,9 @@ const HeroSlideshow = ({
     }
   }, [safeSlides, safeIndex, slideCount, effectiveMobile]);
 
-  // Auto-advance timer (respects pause, slide count, and prefers-reduced-motion)
+  // Auto-advance timer (keeps running on hover/touch; respects slide count and prefers-reduced-motion)
   useEffect(() => {
-    if (!autoPlay || paused || slideCount <= 1) return undefined;
+    if (!autoPlay || slideCount <= 1) return undefined;
     if (
       !previewMode &&
       typeof window !== "undefined" &&
@@ -134,7 +133,7 @@ const HeroSlideshow = ({
       setSlideState(([prev]) => [(prev + 1) % slideCount, 1]);
     }, durationMs);
     return () => clearTimeout(timer);
-  }, [autoPlay, paused, slideCount, safeIndex, durationMs, previewMode]);
+  }, [autoPlay, slideCount, safeIndex, durationMs, previewMode]);
 
   const goPrev = () => {
     if (slideCount <= 1) return;
@@ -370,12 +369,6 @@ const HeroSlideshow = ({
       aria-label="Bộ sưu tập nổi bật StyleStore"
       tabIndex={slideCount > 1 && !previewMode ? 0 : undefined}
       onKeyDown={handleKeyDown}
-      onMouseEnter={() => {
-        if (!previewMode) setPaused(true);
-      }}
-      onMouseLeave={() => {
-        if (!previewMode) setPaused(false);
-      }}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
