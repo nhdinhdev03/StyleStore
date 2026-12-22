@@ -1,38 +1,32 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
 
-// Skip full intro on OAuth2 callback so token exchange runs immediately
-// (OAuth2RedirectHandler renders LoadingState fullPage using the exact same visual)
+// Skip global intro on OAuth2 callback so token exchange runs immediately
+// (OAuth2RedirectHandler renders LoadingState fullPage using ArchitecturalLoaderView)
 const SKIP_PREFIXES = ["/oauth2/redirect"];
 
-// Centralized production intro timing — edit here to tune global pacing
+// Snappy, zero-delay global pacing — single continuous GPU split-shutter reveal
 export const INTRO_CONFIG = {
-  loadMs: 2650,     // Silky 120fps 000 -> 100 scanline & drum odometer sweep
-  lockMs: 240,      // Specular highlight pass + crisp frame lock at 100%
-  portalMs: 600,    // Pure obsidian (#0A0B0E) aperture expansion
-  revealMs: 560,    // Velvet dissolve into live storefront hero
-  boostFactor: 2.3, // Hold mouse / Space multiplier
+  loadMs: 1150,     // Fluid 120fps liquid-cut & odometer sweep (000 -> 100)
+  exitMs: 560,      // Immediate dual-blade horizon split reveal (0ms stall)
+  boostFactor: 2.6, // Hold pointer / Space turbo multiplier
 };
 
-const PORTAL_EASE = [0.82, 0, 0.18, 1];
-const REVEAL_EASE = [0.22, 1, 0.36, 1];
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+const DRUM_STEP_EM = 1.2;
 
-// Precision Swiss-athletic dual-blade italic "S" monogram (exact 1:2 shear, uniform 24px stroke,
-// 8px laser-cut central speed channel, centered mathematically at (120, 120)).
+// Razor-sharp Swiss-athletic dual-blade italic "S" monogram (centered at 120, 120)
 const MONOGRAM_PATHS = [
   "M 95 52 L 177 52 L 165 76 L 107 76 L 99 92 L 149 92 L 137 116 L 63 116 Z",
   "M 145 188 L 63 188 L 75 164 L 133 164 L 141 148 L 91 148 L 103 124 L 177 124 Z",
 ];
 
-// High-density precision CNC scanline shutter blinds (zero seams at 100%)
-const BAR_COUNT = 20;
-const BAR_Y_START = 48;
-const BAR_SPAN = 144;
-const BAR_STEP = BAR_SPAN / BAR_COUNT;
-const BAR_FULL_H = BAR_STEP + 1.5;
+const STATUS_STAGES = [
+  "01 · KHỞI TẠO KHÔNG GIAN",
+  "02 · ĐỒNG BỘ BỘ SƯU TẬP",
+  "03 · SẴN SÀNG TRẢI NGHIỆM",
+];
 
 const OdometerDrum = React.memo(({ innerRef }) => (
   <span className="ss-odometer-viewport" aria-hidden="true">
@@ -40,7 +34,7 @@ const OdometerDrum = React.memo(({ innerRef }) => (
       {DIGITS.map((d, idx) => (
         <span
           key={idx}
-          className="block shrink-0 h-[1.4em] leading-[1.4em] text-center"
+          className="block shrink-0 h-[1.2em] leading-[1.2em] text-center"
         >
           {d}
         </span>
@@ -49,162 +43,141 @@ const OdometerDrum = React.memo(({ innerRef }) => (
   </span>
 ));
 
-const CadCross = React.memo(({ innerRef, angle = 0 }) => (
-  <svg
-    ref={innerRef}
-    width="13"
-    height="13"
-    viewBox="0 0 13 13"
-    fill="none"
-    aria-hidden="true"
-    style={{ transform: `rotate(${angle}deg)`, willChange: "transform" }}
-  >
-    <line x1="6.5" y1="0.5" x2="6.5" y2="12.5" stroke="#4D4D4A" strokeWidth="1.15" />
-    <line x1="0.5" y1="6.5" x2="12.5" y2="6.5" stroke="#4D4D4A" strokeWidth="1.15" />
-  </svg>
-));
-
-/** Computes continuous smooth drum roll position so digits sit crisp between rolls */
+/** Continuous smooth mechanical roll so digits stay razor crisp between ticks */
 function smoothDigitPos(value, place) {
   const scaled = value / place;
   const intPart = Math.floor(scaled);
   const frac = scaled - intPart;
   if (place === 1) {
-    // Ones wheel rolls smoothly across the whole step near the boundary
-    const rolled = frac < 0.72 ? 0 : Math.pow((frac - 0.72) / 0.28, 2);
+    const rolled = frac < 0.68 ? 0 : Math.pow((frac - 0.68) / 0.32, 2);
     return (intPart % 10) + rolled;
   }
-  // Tens/hundreds snap cleanly in the final 0.12 of a rollover
-  const windowStart = place === 10 ? 0.92 : 0.985;
-  const rolled = frac < windowStart ? 0 : Math.pow((frac - windowStart) / (1 - windowStart), 2);
+  const windowStart = place === 10 ? 0.91 : 0.982;
+  const rolled =
+    frac < windowStart
+      ? 0
+      : Math.pow((frac - windowStart) / (1 - windowStart), 2);
   return (intPart % 10) + rolled;
 }
 
 /**
- * Imperatively updates every GPU layer of the loader directly from rAF
- * for locked 60/120fps motion with zero React re-renders.
+ * Pure GPU compositor updates driven directly inside rAF:
+ * ONLY touches transform, clip-path, opacity & textContent (zero SVG geometry reflows,
+ * zero React re-renders from 000 -> 100).
  */
 function applyVisualProgress(refs, t) {
   const clamped = Math.max(0, Math.min(1, t));
   const value = clamped * 100;
+  const pctStr = value.toFixed(2);
+  const remStr = (100 - value).toFixed(2);
 
-  // 1. Clockwise hairline frame trace
-  if (refs.frameTrace.current) {
-    refs.frameTrace.current.style.strokeDashoffset = String(1 - clamped);
+  // 1. Edge-to-edge top crimson laser progress bar
+  if (refs.topBar.current) {
+    refs.topBar.current.style.transform = `scaleX(${clamped.toFixed(4)})`;
   }
 
-  // 2. Leading crimson beacon dot riding the exact perimeter
-  if (refs.traceDot.current) {
-    let x = 0.75;
-    let y = 0.75;
-    if (clamped <= 0.25) {
-      x = 0.75 + (clamped / 0.25) * 238.5;
-      y = 0.75;
-    } else if (clamped <= 0.5) {
-      x = 239.25;
-      y = 0.75 + ((clamped - 0.25) / 0.25) * 238.5;
-    } else if (clamped <= 0.75) {
-      x = 239.25 - ((clamped - 0.5) / 0.25) * 238.5;
-      y = 239.25;
-    } else {
-      x = 0.75;
-      y = 239.25 - ((clamped - 0.75) / 0.25) * 238.5;
-    }
-    refs.traceDot.current.setAttribute("cx", x.toFixed(2));
-    refs.traceDot.current.setAttribute("cy", y.toFixed(2));
-    refs.traceDot.current.style.opacity = clamped > 0.005 && clamped < 0.995 ? "1" : "0";
+  // 2. Center horizon split-seam trace (pre-armed at 100% for zero-delay curtain split)
+  if (refs.seamLine.current) {
+    refs.seamLine.current.style.transform = `scaleX(${clamped.toFixed(4)})`;
+    refs.seamLine.current.style.opacity = (0.28 + clamped * 0.72).toFixed(3);
   }
 
-  // 3. Staggered 2-blade CNC scanline blind fill inside precision S monogram
-  const bladeFills = [
-    Math.max(0, Math.min(1, clamped / 0.72)),
-    Math.max(0, Math.min(1, (clamped - 0.18) / 0.74)),
-  ];
-  for (let b = 0; b < 2; b += 1) {
-    const fillPct = bladeFills[b];
-    const bars = refs.bars[b];
-    for (let i = 0; i < BAR_COUNT; i += 1) {
-      const rect = bars[i];
-      if (!rect) continue;
-      // Top blade sweeps top->bottom; bottom blade sweeps bottom->top for opposing kinetic energy
-      const orderIdx = b === 0 ? i : BAR_COUNT - 1 - i;
-      const threshold = orderIdx / BAR_COUNT;
-      const localP = Math.max(0, Math.min(1, (fillPct - threshold) * BAR_COUNT * 0.78));
-      if (localP <= 0.005) {
-        rect.style.opacity = "0";
-        rect.setAttribute("height", "0");
-      } else {
-        const h = Math.max(1.1, BAR_FULL_H * localP);
-        rect.setAttribute("height", h.toFixed(2));
-        rect.style.opacity = (0.28 + localP * 0.72).toFixed(3);
-        rect.setAttribute(
-          "fill",
-          localP < 0.68 && fillPct < 0.995 ? "#E12D39" : "#1B1B1D"
-        );
-      }
-    }
+  // 3. Ambient obsidian studio glow breathing smoothly with progress
+  if (refs.glow.current) {
+    const glowScale = 0.86 + clamped * 0.28;
+    refs.glow.current.style.transform = `translate3d(-50%, -50%, 0) scale(${glowScale.toFixed(3)})`;
+    refs.glow.current.style.opacity = (0.45 + clamped * 0.55).toFixed(3);
   }
 
-  // 4. Counter-rotating precision '+' corner marks
-  const crossRotations = [
-    clamped * 225,
-    45 + clamped * 180,
-    clamped * 165,
-    clamped * 270,
-  ];
-  for (let i = 0; i < 4; i += 1) {
-    const node = refs.crosses[i]?.current;
-    if (node) {
-      node.style.transform = `rotate(${crossRotations[i].toFixed(2)}deg)`;
-    }
+  // 4. Liquid bottom-to-top GPU clip-path reveal mapped tightly to S bounds (y: 52..188 / 240 = 21.6%..78.4%)
+  const sTopPct = (21.5 + (1 - clamped) * 57).toFixed(2);
+  if (refs.monogramFill.current) {
+    refs.monogramFill.current.style.clipPath = `inset(${sTopPct}% 0% 0% 0%)`;
   }
 
-  // 5. Center-out hairline divider below the frame
-  if (refs.hairline.current) {
-    refs.hairline.current.style.transform = `scaleX(${clamped.toFixed(4)})`;
+  // 5. Crisp crimson kinetic laser scanline aligned pixel-perfectly with the liquid S fill edge
+  if (refs.scanLine.current) {
+    refs.scanLine.current.style.transform = `translate3d(0, ${sTopPct}%, 0)`;
+    refs.scanLine.current.style.opacity =
+      clamped > 0.015 && clamped < 0.985 ? "1" : "0";
   }
 
-  // 6. Smooth mechanical drum odometer (exact em steps, zero sub-pixel drift, dead-locked 100)
+  // 6. Synchronized left-to-right liquid reveal on editorial STYLESTORE wordmark
+  if (refs.wordmarkFill.current) {
+    refs.wordmarkFill.current.style.clipPath = `inset(0% ${remStr}% 0% 0%)`;
+  }
+
+  // 7. Oversized editorial drum odometer (exact 1.2em step, dead-locked 100 at >= 99.6)
   const locked = value >= 99.6;
   const d0Pos = locked ? 1 : value <= 99 ? 0 : Math.pow(value - 99, 2);
   const d1Pos = locked ? 10 : smoothDigitPos(value, 10);
   const d2Pos = locked ? 10 : smoothDigitPos(value, 1);
 
   if (refs.digits[0].current) {
-    refs.digits[0].current.style.transform = `translate3d(0, -${(d0Pos * 1.4).toFixed(4)}em, 0)`;
+    refs.digits[0].current.style.transform = `translate3d(0, -${(
+      d0Pos * DRUM_STEP_EM
+    ).toFixed(4)}em, 0)`;
   }
   if (refs.digits[1].current) {
-    refs.digits[1].current.style.transform = `translate3d(0, -${(d1Pos * 1.4).toFixed(4)}em, 0)`;
+    refs.digits[1].current.style.transform = `translate3d(0, -${(
+      d1Pos * DRUM_STEP_EM
+    ).toFixed(4)}em, 0)`;
   }
   if (refs.digits[2].current) {
-    refs.digits[2].current.style.transform = `translate3d(0, -${(d2Pos * 1.4).toFixed(4)}em, 0)`;
+    refs.digits[2].current.style.transform = `translate3d(0, -${(
+      d2Pos * DRUM_STEP_EM
+    ).toFixed(4)}em, 0)`;
   }
 
-  // 7. Subtle accessible label sync only at ~10% intervals
+  // 8. Live micro status text (only mutates DOM when stage index actually flips)
+  if (refs.statusText.current && !refs.baseLabel) {
+    const stageIdx = clamped < 0.36 ? 0 : clamped < 0.82 ? 1 : 2;
+    if (stageIdx !== refs.lastStageIdx) {
+      refs.lastStageIdx = stageIdx;
+      refs.statusText.current.textContent = STATUS_STAGES[stageIdx];
+    }
+  }
+
+  // 9. Accessible progress label update at coarse intervals
   if (refs.root.current) {
-    const pct = locked ? 100 : Math.floor(value);
-    if (pct !== refs.lastAriaPct && (pct === 0 || pct === 100 || pct % 10 === 0)) {
+    const pct = locked ? 100 : Math.floor(Number(pctStr));
+    if (
+      pct !== refs.lastAriaPct &&
+      (pct === 0 || pct === 100 || pct % 20 === 0)
+    ) {
       refs.lastAriaPct = pct;
       refs.root.current.setAttribute(
         "aria-label",
-        refs.baseLabel ? `${refs.baseLabel} ${pct}%` : `Đang tải StyleStore ${pct}%`
+        refs.baseLabel
+          ? `${refs.baseLabel} ${pct}%`
+          : `Đang tải StyleStore ${pct}%`
       );
     }
   }
 }
 
+function shouldStartIntroNow(pathname, search) {
+  if (typeof window === "undefined") return false;
+  const prefersReduced =
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (prefersReduced) return false;
+  if (SKIP_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return false;
+  return true;
+}
+
 /**
- * Shared gallery-grade StyleStore minimalist loader canvas.
- * - Warm architectural stone surface (#D4D3CF) with subtle studio vignette & tactile grain.
- * - Razor-sharp dual-blade italic "S" monogram filled by opposing CNC scanlines.
- * - 100% direct rAF GPU updates (zero React re-renders from 000 to 100).
- * - Pure obsidian (#0A0B0E) aperture expansion + velvet dissolve on exit.
+ * Shared Flagship Obsidian Split-Shutter Loader View.
+ * - Deep matte obsidian (#090A0D) with architectural Swiss column hairlines & sharp 0px edges.
+ * - Pure GPU liquid clip-path reveal on dual-blade S monogram + STYLESTORE wordmark.
+ * - Single-stage zero-delay dual horizontal shutter exit directly exposing the live storefront.
+ * - Supports both rAF-driven refs (BrandPreloader) and declarative `progress` prop (LoadingState).
  */
 export const ArchitecturalLoaderView = ({
   progress = 0,
   label = "",
   subtitle = "",
-  phase = "loading", // "loading" | "lock" | "portal" | "reveal"
+  phase = "loading", // "loading" | "exiting"
   stageRef = null,
   visualRefs = null,
   showSkip = false,
@@ -214,46 +187,43 @@ export const ArchitecturalLoaderView = ({
   onPointerCancel = null,
   zIndexClass = "z-[9999]",
 }) => {
-  const rawId = useId();
-  const idPrefix = `ss-s-${rawId.replace(/:/g, "")}`;
-
-  // Internal fallback refs when driven via `progress` prop (e.g. OAuth2RedirectHandler)
+  // Fallback refs when used declaratively via `progress` prop (e.g. OAuth2RedirectHandler)
   const localRoot = useRef(null);
-  const localFrameTrace = useRef(null);
-  const localTraceDot = useRef(null);
-  const localHairline = useRef(null);
-  const localCross0 = useRef(null);
-  const localCross1 = useRef(null);
-  const localCross2 = useRef(null);
-  const localCross3 = useRef(null);
+  const localTopBar = useRef(null);
+  const localSeamLine = useRef(null);
+  const localGlow = useRef(null);
+  const localMonogramFill = useRef(null);
+  const localScanLine = useRef(null);
+  const localWordmarkFill = useRef(null);
+  const localStatusText = useRef(null);
   const localDigit0 = useRef(null);
   const localDigit1 = useRef(null);
   const localDigit2 = useRef(null);
-  const localBars = useRef([[], []]);
 
-  const activeRefs = visualRefs || {
+  const localRefsObj = useRef({
     root: localRoot,
-    frameTrace: localFrameTrace,
-    traceDot: localTraceDot,
-    hairline: localHairline,
-    crosses: [localCross0, localCross1, localCross2, localCross3],
+    topBar: localTopBar,
+    seamLine: localSeamLine,
+    glow: localGlow,
+    monogramFill: localMonogramFill,
+    scanLine: localScanLine,
+    wordmarkFill: localWordmarkFill,
+    statusText: localStatusText,
     digits: [localDigit0, localDigit1, localDigit2],
-    bars: localBars.current,
     lastAriaPct: -1,
+    lastStageIdx: -1,
     baseLabel: label,
-  };
+  });
+
+  const activeRefs = visualRefs || localRefsObj.current;
   activeRefs.baseLabel = label;
 
-  // Apply progress prop updates imperatively when used without BrandPreloader's rAF loop
   useEffect(() => {
     if (visualRefs) return;
     applyVisualProgress(activeRefs, Math.max(0, Math.min(1, progress / 100)));
-  }, [progress, visualRefs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [progress, visualRefs, activeRefs]);
 
-  const isLock = phase === "lock";
-  const isPortal = phase === "portal";
-  const isReveal = phase === "reveal";
-  const isExiting = isPortal || isReveal;
+  const isExiting = phase === "exiting";
 
   const content = (
     <div
@@ -266,314 +236,254 @@ export const ArchitecturalLoaderView = ({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       className={`fixed inset-0 ${zIndexClass} overflow-hidden select-none ${
-        isExiting ? "pointer-events-none" : "pointer-events-auto"
+        isExiting
+          ? "ss-shutter-exiting pointer-events-none"
+          : "pointer-events-auto"
       }`}
     >
-      {/* Tactile Warm Architectural Stone Backdrop + Studio Radial Light + Micro Film Grain */}
-      <motion.div
-        aria-hidden="true"
-        initial={{ opacity: 1 }}
-        animate={{ opacity: isExiting ? 0 : 1 }}
-        transition={{
-          duration: 0.14,
-          delay: isPortal ? Math.max(0.08, (INTRO_CONFIG.portalMs - 140) / 1000) : 0,
-          ease: "linear",
-        }}
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(circle at 50% 46%, #DEDCD7 0%, #D4D3CF 46%, #C3C2BD 100%)",
-        }}
-      >
-        <div className="absolute inset-0 ss-film-grain opacity-[0.032] pointer-events-none" />
-      </motion.div>
+      {/* Top & Bottom Obsidian Architectural Shutter Blades (Single GPU translate3d reveal) */}
+      <div className="ss-shutter-panel ss-shutter-top" aria-hidden="true">
+        <div className="ss-shutter-edge absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+      </div>
+      <div className="ss-shutter-panel ss-shutter-bottom" aria-hidden="true">
+        <div className="ss-shutter-edge absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E12D39]/75 to-transparent" />
+      </div>
 
-      {/* Quiet Top-Right Skip Control */}
-      {showSkip && (
-        <motion.button
-          type="button"
-          initial={{ opacity: 0.45 }}
-          animate={{ opacity: isExiting ? 0 : 0.48 }}
-          whileHover={{ opacity: 1 }}
-          transition={{ duration: 0.22 }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={onSkip}
-          aria-label="Bỏ qua màn hình chờ"
-          className="fixed top-6 right-7 z-30 min-h-[34px] px-2 font-mono text-[10px] uppercase tracking-[0.22em] text-[#2F2F2D] bg-transparent border-0 hover:text-[#0C0D10] transition-opacity cursor-pointer"
-        >
-          Bỏ qua
-        </motion.button>
-      )}
-
-      {/* Centered Architectural Aperture + Rotating Registration Marks + Precision Monogram */}
+      {/* Subtle Ambient Studio Spotlight Glow (fades smoothly with stage) */}
       <div
-        className="fixed inset-0 flex flex-col items-center justify-center px-6"
-        style={{ perspective: "1200px" }}
+        aria-hidden="true"
+        className="ss-shutter-stage fixed inset-0 pointer-events-none overflow-hidden"
+      >
+        <div
+          ref={activeRefs.glow}
+          className="absolute top-1/2 left-1/2 w-[min(92vw,720px)] h-[min(70vh,520px)] pointer-events-none"
+          style={{
+            transform: "translate3d(-50%, -50%, 0) scale(0.86)",
+            opacity: 0.45,
+            willChange: "transform, opacity",
+            background:
+              "radial-gradient(ellipse 62% 54% at 50% 50%, rgba(225, 45, 57, 0.13) 0%, rgba(255, 255, 255, 0.03) 44%, transparent 74%)",
+          }}
+        />
+      </div>
+
+      {/* Top Edge Razor-Thin Crimson Laser Progress Bar */}
+      <div
+        aria-hidden="true"
+        className="ss-shutter-hud ss-shutter-hud-top fixed top-0 inset-x-0 h-[2px] bg-white/[0.06] z-30 pointer-events-none"
+      >
+        <div
+          ref={activeRefs.topBar}
+          className="h-full w-full origin-left"
+          style={{
+            transform: "scaleX(0)",
+            willChange: "transform",
+            background:
+              "linear-gradient(90deg, rgba(255,255,255,0.22) 0%, #FFFFFF 78%, #E12D39 100%)",
+          }}
+        />
+      </div>
+
+      {/* Center Horizon Split Seam (draws center-out during loading, disappears as blades part) */}
+      <div
+        aria-hidden="true"
+        className="ss-shutter-stage fixed inset-x-0 top-1/2 -translate-y-1/2 h-px z-10 pointer-events-none"
+      >
+        <div
+          ref={activeRefs.seamLine}
+          className="w-full h-full origin-center"
+          style={{
+            transform: "scaleX(0)",
+            opacity: 0.28,
+            willChange: "transform, opacity",
+            background:
+              "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.14) 22%, rgba(225,45,57,0.58) 50%, rgba(255,255,255,0.14) 78%, transparent 100%)",
+          }}
+        />
+      </div>
+
+      {/* Top Editorial HUD Bar */}
+      <div className="ss-shutter-hud ss-shutter-hud-top fixed top-5 sm:top-7 inset-x-5 sm:inset-x-9 z-30 flex items-center justify-between">
+        <div className="inline-flex items-center gap-2.5 pointer-events-none">
+          <span
+            className="w-1.5 h-1.5 bg-[#E12D39] ss-shutter-beacon shrink-0"
+            aria-hidden="true"
+          />
+          <span className="font-mono text-[10px] sm:text-[10.5px] uppercase tracking-[0.26em] text-white/55">
+            STYLESTORE <span className="text-white/25 mx-1">/</span> 2026
+          </span>
+        </div>
+
+        {showSkip && (
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={onSkip}
+            aria-label="Bỏ qua màn hình chờ"
+            className="min-h-[34px] px-3 font-mono text-[10px] uppercase tracking-[0.24em] text-white/55 hover:text-white border border-white/15 hover:border-white/40 bg-white/[0.02] hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            Bỏ qua
+          </button>
+        )}
+      </div>
+
+      {/* Center Monolith Stage: Sharp Reticle + Dual-Blade Liquid S Monogram + Editorial Wordmark */}
+      <div
+        className="ss-shutter-stage fixed inset-0 z-20 flex flex-col items-center justify-center px-6 pointer-events-none"
+        style={{ perspective: "1000px" }}
       >
         <div
           ref={stageRef}
-          className="relative"
-          style={{
-            transform: isExiting ? "rotateX(0deg) rotateY(0deg)" : undefined,
-            transformStyle: "preserve-3d",
-            willChange: "transform",
-          }}
+          className="flex flex-col items-center"
+          style={{ willChange: "transform" }}
         >
-          {/* Expanding Pure-Black Portal Square (zero 3D behind, pure velvet reveal) */}
-          <motion.div
-            aria-hidden="true"
-            initial={{ scale: 0.99, opacity: 0 }}
-            animate={
-              isReveal
-                ? { scale: 14, opacity: 0 }
-                : isPortal
-                ? { scale: 14, opacity: 1 }
-                : { scale: 0.99, opacity: 0 }
-            }
-            transition={
-              isReveal
-                ? {
-                    opacity: { duration: INTRO_CONFIG.revealMs / 1000, ease: REVEAL_EASE },
-                    scale: { duration: INTRO_CONFIG.revealMs / 1000, ease: REVEAL_EASE },
-                  }
-                : {
-                    scale: { duration: INTRO_CONFIG.portalMs / 1000, ease: PORTAL_EASE },
-                    opacity: { duration: 0.14, ease: "easeOut" },
-                  }
-            }
-            style={{ willChange: "transform, opacity" }}
-            className="absolute inset-0 bg-[#0A0B0E] pointer-events-none"
-          />
+          {/* Precision Sharp-Cornered Monogram Chamber */}
+          <div className="relative w-[132px] h-[132px] sm:w-[152px] sm:h-[152px] flex items-center justify-center">
+            {/* 4 Razor-Sharp Architectural L-Brackets */}
+            <span
+              aria-hidden="true"
+              className="absolute top-0 left-0 w-3.5 h-3.5 border-t border-l border-white/30"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute top-0 right-0 w-3.5 h-3.5 border-t border-r border-white/30"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute bottom-0 left-0 w-3.5 h-3.5 border-b border-l border-white/30"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute bottom-0 right-0 w-3.5 h-3.5 border-b border-r border-[#E12D39]/80"
+            />
 
-          {/* 4 Slender Rotating Corner '+' Registration Marks */}
-          <motion.div
-            aria-hidden="true"
-            animate={isExiting ? { x: -56, y: -56, opacity: 0 } : { x: 0, y: 0, opacity: 1 }}
-            transition={{ duration: 0.52, ease: PORTAL_EASE }}
-            style={{ willChange: "transform, opacity" }}
-            className="absolute -top-7 -left-7 pointer-events-none"
-          >
-            <CadCross innerRef={activeRefs.crosses[0]} angle={0} />
-          </motion.div>
-          <motion.div
-            aria-hidden="true"
-            animate={isExiting ? { x: 56, y: -56, opacity: 0 } : { x: 0, y: 0, opacity: 1 }}
-            transition={{ duration: 0.52, ease: PORTAL_EASE }}
-            style={{ willChange: "transform, opacity" }}
-            className="absolute -top-7 -right-7 pointer-events-none"
-          >
-            <CadCross innerRef={activeRefs.crosses[1]} angle={45} />
-          </motion.div>
-          <motion.div
-            aria-hidden="true"
-            animate={isExiting ? { x: -56, y: 56, opacity: 0 } : { x: 0, y: 0, opacity: 1 }}
-            transition={{ duration: 0.52, ease: PORTAL_EASE }}
-            style={{ willChange: "transform, opacity" }}
-            className="absolute -bottom-7 -left-7 pointer-events-none"
-          >
-            <CadCross innerRef={activeRefs.crosses[2]} angle={0} />
-          </motion.div>
-          <motion.div
-            aria-hidden="true"
-            animate={isExiting ? { x: 56, y: 56, opacity: 0 } : { x: 0, y: 0, opacity: 1 }}
-            transition={{ duration: 0.52, ease: PORTAL_EASE }}
-            style={{ willChange: "transform, opacity" }}
-            className="absolute -bottom-7 -right-7 pointer-events-none"
-          >
-            <CadCross innerRef={activeRefs.crosses[3]} angle={0} />
-          </motion.div>
-
-          {/* 252x252 Precision Drafting Square & Dual-Blade Italic S Monogram */}
-          <motion.div
-            animate={
-              isExiting
-                ? { scale: 1.18, opacity: 0 }
-                : isLock
-                ? { scale: 1.032, opacity: 1 }
-                : { scale: 1, opacity: 1 }
-            }
-            transition={{
-              duration: isExiting ? 0.34 : 0.24,
-              ease: isExiting ? [0.4, 0, 0.2, 1] : REVEAL_EASE,
-            }}
-            style={{ willChange: "transform, opacity" }}
-            className="relative w-[min(64vw,244px)] h-[min(64vw,244px)] sm:w-[258px] sm:h-[258px]"
-          >
-            {/* Outer subtle architectural frame + clockwise trace + midpoint ticks + crimson spark */}
+            {/* Layer 1: Etched Wireframe S Monogram */}
             <svg
               viewBox="0 0 240 240"
-              className="absolute inset-0 w-full h-full overflow-visible"
+              className="absolute inset-0 w-full h-full"
               aria-hidden="true"
             >
-              {/* Whisper inner drafting guide */}
-              <rect
-                x="11"
-                y="11"
-                width="218"
-                height="218"
-                fill="none"
-                stroke="#C0BFB9"
-                strokeWidth="0.7"
-              />
-              {/* Base square border */}
-              <rect
-                x="0.75"
-                y="0.75"
-                width="238.5"
-                height="238.5"
-                fill="none"
-                stroke="#AFAEA8"
-                strokeWidth="1"
-              />
-              {/* Micro midpoint calibration ticks */}
-              <line x1="120" y1="0.75" x2="120" y2="6.5" stroke="#8C8B86" strokeWidth="1" />
-              <line x1="120" y1="233.5" x2="120" y2="239.25" stroke="#8C8B86" strokeWidth="1" />
-              <line x1="0.75" y1="120" x2="6.5" y2="120" stroke="#8C8B86" strokeWidth="1" />
-              <line x1="233.5" y1="120" x2="239.25" y2="120" stroke="#8C8B86" strokeWidth="1" />
-
-              {/* Clockwise dark ink trace */}
-              <rect
-                ref={activeRefs.frameTrace}
-                x="0.75"
-                y="0.75"
-                width="238.5"
-                height="238.5"
-                fill="none"
-                stroke="#1B1B1D"
-                strokeWidth="1.35"
-                pathLength="1"
-                strokeDasharray="1"
-                strokeDashoffset="1"
-              />
-
-              {/* Leading crimson beacon spark gliding clockwise */}
-              <circle
-                ref={activeRefs.traceDot}
-                cx="0.75"
-                cy="0.75"
-                r="2.4"
-                fill="#E12D39"
-                style={{ opacity: 0 }}
-              />
-            </svg>
-
-            {/* Razor-Sharp Dual-Blade Italic "S" Monogram with Opposing CNC Scanline Blinds */}
-            <svg
-              viewBox="0 0 240 240"
-              className="relative w-full h-full"
-              aria-hidden="true"
-              style={{ transform: "translateZ(24px)" }}
-            >
-              <defs>
-                {MONOGRAM_PATHS.map((d, idx) => (
-                  <clipPath key={`clip-${idx}`} id={`${idPrefix}-blade-${idx}`}>
-                    <path d={d} />
-                  </clipPath>
-                ))}
-              </defs>
-
-              {/* Ghost wireframe outline */}
               {MONOGRAM_PATHS.map((d, idx) => (
                 <path
-                  key={`outline-${idx}`}
+                  key={`wire-${idx}`}
                   d={d}
-                  fill="none"
-                  stroke="#9B9A94"
-                  strokeWidth="1.05"
+                  fill="rgba(255,255,255,0.03)"
+                  stroke="rgba(255,255,255,0.18)"
+                  strokeWidth="1.2"
                 />
-              ))}
-
-              {/* Staggered opposing scanline shutter blinds inside each blade */}
-              {MONOGRAM_PATHS.map((d, bIdx) => (
-                <g key={`bars-${bIdx}`} clipPath={`url(#${idPrefix}-blade-${bIdx})`}>
-                  {Array.from({ length: BAR_COUNT }).map((_, i) => (
-                    <rect
-                      key={i}
-                      ref={(el) => {
-                        activeRefs.bars[bIdx][i] = el;
-                      }}
-                      x="54"
-                      y={BAR_Y_START + i * BAR_STEP}
-                      width="132"
-                      height="0"
-                      fill="#1B1B1D"
-                      style={{ opacity: 0 }}
-                    />
-                  ))}
-                </g>
               ))}
             </svg>
 
-            {/* Specular Diagonal Light Flash across completed S at lock beat (clipped neatly inside frame) */}
-            <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-              <div
-                className={`absolute inset-y-0 left-0 w-1/2 ss-preloader-sheen ${
-                  isLock ? "ss-preloader-sheen-active" : ""
-                }`}
-                style={{
-                  background:
-                    "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.62) 50%, transparent 100%)",
-                }}
-              />
-            </div>
-          </motion.div>
-        </div>
+            {/* Layer 2: Liquid Pure-White Fill Sweeping Bottom -> Top via GPU clip-path */}
+            <svg
+              ref={activeRefs.monogramFill}
+              viewBox="0 0 240 240"
+              className="absolute inset-0 w-full h-full"
+              aria-hidden="true"
+              style={{
+                clipPath: "inset(100% 0% 0% 0%)",
+                willChange: "clip-path",
+              }}
+            >
+              {MONOGRAM_PATHS.map((d, idx) => (
+                <path key={`fill-${idx}`} d={d} fill="#F8F8FA" />
+              ))}
+            </svg>
 
-        {/* Center-Out Precision Hairline Rule + Editorial Brand Lockup */}
-        <motion.div
-          aria-hidden="true"
-          animate={{ opacity: isExiting ? 0 : 1, y: isExiting ? 10 : 0 }}
-          transition={{ duration: 0.3, ease: REVEAL_EASE }}
-          className="mt-9 flex flex-col items-center"
-        >
-          <div className="w-[152px] sm:w-[178px] h-px bg-[#B7B6B0] overflow-hidden mb-4">
+            {/* Layer 3: Glowing Crimson Laser Cut Line riding the exact upward liquid edge */}
             <div
-              ref={activeRefs.hairline}
-              className="w-full h-full bg-[#1B1B1D] origin-center"
-              style={{ transform: "scaleX(0)", willChange: "transform" }}
-            />
+              className="absolute inset-0 overflow-hidden pointer-events-none"
+              aria-hidden="true"
+            >
+              <div
+                ref={activeRefs.scanLine}
+                className="w-full h-full px-3"
+                style={{
+                  transform: "translate3d(0, 78.5%, 0)",
+                  opacity: 0,
+                  willChange: "transform, opacity",
+                }}
+              >
+                <div
+                  className="w-full h-[2px]"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent 0%, #E12D39 30%, #FF6B73 50%, #E12D39 70%, transparent 100%)",
+                    boxShadow: "0 0 12px rgba(225, 45, 57, 0.9)",
+                  }}
+                />
+              </div>
+            </div>
           </div>
-          <p className="m-0 font-display text-[11px] sm:text-[12px] font-bold uppercase tracking-[0.34em] text-[#1A1A1C] pl-[0.34em] whitespace-nowrap">
-            STYLESTORE
-          </p>
-          <p className="mt-1.5 m-0 font-mono text-[9.5px] sm:text-[10px] font-medium uppercase tracking-[0.22em] text-[#5C5B56] pl-[0.22em] whitespace-nowrap">
-            SPEED &nbsp;·&nbsp; PRECISION &nbsp;·&nbsp; STYLE
-          </p>
 
-          {label && (
-            <p className="mt-2.5 m-0 font-mono text-[10px] uppercase tracking-[0.14em] text-[#4E4D49] text-center">
-              {label}
+          {/* Synchronized Dual-Layer Editorial Wordmark */}
+          <div className="mt-7 flex flex-col items-center">
+            <div className="relative inline-block">
+              <p className="m-0 font-display text-[17px] sm:text-[21px] font-extrabold uppercase tracking-[0.38em] pl-[0.38em] text-white/15 whitespace-nowrap">
+                STYLESTORE
+              </p>
+              <p
+                ref={activeRefs.wordmarkFill}
+                aria-hidden="true"
+                className="m-0 absolute inset-0 font-display text-[17px] sm:text-[21px] font-extrabold uppercase tracking-[0.38em] pl-[0.38em] text-white whitespace-nowrap"
+                style={{
+                  clipPath: "inset(0% 100% 0% 0%)",
+                  willChange: "clip-path",
+                }}
+              >
+                STYLESTORE
+              </p>
+            </div>
+
+            <p className="mt-2 m-0 font-mono text-[9.5px] sm:text-[10.5px] uppercase tracking-[0.26em] pl-[0.26em] text-white/45 whitespace-nowrap">
+              SPEED &nbsp;·&nbsp; PRECISION &nbsp;·&nbsp; STYLE
             </p>
-          )}
-          {subtitle && (
-            <p className="mt-1 m-0 text-[11px] text-[#5C5B56] text-center max-w-xs leading-relaxed">
-              {subtitle}
-            </p>
-          )}
-        </motion.div>
+
+            {label && (
+              <p className="mt-3 m-0 font-mono text-[10.5px] uppercase tracking-[0.18em] text-white/75 text-center">
+                {label}
+              </p>
+            )}
+            {subtitle && (
+              <p className="mt-1 m-0 text-[11.5px] text-white/50 text-center max-w-xs leading-relaxed">
+                {subtitle}
+              </p>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Silky 120fps Continuous Mechanical Drum Odometer (000 -> 100, zero clipped peeking digits) */}
-      <motion.div
-        aria-hidden="true"
-        animate={
-          isExiting
-            ? { opacity: 0, y: 12 }
-            : isLock
-            ? { opacity: 1, scale: 1.06 }
-            : { opacity: 1, y: 0, scale: 1 }
-        }
-        transition={{ duration: 0.28, ease: REVEAL_EASE }}
-        className="fixed bottom-8 sm:bottom-10 inset-x-0 flex items-center justify-center font-mono text-[15px] sm:text-[16px] font-medium tracking-[0.06em] text-[#2A2A2C] tabular-nums pointer-events-none"
-      >
-        <OdometerDrum innerRef={activeRefs.digits[0]} />
-        <OdometerDrum innerRef={activeRefs.digits[1]} />
-        <OdometerDrum innerRef={activeRefs.digits[2]} />
-      </motion.div>
+      {/* Bottom Editorial Telemetry HUD + Oversized Crisp Mechanical Odometer */}
+      <div className="ss-shutter-hud ss-shutter-hud-bottom fixed bottom-5 sm:bottom-8 inset-x-5 sm:inset-x-9 z-30 flex items-end justify-between gap-4 pointer-events-none">
+        <div className="flex flex-col gap-1 min-w-0">
+          <span
+            ref={activeRefs.statusText}
+            className="font-mono text-[9.5px] sm:text-[10.5px] uppercase tracking-[0.22em] text-white/55 truncate"
+          >
+            {label || STATUS_STAGES[0]}
+          </span>
+          <span className="hidden sm:block font-mono text-[9px] uppercase tracking-[0.2em] text-white/40">
+            GIỮ CHUỘT / SPACE TĂNG TỐC · ESC BỎ QUA
+          </span>
+        </div>
+
+        {/* Crisp Oversized Editorial Odometer (000 -> 100%) */}
+        <div
+          aria-hidden="true"
+          className="inline-flex items-baseline font-mono text-[30px] sm:text-[42px] font-light tracking-[-0.02em] text-white tabular-nums leading-none shrink-0"
+        >
+          <OdometerDrum innerRef={activeRefs.digits[0]} />
+          <OdometerDrum innerRef={activeRefs.digits[1]} />
+          <OdometerDrum innerRef={activeRefs.digits[2]} />
+          <span className="ml-1 text-[11px] sm:text-[13px] font-medium text-[#E12D39] tracking-[0.1em]">
+            %
+          </span>
+        </div>
+      </div>
     </div>
   );
 
-  // Portal to document.body so ancestor transforms (e.g. .ss-page-enter) never clip fixed inset-0
+  // Portal directly to document.body so ancestor transforms (e.g. .ss-page-enter) never clip fixed inset-0
   if (typeof document !== "undefined" && document.body) {
     return createPortal(content, document.body);
   }
@@ -581,192 +491,155 @@ export const ArchitecturalLoaderView = ({
 };
 
 /**
- * Global zero-re-render intro preloader mounted once in App.jsx.
- * Plays smoothly on fresh open / F5 reload, never replays on SPA navigation,
- * marks handled on /oauth2/redirect so Google login never triggers a double loader,
- * and supports ?intro=1 replay, Esc / "Bỏ qua", and hold mouse/Space 2.3x boost.
+ * Global zero-delay intro preloader mounted once in App.jsx.
+ * - Renders synchronously on frame 0 (no homepage flash before loader).
+ * - Zero React state updates from 000 -> 100 (100% imperative GPU rAF).
+ * - Immediate single-stage dual-blade split-shutter reveal on completion (0ms stall).
+ * - StrictMode-safe, supports ?intro=1 replay, Esc / "Bỏ qua", and hold mouse/Space turbo.
  */
 export const BrandPreloader = () => {
   const { pathname, search } = useLocation();
-  const [phase, setPhase] = useState("idle"); // "idle" | "loading" | "lock" | "portal" | "reveal" | "done"
+
+  const [phase, setPhase] = useState(() =>
+    shouldStartIntroNow(pathname, search) ? "loading" : "done"
+  );
+  const [runId, setRunId] = useState(0);
 
   const rootRef = useRef(null);
   const stageRef = useRef(null);
-  const frameTraceRef = useRef(null);
-  const traceDotRef = useRef(null);
-  const hairlineRef = useRef(null);
-  const cross0Ref = useRef(null);
-  const cross1Ref = useRef(null);
-  const cross2Ref = useRef(null);
-  const cross3Ref = useRef(null);
+  const topBarRef = useRef(null);
+  const seamLineRef = useRef(null);
+  const glowRef = useRef(null);
+  const monogramFillRef = useRef(null);
+  const scanLineRef = useRef(null);
+  const wordmarkFillRef = useRef(null);
+  const statusTextRef = useRef(null);
   const digit0Ref = useRef(null);
   const digit1Ref = useRef(null);
   const digit2Ref = useRef(null);
-  const barsRef = useRef([[], []]);
 
   const visualRefs = useRef({
     root: rootRef,
-    frameTrace: frameTraceRef,
-    traceDot: traceDotRef,
-    hairline: hairlineRef,
-    crosses: [cross0Ref, cross1Ref, cross2Ref, cross3Ref],
+    topBar: topBarRef,
+    seamLine: seamLineRef,
+    glow: glowRef,
+    monogramFill: monogramFillRef,
+    scanLine: scanLineRef,
+    wordmarkFill: wordmarkFillRef,
+    statusText: statusTextRef,
     digits: [digit0Ref, digit1Ref, digit2Ref],
-    bars: barsRef.current,
     lastAriaPct: -1,
+    lastStageIdx: -1,
     baseLabel: "",
   });
 
-  const phaseRef = useRef("idle");
-  const hasPlayedRef = useRef(false);
+  const hasMountedOnceRef = useRef(false);
   const tiltRef = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
   const boostRef = useRef(false);
-  const exitingRef = useRef(false);
-  const timersRef = useRef({ raf: null, lock: null, reveal: null, done: null });
 
-  const setPhaseSafe = useCallback((next) => {
-    phaseRef.current = next;
-    setPhase(next);
-  }, []);
-
-  const triggerPortalExit = useCallback(() => {
-    if (exitingRef.current) return;
-    exitingRef.current = true;
+  const triggerImmediateExit = useCallback(() => {
     boostRef.current = false;
-    tiltRef.current.tx = 0;
-    tiltRef.current.ty = 0;
+    tiltRef.current = { x: 0, y: 0, tx: 0, ty: 0 };
     applyVisualProgress(visualRefs.current, 1);
-    setPhaseSafe("portal");
-
-    timersRef.current.reveal = window.setTimeout(() => {
-      setPhaseSafe("reveal");
-      timersRef.current.done = window.setTimeout(() => {
-        setPhaseSafe("done");
-      }, INTRO_CONFIG.revealMs);
-    }, INTRO_CONFIG.portalMs);
-  }, [setPhaseSafe]);
+    setPhase((prev) => (prev === "loading" ? "exiting" : prev));
+  }, []);
 
   const handleSkip = useCallback(
     (e) => {
       e?.stopPropagation?.();
-      if (timersRef.current.raf) cancelAnimationFrame(timersRef.current.raf);
-      if (timersRef.current.lock) window.clearTimeout(timersRef.current.lock);
-      triggerPortalExit();
+      triggerImmediateExit();
     },
-    [triggerPortalExit]
+    [triggerImmediateExit]
   );
 
+  // Handle explicit ?intro=1 replay on SPA navigation without replaying normal route changes
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-
-    const prefersReduced =
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!hasMountedOnceRef.current) {
+      hasMountedOnceRef.current = true;
+      return;
+    }
     const params = new URLSearchParams(search);
-    const forceReplay = params.get("intro") === "1";
-    const shouldSkip = SKIP_PREFIXES.some((prefix) => pathname.startsWith(prefix));
-
-    const currentPhase = phaseRef.current;
-    if (
-      currentPhase === "loading" ||
-      currentPhase === "lock" ||
-      currentPhase === "portal" ||
-      currentPhase === "reveal"
-    ) {
-      return undefined;
+    if (params.get("intro") === "1" && shouldStartIntroNow(pathname, search)) {
+      tiltRef.current = { x: 0, y: 0, tx: 0, ty: 0 };
+      boostRef.current = false;
+      visualRefs.current.lastAriaPct = -1;
+      visualRefs.current.lastStageIdx = -1;
+      setRunId((n) => n + 1);
+      setPhase("loading");
     }
+  }, [pathname, search]);
 
-    if (prefersReduced || shouldSkip || (hasPlayedRef.current && !forceReplay)) {
-      if (shouldSkip) {
-        hasPlayedRef.current = true;
-      }
-      setPhaseSafe("done");
-      return undefined;
-    }
+  // Core 120fps zero-re-render loading loop (StrictMode-safe cleanup & restart)
+  useEffect(() => {
+    if (phase !== "loading") return undefined;
 
-    hasPlayedRef.current = true;
-    exitingRef.current = false;
-    tiltRef.current = { x: 0, y: 0, tx: 0, ty: 0 };
-    visualRefs.current.lastAriaPct = -1;
-    setPhaseSafe("loading");
-
-    // Kick off rAF on next frame after refs mount — ZERO React state updates during 000 -> 100
-    let lastNow = performance.now();
+    let rafId = null;
     let virtualElapsed = 0;
+    let lastNow = performance.now();
+    let stopped = false;
+
+    visualRefs.current.lastAriaPct = -1;
+    visualRefs.current.lastStageIdx = -1;
+    applyVisualProgress(visualRefs.current, 0);
 
     const tick = (now) => {
-      const dt = Math.min(64, Math.max(0, now - lastNow));
+      if (stopped) return;
+      const dt = Math.min(48, Math.max(0, now - lastNow));
       lastNow = now;
-      if (exitingRef.current) return;
 
-      // Damped silky GPU 3D tilt inertia
+      // Subtle damped 3D tilt parallax while moving pointer
       const tObj = tiltRef.current;
-      const lerp = 1 - Math.exp(-(dt / 1000) * 8.5);
+      const lerp = 1 - Math.exp(-(dt / 1000) * 10);
       tObj.x += (tObj.tx - tObj.x) * lerp;
       tObj.y += (tObj.ty - tObj.y) * lerp;
       if (stageRef.current) {
-        stageRef.current.style.transform = `rotateX(${tObj.x.toFixed(2)}deg) rotateY(${tObj.y.toFixed(2)}deg)`;
+        stageRef.current.style.transform = `rotateX(${tObj.x.toFixed(
+          2
+        )}deg) rotateY(${tObj.y.toFixed(2)}deg)`;
       }
 
       virtualElapsed += dt * (boostRef.current ? INTRO_CONFIG.boostFactor : 1);
       const rawT = Math.min(1, virtualElapsed / INTRO_CONFIG.loadMs);
 
-      // Architectural luxury motion curve: crisp launch, smooth poise, magnetic lock-in
+      // Snappy athletic expo-out curve: fast ignition, silky acceleration, decisive arrival
       const eased =
-        rawT < 0.16
-          ? Math.pow(rawT / 0.16, 1.45) * 0.16
-          : rawT < 0.84
-          ? 0.16 + ((rawT - 0.16) / 0.68) * 0.72
-          : 0.88 + (1 - Math.pow(1 - (rawT - 0.84) / 0.16, 2.8)) * 0.12;
+        rawT < 0.78
+          ? Math.pow(rawT / 0.78, 1.15) * 0.86
+          : 0.86 + (1 - Math.pow(1 - (rawT - 0.78) / 0.22, 2.4)) * 0.14;
 
       applyVisualProgress(visualRefs.current, rawT >= 1 ? 1 : eased);
 
       if (rawT < 1) {
-        timersRef.current.raf = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
       } else {
-        // Lock beat: specular sheen flash across finished S while stage glides dead-level
-        tObj.tx = 0;
-        tObj.ty = 0;
+        // Zero stall — immediately fire GPU split-shutter reveal on this exact completion beat
         if (stageRef.current) {
-          stageRef.current.style.transition = `transform ${INTRO_CONFIG.lockMs}ms cubic-bezier(0.22, 1, 0.36, 1)`;
           stageRef.current.style.transform = "rotateX(0deg) rotateY(0deg)";
         }
-        setPhaseSafe("lock");
-        timersRef.current.lock = window.setTimeout(() => {
-          triggerPortalExit();
-        }, INTRO_CONFIG.lockMs);
+        setPhase("exiting");
       }
     };
 
-    timersRef.current.raf = requestAnimationFrame(() => {
-      if (stageRef.current) {
-        stageRef.current.style.transition = "";
-        stageRef.current.style.transform = "rotateX(0deg) rotateY(0deg)";
-      }
-      applyVisualProgress(visualRefs.current, 0);
-      lastNow = performance.now();
-      timersRef.current.raf = requestAnimationFrame(tick);
-    });
+    rafId = requestAnimationFrame(tick);
 
-    return undefined;
-  }, [pathname, search, triggerPortalExit, setPhaseSafe]);
-
-  // Cleanup on unmount (resets refs so React 18 StrictMode remount runs cleanly)
-  useEffect(() => {
-    const timers = timersRef.current;
     return () => {
-      if (timers.raf) cancelAnimationFrame(timers.raf);
-      if (timers.lock) window.clearTimeout(timers.lock);
-      if (timers.reveal) window.clearTimeout(timers.reveal);
-      if (timers.done) window.clearTimeout(timers.done);
-      hasPlayedRef.current = false;
-      phaseRef.current = "idle";
-      exitingRef.current = false;
+      stopped = true;
+      if (rafId) cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [phase, runId]);
 
-  // Hide outer page scrollbar cleanly during full-screen gallery intro
+  // Single clean exit timer matching CSS shutter duration (560ms)
   useEffect(() => {
-    if (phase === "done" || phase === "idle" || typeof document === "undefined") {
+    if (phase !== "exiting") return undefined;
+    const timer = window.setTimeout(() => {
+      setPhase("done");
+    }, INTRO_CONFIG.exitMs + 20);
+    return () => window.clearTimeout(timer);
+  }, [phase, runId]);
+
+  // Keep scrollbar locked through exit so removing it never shifts the hero mid-shutter
+  useEffect(() => {
+    if (phase === "done" || typeof document === "undefined") {
       return undefined;
     }
     const prevOverflow = document.documentElement.style.overflow;
@@ -776,7 +649,7 @@ export const BrandPreloader = () => {
     };
   }, [phase]);
 
-  // Esc to skip, hold Space to boost smoothly, silky zero-re-render pointer parallax
+  // Keyboard (Esc skip, hold Space boost) & subtle pointer tilt while loading
   useEffect(() => {
     if (phase !== "loading") return undefined;
     const onKeyDown = (e) => {
@@ -795,8 +668,8 @@ export const BrandPreloader = () => {
     const onPointerMove = (e) => {
       const nx = (e.clientX / (window.innerWidth || 1) - 0.5) * 2;
       const ny = (e.clientY / (window.innerHeight || 1) - 0.5) * 2;
-      tiltRef.current.tx = -ny * 6.5;
-      tiltRef.current.ty = nx * 8;
+      tiltRef.current.tx = -ny * 5;
+      tiltRef.current.ty = nx * 6.5;
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -808,7 +681,7 @@ export const BrandPreloader = () => {
     };
   }, [phase, handleSkip]);
 
-  if (phase === "done" || phase === "idle") {
+  if (phase === "done") {
     return null;
   }
 
