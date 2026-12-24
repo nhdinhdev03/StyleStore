@@ -3,6 +3,7 @@ package com.shopethethao.auth.security.oauth2google;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -14,6 +15,9 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
+
+import com.shopethethao.auth.otp.util.AccountLockedException;
+import com.shopethethao.auth.otp.util.AccountValidationUtil;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -53,14 +57,39 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
             authorizationRequestRepository.removeAuthorizationRequestCookies(request, response);
             getRedirectStrategy().sendRedirect(request, response, targetUrl);
         } catch (Exception e) {
-            logger.error("OAuth2 authentication error: {}", e.getMessage());
+            String errorCode = classifyError(e);
+            logger.warn("OAuth2 authentication error (code={}): {}", errorCode, e.getMessage());
             authorizationRequestRepository.removeAuthorizationRequestCookies(request, response);
             String errorUrl = UriComponentsBuilder.fromUriString(frontendUrl + "/login")
-                    .queryParam("error", "google_auth_failed")
+                    .queryParam("error", errorCode)
                     .build()
                     .toUriString();
             getRedirectStrategy().sendRedirect(request, response, errorUrl);
         }
+    }
+
+    private String classifyError(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof AccountLockedException ale) {
+                return AccountValidationUtil.ACCOUNT_RESTRICTED_CODE.equals(ale.getCode())
+                        ? "account_restricted"
+                        : "account_locked";
+            }
+            String msg = t.getMessage() != null ? t.getMessage().toLowerCase(Locale.ROOT) : "";
+            if (msg.contains("hạn chế")) {
+                return "account_restricted";
+            }
+            if (msg.contains("khóa") || msg.contains("vô hiệu")) {
+                return "account_locked";
+            }
+            if (msg.contains("xác minh") || msg.contains("verified")) {
+                return "unverified_email";
+            }
+            if (msg.contains("liên kết")) {
+                return "google_email_conflict";
+            }
+        }
+        return "google_auth_failed";
     }
 
     protected String determineTargetUrl(HttpServletRequest request, HttpServletResponse response,

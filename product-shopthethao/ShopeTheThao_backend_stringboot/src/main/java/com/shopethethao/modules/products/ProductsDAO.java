@@ -65,4 +65,19 @@ public interface ProductsDAO extends JpaRepository<Product, Integer> {
     Page<Product> findByDeletedAtIsNull(Pageable pageable);
 
     List<Product> findByDeletedAtIsNotNullOrderByDeletedAtDesc();
+
+    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.categorie LEFT JOIN FETCH p.brand WHERE p.deletedAt IS NULL ORDER BY p.id DESC")
+    List<Product> findAllActiveBase();
+
+    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.sizes s LEFT JOIN FETCH s.size LEFT JOIN FETCH s.color WHERE p.deletedAt IS NULL")
+    List<Product> fetchActiveWithSizes();
+
+    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.images i LEFT JOIN FETCH i.color WHERE p.deletedAt IS NULL")
+    List<Product> fetchActiveWithImages();
+
+    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.attributeMappings am LEFT JOIN FETCH am.attribute WHERE p.deletedAt IS NULL")
+    List<Product> fetchActiveWithAttributes();
+
+    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.comments WHERE p.deletedAt IS NULL")
+    List<Product> fetchActiveWithComments();
 }

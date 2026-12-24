@@ -51,6 +51,7 @@ import com.shopethethao.modules.stock_receipts.StockReceiptsDAO;
 import com.shopethethao.modules.suppliers.Supplier;
 import com.shopethethao.modules.suppliers.SupplierDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
+import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
@@ -103,6 +104,9 @@ public class TrashAPI {
 
     @Autowired
     private UserHistoryService userHistoryService;
+
+    @Autowired
+    private CatalogCacheService catalogCacheService;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -486,6 +490,8 @@ public class TrashAPI {
                 }
             }
 
+            catalogCacheService.evict();
+
             if (actor != null && userHistoryService != null) {
                 userHistoryService.logUserActionSafely(
                         actor,
@@ -533,7 +539,9 @@ public class TrashAPI {
                     String blockedMsg = "Không thể xóa vĩnh viễn tài khoản #" + id
                             + " vì đang liên kết với: " + String.join(", ", blockers)
                             + ". Vui lòng giữ trong Thùng rác hoặc khóa tài khoản để bảo toàn dữ liệu.";
-                    if (actor != null && userHistoryService != null) {
+                    catalogCacheService.evict();
+
+            if (actor != null && userHistoryService != null) {
                         userHistoryService.logUserActionSafely(
                                 actor,
                                 UserActionType.PERMANENT_DELETE_DATA,
@@ -650,6 +658,8 @@ public class TrashAPI {
             if (deletedLabel == null) {
                 return notFoundInTrash();
             }
+
+            catalogCacheService.evict();
 
             if (actor != null && userHistoryService != null) {
                 userHistoryService.logUserActionSafely(

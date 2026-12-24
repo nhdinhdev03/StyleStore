@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import {
   SlidersHorizontal,
@@ -95,6 +95,7 @@ const Products = () => {
 
   // Derive active filter state directly from URL query params & route slugs
   const queryText = (searchParams.get("q") || searchParams.get("query") || "").trim();
+  const deferredQueryText = useDeferredValue(queryText);
   const selectedCategories = useMemo(() => {
     const fromParam = searchParams.getAll("category").filter(Boolean);
     if (fromParam.length > 0) return fromParam;
@@ -240,9 +241,9 @@ const Products = () => {
   const filteredProducts = useMemo(() => {
     let list = [...activeProducts];
 
-    if (queryText) {
+    if (deferredQueryText) {
       list = list.filter((p) =>
-        matchesVietnamese(queryText, p.name, p.description, p.category, p.brand)
+        matchesVietnamese(deferredQueryText, p.name, p.description, p.category, p.brand)
       );
     }
 
@@ -323,7 +324,7 @@ const Products = () => {
     return list;
   }, [
     activeProducts,
-    queryText,
+    deferredQueryText,
     selectedCategories,
     selectedBrands,
     selectedSizes,

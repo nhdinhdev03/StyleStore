@@ -147,6 +147,7 @@ const LoginForm = () => {
       unverified_email: "Email Google chưa được xác minh.",
       account_restricted: ACCOUNT_RESTRICTED_FALLBACK_MSG,
       account_locked: "Tài khoản của bạn hiện đang bị khóa hoặc đã bị vô hiệu hóa.",
+      google_email_conflict: "Email Google này đã được liên kết với một tài khoản khác.",
       invalid_principal: "Thông tin xác thực Google không hợp lệ.",
       google_auth_failed: "Đăng nhập bằng Google thất bại. Vui lòng thử lại.",
       authentication_error: "Xác thực Google không thành công. Vui lòng thử lại.",

@@ -41,6 +41,7 @@ import com.shopethethao.modules.detailed_invoices.DetailedInvoices;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoicesDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.OrderCheckoutService;
+import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
@@ -65,6 +66,9 @@ public class InvoiceAPI {
     @Autowired
     private UserHistoryService userHistoryService;
 
+    @Autowired
+    private CatalogCacheService catalogCacheService;
+
     @PostMapping
     public ResponseEntity<?> createInvoice(
             @Valid @RequestBody CreateInvoiceRequest request,
@@ -76,6 +80,7 @@ public class InvoiceAPI {
                     .body(new MessageResponse("Vui lòng đăng nhập để đặt hàng."));
         }
         InvoiceAllDTO created = orderCheckoutService.createOrderIdempotent(currentUserId, request, idempotencyKey);
+        catalogCacheService.evict();
         String orderNote = String.format(
                 "Đặt đơn hàng mới #%d — Tổng tiền: %s₫ — Thanh toán: %s",
                 created != null ? created.getId() : 0,
@@ -352,6 +357,7 @@ public class InvoiceAPI {
         }
 
         orderCheckoutService.updateInvoiceStatus(id, request, currentUserId, isStaffOrAdmin());
+        catalogCacheService.evict();
         UserActionType actionType = request != null && request.getStatus() == InvoiceStatus.CANCELLED
                 ? UserActionType.CANCEL_ORDER
                 : UserActionType.UPDATE_ORDER_STATUS;

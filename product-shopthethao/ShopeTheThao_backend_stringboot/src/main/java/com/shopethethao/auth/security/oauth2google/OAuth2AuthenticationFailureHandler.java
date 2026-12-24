@@ -56,21 +56,25 @@ public class OAuth2AuthenticationFailureHandler extends SimpleUrlAuthenticationF
         if (exception == null) {
             return "google_auth_failed";
         }
-        Throwable cause = exception.getCause();
-        if (cause instanceof AccountLockedException ale) {
-            return AccountValidationUtil.ACCOUNT_RESTRICTED_CODE.equals(ale.getCode())
-                    ? "account_restricted"
-                    : "account_locked";
-        }
-        String msg = exception.getMessage() != null ? exception.getMessage().toLowerCase(Locale.ROOT) : "";
-        if (msg.contains("xác minh") || msg.contains("verified")) {
-            return "unverified_email";
-        }
-        if (msg.contains("hạn chế")) {
-            return "account_restricted";
-        }
-        if (msg.contains("khóa") || msg.contains("vô hiệu")) {
-            return "account_locked";
+        for (Throwable t = exception; t != null; t = t.getCause()) {
+            if (t instanceof AccountLockedException ale) {
+                return AccountValidationUtil.ACCOUNT_RESTRICTED_CODE.equals(ale.getCode())
+                        ? "account_restricted"
+                        : "account_locked";
+            }
+            String msg = t.getMessage() != null ? t.getMessage().toLowerCase(Locale.ROOT) : "";
+            if (msg.contains("xác minh") || msg.contains("verified")) {
+                return "unverified_email";
+            }
+            if (msg.contains("hạn chế")) {
+                return "account_restricted";
+            }
+            if (msg.contains("khóa") || msg.contains("vô hiệu")) {
+                return "account_locked";
+            }
+            if (msg.contains("liên kết")) {
+                return "google_email_conflict";
+            }
         }
         return "google_auth_failed";
     }

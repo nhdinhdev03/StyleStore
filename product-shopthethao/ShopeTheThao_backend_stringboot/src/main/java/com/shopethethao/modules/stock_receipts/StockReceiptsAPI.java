@@ -56,6 +56,7 @@ import com.shopethethao.modules.receipt_Products.ReceiptProductPK;
 import com.shopethethao.modules.suppliers.Supplier;
 import com.shopethethao.modules.suppliers.SupplierDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
+import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
@@ -88,6 +89,9 @@ public class StockReceiptsAPI {
 
     @Autowired
     private UserHistoryService userHistoryService;
+
+    @Autowired
+    private CatalogCacheService catalogCacheService;
 
     @GetMapping("/get/all")
     public ResponseEntity<List<StockReceiptDTO>> findAll() {
@@ -386,6 +390,7 @@ public class StockReceiptsAPI {
 
             receiptProductDAO.saveAll(receiptProducts);
             savedStockReceipt.setReceiptProducts(receiptProducts);
+            catalogCacheService.evict();
 
             userHistoryService.logUserAction(
                     authentication.getName(),
@@ -520,6 +525,7 @@ public class StockReceiptsAPI {
             }
 
             StockReceipt savedUpdated = stockReceiptsDAO.save(refreshedReceipt);
+            catalogCacheService.evict();
 
             userHistoryService.logUserAction(
                     authentication.getName(),
@@ -572,6 +578,7 @@ public class StockReceiptsAPI {
             receipt.setDeletedAt(LocalDateTime.now());
             receipt.setDeletedBy(authentication.getName());
             stockReceiptsDAO.save(receipt);
+            catalogCacheService.evict();
 
             userHistoryService.logUserAction(
                     authentication.getName(),

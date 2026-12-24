@@ -10,7 +10,7 @@ import {
 import { ROUTES } from "constants/routeConstants";
 import ProductImage, { resolveProductImage } from "./ProductImage";
 
-export const ProductCard = ({
+export const ProductCard = React.memo(({
   product,
   onQuickView = null,
   priority = false,
@@ -585,6 +585,8 @@ export const ProductCard = ({
       </div>
     </article>
   );
-};
+});
+
+ProductCard.displayName = "ProductCard";
 
 export default ProductCard;

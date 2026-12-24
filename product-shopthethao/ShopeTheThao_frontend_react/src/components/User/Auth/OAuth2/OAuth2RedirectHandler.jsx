@@ -10,6 +10,7 @@ import {
   AuthBrandLockup,
   SovereigntyMark,
   AccountRestrictedAlert,
+  ACCOUNT_RESTRICTED_FALLBACK_MSG,
   isAccountRestrictedError,
 } from "../AuthShared";
 
@@ -42,7 +43,12 @@ const OAuth2RedirectHandler = () => {
         const code = params.get("code") || "";
 
         if (errorParam) {
-          setError("Xác thực Google không thành công. Vui lòng thử lại.");
+          if (errorParam === "account_restricted") {
+            setIsRestricted(true);
+            setError(ACCOUNT_RESTRICTED_FALLBACK_MSG);
+          } else {
+            setError("Xác thực Google không thành công. Vui lòng thử lại.");
+          }
           setLoading(false);
           return;
         }

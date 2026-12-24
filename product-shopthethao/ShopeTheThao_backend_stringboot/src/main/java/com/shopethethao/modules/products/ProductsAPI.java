@@ -20,6 +20,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -51,6 +52,7 @@ import com.shopethethao.modules.products.services.ProductEmailService;
 import com.shopethethao.modules.size.Size;
 import com.shopethethao.modules.size.SizeDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
+import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.ProductService;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.SlugUtil;
@@ -95,10 +97,14 @@ public class ProductsAPI {
     @Autowired
     private ProductEmailService productEmailService;
 
+    @Autowired
+    private CatalogCacheService catalogCacheService;
+
     @GetMapping("/get/all")
-    public ResponseEntity<List<Product>> findAll() {
-        List<Product> products = productsDAO.findByDeletedAtIsNull(Sort.by(Sort.Order.desc("id")));
-        return ResponseEntity.ok(products);
+    public ResponseEntity<byte[]> findAll() {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(catalogCacheService.getAllProductsJson());
     }
 
     @GetMapping("/{id}")
@@ -255,7 +261,9 @@ public class ProductsAPI {
 
     @PostMapping
     @Transactional
-    public ResponseEntity<?> createProductWithSizes(@RequestBody Product product) {
+    public ResponseEntity<?> createProductWithSizes(
+            @RequestBody Product product,
+            @RequestParam(value = "notify", defaultValue = "true") boolean notify) {
         try {
             String userId = getCurrentUserId();
             if (product.getName() == null || product.getName().trim().isEmpty()) {
@@ -356,6 +364,7 @@ public class ProductsAPI {
             }
 
             Product savedProduct = productsDAO.save(product);
+            catalogCacheService.evict();
 
             // Log initial stock in Inventory_Transactions if stock > 0
             for (ProductSize savedVar : savedProduct.getSizes()) {
@@ -369,7 +378,9 @@ public class ProductsAPI {
                 }
             }
 
-            productEmailService.notifyUsersAboutNewProduct(savedProduct);
+            if (notify) {
+                productEmailService.notifyUsersAboutNewProduct(savedProduct);
+            }
 
             safeLogUserAction(userId, UserActionType.CREATE_PRODUCT,
                     String.format("ADMIN đã tạo sản phẩm mới #%d: %s (Giá từ %,.0f đ, Tổng tồn: %d)",
@@ -567,6 +578,7 @@ public class ProductsAPI {
             }
 
             Product updatedProduct = productsDAO.save(oldProduct);
+            catalogCacheService.evict();
 
             safeLogUserAction(userId, UserActionType.UPDATE_PRODUCT,
                     String.format("ADMIN đã cập nhật sản phẩm #%d: %s (Giá từ %,.0f đ, Tổng tồn: %d)",
@@ -600,6 +612,7 @@ public class ProductsAPI {
         product.setDeletedAt(LocalDateTime.now());
         product.setDeletedBy(userId);
         productsDAO.save(product);
+        catalogCacheService.evict();
 
         safeLogUserAction(userId, UserActionType.DELETE_PRODUCT,
                 String.format("ADMIN đã chuyển sản phẩm #%d (%s) vào Thùng rác (trạng thái trước: %s).",

@@ -321,7 +321,7 @@ public class UploadImageController {
                         .uri(currentUri)
                         .timeout(URL_FETCH_TIMEOUT)
                         .header("User-Agent", "Mozilla/5.0 (compatible; StyleStoreImageFetcher/1.0)")
-                        .header("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8")
+                        .header("Accept", "image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8")
                         .GET()
                         .build();
                 resp = urlFetchClient.send(req, HttpResponse.BodyHandlers.ofInputStream());

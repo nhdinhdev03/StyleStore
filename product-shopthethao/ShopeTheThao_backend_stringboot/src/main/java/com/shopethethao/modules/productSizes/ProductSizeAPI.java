@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
+import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.utils.SlugUtil;
 
 @RestController
@@ -32,6 +33,9 @@ public class ProductSizeAPI {
 
     @Autowired
     private ProductSizeDAO productSizeDao;
+
+    @Autowired
+    private CatalogCacheService catalogCacheService;
 
     @GetMapping("/get/all")
     public ResponseEntity<List<ProductSize>> findAll() {
@@ -82,6 +86,7 @@ public class ProductSizeAPI {
                 productSize.setIsActive(true);
             }
             ProductSize savedSize = productSizeDao.save(productSize);
+            catalogCacheService.evict();
             return ResponseEntity.status(HttpStatus.CREATED).body(savedSize);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
@@ -103,6 +108,7 @@ public class ProductSizeAPI {
             variant.setDeletedAt(LocalDateTime.now());
             variant.setDeletedBy(actor);
             productSizeDao.save(variant);
+            catalogCacheService.evict();
             return ResponseEntity.noContent().build();
         }
         return ResponseEntity.notFound().build();
