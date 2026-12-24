@@ -468,6 +468,7 @@ public class AiShoppingService {
                 2. Trả lời tự nhiên bằng tiếng Việt ngắn gọn, súc tích (tối đa 4-5 câu hoặc gạch đầu dòng dễ đọc), hữu ích cho khách chọn nhanh (ưu tiên nhắc tên, giá, điểm nổi bật, size còn hàng).
                 3. Nếu không có sản phẩm khớp ngân sách hoặc điều kiện, hãy thành thật báo và gợi ý lựa chọn gần nhất trong danh sách.
                 4. Ở cuối cùng của câu trả lời, LUÔN ghi đúng 1 dòng tag ẩn dạng: [[IDS:id1,id2,id3]] (chọn 2 đến 6 ID phù hợp nhất từ CATALOG). Không giải thích tag này.
+                5. Không bao giờ nhắc tên mô hình kỹ thuật, nhà cung cấp AI hay thuật ngữ nội bộ (như Gemini, LLM, API, backend, model); luôn xưng là "mình" hoặc "StyleStore AI".
                 """;
 
         StringBuilder prompt = new StringBuilder();
@@ -493,8 +494,8 @@ public class AiShoppingService {
         body.put("system_instruction", systemInstruction);
         body.put("input", prompt.toString());
         ObjectNode genConfig = objectMapper.createObjectNode();
-        // gemini-helium uses internal thought tokens before emitting text; keep generous budget so replies never truncate
-        genConfig.put("max_output_tokens", 2048);
+        // gemini-helium uses internal thought tokens before emitting text; keep generous budget so replies never truncate mid-word
+        genConfig.put("max_output_tokens", 4096);
         body.set("generation_config", genConfig);
 
         HttpRequest httpReq = HttpRequest.newBuilder()
