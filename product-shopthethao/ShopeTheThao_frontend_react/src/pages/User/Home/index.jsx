@@ -252,18 +252,34 @@ const HomeIndex = () => {
     if (selectedCategoryTab !== "ALL" && selectedCategoryTab !== "NEWEST") {
       pool = activeProducts.filter((p) => p.category === selectedCategoryTab);
     }
-    const prioritizePhoto = (a, b) => {
-      const photoDiff = Number(hasRealProductPhoto(b)) - Number(hasRealProductPhoto(a));
-      if (photoDiff !== 0) return photoDiff;
+    const richnessScore = (p) => {
+      let score = 0;
+      if (hasRealProductPhoto(p)) score += 8;
+      if (isProductAvailable(p)) score += 4;
+      if (String(p?.description || "").trim().length >= 20) score += 2;
+      if (getProductDiscountPct(p) > 0) score += 1;
+      if (Array.isArray(p?.sizeVariants) && p.sizeVariants.length > 1) score += 1;
+      return score;
+    };
+    const sorter = (a, b) => {
+      if (selectedCategoryTab === "NEWEST") {
+        const photoDiff = Number(hasRealProductPhoto(b)) - Number(hasRealProductPhoto(a));
+        if (photoDiff !== 0) return photoDiff;
+        const stockDiff = compareByStockFirst(a, b);
+        if (stockDiff !== 0) return stockDiff;
+        return Number(b.id) - Number(a.id);
+      }
+      const richDiff = richnessScore(b) - richnessScore(a);
+      if (richDiff !== 0) return richDiff;
       const stockDiff = compareByStockFirst(a, b);
       if (stockDiff !== 0) return stockDiff;
-      return selectedCategoryTab === "NEWEST" ? Number(b.id) - Number(a.id) : 0;
+      return Number(b.id) - Number(a.id);
     };
-    return [...pool].sort(prioritizePhoto).slice(0, 7);
+    return [...pool].sort(sorter).slice(0, 9);
   }, [activeProducts, selectedCategoryTab]);
 
   const featuredLead = showcaseProducts[0] || null;
-  const featuredRest = showcaseProducts.slice(1, 7);
+  const featuredRest = showcaseProducts.slice(1, 9);
   const featuredIds = useMemo(
     () => new Set(showcaseProducts.map((p) => String(p.id))),
     [showcaseProducts],
@@ -634,7 +650,7 @@ const HomeIndex = () => {
          ================================================================ */}
       <section className="bg-white border-t border-[#0C0D10]/[0.08]">
         <div className="ss-container py-12 sm:py-16 lg:py-20">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 mb-7 border-b border-[#0C0D10]/10">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 mb-7 border-b border-[#0C0D10]/10">
           <div>
             <p className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#666A73] m-0">
               Flagship Selection
@@ -694,7 +710,7 @@ const HomeIndex = () => {
         {catalogLoading ? (
           <ProductGridSkeleton
             count={8}
-            colsClass="grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+            colsClass="grid-cols-2 lg:grid-cols-4"
           />
         ) : catalogError ? (
           <ErrorState
@@ -716,107 +732,156 @@ const HomeIndex = () => {
             }
           />
         ) : (
-          <>
-            {/* Asymmetric 12-col Editorial Layout: 1 Hero Feature Spotlight + 6 Product Matrix */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-              {featuredLead && (() => {
-                const leadPrice = getDiscountedPrice(featuredLead);
-                const leadCompare = Number(featuredLead.compareAtPrice ?? 0);
-                const leadPct = getProductDiscountPct(featuredLead);
-                return (
-                  <article className="lg:col-span-5 group relative flex flex-col justify-between bg-[#0C0D10] text-white border border-[#0C0D10] overflow-hidden min-h-[420px] sm:min-h-[500px] lg:min-h-full">
+          <div className="flex flex-col gap-5 sm:gap-6">
+            {/* Balanced Horizontal Split Spotlight Banner (100% BE data, responsive across mobile/tablet/desktop) */}
+            {featuredLead && (() => {
+              const leadPrice = getDiscountedPrice(featuredLead);
+              const leadCompare = Number(featuredLead.compareAtPrice ?? 0);
+              const leadPct = getProductDiscountPct(featuredLead);
+              const leadColors = Array.from(
+                new Map(
+                  (Array.isArray(featuredLead.sizeVariants) ? featuredLead.sizeVariants : [])
+                    .filter((v) => v.colorId !== null && v.colorId !== undefined)
+                    .map((v) => [
+                      String(v.colorId),
+                      {
+                        colorId: v.colorId,
+                        colorName: v.colorName || "Tiêu chuẩn",
+                        colorHex: v.colorHex || "#171717",
+                      },
+                    ]),
+                ).values(),
+              ).slice(0, 6);
+
+              return (
+                <article className="group grid grid-cols-1 md:grid-cols-12 bg-[#F6F5F2] border border-[#0C0D10]/12 hover:border-[#0C0D10]/45 transition-colors overflow-hidden">
+                  <Link
+                    to={`/products/${featuredLead.id}`}
+                    className="md:col-span-5 relative aspect-[4/3] md:aspect-auto md:min-h-[300px] lg:min-h-[340px] bg-[#F5F5F5] overflow-hidden block border-b md:border-b-0 md:border-r border-[#0C0D10]/10"
+                  >
+                    <ProductImage
+                      src={featuredLead.thumbnail || featuredLead.images?.[0]}
+                      alt={featuredLead.name}
+                      loading="eager"
+                      className="w-full h-full object-contain sm:object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
+                    />
+                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0C0D10] text-white text-[10.5px] font-mono font-bold uppercase tracking-[0.14em]">
+                        <span className="w-1.5 h-1.5 bg-[#E07A2F]" />
+                        Tiêu điểm · 01
+                      </span>
+                      {leadPct > 0 && (
+                        <span className="px-2.5 py-1 bg-[#C8102E] text-white text-[11px] font-mono font-bold tabular-nums">
+                          -{leadPct}%
+                        </span>
+                      )}
+                    </div>
+                  </Link>
+
+                  <div className="md:col-span-7 p-5 sm:p-7 lg:p-10 flex flex-col justify-center gap-3 sm:gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[#666A73]">
+                      <span className="truncate">
+                        {featuredLead.brand || "StyleStore"}
+                        {featuredLead.category ? ` · ${featuredLead.category}` : ""}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 border font-bold ${
+                          isProductAvailable(featuredLead)
+                            ? "border-[#047857]/30 bg-[#ECFDF5] text-[#047857]"
+                            : "border-[#0C0D10]/15 bg-white text-[#666A73]"
+                        }`}
+                      >
+                        {isProductAvailable(featuredLead) ? "Sẵn hàng" : "Tạm hết"}
+                      </span>
+                    </div>
+
                     <Link
                       to={`/products/${featuredLead.id}`}
-                      className="relative flex-1 min-h-[290px] sm:min-h-[340px] bg-[#EFEFF2] overflow-hidden block"
+                      className="no-underline text-[#0C0D10] hover:text-[#C8102E] transition-colors"
                     >
-                      <ProductImage
-                        src={featuredLead.thumbnail || featuredLead.images?.[0]}
-                        alt={featuredLead.name}
-                        loading="eager"
-                        className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]"
-                      />
-                      <div className="absolute inset-x-0 top-0 p-4 flex items-start justify-between gap-2 pointer-events-none">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0C0D10] text-white text-[10.5px] font-mono font-bold uppercase tracking-[0.14em]">
-                          <span className="w-1.5 h-1.5 bg-[#E07A2F]" />
-                          Tiêu điểm · 01
-                        </span>
-                        {leadPct > 0 && (
-                          <span className="px-2.5 py-1 bg-[#C8102E] text-white text-[11px] font-mono font-bold tabular-nums">
-                            -{leadPct}%
-                          </span>
-                        )}
-                      </div>
+                      <h3 className="font-display font-extrabold text-[20px] sm:text-[26px] lg:text-[30px] leading-[1.12] tracking-[-0.025em] line-clamp-2 m-0">
+                        {featuredLead.name}
+                      </h3>
                     </Link>
 
-                    <div className="p-5 sm:p-6 flex flex-col gap-3 bg-[#0C0D10] border-t border-white/10">
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-white/60">
-                        <span className="truncate">
-                          {featuredLead.brand || "StyleStore"}
-                          {featuredLead.category ? ` · ${featuredLead.category}` : ""}
-                        </span>
-                        <span className="shrink-0 text-[#6EE7B7]">
-                          {isProductAvailable(featuredLead) ? "Sẵn hàng" : "Tạm hết"}
-                        </span>
-                      </div>
+                    {featuredLead.description && (
+                      <p className="text-[13px] sm:text-[14px] text-[#4A4D55] leading-relaxed line-clamp-2 m-0 max-w-[54ch]">
+                        {featuredLead.description}
+                      </p>
+                    )}
 
-                      <Link
-                        to={`/products/${featuredLead.id}`}
-                        className="no-underline text-white hover:text-[#E07A2F] transition-colors"
-                      >
-                        <h3 className="font-display font-extrabold text-[22px] sm:text-[26px] leading-[1.12] tracking-[-0.025em] line-clamp-2 m-0">
-                          {featuredLead.name}
-                        </h3>
-                      </Link>
-
-                      <div className="flex flex-wrap items-baseline gap-2.5 pt-0.5">
-                        <span className="font-mono font-extrabold text-[20px] sm:text-[22px] text-white tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div className="flex flex-wrap items-baseline gap-2.5">
+                        <span className="font-mono font-extrabold text-[20px] sm:text-[24px] text-[#0C0D10] tabular-nums">
                           {featuredLead.hasPriceRange
                             ? `Từ ${formatVND(leadPrice)}`
                             : formatVND(leadPrice)}
                         </span>
                         {leadCompare > leadPrice && (
-                          <span className="font-mono text-xs text-white/45 line-through tabular-nums">
+                          <span className="font-mono text-xs sm:text-sm text-[#C8102E] line-through tabular-nums">
                             {formatVND(leadCompare)}
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 pt-2">
-                        <Link
-                          to={`/products/${featuredLead.id}`}
-                          className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-5 bg-white text-[#0C0D10] hover:bg-[#E07A2F] hover:text-white text-[12px] font-bold uppercase tracking-[0.08em] transition-colors no-underline"
+                      {leadColors.length > 0 && (
+                        <div
+                          className="flex items-center gap-1.5"
+                          aria-label={`${leadColors.length} phiên bản màu`}
                         >
-                          <span>Xem chi tiết</span>
-                          <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => setQuickViewProduct(featuredLead)}
-                          aria-label={`Xem nhanh ${featuredLead.name}`}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 bg-transparent border border-white/25 hover:border-white text-white text-[12px] font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer shrink-0"
-                        >
-                          <Eye className="w-4 h-4" aria-hidden="true" />
-                          <span className="hidden sm:inline">Nhanh</span>
-                        </button>
-                      </div>
+                          {leadColors.map((sw) => (
+                            <span
+                              key={sw.colorId}
+                              title={sw.colorName}
+                              className="w-4 h-4 border border-[#0C0D10]/25 inline-block"
+                              style={{ backgroundColor: sw.colorHex }}
+                            />
+                          ))}
+                          <span className="text-[11px] font-mono text-[#666A73] ml-1 tabular-nums">
+                            {leadColors.length} màu
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  </article>
-                );
-              })()}
 
-              <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 content-start">
+                    <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 pt-2">
+                      <Link
+                        to={`/products/${featuredLead.id}`}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] px-4 sm:px-7 bg-[#0C0D10] text-white hover:bg-[#C8102E] text-[11.5px] sm:text-[12px] font-bold uppercase tracking-[0.06em] sm:tracking-[0.08em] whitespace-nowrap transition-colors no-underline"
+                      >
+                        <span>Xem chi tiết</span>
+                        <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setQuickViewProduct(featuredLead)}
+                        aria-label={`Xem nhanh ${featuredLead.name}`}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 sm:px-5 bg-white border border-[#0C0D10]/25 hover:border-[#0C0D10] text-[#0C0D10] text-[11.5px] sm:text-[12px] font-semibold uppercase tracking-[0.05em] sm:tracking-[0.06em] whitespace-nowrap transition-colors cursor-pointer shrink-0"
+                      >
+                        <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Xem nhanh</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })()}
+
+            {/* Symmetrical Balanced 2-col Mobile / 4-col Desktop Matrix (8 items = zero orphan card) */}
+            {featuredRest.length > 0 && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 {featuredRest.map((product, idx) => (
                   <ProductCard
                     key={product.id}
                     product={product}
-                    priority={idx < 3}
+                    priority={idx < 4}
                     onQuickView={setQuickViewProduct}
                   />
                 ))}
               </div>
-            </div>
+            )}
 
-            <div className="mt-10 sm:mt-12 flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-[#0C0D10]/10">
+            <div className="mt-4 sm:mt-6 flex flex-wrap items-center justify-between gap-4 pt-5 border-t border-[#0C0D10]/10">
               <p className="text-xs font-mono uppercase tracking-[0.14em] text-[#666A73] m-0 tabular-nums">
                 Đang hiện {showcaseProducts.length} / {activeProducts.length} sản phẩm
                 {selectedCategoryTab !== "ALL" && selectedCategoryTab !== "NEWEST"
@@ -840,7 +905,7 @@ const HomeIndex = () => {
                 />
               </Link>
             </div>
-          </>
+          </div>
         )}
         </div>
       </section>
@@ -1011,7 +1076,7 @@ const HomeIndex = () => {
                       key={name}
                       type="button"
                       onClick={() => setSelectedBrandTab(name)}
-                      className={`inline-flex items-center gap-2 px-4 min-h-[40px] text-[12px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                      className={`inline-flex items-center gap-2 px-4 min-h-[40px] text-[12px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border cursor-pointer shrink-0 ${
                         active
                           ? "bg-[#0C0D10] text-white border-[#0C0D10]"
                           : "bg-white text-[#23262E] border-[#0C0D10]/15 hover:border-[#0C0D10]"
@@ -1020,7 +1085,7 @@ const HomeIndex = () => {
                       <span>{name === "ALL" ? "Tất cả" : name}</span>
                       <span
                         className={`font-mono text-[10.5px] tabular-nums ${
-                          active ? "text-white/70" : "text-[#666A73]"
+                          active ? "text-white/75" : "text-[#666A73]"
                         }`}
                       >
                         {count}

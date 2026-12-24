@@ -24,6 +24,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.shopethethao.auth.otp.util.EmailUtil;
@@ -360,6 +362,13 @@ public class OrderCheckoutService {
                     "Không thể chuyển từ trạng thái " + currentStatus + " sang " + targetStatus);
         }
 
+        boolean newlyCancelled = targetStatus == InvoiceStatus.CANCELLED
+                && currentStatus != InvoiceStatus.CANCELLED;
+        String cancelReasonText = null;
+        String cancelNoteText = (request.getNote() != null && !request.getNote().trim().isEmpty())
+                ? request.getNote().trim()
+                : null;
+
         if (targetStatus == InvoiceStatus.CANCELLED) {
             if (request.getCancelReasonId() == null) {
                 throw new IllegalArgumentException("Vui lòng cung cấp lý do hủy đơn hàng.");
@@ -368,6 +377,7 @@ public class OrderCheckoutService {
                     .orElseThrow(() -> new NoSuchElementException(
                             "Không tìm thấy lý do hủy với ID: " + request.getCancelReasonId()));
             invoice.setCancelReason(cancelReason);
+            cancelReasonText = cancelReason.getReason();
             restoreStockAndVoucherForReversedInvoice(invoice, "CANCEL");
             updatePaymentStatusOnOrderEvent(invoice, "FAILED");
         } else if (targetStatus == InvoiceStatus.RETURNED) {
@@ -395,6 +405,29 @@ public class OrderCheckoutService {
             hist.setChangedBy(currentUserId);
             hist.setChangedAt(LocalDateTime.now());
             statusHistoryDAO.save(hist);
+        }
+
+        if (newlyCancelled) {
+            String targetEmail = invoice.getUser() != null && invoice.getUser().getEmail() != null
+                    ? invoice.getUser().getEmail().trim()
+                    : null;
+            List<DetailedInvoices> detailRows = detailedInvoicesDAO.findByInvoiceId(invoice.getId());
+            InvoiceAllDTO orderSnapshot = mapInvoiceToDetailDTO(invoice, detailRows);
+            final String finalReason = cancelReasonText;
+            final String finalNote = cancelNoteText;
+            final boolean byAdmin = isStaffOrAdmin;
+            Runnable sendTask = () -> dispatchOrderCancelledEmailAsync(
+                    targetEmail, orderSnapshot, finalReason, finalNote, byAdmin);
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        sendTask.run();
+                    }
+                });
+            } else {
+                sendTask.run();
+            }
         }
     }
 
@@ -747,6 +780,32 @@ public class OrderCheckoutService {
             } catch (Exception e) {
                 logger.error("Failed to send order confirmation email for invoice #{} to {}: {}",
                         order.getId(), finalEmail, e.getMessage());
+            }
+        });
+    }
+
+    private void dispatchOrderCancelledEmailAsync(
+            String targetEmail,
+            InvoiceAllDTO order,
+            String cancelReason,
+            String note,
+            boolean cancelledByAdmin) {
+        if (emailUtil == null || order == null) {
+            return;
+        }
+        if (targetEmail == null || !targetEmail.contains("@")) {
+            logger.warn("Skipped cancel email for invoice #{} — customer email missing or invalid.",
+                    order.getId());
+            return;
+        }
+        CompletableFuture.runAsync(() -> {
+            try {
+                emailUtil.sendOrderCancelledEmail(targetEmail, order, cancelReason, note, cancelledByAdmin);
+                logger.info("Sent order cancellation apology email for invoice #{} to {} (reason={})",
+                        order.getId(), targetEmail, cancelReason);
+            } catch (Exception e) {
+                logger.error("Failed to send order cancellation email for invoice #{} to {}: {}",
+                        order.getId(), targetEmail, e.getMessage());
             }
         });
     }

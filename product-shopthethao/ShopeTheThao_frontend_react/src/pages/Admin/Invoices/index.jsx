@@ -526,7 +526,7 @@ const Invoices = () => {
         note: note || null,
       });
 
-      message.success("Đã hủy đơn hàng thành công");
+      message.success("Đã hủy đơn hàng và gửi email xin lỗi kèm lý do tới khách hàng.");
       setUpdateModal(false);
       updateForm.resetFields();
       fetchInvoices();
@@ -570,9 +570,15 @@ const Invoices = () => {
         onFinish={handleCancellation}
         layout="vertical"
       >
+        <div className="mb-4 px-3.5 py-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[12.5px] text-[#7F1D1D] leading-relaxed">
+          Khi xác nhận hủy, hệ thống sẽ tự động gửi{" "}
+          <strong>email xin lỗi kèm lý do hủy và ghi chú bên dưới</strong> tới
+          khách hàng, đồng thời hoàn lại tồn kho và mã giảm giá (nếu có).
+        </div>
+
         <Form.Item
           name="cancelReasonId"
-          label="Lý do hủy"
+          label="Lý do hủy (sẽ gửi cho khách hàng)"
           rules={[{ required: true, message: "Vui lòng chọn lý do hủy" }]}
         >
           <Select placeholder="Chọn lý do hủy">
@@ -584,10 +590,10 @@ const Invoices = () => {
           </Select>
         </Form.Item>
 
-        <Form.Item name="note" label="Ghi chú thêm">
+        <Form.Item name="note" label="Ghi chú / Lời xin lỗi gửi kèm email">
           <Input.TextArea
             rows={4}
-            placeholder="Nhập ghi chú thêm (nếu có)"
+            placeholder="Ví dụ: Rất xin lỗi quý khách vì mẫu giày tạm hết size, CSKH đã hoàn tiền / gợi ý mẫu tương đương..."
             disabled={updateLoading}
           />
         </Form.Item>

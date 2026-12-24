@@ -254,6 +254,272 @@ public class EmailUtil {
     sendEmail(to.trim(), subject, htmlContent);
   }
 
+  public void sendOrderCancelledEmail(
+      String to,
+      InvoiceAllDTO order,
+      String cancelReason,
+      String note,
+      boolean cancelledByAdmin) throws MessagingException {
+    if (to == null || to.isBlank() || order == null) {
+      return;
+    }
+    String orderCode = order.getId() != null
+        ? String.format("#INV-%05d", order.getId())
+        : "Đơn hàng";
+    String subject = String.format(
+        "[StyleStore] Thông báo hủy đơn hàng %s — Thư xin lỗi quý khách",
+        orderCode);
+    String htmlContent = createOrderCancelledHtml(order, orderCode, cancelReason, note, cancelledByAdmin);
+    sendEmail(to.trim(), subject, htmlContent);
+  }
+
+  private String createOrderCancelledHtml(
+      InvoiceAllDTO order,
+      String orderCode,
+      String cancelReason,
+      String note,
+      boolean cancelledByAdmin) {
+    String cancelledAtStr = ZonedDateTime.now(VIETNAM_ZONE).format(DATE_TIME_FMT) + " (GMT+7)";
+    String orderDateStr = order.getOrderDate() != null
+        ? order.getOrderDate().format(DATE_TIME_FMT) + " (GMT+7)"
+        : "—";
+
+    String recipientName = escapeHtml(
+        order.getRecipientName() != null && !order.getRecipientName().isBlank()
+            ? order.getRecipientName()
+            : (order.getFullnames() != null ? order.getFullnames() : "Quý khách"));
+    String safeReason = escapeHtml(
+        cancelReason != null && !cancelReason.isBlank()
+            ? cancelReason.trim()
+            : "Đơn hàng không thể tiếp tục xử lý tại thời điểm này.");
+    String cleanNote = note != null ? note.trim() : "";
+    String safeNote = escapeHtml(cleanNote).replace("\n", "<br/>");
+
+    String payMethod = order.getPaymentMethod() != null
+        ? order.getPaymentMethod().trim().toUpperCase(Locale.ROOT)
+        : "COD";
+    String payStatus = order.getPaymentStatus() != null
+        ? order.getPaymentStatus().trim().toUpperCase(Locale.ROOT)
+        : "PENDING";
+    String paymentMethodLabel = formatPaymentMethodLabel(payMethod);
+    boolean isPrepaid = !"COD".equals(payMethod)
+        && ("PAID".equals(payStatus) || "REFUNDED".equals(payStatus)
+            || "VNPAY".equals(payMethod) || "MOMO".equals(payMethod)
+            || "ZALOPAY".equals(payMethod) || "CARD".equals(payMethod)
+            || "BANK_TRANSFER".equals(payMethod));
+
+    String introParagraph = cancelledByAdmin
+        ? String.format(
+            "<strong>StyleStore Vietnam</strong> chân thành xin lỗi quý khách vì đơn hàng <strong>%s</strong> không thể tiếp tục thực hiện và đã buộc phải hủy. Chúng tôi rất tiếc vì sự bất tiện này và mong quý khách thông cảm.",
+            escapeHtml(orderCode))
+        : String.format(
+            "Yêu cầu hủy đơn hàng <strong>%s</strong> của quý khách đã được ghi nhận và hoàn tất. StyleStore Vietnam rất tiếc nếu trải nghiệm lần này chưa đáp ứng trọn vẹn kỳ vọng của quý khách.",
+            escapeHtml(orderCode));
+
+    String noteBlock = cleanNote.isEmpty()
+        ? ""
+        : String.format("""
+            <div style="margin-top:12px;padding-top:12px;border-top:1px solid #FECACA;">
+              <p style="margin:0 0 4px 0;font-size:10.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#991B1B;">Lời nhắn từ cửa hàng</p>
+              <p style="margin:0;font-size:13.5px;line-height:1.65;color:#1F2937;">%s</p>
+            </div>
+            """, safeNote);
+
+    String refundBoxHtml = isPrepaid
+        ? """
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #BAE6FD;border-collapse:collapse;margin:0 0 22px 0;">
+              <tr>
+                <td width="4" style="width:4px;background-color:#0284C7;font-size:0;line-height:0;">&nbsp;</td>
+                <td style="background-color:#F0F9FF;padding:14px 18px;">
+                  <p style="margin:0 0 4px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0369A1;">Thông tin hoàn tiền</p>
+                  <p style="margin:0;font-size:13px;line-height:1.6;color:#0C4A6E;">
+                    Nếu quý khách đã hoàn tất thanh toán cho đơn hàng này, đội ngũ CSKH của StyleStore sẽ kiểm tra và hỗ trợ hoàn tiền về phương thức thanh toán ban đầu trong vòng <strong>1–3 ngày làm việc</strong>. Vui lòng liên hệ hotline <strong>1900 6868</strong> để được ưu tiên đối soát nhanh.
+                  </p>
+                </td>
+              </tr>
+            </table>
+            """
+        : """
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #BBF7D0;border-collapse:collapse;margin:0 0 22px 0;">
+              <tr>
+                <td width="4" style="width:4px;background-color:#059669;font-size:0;line-height:0;">&nbsp;</td>
+                <td style="background-color:#F0FDF4;padding:14px 18px;">
+                  <p style="margin:0 0 4px 0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#047857;">Xác nhận thanh toán &amp; ưu đãi</p>
+                  <p style="margin:0;font-size:13px;line-height:1.6;color:#065F46;">
+                    Đơn hàng thanh toán khi nhận hàng (COD) <strong>chưa phát sinh bất kỳ khoản thu nào</strong>. Nếu đơn hàng có áp dụng mã giảm giá, lượt sử dụng mã đã được hệ thống hoàn lại vào tài khoản của quý khách.
+                  </p>
+                </td>
+              </tr>
+            </table>
+            """;
+
+    StringBuilder itemsRows = new StringBuilder();
+    List<DetailedInvoicesDTO> items = order.getDetailedInvoices();
+    if (items != null && !items.isEmpty()) {
+      for (int i = 0; i < items.size(); i++) {
+        DetailedInvoicesDTO item = items.get(i);
+        boolean isLast = i == items.size() - 1;
+        String borderBottom = isLast ? "" : "border-bottom:1px solid #F0F0F0;";
+        String prodName = escapeHtml(item.getProductName() != null ? item.getProductName() : "Sản phẩm StyleStore");
+        List<String> metaParts = new ArrayList<>();
+        if (item.getSelectedSize() != null && !item.getSelectedSize().isBlank()) {
+          metaParts.add("Size " + escapeHtml(item.getSelectedSize()));
+        }
+        if (item.getColorName() != null && !item.getColorName().isBlank()) {
+          metaParts.add(escapeHtml(item.getColorName()));
+        }
+        String metaLine = metaParts.isEmpty() ? "" : String.join(" · ", metaParts);
+        int qty = item.getQuantity();
+        BigDecimal unitPrice = item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO;
+        BigDecimal lineTotal = item.getLineTotal() != null
+            ? item.getLineTotal()
+            : unitPrice.multiply(BigDecimal.valueOf(qty));
+
+        itemsRows.append(String.format("""
+            <tr>
+              <td style="padding:12px 14px;%svertical-align:top;">
+                <div style="font-size:13.5px;font-weight:700;color:#0A0A0A;line-height:1.4;">%s</div>
+                %s
+              </td>
+              <td style="padding:12px 10px;%stext-align:center;font-size:13px;font-weight:600;color:#525252;vertical-align:top;white-space:nowrap;">&times;%d</td>
+              <td style="padding:12px 14px;%stext-align:right;font-size:13.5px;font-weight:700;color:#0A0A0A;vertical-align:top;white-space:nowrap;">%s₫</td>
+            </tr>
+            """,
+            borderBottom,
+            prodName,
+            metaLine.isEmpty()
+                ? ""
+                : "<div style='font-size:11.5px;color:#71717A;margin-top:3px;'>" + metaLine + "</div>",
+            borderBottom,
+            qty,
+            borderBottom,
+            formatVnd(lineTotal)));
+      }
+    }
+
+    BigDecimal totalAmount = order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO;
+    String productsUrl = getFrontendBaseUrl() + "/products";
+    String ordersUrl = getFrontendBaseUrl() + "/account/orders";
+    String preheader = String.format(
+        "StyleStore xin lỗi quý khách: Đơn hàng %s đã bị hủy. Lý do: %s",
+        orderCode,
+        cancelReason != null ? cancelReason.trim() : "Cần kiểm tra lại");
+
+    String itemsTableHtml = itemsRows.length() == 0
+        ? ""
+        : String.format("""
+            <p style="margin:0 0 8px 0;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#0A0A0A;">
+              Sản phẩm trong đơn đã hủy
+            </p>
+            <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #E5E5E5;border-collapse:collapse;margin:0 0 22px 0;">
+              <tr style="background-color:#F5F5F5;">
+                <th style="padding:10px 14px;text-align:left;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#525252;border-bottom:1px solid #E5E5E5;">Sản phẩm</th>
+                <th style="padding:10px 10px;text-align:center;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#525252;border-bottom:1px solid #E5E5E5;">SL</th>
+                <th style="padding:10px 14px;text-align:right;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#525252;border-bottom:1px solid #E5E5E5;">Thành tiền</th>
+              </tr>
+              %s
+            </table>
+            """, itemsRows.toString());
+
+    String bodyHtml = String.format("""
+        <p style="margin:0 0 8px 0;font-size:14.5px;line-height:1.6;color:#0A0A0A;">Kính gửi <strong>%s</strong>,</p>
+        <p style="margin:0 0 20px 0;font-size:14px;line-height:1.7;color:#374151;">%s</p>
+
+        <!-- Cancel Reason Callout Block -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #FECACA;border-collapse:collapse;margin:0 0 20px 0;">
+          <tr>
+            <td width="4" style="width:4px;background-color:#C8102E;font-size:0;line-height:0;">&nbsp;</td>
+            <td style="background-color:#FEF2F2;padding:16px 18px;">
+              <p style="margin:0 0 5px 0;font-size:10.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#B91C1C;">Lý do hủy đơn hàng</p>
+              <p style="margin:0;font-size:15px;font-weight:700;line-height:1.5;color:#7F1D1D;">%s</p>
+              %s
+            </td>
+          </tr>
+        </table>
+
+        %s
+
+        <!-- Order Summary -->
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background-color:#F5F5F5;border:1px solid #E5E5E5;margin:0 0 20px 0;">
+          <tr>
+            <td style="padding:15px 18px;">
+              <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding:4px 0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;">Mã đơn hàng</td>
+                  <td style="padding:4px 0;font-size:14px;font-weight:800;color:#0A0A0A;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;">Ngày đặt</td>
+                  <td style="padding:4px 0;font-size:13px;color:#0A0A0A;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;">Thời gian hủy</td>
+                  <td style="padding:4px 0;font-size:13px;color:#0A0A0A;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;">Thanh toán</td>
+                  <td style="padding:4px 0;font-size:13px;color:#0A0A0A;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:8px 0 2px 0;border-top:1px solid #E5E5E5;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;font-weight:700;color:#0A0A0A;">Giá trị đơn hàng</td>
+                  <td style="padding:8px 0 2px 0;border-top:1px solid #E5E5E5;font-size:17px;font-weight:800;color:#0A0A0A;text-align:right;">%s₫</td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 0 0 0;font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;color:#71717A;">Trạng thái</td>
+                  <td style="padding:6px 0 0 0;text-align:right;">
+                    <span style="display:inline-block;background-color:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;font-size:11px;font-weight:700;padding:3px 9px;border-radius:2px;">Đã hủy</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        %s
+
+        <!-- Sincere Closing Apology -->
+        <p style="margin:0 0 20px 0;font-size:13.5px;line-height:1.7;color:#4B5563;">
+          Một lần nữa, <strong>StyleStore Vietnam</strong> chân thành xin lỗi quý khách vì trải nghiệm chưa trọn vẹn này. Quý khách có thể phản hồi trực tiếp email này hoặc gọi hotline <strong>1900 6868</strong> để đội ngũ tư vấn hỗ trợ chọn sản phẩm thay thế phù hợp nhất.
+        </p>
+
+        <!-- Action Buttons -->
+        <table role="presentation" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="padding-right:10px;padding-bottom:8px;">
+              <a href="%s" style="display:inline-block;background-color:#0A0A0A;color:#FFFFFF;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:12px 22px;border-radius:2px;text-decoration:none;border:1px solid #0A0A0A;">
+                Chọn sản phẩm khác &rarr;
+              </a>
+            </td>
+            <td style="padding-bottom:8px;">
+              <a href="%s" style="display:inline-block;background-color:#FFFFFF;color:#0A0A0A;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:12px 18px;border-radius:2px;text-decoration:none;border:1px solid #D4D4D4;">
+                Lịch sử đơn hàng
+              </a>
+            </td>
+          </tr>
+        </table>
+        """,
+        recipientName,
+        introParagraph,
+        safeReason,
+        noteBlock,
+        refundBoxHtml,
+        escapeHtml(orderCode),
+        orderDateStr,
+        cancelledAtStr,
+        paymentMethodLabel,
+        formatVnd(totalAmount),
+        itemsTableHtml,
+        escapeHtml(productsUrl),
+        escapeHtml(ordersUrl));
+
+    return wrapBrandEmailLayout(
+        "THÔNG BÁO HỦY ĐƠN",
+        "Thành thật xin lỗi vì đơn hàng đã bị hủy",
+        preheader,
+        bodyHtml,
+        "Nếu quý khách cần hỗ trợ về hoàn tiền hoặc muốn đặt lại sản phẩm khác, vui lòng liên hệ CSKH StyleStore Vietnam qua hotline 1900 6868 hoặc phản hồi email hỗ trợ.");
+  }
+
   private static String formatVnd(BigDecimal amount) {
     if (amount == null) {
       return "0";
