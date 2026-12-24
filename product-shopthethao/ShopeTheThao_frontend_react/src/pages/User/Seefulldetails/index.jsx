@@ -561,7 +561,7 @@ const Seefulldetails = () => {
                         }}
                         aria-label={`Chọn màu ${col.colorName}`}
                         aria-pressed={isActive}
-                        className={`inline-flex items-center gap-2 px-2.5 min-h-[38px] rounded-[2px] border text-[12.5px] font-bold uppercase tracking-[0.04em] transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-2 px-3 min-h-[42px] rounded-[2px] border text-[12.5px] font-bold uppercase tracking-[0.04em] transition-colors cursor-pointer ${
                           isActive
                             ? "border-[#0A0A0A] bg-[#F5F5F5] text-[#0A0A0A] ring-1 ring-[#0A0A0A] ring-offset-1"
                             : "border-[#D4D4D4] bg-white text-[#525252] hover:border-[#0A0A0A]"
@@ -669,18 +669,18 @@ const Seefulldetails = () => {
 
             {/* Qty Stepper + Full-Width Add to Bag + Wishlist + Buy Now */}
             <div ref={actionsRef} className="flex flex-col gap-2.5 pt-1">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <div className="inline-flex items-center border border-[#D4D4D4] rounded-[2px] bg-white h-[46px] sm:h-[52px] shrink-0">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <div className="inline-flex items-center border border-[#D4D4D4] rounded-[2px] bg-white h-[48px] sm:h-[52px] shrink-0">
                   <button
                     type="button"
                     disabled={quantity <= 1}
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     aria-label="Giảm số lượng"
-                    className="w-8 sm:w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
+                    className="w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
                   >
-                    <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+                    <Minus className="w-4 h-4" aria-hidden="true" />
                   </button>
-                  <span className="w-7 sm:w-9 text-center text-[13px] sm:text-sm font-mono font-bold tabular-nums select-none">
+                  <span className="w-8 sm:w-9 text-center text-[13.5px] sm:text-sm font-mono font-bold tabular-nums select-none">
                     {quantity}
                   </span>
                   <button
@@ -690,9 +690,9 @@ const Seefulldetails = () => {
                       setQuantity((q) => Math.min(Math.max(1, activeStock), q + 1))
                     }
                     aria-label="Tăng số lượng"
-                    className="w-8 sm:w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
+                    className="w-10 h-full inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-30 bg-transparent border-0 transition-colors cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
+                    <Plus className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
 
@@ -702,7 +702,7 @@ const Seefulldetails = () => {
                   disabled={isOutOfStock}
                   onClick={handleAddToCart}
                   leftIcon={<ShoppingBag className="w-4 h-4 shrink-0" />}
-                  className="flex-1 min-w-0 !h-[46px] sm:!h-[52px] !px-2.5 sm:!px-5 !text-[12px] xs:!text-[12.5px] sm:!text-[14px] !rounded-[2px] !bg-[#0A0A0A] !text-white hover:!bg-[#262626] uppercase tracking-[0.04em] sm:tracking-[0.08em] font-bold whitespace-nowrap"
+                  className="order-3 sm:order-2 w-full sm:w-auto flex-1 min-w-0 !h-[48px] sm:!h-[52px] !px-4 sm:!px-5 !text-[13px] sm:!text-[14px] !rounded-[2px] !bg-[#0A0A0A] !text-white hover:!bg-[#262626] uppercase tracking-[0.06em] sm:tracking-[0.08em] font-bold whitespace-nowrap"
                 >
                   {isOutOfStock ? "Tạm hết hàng" : "Thêm vào giỏ"}
                 </Button>
@@ -712,7 +712,7 @@ const Seefulldetails = () => {
                   onClick={() => toggleWishlist(product)}
                   aria-label={liked ? "Bỏ yêu thích sản phẩm" : "Lưu vào yêu thích"}
                   aria-pressed={liked}
-                  className={`w-[46px] h-[46px] sm:w-[52px] sm:h-[52px] rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                  className={`order-2 sm:order-3 ml-auto sm:ml-0 w-[48px] h-[48px] sm:w-[52px] sm:h-[52px] rounded-[2px] border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                     liked
                       ? "bg-[#C8102E] border-[#C8102E] text-white"
                       : "bg-white border-[#D4D4D4] text-[#0A0A0A] hover:border-[#0A0A0A]"
@@ -1166,14 +1166,14 @@ const Seefulldetails = () => {
 
       {/* Sticky Mobile Purchase Bar */}
       {showStickyBar && (
-        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0A0A0A]/15 px-3.5 sm:px-5 pt-3 ss-safe-bottom">
-          <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0A0A0A]/15 px-3 sm:px-5 pt-2.5 ss-safe-bottom">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] text-[#525252] truncate m-0">
+              <p className="text-[11.5px] sm:text-[12.5px] text-[#525252] truncate m-0">
                 {product.name}
                 {selectedVariant ? ` · ${getShortSizeLabel(selectedVariant)}` : ""}
               </p>
-              <p className="text-sm font-mono font-extrabold text-[#0A0A0A] ss-price m-0">
+              <p className="text-[13.5px] sm:text-sm font-mono font-extrabold text-[#0A0A0A] ss-price m-0 truncate">
                 {formatVND(activePrice)}
               </p>
             </div>
@@ -1183,17 +1183,18 @@ const Seefulldetails = () => {
                 size="sm"
                 disabled={isOutOfStock}
                 onClick={handleAddToCart}
-                leftIcon={<ShoppingBag className="w-3.5 h-3.5" />}
-                className="!px-3 !min-h-[42px] !rounded-[2px] !border-[#0A0A0A] !text-[#0A0A0A] whitespace-nowrap"
+                aria-label="Thêm vào giỏ hàng"
+                className="!px-2.5 sm:!px-3 !min-h-[44px] !min-w-[44px] !rounded-[2px] !border-[#0A0A0A] !text-[#0A0A0A] whitespace-nowrap"
               >
-                <span>Thêm giỏ</span>
+                <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden min-[380px]:inline ml-1.5">Thêm giỏ</span>
               </Button>
               <Button
                 variant="primary"
                 size="sm"
                 disabled={isOutOfStock}
                 onClick={handleBuyNow}
-                className="!px-4 !min-h-[42px] !rounded-[2px] !bg-[#0A0A0A] !text-white font-bold uppercase tracking-[0.04em] whitespace-nowrap"
+                className="!px-3.5 sm:!px-4 !min-h-[44px] !rounded-[2px] !bg-[#0A0A0A] !text-white font-bold uppercase tracking-[0.04em] whitespace-nowrap"
               >
                 Mua ngay
               </Button>

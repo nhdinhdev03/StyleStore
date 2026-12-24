@@ -120,8 +120,12 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
         </Col>
       </Row>
 
-      <Divider orientation="left" style={{ margin: "4px 0 14px", fontSize: 13 }}>
-        Danh sách biến thể SKU nhập kho (Tự động cộng tồn kho)
+      <Divider
+        orientation="left"
+        style={{ margin: "4px 0 14px", fontSize: 13 }}
+        className="[&_.ant-divider-inner-text]:!whitespace-normal [&_.ant-divider-inner-text]:!text-left"
+      >
+        Danh sách biến thể SKU nhập kho
       </Divider>
 
       <Form.List
@@ -228,7 +232,7 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                     </Form.Item>
                   </Col>
 
-                  <Col xs={12} sm={6} lg={3}>
+                  <Col xs={24} sm={6} lg={3}>
                     <Form.Item
                       {...restField}
                       label="Số lượng"
@@ -242,7 +246,7 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                     </Form.Item>
                   </Col>
 
-                  <Col xs={12} sm={9} lg={5}>
+                  <Col xs={24} sm={9} lg={5}>
                     <Form.Item
                       {...restField}
                       label="Đơn giá nhập (₫)"
@@ -282,32 +286,28 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                     </Form.Item>
                   </Col>
 
-                  <Col xs={6} sm={2} lg={2} style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <Form.Item label=" ">
-                      <Tooltip
-                        title={
-                          deleteDisabled
-                            ? "Phiếu nhập phải có ít nhất 1 dòng biến thể"
-                            : "Xóa dòng sản phẩm"
-                        }
+                  <Col xs={6} sm={2} lg={2} style={{ display: "flex", justifyContent: "flex-end", alignItems: "flex-end", paddingBottom: 24 }}>
+                    <Tooltip
+                      title={
+                        deleteDisabled
+                          ? "Phiếu nhập phải có ít nhất 1 dòng biến thể"
+                          : "Xóa dòng sản phẩm"
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="ss-action-btn ss-action-btn--danger"
+                        disabled={deleteDisabled}
+                        onClick={() => remove(name)}
+                        aria-label="Xóa dòng sản phẩm"
+                        style={{
+                          opacity: deleteDisabled ? 0.45 : 1,
+                          cursor: deleteDisabled ? "not-allowed" : "pointer",
+                        }}
                       >
-                        <button
-                          type="button"
-                          className="ss-action-btn ss-action-btn--danger"
-                          disabled={deleteDisabled}
-                          onClick={() => remove(name)}
-                          aria-label="Xóa dòng sản phẩm"
-                          style={{
-                            width: 38,
-                            height: 38,
-                            opacity: deleteDisabled ? 0.45 : 1,
-                            cursor: deleteDisabled ? "not-allowed" : "pointer",
-                          }}
-                        >
-                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      </Tooltip>
-                    </Form.Item>
+                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    </Tooltip>
                   </Col>
                 </Row>
               );

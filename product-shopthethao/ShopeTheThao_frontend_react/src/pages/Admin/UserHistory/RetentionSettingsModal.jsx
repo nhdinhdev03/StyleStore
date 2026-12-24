@@ -371,7 +371,8 @@ const RetentionSettingsModal = ({ open, onClose, onCleaned }) => {
                           : prev.retentionValue,
                     }))
                   }
-                  style={{ width: 110 }}
+                  className="min-w-[96px] sm:w-[110px]"
+                  style={{ width: 96 }}
                   options={[
                     { value: "DAYS", label: "Ngày" },
                     { value: "HOURS", label: "Giờ" },

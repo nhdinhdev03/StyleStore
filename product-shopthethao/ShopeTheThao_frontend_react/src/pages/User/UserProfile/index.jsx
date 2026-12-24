@@ -537,13 +537,13 @@ const UserProfile = () => {
             </div>
 
             {/* Live Account Quick KPIs */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 w-full md:w-auto shrink-0">
+            <div className="grid grid-cols-2 min-[380px]:grid-cols-3 gap-2 sm:gap-3 w-full md:w-auto shrink-0">
               <button
                 type="button"
                 onClick={() => setActiveTab("address")}
-                className="flex flex-col items-start p-3 sm:px-4 bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 rounded-[2px] text-left cursor-pointer transition-colors"
+                className="flex flex-col items-start p-2.5 sm:px-4 bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 rounded-[2px] text-left cursor-pointer transition-colors min-w-0"
               >
-                <span className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-white/65">
+                <span className="text-[10.5px] sm:text-[11.5px] font-mono uppercase tracking-[0.05em] text-white/65 truncate w-full">
                   Địa chỉ
                 </span>
                 <span className="text-xl sm:text-2xl font-mono font-bold text-white tabular-nums mt-0.5">
@@ -553,9 +553,9 @@ const UserProfile = () => {
 
               <Link
                 to={ROUTES.USER.WISHLIST}
-                className="flex flex-col items-start p-3 sm:px-4 bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 rounded-[2px] text-left no-underline transition-colors"
+                className="flex flex-col items-start p-2.5 sm:px-4 bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 rounded-[2px] text-left no-underline transition-colors min-w-0"
               >
-                <span className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-white/65">
+                <span className="text-[10.5px] sm:text-[11.5px] font-mono uppercase tracking-[0.05em] text-white/65 truncate w-full">
                   Yêu thích
                 </span>
                 <span className="text-xl sm:text-2xl font-mono font-bold text-white tabular-nums mt-0.5">
@@ -565,12 +565,12 @@ const UserProfile = () => {
 
               <Link
                 to={ROUTES.USER.ORDERS}
-                className="flex flex-col items-start p-3 sm:px-4 bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 rounded-[2px] text-left no-underline transition-colors"
+                className="col-span-2 min-[380px]:col-span-1 flex flex-row min-[380px]:flex-col items-center min-[380px]:items-start justify-between min-[380px]:justify-start p-2.5 sm:px-4 bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 rounded-[2px] text-left no-underline transition-colors min-w-0"
               >
-                <span className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-white/65">
+                <span className="text-[10.5px] sm:text-[11.5px] font-mono uppercase tracking-[0.05em] text-white/65">
                   Đơn hàng
                 </span>
-                <span className="inline-flex items-center gap-1 text-[13.5px] font-bold text-white mt-2">
+                <span className="inline-flex items-center gap-1 text-[13.5px] font-bold text-white min-[380px]:mt-2">
                   <span>Xem</span>
                   <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
@@ -583,7 +583,7 @@ const UserProfile = () => {
       {/* ================================================================
           2. MOBILE HORIZONTAL TAB BAR (Above the fold on phones!)
          ================================================================ */}
-      <div className="lg:hidden sticky top-[56px] z-sticky bg-white border-b border-[#E5E5E5]">
+      <div className="lg:hidden sticky top-[calc(var(--ss-header-height,56px)+var(--ss-topbar-height,0px))] z-sticky bg-white border-b border-[#E5E5E5]">
         <div
           role="tablist"
           aria-label="Mục tài khoản"

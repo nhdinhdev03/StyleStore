@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCcw, X } from "lucide-react";
+import { lockScroll, unlockScroll } from "utils/scrollLock";
 import ProductImage from "./ProductImage";
 
 const MIN_ZOOM = 1;
@@ -16,6 +17,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
   const [isDragging, setIsDragging] = useState(false);
 
   const touchStartX = useRef(null);
+  const touchStartY = useRef(null);
   const dragStartRef = useRef(null);
   const dragMovedRef = useRef(false);
   const desktopThumbRefs = useRef([]);
@@ -101,8 +103,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
 
   useEffect(() => {
     if (!lightboxOpen) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    lockScroll();
 
     const onKey = (e) => {
       if (e.key === "Escape") {
@@ -122,7 +123,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
+      unlockScroll();
     };
   }, [lightboxOpen, safeImages.length, goPrev, goNext, closeLightbox, adjustZoom, resetTransform]);
 
@@ -140,18 +141,24 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
   const handleTouchStart = (e) => {
     if (lightboxOpen && zoom > MIN_ZOOM) return;
     touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
   };
 
   const handleTouchEnd = (e) => {
     if ((lightboxOpen && zoom > MIN_ZOOM) || touchStartX.current === null || safeImages.length <= 1) {
       return;
     }
-    const delta = e.changedTouches[0].clientX - touchStartX.current;
-    if (Math.abs(delta) > 40) {
-      if (delta > 0) goPrev();
+    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+    const deltaY =
+      touchStartY.current !== null
+        ? e.changedTouches[0].clientY - touchStartY.current
+        : 0;
+    if (Math.abs(deltaX) > 45 && Math.abs(deltaX) > Math.abs(deltaY) * 1.4) {
+      if (deltaX > 0) goPrev();
       else goNext();
     }
     touchStartX.current = null;
+    touchStartY.current = null;
   };
 
   useEffect(() => {
@@ -279,7 +286,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
                 type="button"
                 onClick={goPrev}
                 aria-label="Ảnh trước"
-                className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/95 hover:bg-white text-[#0A0A0A] border border-black/[0.06] shadow-[0_4px_14px_rgba(0,0,0,0.12)] hover:scale-105 active:scale-95 inline-flex items-center justify-center transition-all cursor-pointer"
+                className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 hover:bg-white text-[#0A0A0A] border border-black/[0.06] shadow-[0_4px_14px_rgba(0,0,0,0.12)] hover:scale-105 active:scale-95 inline-flex items-center justify-center transition-transform cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
               </button>
@@ -287,7 +294,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
                 type="button"
                 onClick={goNext}
                 aria-label="Ảnh tiếp theo"
-                className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/95 hover:bg-white text-[#0A0A0A] border border-black/[0.06] shadow-[0_4px_14px_rgba(0,0,0,0.12)] hover:scale-105 active:scale-95 inline-flex items-center justify-center transition-all cursor-pointer"
+                className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 hover:bg-white text-[#0A0A0A] border border-black/[0.06] shadow-[0_4px_14px_rgba(0,0,0,0.12)] hover:scale-105 active:scale-95 inline-flex items-center justify-center transition-transform cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
               </button>
@@ -306,7 +313,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
             type="button"
             onClick={() => openLightboxAt(activeIndex)}
             aria-label="Phóng to hình ảnh sản phẩm"
-            className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-10 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-lg bg-white/95 hover:bg-[#0A0A0A] text-[#0A0A0A] hover:text-white text-[12px] sm:text-[13px] font-semibold border border-black/[0.08] shadow-[0_4px_12px_rgba(0,0,0,0.08)] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-10 h-10 sm:h-9 px-3 sm:px-3.5 rounded-lg bg-white/95 hover:bg-[#0A0A0A] text-[#0A0A0A] hover:text-white text-[12px] sm:text-[13px] font-semibold border border-black/[0.08] shadow-[0_4px_12px_rgba(0,0,0,0.08)] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
             <span>Phóng to</span>
@@ -361,7 +368,7 @@ export const ProductGallery = ({ images = [], productName = "Sản phẩm" }) =>
             role="dialog"
             aria-modal="true"
             aria-label={`Phóng to hình ảnh ${productName}`}
-            className="fixed inset-0 z-[1300] flex flex-col justify-between p-3 sm:p-5 select-none"
+            className="fixed inset-0 z-[1300] flex flex-col justify-between pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] px-3 sm:p-5 select-none touch-none"
             style={{
               backgroundColor: "rgba(10, 10, 12, 0.94)",
               backdropFilter: "blur(10px)",

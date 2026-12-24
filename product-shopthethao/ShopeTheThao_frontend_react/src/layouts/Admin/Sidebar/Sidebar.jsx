@@ -138,7 +138,9 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
       {/* Brand Header */}
       <div
         className={`shrink-0 border-b border-white/[0.07] ${
-          collapsed ? "h-16 px-3 flex items-center justify-center" : `px-4 pt-4 pb-3.5 ${onNavigate ? "pr-12" : ""}`
+          collapsed
+            ? "h-16 px-3 flex items-center justify-center"
+            : `px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-3.5 ${onNavigate ? "pr-16" : ""}`
         }`}
       >
         <Link
@@ -201,7 +203,7 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
                   title={collapsed ? displayLabel : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={[
-                    "group relative flex items-center gap-2.5 min-h-[38px] px-2.5 rounded-[10px] text-[13px] transition-all duration-fast",
+                    "group relative flex items-center gap-2.5 min-h-[42px] lg:min-h-[38px] px-2.5 rounded-[10px] text-[13px] transition-all duration-fast",
                     collapsed ? "justify-center" : "",
                     isActive
                       ? "bg-white/[0.11] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_4px_12px_-6px_rgba(0,0,0,0.45)] before:content-[''] before:absolute before:left-0 before:inset-y-2 before:w-[3px] before:rounded-r-full before:bg-[var(--ss-accent-bright)] before:shadow-[0_0_10px_rgba(225,45,57,0.85)]"
@@ -225,7 +227,7 @@ const Sidebar = ({ collapsed = false, onNavigate = null }) => {
       </nav>
 
       {/* Footer Link back to Storefront */}
-      <div className="p-3 border-t border-white/[0.07] shrink-0">
+      <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] border-t border-white/[0.07] shrink-0">
         <Link
           to={ROUTES.HOME}
           onClick={onNavigate}

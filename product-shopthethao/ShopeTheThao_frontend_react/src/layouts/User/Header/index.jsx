@@ -27,6 +27,7 @@ import {
 import { useAuth } from "hooks/useAuth";
 import { ROUTES, ADMIN_ROUTES } from "constants/routeConstants";
 import { matchesVietnamese } from "utils/vietnameseSearch";
+import { lockScroll, unlockScroll } from "utils/scrollLock";
 import {
   Drawer,
   Dropdown,
@@ -267,8 +268,7 @@ const Header = ({ onMobileMenuToggle }) => {
 
   useEffect(() => {
     if (!searchOverlayOpen) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    lockScroll();
     const timer = setTimeout(() => searchInputRef.current?.focus(), 60);
     const onKey = (e) => {
       if (e.key === "Escape") setSearchOverlayOpen(false);
@@ -276,7 +276,7 @@ const Header = ({ onMobileMenuToggle }) => {
     window.addEventListener("keydown", onKey);
     return () => {
       clearTimeout(timer);
-      document.body.style.overflow = prevOverflow;
+      unlockScroll();
       window.removeEventListener("keydown", onKey);
     };
   }, [searchOverlayOpen]);
@@ -556,7 +556,7 @@ const Header = ({ onMobileMenuToggle }) => {
                 type="button"
                 onClick={() => setTickerOpen(false)}
                 aria-label="Đóng thanh thông báo"
-                className="w-6 h-6 inline-flex items-center justify-center rounded-full text-current hover:bg-white/15 bg-transparent border-0 cursor-pointer transition-colors"
+                className="w-8 h-8 -mr-1.5 inline-flex items-center justify-center rounded-full text-current hover:bg-white/15 bg-transparent border-0 cursor-pointer transition-colors"
               >
                 <X className="w-3 h-3" aria-hidden="true" />
               </button>
@@ -908,7 +908,7 @@ const Header = ({ onMobileMenuToggle }) => {
                     onClick={toggle}
                     aria-expanded={open}
                     aria-label="Menu tài khoản"
-                    className={`inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-transparent border-0 transition-colors cursor-pointer ${iconBtnClass}`}
+                    className={`inline-flex items-center justify-center w-8 h-8 min-[380px]:w-9 min-[380px]:h-9 sm:w-10 sm:h-10 rounded-full bg-transparent border-0 transition-colors cursor-pointer ${iconBtnClass}`}
                   >
                     <Avatar
                       src={user?.image}
@@ -1094,16 +1094,16 @@ const Header = ({ onMobileMenuToggle }) => {
               onClick={() => setSearchOverlayOpen(false)}
               aria-hidden="true"
             />
-            <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-white text-[#0A0A0A] border-t border-b border-[#E5E5E5] shadow-[0_24px_56px_-18px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-98px)] overflow-y-auto overscroll-contain ss-scrollbar">
-              <div className="ss-container py-5 sm:py-7">
+            <div className="ss-dropdown-enter absolute left-0 right-0 top-full z-dropdown bg-white text-[#0A0A0A] border-t border-b border-[#E5E5E5] shadow-[0_24px_56px_-18px_rgba(0,0,0,0.22)] max-h-[calc(100dvh-var(--ss-header-height,56px)-var(--ss-topbar-height,0px))] overflow-y-auto overscroll-contain ss-scrollbar">
+              <div className="ss-container py-4 sm:py-7">
                 <form
                   onSubmit={handleOverlaySearchSubmit}
                   className="max-w-2xl mx-auto"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2">
                     <div className="relative flex-1 min-w-0 flex items-center">
                       <Search
-                        className="w-4 h-4 text-[#0A0A0A] absolute left-3.5 pointer-events-none"
+                        className="w-4 h-4 text-[#0A0A0A] absolute left-3 sm:left-3.5 pointer-events-none"
                         aria-hidden="true"
                       />
                       <input
@@ -1111,9 +1111,9 @@ const Header = ({ onMobileMenuToggle }) => {
                         type="search"
                         value={overlayQuery}
                         onChange={(e) => setOverlayQuery(e.target.value)}
-                        placeholder="Bạn đang tìm gì? (VD: giày nike, áo tập, vớ cổ cao...)"
+                        placeholder="Tìm giày, áo, thương hiệu..."
                         aria-label="Tìm kiếm sản phẩm"
-                        className="w-full h-12 pl-10 pr-10 rounded-full bg-[#F4F4F6] border border-[#0C0D10]/10 text-[16px] sm:text-sm text-[#0C0D10] placeholder:text-[#666A73] focus:bg-white focus:border-[#0C0D10] focus:outline-none transition-colors"
+                        className="w-full h-11 sm:h-12 pl-9 sm:pl-10 pr-9 sm:pr-10 rounded-full bg-[#F4F4F6] border border-[#0C0D10]/10 text-[16px] md:text-sm text-[#0C0D10] placeholder:text-[#666A73] focus:bg-white focus:border-[#0C0D10] focus:outline-none transition-colors"
                       />
                       {overlayQuery && (
                         <button
@@ -1123,7 +1123,7 @@ const Header = ({ onMobileMenuToggle }) => {
                             searchInputRef.current?.focus();
                           }}
                           aria-label="Xóa từ khóa"
-                          className="absolute right-2.5 w-7 h-7 inline-flex items-center justify-center rounded-[2px] text-[#71717A] hover:text-[#0A0A0A] bg-transparent border-0 cursor-pointer"
+                          className="absolute right-1.5 w-8 h-8 inline-flex items-center justify-center rounded-[2px] text-[#71717A] hover:text-[#0A0A0A] bg-transparent border-0 cursor-pointer"
                         >
                           <X className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -1131,7 +1131,7 @@ const Header = ({ onMobileMenuToggle }) => {
                     </div>
                     <button
                       type="submit"
-                      className="h-12 px-5 sm:px-6 rounded-full bg-[#0C0D10] text-white text-[12px] font-bold uppercase tracking-[0.08em] hover:bg-[#E07A2F] border border-[#0C0D10] hover:border-[#E07A2F] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      className="h-11 sm:h-12 px-3.5 sm:px-6 rounded-full bg-[#0C0D10] text-white text-[12px] font-bold uppercase tracking-[0.06em] sm:tracking-[0.08em] hover:bg-[#E07A2F] border border-[#0C0D10] hover:border-[#E07A2F] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       Tìm
                     </button>
@@ -1139,9 +1139,10 @@ const Header = ({ onMobileMenuToggle }) => {
                       type="button"
                       onClick={() => setSearchOverlayOpen(false)}
                       aria-label="Đóng tìm kiếm"
-                      className="h-12 px-4 rounded-full bg-white text-[#4A4D55] text-[12px] font-bold uppercase tracking-[0.06em] border border-[#0C0D10]/15 hover:border-[#0C0D10] hover:text-[#0C0D10] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                      className="h-11 w-11 sm:w-auto sm:h-12 sm:px-4 rounded-full bg-white text-[#4A4D55] text-[12px] font-bold uppercase tracking-[0.06em] border border-[#0C0D10]/15 hover:border-[#0C0D10] hover:text-[#0C0D10] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                     >
-                      Đóng
+                      <X className="w-4 h-4 sm:hidden" aria-hidden="true" />
+                      <span className="hidden sm:inline">Đóng</span>
                     </button>
                   </div>
                   <p className="hidden sm:block text-[11.5px] text-[#71717A] mt-2 text-center m-0">

@@ -46,7 +46,7 @@ const TONE_MAP = {
 const GRID_COLS = {
   2: "grid-cols-1 min-[340px]:grid-cols-2",
   3: "grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3",
-  4: "grid-cols-2 lg:grid-cols-4",
+  4: "grid-cols-1 min-[350px]:grid-cols-2 lg:grid-cols-4",
 };
 
 const AdminStatStrip = ({

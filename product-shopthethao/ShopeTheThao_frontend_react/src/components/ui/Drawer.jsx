@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
+import { lockScroll, unlockScroll } from "utils/scrollLock";
 
 export const Drawer = ({
   open,
@@ -25,8 +26,7 @@ export const Drawer = ({
   useEffect(() => {
     if (!open) return;
     openerRef.current = document.activeElement;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    lockScroll();
 
     const onKeyDown = (e) => {
       if (e.key === "Escape") onCloseRef.current?.();
@@ -37,7 +37,7 @@ export const Drawer = ({
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = prevOverflow;
+      unlockScroll();
       openerRef.current?.focus?.();
     };
   }, [open]);
@@ -75,7 +75,7 @@ export const Drawer = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 bg-brand/50 backdrop-blur-[4px]"
+            className="fixed inset-0 bg-brand/50 backdrop-blur-[4px] touch-none"
             aria-hidden="true"
           />
           <motion.aside
@@ -88,7 +88,13 @@ export const Drawer = ({
             transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
             className={`fixed z-10 bg-surface text-ink shadow-ss-lg flex flex-col outline-none ${positionClass}`}
           >
-            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-line shrink-0">
+            <div
+              className={`flex items-center justify-between gap-3 px-4 sm:px-5 pb-3.5 sm:pb-4 border-b border-line shrink-0 ${
+                isBottom
+                  ? "pt-3.5 sm:pt-4"
+                  : "pt-[calc(0.875rem+env(safe-area-inset-top,0px))] sm:pt-4"
+              }`}
+            >
               <div className="min-w-0">
                 {title && (
                   <h2 className="text-base font-display font-bold text-ink truncate">

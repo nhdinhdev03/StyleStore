@@ -21,10 +21,10 @@ export const Dropdown = ({
     const handleKey = (e) => {
       if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("pointerdown", handleOutside);
     window.addEventListener("keydown", handleKey);
     return () => {
-      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("pointerdown", handleOutside);
       window.removeEventListener("keydown", handleKey);
     };
   }, [open]);
@@ -53,7 +53,7 @@ export const Dropdown = ({
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className={[
-              "absolute top-full mt-2 z-dropdown bg-surface border border-line rounded-md shadow-ss-md py-1.5",
+              "absolute top-full mt-2 z-dropdown bg-surface border border-line rounded-md shadow-ss-md py-1.5 max-w-[calc(100vw-24px)]",
               align === "left" ? "left-0" : "right-0",
               widthClass,
             ].join(" ")}

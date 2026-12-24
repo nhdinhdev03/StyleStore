@@ -229,38 +229,38 @@ $font-xxl: 24px;
   }
 }
 
-// ✅ Điều chỉnh hiển thị cột trên màn hình nhỏ
-@media screen and (max-width: 768px) {
-  .table-container {
-    width: 100%;
-  }
+// ✅ Điều chỉnh hiển thị cột trên màn hình nhỏ (scoped strictly to .categories-page)
+.categories-page {
+  @media screen and (max-width: 768px) {
+    .table-container {
+      width: 100%;
+    }
 
-  // 🔹 Thu nhỏ khoảng cách cho nút và chữ trên mobile
-  .header-container {
-    flex-direction: column;
-    gap: 8px;
-  }
+    .header-container {
+      flex-direction: column;
+      gap: 8px;
+    }
 
-  .add-btn {
-    font-size: 12px;
-    padding: 5px 10px;
-  }
+    .add-btn {
+      font-size: 12px;
+      padding: 5px 10px;
+    }
 
-  // 🔹 Điều chỉnh kích thước avatar & biểu tượng trên mobile
-  .user-profile {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
 
-  .user-avatar {
-    width: 32px;
-    height: 32px;
-  }
+    .user-avatar {
+      width: 32px;
+      height: 32px;
+    }
 
-  .header-icons {
-    display: flex;
-    gap: 8px;
+    .header-icons {
+      display: flex;
+      gap: 8px;
+    }
   }
 }
 

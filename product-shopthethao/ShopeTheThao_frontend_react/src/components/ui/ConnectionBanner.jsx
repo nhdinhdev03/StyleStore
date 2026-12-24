@@ -16,7 +16,7 @@ export const ConnectionBanner = ({ variant = "store" }) => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[1100] max-w-[min(320px,calc(100vw-2rem))] border border-[#10B981]/35 bg-[#064E3B]/95 backdrop-blur-md text-white px-4 py-2.5 shadow-ss-lg flex items-center gap-2 text-xs font-medium"
+          className="fixed top-[calc(var(--ss-header-height,56px)+var(--ss-topbar-height,0px)+8px+env(safe-area-inset-top,0px))] right-3 lg:top-auto lg:bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] lg:right-6 z-[1090] max-w-[min(320px,calc(100vw-1.5rem))] border border-[#10B981]/35 bg-[#064E3B]/95 backdrop-blur-md text-white px-3.5 py-2 shadow-ss-lg flex items-center gap-2 text-xs font-medium"
         >
           <CheckCircle2 className="w-4 h-4 shrink-0 text-[#6EE7B7]" aria-hidden="true" />
           <span>Đã kết nối với server.</span>
@@ -40,20 +40,20 @@ export const ConnectionBanner = ({ variant = "store" }) => {
   if (status === "online") return null;
   if (status === "degraded" && dismissed) return null;
 
-  // Storefront: sleek floating bottom-right dark loading chip (zero collision with Hero header)
+  // Storefront: compact chip clears mobile sticky checkout/cart bars & Feedback FAB; desktop stays bottom-right
   if (!isAdmin) {
     return (
       <div
         role="status"
         aria-live="polite"
-        className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[1100] max-w-[min(340px,calc(100vw-2rem))] border border-white/15 bg-[#111216]/92 backdrop-blur-md text-white px-4 py-3 shadow-ss-lg"
+        className="fixed top-[calc(var(--ss-header-height,56px)+var(--ss-topbar-height,0px)+8px+env(safe-area-inset-top,0px))] right-3 lg:top-auto lg:bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] lg:right-6 z-[1090] max-w-[min(340px,calc(100vw-1.5rem))] border border-white/15 bg-[#111216]/95 backdrop-blur-md text-white px-3.5 py-2.5 shadow-ss-lg"
       >
-        <div className="flex items-center gap-3 text-xs">
+        <div className="flex items-center gap-2.5 text-xs">
           <Loader2
             className="w-4 h-4 shrink-0 animate-spin text-white/90"
             aria-hidden="true"
           />
-          <span className="font-medium tracking-wide text-white/95 whitespace-nowrap">
+          <span className="font-medium tracking-wide text-white/95 truncate">
             Đang kết nối với server...
           </span>
           <button
@@ -62,7 +62,7 @@ export const ConnectionBanner = ({ variant = "store" }) => {
             onClick={() => networkStatus.probeNow({ force: true })}
             aria-label="Thử kết nối lại với server"
             title="Thử kết nối lại"
-            className="ml-1 w-7 h-7 inline-flex items-center justify-center bg-white/10 hover:bg-white/20 text-white border-0 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+            className="ml-0.5 w-8 h-8 inline-flex items-center justify-center bg-white/10 hover:bg-white/20 text-white border-0 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`}

@@ -29,6 +29,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
+  min-height: 100vh;
   min-height: 100dvh;
 }
 
@@ -72,9 +73,20 @@ textarea {
   color: inherit;
 }
 
+button,
+a,
+select,
+summary,
+label,
+input,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 button {
   cursor: pointer;
-  touch-action: manipulation;
 }
 
 ul,
@@ -169,14 +181,14 @@ form:not([novalidate]) textarea:user-invalid {
   border-color: var(--ss-danger);
 }
 
-/* Prevent sticky header from obscuring keyboard-focused controls */
+/* Prevent sticky header + announcement ticker from obscuring keyboard-focused controls */
 [id],
 button,
 a,
 input,
 select,
 textarea {
-  scroll-margin-top: calc(var(--ss-header-height) + 24px);
+  scroll-margin-top: calc(var(--ss-header-height) + var(--ss-topbar-height, 0px) + 24px);
 }
 
 /* Safe area utilities */
@@ -186,6 +198,27 @@ textarea {
 
 .ss-safe-top {
   padding-top: env(safe-area-inset-top);
+}
+
+/* Prevent iOS Safari auto-zoom on form field focus (scoped strictly to mobile/tablet <= 768px) */
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea,
+  .ant-input,
+  .ant-input-number-input,
+  .ant-select-selection-search-input,
+  .ant-picker-input > input {
+    font-size: 16px !important;
+  }
+}
+
+/* Relief for low-end mobile GPUs on heavy nested blur layers */
+@media (max-width: 768px) {
+  .backdrop-blur-xl {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
 }
 
 /* Smooth CSS Grid Accordion for Storefront Footer (mobile-only collapse, always open md+) */
@@ -296,7 +329,7 @@ textarea {
   text-align: center;
   font-family: "Plus Jakarta Sans", "Be Vietnam Pro", sans-serif;
   font-weight: 800;
-  font-size: clamp(2.8rem, 15vw, 13.5rem);
+  font-size: clamp(2.1rem, 13.4vw, 13.5rem);
   line-height: 0.88;
   letter-spacing: -0.045em;
   text-transform: uppercase;
@@ -394,6 +427,7 @@ textarea {
 .ss-ticker-marquee-viewport:hover .ss-ticker-marquee-track,
 .ss-ticker-marquee-track.is-paused {
   animation-play-state: paused;
+  will-change: auto;
 }
 
 .ss-skeleton {
@@ -620,14 +654,20 @@ textarea {
 /* Locked full-viewport Admin App Shell */
 html.ss-admin-active,
 body.ss-admin-active {
+  height: 100vh;
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
 }
 
 .ss-admin-main {
-  scrollbar-gutter: stable;
   -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 1024px) {
+  .ss-admin-main {
+    scrollbar-gutter: stable;
+  }
 }
 
 /* Global responsive Ant Design Modal sizing */
@@ -636,6 +676,7 @@ body.ss-admin-active {
 }
 
 .ant-modal-wrap .ant-modal-content {
+  max-height: calc(100vh - 24px);
   max-height: calc(100dvh - 24px);
   display: flex;
   flex-direction: column;
@@ -645,15 +686,45 @@ body.ss-admin-active {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 @media (max-width: 640px) {
   .ant-modal-wrap .ant-modal {
-    margin: 12px auto;
+    max-width: calc(100vw - 16px) !important;
+    margin: 8px auto !important;
+    top: 0 !important;
+    padding-bottom: 0 !important;
   }
 
   .ant-modal-wrap .ant-modal-content {
-    padding: 16px;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 14px 12px;
+    border-radius: 14px;
+  }
+
+  .ant-modal-wrap .ant-modal-footer {
+    padding-bottom: max(0px, env(safe-area-inset-bottom));
+  }
+
+  /* Stack Ant Design dual-panel RangePicker vertically on phones */
+  .ant-picker-dropdown {
+    max-width: calc(100vw - 16px) !important;
+  }
+
+  .ant-picker-dropdown .ant-picker-panel-container {
+    max-width: calc(100vw - 16px) !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ant-picker-dropdown .ant-picker-panels {
+    flex-direction: column !important;
+  }
+
+  .ant-select-dropdown {
+    max-width: calc(100vw - 16px) !important;
   }
 }
 

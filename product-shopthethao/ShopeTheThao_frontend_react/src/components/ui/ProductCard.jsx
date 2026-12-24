@@ -322,7 +322,7 @@ export const ProductCard = ({
               src={secondaryImg}
               alt=""
               aria-hidden="true"
-              className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-slow ease-editorial ${
+              className={`hidden md:block absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-slow ease-editorial ${
                 hovered ? "opacity-100" : "opacity-0"
               }`}
             />
@@ -335,7 +335,7 @@ export const ProductCard = ({
           onClick={handleToggleWishlist}
           aria-label={liked ? `Bỏ yêu thích ${product.name}` : `Lưu ${product.name} vào yêu thích`}
           aria-pressed={liked}
-          className={`absolute top-2.5 right-2.5 inline-flex items-center justify-center w-9 h-9 md:w-8 md:h-8 rounded-full border-0 transition-all duration-fast active:scale-90 cursor-pointer ${
+          className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 inline-flex items-center justify-center w-10 h-10 md:w-8 md:h-8 rounded-full border-0 transition-all duration-fast active:scale-90 cursor-pointer ${
             justLiked ? "ss-heart-pop" : ""
           } ${
             liked
@@ -370,7 +370,7 @@ export const ProductCard = ({
         {/* Desktop Hover Frosted Quick-Add Size Matrix */}
         {!isOutOfStock && (
           <div
-            className={`hidden md:flex flex-col gap-1.5 absolute inset-x-2 bottom-2 p-2.5 rounded-[4px] bg-white/95 backdrop-blur-md border border-[#0C0D10]/10 shadow-lg transition-all duration-200 ease-editorial ${
+            className={`hidden lg:flex flex-col gap-1.5 absolute inset-x-2 bottom-2 p-2.5 rounded-[4px] bg-white/95 backdrop-blur-md border border-[#0C0D10]/10 shadow-lg transition-all duration-200 ease-editorial ${
               hovered || justAdded
                 ? "opacity-100 translate-y-0"
                 : "opacity-0 translate-y-3 pointer-events-none"
@@ -484,7 +484,7 @@ export const ProductCard = ({
       {/* Left-Aligned Minimal Metadata Stack — uniform row alignment across grids & carousels */}
       <div className="flex flex-col flex-1 pt-3 gap-1">
         {/* Color Swatches with Crisp Square Active State (reserved height keeps all rows locked) */}
-        <div className="flex items-center gap-1.5 min-h-[24px] pb-1">
+        <div className="flex flex-wrap items-center gap-1 min-[380px]:gap-1.5 min-h-[24px] pb-1 overflow-hidden">
           {colorSwatches.slice(0, 5).map((sw) => {
             const isActive = String(activeColorId) === String(sw.colorId);
             return (
@@ -499,7 +499,7 @@ export const ProductCard = ({
                   e.stopPropagation();
                   setSelectedColorId(sw.colorId);
                 }}
-                className={`w-[20px] h-[20px] p-[2px] rounded-full border transition-colors cursor-pointer bg-white ${
+                className={`w-[22px] h-[22px] p-[2px] rounded-full border transition-colors cursor-pointer bg-white shrink-0 ${
                   isActive ? "border-[#0C0D10]" : "border-transparent hover:border-[#A1A6B3]"
                 }`}
               >
@@ -542,18 +542,18 @@ export const ProductCard = ({
         <div className="mt-auto flex flex-col gap-2 pt-0.5">
           {/* Price Row (Bold Black + Tactical Crimson Strikethrough) */}
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-h-[1.45em]">
-            <span className="text-[15px] sm:text-[16px] font-mono font-bold text-[#0A0A0A] ss-price leading-tight">
+            <span className="text-[13.5px] min-[380px]:text-[15px] sm:text-[16px] font-mono font-bold text-[#0A0A0A] ss-price leading-tight">
               {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
             </span>
             {hasDiscount && (
-              <span className="text-[13px] font-mono text-accent line-through ss-price">
+              <span className="text-[11.5px] min-[380px]:text-[13px] font-mono text-accent line-through ss-price">
                 {formatVND(compareAtPrice)}
               </span>
             )}
           </div>
 
           {/* Mobile / Touch Clear 1-Tap Add Button */}
-          <div className="md:hidden">
+          <div className="lg:hidden">
             <button
               type="button"
               disabled={isOutOfStock}
@@ -563,7 +563,7 @@ export const ProductCard = ({
                   ? `${product.name} đã hết hàng`
                   : `Thêm ${product.name} vào giỏ hàng`
               }
-              className={`w-full min-h-[44px] px-3 rounded-full border text-[12px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer ${
+              className={`w-full min-h-[44px] px-2 min-[380px]:px-3 rounded-full border text-[11px] min-[380px]:text-[12px] font-bold uppercase tracking-[0.04em] min-[380px]:tracking-[0.06em] inline-flex items-center justify-center gap-1 min-[380px]:gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer ${
                 justAdded
                   ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
                   : isOutOfStock

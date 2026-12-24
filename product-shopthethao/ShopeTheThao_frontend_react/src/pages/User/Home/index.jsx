@@ -838,7 +838,7 @@ const HomeIndex = () => {
               <div
                 role="tablist"
                 aria-label="Chế độ xem bộ môn"
-                className="inline-flex p-1 rounded-full bg-white/[0.08] border border-white/15 w-fit"
+                className="inline-flex flex-wrap p-1 rounded-full bg-white/[0.08] border border-white/15 w-fit max-w-full"
               >
                 {[
                   { key: "ALL", label: "Nhu cầu chính" },
@@ -852,7 +852,7 @@ const HomeIndex = () => {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setTrainingMode(key)}
-                      className={`px-4 min-h-[38px] rounded-full text-[12px] font-bold uppercase tracking-[0.06em] border-0 cursor-pointer transition-colors ${
+                      className={`px-3.5 sm:px-4 min-h-[40px] sm:min-h-[38px] rounded-full text-[11.5px] sm:text-[12px] font-bold uppercase tracking-[0.05em] sm:tracking-[0.06em] border-0 cursor-pointer transition-colors whitespace-nowrap ${
                         active
                           ? "bg-white text-[#0C0D10]"
                           : "bg-transparent text-white/75 hover:text-white"
@@ -870,7 +870,7 @@ const HomeIndex = () => {
                 <Link
                   key={item.title}
                   to={item.to}
-                  className="group relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#14161B] ring-1 ring-inset ring-white/15 flex flex-col justify-end p-4 sm:p-5 no-underline"
+                  className="group relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#14161B] ring-1 ring-inset ring-white/15 flex flex-col justify-end p-3 sm:p-5 no-underline"
                 >
                   <ProductImage
                     src={item.image}
@@ -881,11 +881,11 @@ const HomeIndex = () => {
                     className="absolute inset-0 bg-gradient-to-t from-[#0C0D10]/90 via-[#0C0D10]/30 to-transparent"
                     aria-hidden="true"
                   />
-                  <div className="relative z-10 flex flex-col gap-1.5">
-                    <h3 className="font-display text-[17px] sm:text-[20px] font-extrabold text-white leading-[1.15] tracking-[-0.02em] m-0">
+                  <div className="relative z-10 flex flex-col gap-1 sm:gap-1.5">
+                    <h3 className="font-display text-[15px] min-[380px]:text-[17px] sm:text-[20px] font-extrabold text-white leading-[1.15] tracking-[-0.02em] m-0">
                       {item.title}
                     </h3>
-                    <p className="text-[12.5px] sm:text-[13px] text-white/75 line-clamp-2 m-0">
+                    <p className="text-[11.5px] min-[380px]:text-[12.5px] sm:text-[13px] text-white/75 line-clamp-2 m-0">
                       {item.subtitle}
                     </p>
                   </div>

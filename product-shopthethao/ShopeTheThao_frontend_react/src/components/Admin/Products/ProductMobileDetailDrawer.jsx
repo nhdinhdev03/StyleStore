@@ -114,7 +114,7 @@ const ProductMobileDetailDrawer = ({
           type="button"
           onClick={onClose}
           aria-label="Quay lại danh sách sản phẩm"
-          className="h-9 pl-1 pr-2.5 -ml-1.5 rounded-xl bg-transparent hover:bg-[#F1F5F9] active:scale-95 text-[#0B1324] border-0 inline-flex items-center gap-1 text-[14px] font-bold cursor-pointer transition-all shrink-0"
+          className="h-10 pl-1 pr-3 -ml-1.5 rounded-xl bg-transparent hover:bg-[#F1F5F9] active:scale-95 text-[#0B1324] border-0 inline-flex items-center gap-1 text-[14px] font-bold cursor-pointer transition-all shrink-0"
         >
           <ChevronLeft className="w-5 h-5" aria-hidden="true" />
           <span>Quay lại</span>
@@ -205,22 +205,22 @@ const ProductMobileDetailDrawer = ({
         </div>
 
         {/* Key Metrics Bento Grid */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="p-3.5 rounded-xl bg-[#F4F7FB] border border-[#D8E1EC] min-w-0">
+        <div className="grid grid-cols-1 min-[350px]:grid-cols-2 gap-2.5">
+          <div className="p-3 sm:p-3.5 rounded-xl bg-[#F4F7FB] border border-[#D8E1EC] min-w-0">
             <span className="block text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#475569]">
               Giá hiển thị
             </span>
             {priceRange.hasRange ? (
               <div className="mt-1 flex flex-col">
-                <span className="text-[14px] font-mono font-extrabold text-[#0B1324] tabular-nums leading-tight whitespace-nowrap">
+                <span className="text-[13.5px] sm:text-[14px] font-mono font-extrabold text-[#0B1324] tabular-nums leading-tight break-words">
                   {formatVND(priceRange.min)}
                 </span>
-                <span className="text-[11.5px] font-mono font-semibold text-[#475569] tabular-nums leading-tight mt-0.5 whitespace-nowrap">
+                <span className="text-[11px] sm:text-[11.5px] font-mono font-semibold text-[#475569] tabular-nums leading-tight mt-0.5 break-words">
                   đến {formatVND(priceRange.max)}
                 </span>
               </div>
             ) : (
-              <span className="block text-[14.5px] font-mono font-extrabold text-[#0B1324] mt-1 tabular-nums whitespace-nowrap">
+              <span className="block text-[14px] sm:text-[14.5px] font-mono font-extrabold text-[#0B1324] mt-1 tabular-nums break-words">
                 {formatVND(priceRange.min)}
               </span>
             )}
@@ -392,15 +392,15 @@ const ProductMobileDetailDrawer = ({
       </div>
 
       {/* Sticky Bottom Action Bar with Safe-Area Clearance */}
-      <div className="ss-admin-mobile-sheet-footer flex items-center gap-2">
+      <div className="ss-admin-mobile-sheet-footer flex flex-wrap items-center gap-2">
         <a
           href={ROUTES.SHOP.DETAILS(product.id)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center justify-center gap-1.5 h-[44px] px-3 xs:px-3.5 rounded-xl border border-[#CBD5E1] bg-white text-[#0B1324] text-[13px] font-bold hover:border-[#0B1324] hover:bg-[#F4F7FB] active:scale-[0.98] shrink-0 no-underline transition-all"
+          className="inline-flex items-center justify-center gap-1.5 h-[44px] px-3 rounded-xl border border-[#CBD5E1] bg-white text-[#0B1324] text-[13px] font-bold hover:border-[#0B1324] hover:bg-[#F4F7FB] active:scale-[0.98] shrink-0 no-underline transition-all"
         >
           <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Shop</span>
+          <span className="hidden min-[360px]:inline">Shop</span>
         </a>
 
         {canEdit && (

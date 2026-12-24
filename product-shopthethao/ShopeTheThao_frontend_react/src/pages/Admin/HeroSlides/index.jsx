@@ -1071,13 +1071,13 @@ const AdminHeroSlides = () => {
                     label: "Ảnh & Thông điệp",
                     forceRender: true,
                     children: (
-                      <div className="flex flex-col gap-1 max-h-[60vh] overflow-y-auto pr-1">
+                      <div className="flex flex-col gap-1 lg:max-h-[62dvh] lg:overflow-y-auto lg:pr-1">
                         {/* Quick 1-click presets */}
                         <div className="mb-3">
                           <p className="text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-ink-muted mb-2 m-0">
                             Mẫu thiết kế nhanh (1 chạm)
                           </p>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-2">
                             {HERO_CAMPAIGN_TEMPLATES.map((tpl) => (
                               <button
                                 key={tpl.key}
@@ -1304,7 +1304,7 @@ const AdminHeroSlides = () => {
                     label: "Giao diện & Hiệu ứng",
                     forceRender: true,
                     children: (
-                      <div className="flex flex-col gap-1 max-h-[60vh] overflow-y-auto pr-1">
+                      <div className="flex flex-col gap-1 lg:max-h-[62dvh] lg:overflow-y-auto lg:pr-1">
                         <Row gutter={12}>
                           <Col xs={24} sm={12}>
                             <Form.Item

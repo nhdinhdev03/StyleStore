@@ -1381,24 +1381,28 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           <Row gutter={[20, 16]}>
             {/* Left Column: Controls & Code Studio */}
             <Col xs={24} lg={13}>
-              <div className="flex flex-col gap-3 max-h-[72vh] overflow-y-auto pr-1">
+              <div className="flex flex-col gap-3 lg:max-h-[72dvh] lg:overflow-y-auto lg:pr-1">
                 {/* Position Selector: TOP_BAR vs POPUP */}
                 <Form.Item
                   name="displayType"
                   label="Vị trí hiển thị trên website"
                   className="!mb-1"
                 >
-                  <Radio.Group optionType="button" buttonStyle="solid" className="w-full">
-                    <Radio.Button value="TOP_BAR" className="w-1/2 text-center">
-                      <span className="inline-flex items-center gap-1.5">
-                        <PanelTop className="w-3.5 h-3.5" />
-                        Thanh đầu trang (Header)
+                  <Radio.Group
+                    optionType="button"
+                    buttonStyle="solid"
+                    className="w-full !flex flex-col sm:flex-row"
+                  >
+                    <Radio.Button value="TOP_BAR" className="w-full sm:w-1/2 text-center !h-auto !py-1.5">
+                      <span className="inline-flex items-center justify-center gap-1.5">
+                        <PanelTop className="w-3.5 h-3.5 shrink-0" />
+                        <span>Thanh đầu trang (Header)</span>
                       </span>
                     </Radio.Button>
-                    <Radio.Button value="POPUP" className="w-1/2 text-center">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5" />
-                        Popup Dịp lễ / Toàn trang
+                    <Radio.Button value="POPUP" className="w-full sm:w-1/2 text-center !h-auto !py-1.5">
+                      <span className="inline-flex items-center justify-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                        <span>Popup Dịp lễ / Toàn trang</span>
                       </span>
                     </Radio.Button>
                   </Radio.Group>
@@ -1597,17 +1601,21 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                   label="Chế độ thiết kế giao diện"
                   className="!mb-1"
                 >
-                  <Radio.Group optionType="button" buttonStyle="solid" className="w-full">
-                    <Radio.Button value="TEMPLATE" className="w-1/2 text-center">
-                      <span className="inline-flex items-center gap-1.5">
-                        <LayoutTemplate className="w-3.5 h-3.5" />
-                        Mẫu dịp lễ trực quan
+                  <Radio.Group
+                    optionType="button"
+                    buttonStyle="solid"
+                    className="w-full !flex flex-col sm:flex-row"
+                  >
+                    <Radio.Button value="TEMPLATE" className="w-full sm:w-1/2 text-center !h-auto !py-1.5">
+                      <span className="inline-flex items-center justify-center gap-1.5">
+                        <LayoutTemplate className="w-3.5 h-3.5 shrink-0" />
+                        <span>Mẫu dịp lễ trực quan</span>
                       </span>
                     </Radio.Button>
-                    <Radio.Button value="CUSTOM_CODE" className="w-1/2 text-center">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Code2 className="w-3.5 h-3.5" />
-                        Import Code HTML · CSS · JS
+                    <Radio.Button value="CUSTOM_CODE" className="w-full sm:w-1/2 text-center !h-auto !py-1.5">
+                      <span className="inline-flex items-center justify-center gap-1.5">
+                        <Code2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Import Code HTML · CSS · JS</span>
                       </span>
                     </Radio.Button>
                   </Radio.Group>
@@ -1647,7 +1655,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                           className="hidden"
                         />
                         <Button
-                          size="small"
+                          size="middle"
                           type="primary"
                           ghost
                           icon={<UploadIcon className="w-3.5 h-3.5" />}
@@ -1656,14 +1664,14 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                           Import file .html
                         </Button>
                         <Button
-                          size="small"
+                          size="middle"
                           icon={<Sparkles className="w-3.5 h-3.5" />}
                           onClick={handleManualSplitCurrentCode}
                         >
                           Tự tách HTML/CSS/JS
                         </Button>
                         <Button
-                          size="small"
+                          size="middle"
                           icon={<Download className="w-3.5 h-3.5" />}
                           onClick={handleExportHtmlFile}
                         >
@@ -1678,7 +1686,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                           onConfirm={handleClearCustomCode}
                         >
                           <Button
-                            size="small"
+                            size="middle"
                             danger
                             icon={<Trash2 className="w-3.5 h-3.5" />}
                           >
@@ -1902,8 +1910,8 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                     )}
                   </Row>
 
-                  <Row gutter={12}>
-                    <Col xs={24} sm={16}>
+                  <Row gutter={[12, 8]}>
+                    <Col xs={24} md={12}>
                       <Form.Item
                         name="dateRange"
                         label="Lịch tự động hiển thị (để trống = chạy ngay khi bật)"
@@ -1917,12 +1925,12 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                         />
                       </Form.Item>
                     </Col>
-                    <Col xs={12} sm={12} md={6}>
+                    <Col xs={12} md={6}>
                       <Form.Item name="priority" label="Ưu tiên" className="!mb-1">
                         <InputNumber min={0} max={999} className="w-full" />
                       </Form.Item>
                     </Col>
-                    <Col xs={12} sm={12} md={6}>
+                    <Col xs={12} md={6}>
                       <Form.Item
                         name="isActive"
                         label="Hiển thị"

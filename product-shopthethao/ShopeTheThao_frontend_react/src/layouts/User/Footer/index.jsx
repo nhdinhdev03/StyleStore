@@ -225,7 +225,7 @@ const Footer = () => {
                 placeholder="Nhập email của bạn..."
                 aria-label="Email đăng ký thành viên"
                 aria-invalid={Boolean(signupError)}
-                className="w-full sm:flex-1 sm:w-auto min-w-0 h-[48px] shrink-0 sm:shrink box-border appearance-none px-4 rounded-full bg-white/[0.08] text-[16px] sm:text-[14px] text-white placeholder:text-white/50 border border-white/20 focus:bg-white/[0.12] focus:border-white/70 focus:outline-none transition-colors"
+                className="w-full sm:flex-1 sm:w-auto min-w-0 h-[48px] shrink-0 sm:shrink box-border appearance-none px-4 rounded-full bg-white/[0.08] text-[16px] md:text-[14px] text-white placeholder:text-white/50 border border-white/20 focus:bg-white/[0.12] focus:border-white/70 focus:outline-none transition-colors"
               />
               <button
                 type="submit"
@@ -277,7 +277,7 @@ const Footer = () => {
                     <Phone className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[10.5px] font-mono uppercase tracking-[0.08em] text-white/55 leading-tight whitespace-nowrap">
+                    <span className="block text-[10.5px] font-mono uppercase tracking-[0.08em] text-white/55 leading-tight">
                       Hotline · 08:00–21:00
                     </span>
                     <span className="block text-[15px] font-mono font-bold text-white mt-0.5 leading-tight">
@@ -358,16 +358,16 @@ const Footer = () => {
               <p className="m-0">
                 © {new Date().getFullYear()} StyleStore Vietnam. Bảo lưu mọi quyền.
               </p>
-              <nav aria-label="Liên kết chính sách" className="flex items-center gap-3">
-                <Link to="/policy/shipping" className="text-white/55 hover:text-white no-underline transition-colors">
+              <nav aria-label="Liên kết chính sách" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                <Link to="/policy/shipping" className="py-1.5 text-white/55 hover:text-white no-underline transition-colors">
                   Vận chuyển
                 </Link>
                 <span className="text-white/25" aria-hidden="true">•</span>
-                <Link to="/policy/returns" className="text-white/55 hover:text-white no-underline transition-colors">
+                <Link to="/policy/returns" className="py-1.5 text-white/55 hover:text-white no-underline transition-colors">
                   Đổi trả
                 </Link>
                 <span className="text-white/25" aria-hidden="true">•</span>
-                <Link to="/policy/privacy" className="text-white/55 hover:text-white no-underline transition-colors">
+                <Link to="/policy/privacy" className="py-1.5 text-white/55 hover:text-white no-underline transition-colors">
                   Bảo mật
                 </Link>
               </nav>

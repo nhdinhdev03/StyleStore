@@ -106,7 +106,7 @@ const AdminMobileSheet = ({
             type="button"
             onClick={onClose}
             aria-label="Quay lại danh sách"
-            className="h-9 pl-1 pr-2.5 -ml-1.5 rounded-xl bg-transparent hover:bg-[#F1F5F9] active:scale-95 text-[#0B1324] border-0 inline-flex items-center gap-1 text-[14px] font-bold cursor-pointer transition-all shrink-0"
+            className="h-10 pl-1 pr-3 -ml-1.5 rounded-xl bg-transparent hover:bg-[#F1F5F9] active:scale-95 text-[#0B1324] border-0 inline-flex items-center gap-1 text-[14px] font-bold cursor-pointer transition-all shrink-0"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
             <span>Quay lại</span>
@@ -150,14 +150,14 @@ const AdminMobileSheet = ({
           </div>
         )}
         {fields.length > 0 && (
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
             {fields
               .filter((f) => f && f.hidden !== true)
               .map((field, idx) => (
                 <div
                   key={field.key || field.label || idx}
-                  className={`p-3.5 rounded-xl bg-[#F4F7FB] border border-[#D8E1EC] min-w-0 ${
-                    field.fullWidth ? "col-span-2" : ""
+                  className={`p-3 sm:p-3.5 rounded-xl bg-[#F4F7FB] border border-[#D8E1EC] min-w-0 ${
+                    field.fullWidth ? "min-[360px]:col-span-2" : ""
                   }`}
                 >
                   <span className="block text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#475569]">

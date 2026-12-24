@@ -297,9 +297,9 @@ const SizeFields = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:shrink-0">
             <InputNumber
-              size="small"
+              size="middle"
               min={1000}
               max={1000000000}
               step={1000}
@@ -308,10 +308,10 @@ const SizeFields = ({
               formatter={vndFormatter}
               parser={vndParser}
               placeholder="Giá bán mới"
-              style={{ width: 120 }}
+              className="flex-1 min-w-[115px] sm:flex-none sm:!w-[125px]"
             />
             <InputNumber
-              size="small"
+              size="middle"
               min={1000}
               max={1000000000}
               step={1000}
@@ -320,14 +320,15 @@ const SizeFields = ({
               formatter={vndFormatter}
               parser={vndParser}
               placeholder="Giá gốc (tùy chọn)"
-              style={{ width: 130 }}
+              className="flex-1 min-w-[115px] sm:flex-none sm:!w-[135px]"
             />
             <Button
-              size="small"
+              size="middle"
               type="primary"
               ghost
               icon={<ThunderboltOutlined />}
               onClick={handleApplyBulkPrice}
+              className="w-full sm:w-auto"
             >
               Áp dụng
             </Button>
@@ -550,7 +551,7 @@ const SizeFields = ({
                       </div>
                       <Button
                         danger
-                        size="small"
+                        size="middle"
                         onClick={() => {
                           remove(name);
                           setTimeout(() => {
@@ -565,13 +566,14 @@ const SizeFields = ({
                         }}
                         icon={<MinusCircleOutlined />}
                         aria-label="Xóa biến thể"
+                        className="!min-w-[38px] !min-h-[38px]"
                       />
                     </div>
                     <Row gutter={[8, 8]}>
-                      <Col span={12}>
+                      <Col xs={24} sm={12}>
                         <Select
                           className="w-full"
-                          size="small"
+                          size="middle"
                           placeholder="Size"
                           value={rowVal.size}
                           options={(sizes || []).map((size) => ({
@@ -587,10 +589,10 @@ const SizeFields = ({
                           }}
                         />
                       </Col>
-                      <Col span={12}>
+                      <Col xs={24} sm={12}>
                         <Select
                           className="w-full"
-                          size="small"
+                          size="middle"
                           allowClear
                           placeholder="Màu sắc"
                           value={rowVal.color ?? undefined}
@@ -603,12 +605,12 @@ const SizeFields = ({
                           }}
                         />
                       </Col>
-                      <Col span={8}>
+                      <Col xs={24} sm={8}>
                         <InputNumber
                           className="w-full"
-                          size="small"
+                          size="middle"
                           min={0}
-                          placeholder="SL"
+                          placeholder="Tồn kho (SL)"
                           value={rowVal.quantity}
                           onChange={(val) => {
                             const safeVal = Math.max(0, Number(val) || 0);
@@ -620,13 +622,13 @@ const SizeFields = ({
                           }}
                         />
                       </Col>
-                      <Col span={8}>
+                      <Col xs={12} sm={8}>
                         <InputNumber
                           className="w-full"
-                          size="small"
+                          size="middle"
                           min={1000}
                           step={1000}
-                          placeholder="Giá bán"
+                          placeholder="Giá bán (₫)"
                           formatter={vndFormatter}
                           parser={vndParser}
                           value={rowVal.price}
@@ -638,13 +640,13 @@ const SizeFields = ({
                           }}
                         />
                       </Col>
-                      <Col span={8}>
+                      <Col xs={12} sm={8}>
                         <InputNumber
                           className="w-full"
-                          size="small"
+                          size="middle"
                           min={1000}
                           step={1000}
-                          placeholder="Giá gốc"
+                          placeholder="Giá gốc (₫)"
                           formatter={vndFormatter}
                           parser={vndParser}
                           value={rowVal.compareAtPrice}

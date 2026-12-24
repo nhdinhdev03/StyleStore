@@ -89,10 +89,13 @@ const AdminLayout = ({ children }) => {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
                 onClick={() => setMobileOpen(false)}
-                className="fixed inset-0 bg-brand/55 backdrop-blur-[4px]"
+                className="fixed inset-0 bg-brand/55 backdrop-blur-[4px] touch-none"
                 aria-hidden="true"
               />
               <motion.aside
+                role="dialog"
+                aria-modal="true"
+                aria-label="Thanh điều hướng quản trị"
                 initial={{ x: "-100%" }}
                 animate={{ x: 0 }}
                 exit={{ x: "-100%" }}
@@ -103,7 +106,7 @@ const AdminLayout = ({ children }) => {
                   type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Đóng thanh điều hướng"
-                  className="absolute top-3.5 right-3 z-20 w-9 h-9 rounded-sm bg-white/10 text-white hover:bg-white/20 inline-flex items-center justify-center border-0"
+                  className="absolute top-[calc(0.75rem+env(safe-area-inset-top,0px))] right-3 z-20 w-10 h-10 rounded-sm bg-white/10 text-white hover:bg-white/20 inline-flex items-center justify-center border-0"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -131,7 +134,9 @@ const AdminLayout = ({ children }) => {
 
           <main
             ref={mainRef}
-            className="ss-admin-main flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-2.5 py-3.5 sm:px-6 sm:py-5 lg:px-7 lg:py-6 ss-safe-bottom"
+            className={`ss-admin-main flex-1 min-w-0 overflow-x-hidden px-2.5 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-5 sm:pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] lg:px-7 lg:pt-6 lg:pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] ${
+              isMobile && mobileOpen ? "overflow-y-hidden pointer-events-none" : "overflow-y-auto"
+            }`}
           >
             <div className="max-w-[1600px] w-full min-w-0 mx-auto">
               <div className="mb-3 sm:mb-4">

@@ -36,7 +36,10 @@ export const BrandLogo = ({
       <img
         src="/logo.png"
         alt="StyleStore"
+        width={48}
+        height={48}
         loading="eager"
+        decoding="async"
         className={`${boxSize} object-cover shrink-0 transition-transform duration-200 group-hover:scale-[1.03] ${
           isDark
             ? "border border-white/20"

@@ -67,7 +67,7 @@ const buildCustomSrcDoc = (customHtml, customCss, customJs, isFullViewport = fal
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <base target="_top" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -236,7 +236,7 @@ const DecorativeParticles = ({ effectType }) => {
           0% { transform: translate3d(0, -18px, 0) rotate(0deg); opacity: 0; }
           12% { opacity: 0.85; }
           88% { opacity: 0.78; }
-          100% { transform: translate3d(22px, 640px, 0) rotate(320deg); opacity: 0; }
+          100% { transform: translate3d(22px, 100vh, 0) rotate(320deg); opacity: 0; }
         }
         @keyframes ss-holiday-twinkle {
           0%, 100% { transform: scale(0.75); opacity: 0.25; }
@@ -377,9 +377,13 @@ const AnnouncementStage = ({
           (compact
             ? 560
             : typeof window !== "undefined"
-            ? Math.round(window.innerHeight * 0.88)
+            ? Math.round(window.innerHeight * 0.78)
             : 820);
-        const minH = compact ? 420 : 480;
+        const minH = compact
+          ? 340
+          : typeof window !== "undefined"
+          ? Math.min(480, Math.round(window.innerHeight * 0.65))
+          : 480;
         const nextH = Math.max(minH, Math.min(viewportCap, Math.ceil(Number(data.height))));
         setDynamicHeight(nextH);
       }
@@ -483,8 +487,7 @@ const AnnouncementStage = ({
         } text-center flex flex-col items-center`}
         style={{
           border: `1.5px solid ${theme.borderColor}`,
-          background: theme.isDark ? "rgba(0, 0, 0, 0.22)" : "rgba(255, 255, 255, 0.78)",
-          backdropFilter: "blur(6px)",
+          background: theme.isDark ? "rgba(0, 0, 0, 0.3)" : "rgba(255, 255, 255, 0.88)",
         }}
       >
         <div className="mb-4">
@@ -509,10 +512,14 @@ const AnnouncementStage = ({
         )}
 
         {imageSrc && (
-          <div className="w-full max-w-[540px] max-h-[240px] rounded-lg overflow-hidden mb-5 border border-white/15 shadow-md">
+          <div className="w-full max-w-[540px] aspect-[16/9] max-h-[240px] rounded-lg overflow-hidden mb-5 border border-white/15 shadow-md">
             <img
               src={imageSrc}
               alt={announcement?.title || "Sự kiện StyleStore"}
+              width={540}
+              height={304}
+              loading="eager"
+              decoding="async"
               className="w-full h-full max-h-[240px] object-cover block"
             />
           </div>
@@ -568,7 +575,7 @@ const AnnouncementStage = ({
           <button
             type="button"
             onClick={() => onCtaClick?.(announcement.ctaUrl || "/products")}
-            className="inline-flex items-center justify-center gap-2 min-h-[46px] px-8 rounded-full text-sm sm:text-base font-bold border-0 shadow-lg transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 sm:px-8 py-2.5 rounded-full text-sm sm:text-base font-bold border-0 shadow-lg transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
             style={{
               background: theme.ctaBg,
               color: theme.ctaText,

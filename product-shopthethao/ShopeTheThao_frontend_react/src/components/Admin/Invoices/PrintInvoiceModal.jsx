@@ -501,8 +501,8 @@ const PrintInvoiceModal = ({
           <Divider style={{ margin: "22px 0 18px" }} />
 
           {/* Signature & Thank-You Footer */}
-          <Row gutter={24} style={{ textAlign: "center", minHeight: 88 }}>
-            <Col span={12}>
+          <Row gutter={[16, 20]} style={{ textAlign: "center", minHeight: 88 }}>
+            <Col xs={24} sm={12}>
               <Text strong style={{ color: "#0b1324" }}>
                 Đại diện cửa hàng StyleStore
               </Text>
@@ -511,7 +511,7 @@ const PrintInvoiceModal = ({
                 (Ký, ghi rõ họ tên)
               </Text>
             </Col>
-            <Col span={12}>
+            <Col xs={24} sm={12}>
               <Text strong style={{ color: "#0b1324" }}>
                 Khách hàng xác nhận
               </Text>

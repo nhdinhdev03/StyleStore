@@ -122,14 +122,14 @@ function Wishlist() {
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="Tìm trong danh sách yêu thích..."
                 aria-label="Tìm trong danh sách yêu thích"
-                className="w-full min-h-[40px] pl-9 pr-9 text-[16px] sm:text-sm bg-white border border-[#D4D4D4] rounded-[2px] text-[#0A0A0A] placeholder:text-[#8F8F8F] focus:border-[#0A0A0A] focus:outline-none transition-colors"
+                className="w-full min-h-[42px] pl-9 pr-10 text-[16px] md:text-sm bg-white border border-[#D4D4D4] rounded-[2px] text-[#0A0A0A] placeholder:text-[#8F8F8F] focus:border-[#0A0A0A] focus:outline-none transition-colors"
               />
               {searchText && (
                 <button
                   type="button"
                   onClick={() => setSearchText("")}
                   aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded-[2px] text-[#71717A] hover:text-[#0A0A0A] bg-transparent border-0 cursor-pointer"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 inline-flex items-center justify-center rounded-[2px] text-[#71717A] hover:text-[#0A0A0A] bg-transparent border-0 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
@@ -144,7 +144,7 @@ function Wishlist() {
                 aria-label="Sắp xếp sản phẩm yêu thích"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="min-h-[40px] px-3 pr-8 rounded-[2px] border border-[#D4D4D4] bg-white text-[12.5px] font-bold uppercase tracking-[0.04em] text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none cursor-pointer"
+                className="min-h-[42px] px-3 pr-8 rounded-[2px] border border-[#D4D4D4] bg-white text-[16px] md:text-[12.5px] font-bold uppercase tracking-[0.04em] text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none cursor-pointer"
               >
                 <option value="default">Mới lưu gần đây</option>
                 <option value="price-asc">Giá: Thấp → Cao</option>

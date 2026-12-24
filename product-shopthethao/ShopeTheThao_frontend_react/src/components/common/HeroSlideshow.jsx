@@ -230,14 +230,14 @@ const HeroSlideshow = ({
     ? undefined
     : isLightTheme
     ? {
+        minHeight: "min(100svh, 580px)",
         height: "calc(100dvh - var(--ss-topbar-height, 0px))",
-        minHeight: "520px",
         maxHeight: "1080px",
       }
     : {
+        minHeight: "min(92svh, 540px)",
         height:
-          "calc(100dvh - var(--ss-topbar-height, 0px) - var(--ss-header-height, 64px))",
-        minHeight: "500px",
+          "calc(100dvh - var(--ss-topbar-height, 0px) - var(--ss-header-height, 56px))",
         maxHeight: "1080px",
       };
 
@@ -385,7 +385,7 @@ const HeroSlideshow = ({
               animate={bgMotion.animate}
               exit={bgMotion.exit}
               transition={bgMotion.transition}
-              className="absolute inset-0 will-change-transform"
+              className="absolute inset-0"
             >
               {!imageBroken ? (
                 <img

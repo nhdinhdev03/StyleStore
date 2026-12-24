@@ -491,7 +491,7 @@ const Products = () => {
                   aria-label="Sắp xếp sản phẩm"
                   value={sortOption}
                   onChange={(e) => handleSortChange(e.target.value)}
-                  className="h-[42px] px-3.5 rounded-none border border-[#0C0D10]/15 bg-white text-[13px] font-bold leading-[40px] tracking-[0.02em] text-[#0C0D10] focus:border-[#0C0D10] focus:outline-none cursor-pointer transition-colors"
+                  className="h-[44px] px-3.5 rounded-none border border-[#0C0D10]/15 bg-white text-[16px] md:text-[13px] font-bold leading-normal tracking-[0.02em] text-[#0C0D10] focus:border-[#0C0D10] focus:outline-none cursor-pointer transition-colors"
                 >
                   <option value="default">Sắp xếp: Mặc định</option>
                   <option value="newest">Mới nhất</option>
@@ -518,7 +518,7 @@ const Products = () => {
                     next.delete("category");
                   })
                 }
-                className={`inline-flex items-center gap-1.5 px-3.5 min-h-[36px] rounded-[2px] text-[12.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3.5 min-h-[40px] sm:min-h-[36px] rounded-[2px] text-[12.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border transition-colors cursor-pointer ${
                   selectedCategories.length === 0
                     ? "bg-[#0A0A0A] text-white border-[#0A0A0A]"
                     : "bg-white text-[#525252] border-[#D4D4D4] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
@@ -585,7 +585,7 @@ const Products = () => {
                     type="button"
                     onClick={chip.onRemove}
                     aria-label={`Bỏ bộ lọc ${chip.label}`}
-                    className="w-5 h-5 inline-flex items-center justify-center rounded-[2px] text-[#525252] hover:text-[#0A0A0A] hover:bg-[#E5E5E5] bg-transparent border-0 cursor-pointer"
+                    className="w-7 h-7 sm:w-5 sm:h-5 inline-flex items-center justify-center rounded-[2px] text-[#525252] hover:text-[#0A0A0A] hover:bg-[#E5E5E5] bg-transparent border-0 cursor-pointer"
                   >
                     <X className="w-3 h-3" aria-hidden="true" />
                   </button>

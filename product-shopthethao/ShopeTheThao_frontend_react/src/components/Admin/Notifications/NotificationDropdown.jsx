@@ -31,6 +31,7 @@ import "./NotificationDropdown.css";
 import NotificationDetailModal from "./NotificationDetailModal";
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import { useAuth } from "hooks/useAuth";
+import { lockScroll, unlockScroll } from "utils/scrollLock";
 import { getHighestRole, getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { isAuthActionType } from "pages/Admin/UserHistory/actionMeta";
 import {
@@ -133,11 +134,15 @@ const NotificationDropdown = () => {
 
   useEffect(() => {
     if (!isMobileViewport || !dropdownOpen) return undefined;
+    lockScroll();
     const onKeyDown = (e) => {
       if (e.key === "Escape") setDropdownOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      unlockScroll();
+    };
   }, [isMobileViewport, dropdownOpen]);
 
   useEffect(() => {
@@ -563,7 +568,7 @@ const NotificationDropdown = () => {
             type="button"
             onClick={() => setDropdownOpen(false)}
             aria-label="Đóng thông báo"
-            className="w-8 h-8 rounded-lg bg-[#F1F5F9] text-[#475569] hover:text-[#0B1324] hover:bg-[#E2E8F0] inline-flex items-center justify-center border-0 cursor-pointer shrink-0 transition-colors"
+            className="w-10 h-10 -mr-1.5 rounded-lg bg-[#F1F5F9] text-[#475569] hover:text-[#0B1324] hover:bg-[#E2E8F0] inline-flex items-center justify-center border-0 cursor-pointer shrink-0 transition-colors"
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -659,7 +664,7 @@ const NotificationDropdown = () => {
           ? `Thông báo (${totalUnread} chưa đọc)`
           : "Thông báo"
       }
-      className="notification-trigger bg-transparent border-0 p-1.5 rounded-full hover:bg-surface-subtle transition-colors"
+      className="notification-trigger bg-transparent border-0 w-10 h-10 rounded-full hover:bg-surface-subtle transition-colors"
     >
       <Badge
         count={totalUnread}

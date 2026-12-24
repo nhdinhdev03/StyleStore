@@ -130,14 +130,20 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
 
   return (
     <>
-      <header className="shrink-0 z-header h-16 bg-white/85 backdrop-blur-md border-b border-[#0B1324]/[0.07] px-4 sm:px-6 flex items-center justify-between gap-4 shadow-[0_1px_2px_rgba(11,19,36,0.025)]">
+      <header className="shrink-0 z-header h-16 bg-white/90 backdrop-blur-md border-b border-[#0B1324]/[0.07] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 shadow-[0_1px_2px_rgba(11,19,36,0.025)]">
         {/* Left: Sidebar Toggle + Command Search Trigger */}
-        <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={onToggleSidebar}
-            aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
-            className="w-9 h-9 rounded-[10px] border border-[#0B1324]/[0.1] bg-white hover:bg-[#F5F7FB] hover:border-[#0B1324]/25 text-ink inline-flex items-center justify-center transition-all duration-fast shrink-0 cursor-pointer shadow-[0_1px_2px_rgba(11,19,36,0.04)]"
+            aria-label={
+              isMobile
+                ? "Mở menu điều hướng quản trị"
+                : collapsed
+                ? "Mở rộng thanh điều hướng"
+                : "Thu gọn thanh điều hướng"
+            }
+            className="w-10 h-10 rounded-[10px] border border-[#0B1324]/[0.1] bg-white hover:bg-[#F5F7FB] hover:border-[#0B1324]/25 text-ink inline-flex items-center justify-center transition-all duration-fast shrink-0 cursor-pointer shadow-[0_1px_2px_rgba(11,19,36,0.04)]"
           >
             {isMobile ? (
               <Menu className="w-4 h-4" aria-hidden="true" />
@@ -165,7 +171,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
         </div>
 
         {/* Right: Live Status, Storefront Link, Notifications, Profile */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => networkStatus.probeNow({ force: true })}
@@ -177,7 +183,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
                 : "Đang kết nối với server... Bấm để thử lại ngay."
             }
             className={`${
-              net.status === "online" ? "hidden xl:inline-flex" : "inline-flex"
+              net.status === "online" ? "hidden xl:inline-flex" : "hidden sm:inline-flex"
             } items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
               net.status === "online" && !net.checking
                 ? "bg-[#ECFDF5] border-[#A7F3D0]/80 text-[#047857] hover:bg-[#D1FAE5]"
@@ -200,7 +206,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
             type="button"
             onClick={() => setCmdOpen(true)}
             aria-label="Tìm nhanh chức năng quản trị"
-            className="sm:hidden w-9 h-9 rounded-[10px] border border-[#0B1324]/[0.1] bg-white text-ink inline-flex items-center justify-center cursor-pointer"
+            className="sm:hidden w-10 h-10 rounded-[10px] border border-[#0B1324]/[0.1] bg-white text-ink inline-flex items-center justify-center cursor-pointer"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -224,7 +230,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
                 onClick={toggle}
                 aria-expanded={open}
                 aria-label="Menu tài khoản quản trị"
-                className="inline-flex items-center gap-2.5 min-h-[40px] pl-1.5 pr-3 rounded-[10px] border border-[#0B1324]/[0.1] bg-white hover:border-[#0B1324]/25 hover:bg-[#F8FAFC] transition-all duration-fast cursor-pointer shadow-[0_1px_2px_rgba(11,19,36,0.03)]"
+                className="inline-flex items-center gap-1.5 sm:gap-2.5 min-h-[40px] pl-1 pr-2 sm:pl-1.5 sm:pr-3 rounded-[10px] border border-[#0B1324]/[0.1] bg-white hover:border-[#0B1324]/25 hover:bg-[#F8FAFC] transition-all duration-fast cursor-pointer shadow-[0_1px_2px_rgba(11,19,36,0.03)]"
               >
                 <UserAvatar
                   src={user?.image}
@@ -291,15 +297,15 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
           role="dialog"
           aria-modal="true"
           aria-label="Chuyển nhanh trang quản trị"
-          className="fixed inset-0 z-modal flex items-start justify-center pt-[11vh] px-4 bg-[#0B1324]/55 backdrop-blur-[4px]"
+          className="fixed inset-0 z-modal flex items-start justify-center pt-[max(1rem,calc(env(safe-area-inset-top,0px)+1rem))] sm:pt-[11vh] px-3 sm:px-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-[#0B1324]/55 backdrop-blur-[4px]"
           onClick={() => setCmdOpen(false)}
         >
           <div
-            className="ss-dropdown-enter w-full max-w-lg bg-surface border border-[#0B1324]/[0.12] rounded-2xl shadow-[0_32px_64px_-16px_rgba(11,19,36,0.32)] overflow-hidden"
+            className="ss-dropdown-enter w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col bg-surface border border-[#0B1324]/[0.12] rounded-2xl shadow-[0_32px_64px_-16px_rgba(11,19,36,0.32)] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={handleCmdKeyDown}
           >
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-line">
+            <div className="flex items-center gap-2.5 px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-line shrink-0">
               <Search className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
               <input
                 ref={inputRef}
@@ -309,20 +315,20 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
                   setCmdQuery(e.target.value);
                   setActiveIdx(0);
                 }}
-                placeholder="Tìm trang quản trị (VD: don hang, san pham, nhap kho, khach hang)..."
-                className="flex-1 min-w-0 text-sm text-ink bg-transparent border-0 focus:outline-none placeholder:text-ink-muted"
+                placeholder="Tìm trang quản trị (VD: don hang, san pham)..."
+                className="flex-1 min-w-0 text-base sm:text-sm text-ink bg-transparent border-0 focus:outline-none placeholder:text-ink-muted"
               />
               <button
                 type="button"
                 onClick={() => setCmdOpen(false)}
                 aria-label="Đóng hộp tìm kiếm"
-                className="w-7 h-7 rounded-xs inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle bg-transparent border-0 cursor-pointer"
+                className="w-10 h-10 -mr-1.5 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle bg-transparent border-0 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <ul className="max-h-80 overflow-y-auto py-1.5 m-0 p-0 list-none">
+            <ul className="flex-1 min-h-0 max-h-80 overflow-y-auto overscroll-contain py-1.5 m-0 p-0 list-none">
               {filteredCommands.length === 0 ? (
                 <li className="px-4 py-8 text-center text-xs text-ink-muted">
                   Không tìm thấy mục quản trị phù hợp với “{cmdQuery}”.
@@ -373,8 +379,9 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
               )}
             </ul>
 
-            <div className="px-4 py-2 border-t border-line-subtle bg-canvas flex items-center justify-between text-[11px] text-ink-muted">
-              <span>↑↓ di chuyển · Enter để mở · ESC để đóng</span>
+            <div className="px-4 py-2 border-t border-line-subtle bg-canvas flex items-center justify-between text-[11px] text-ink-muted shrink-0">
+              <span className="hidden sm:inline">↑↓ di chuyển · Enter để mở · ESC để đóng</span>
+              <span className="sm:hidden">Chạm để mở nhanh</span>
               <span className="font-mono">{filteredCommands.length} mục</span>
             </div>
           </div>

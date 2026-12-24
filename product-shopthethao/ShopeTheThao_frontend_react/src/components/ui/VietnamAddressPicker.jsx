@@ -247,7 +247,7 @@ export const SearchableSelect = ({
                       e.stopPropagation();
                       onClear();
                     }}
-                    className="w-6 h-6 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle border-0 bg-transparent transition-colors"
+                    className="w-8 h-8 rounded-full inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle border-0 bg-transparent transition-colors"
                   >
                     <X className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -282,7 +282,7 @@ export const SearchableSelect = ({
                     }}
                     placeholder={searchPlaceholder}
                     aria-label={searchPlaceholder}
-                    className="w-full h-9 pl-8 pr-7 text-sm bg-surface text-ink border border-line-control rounded-xs placeholder:text-ink-muted focus:outline-none focus:border-brand"
+                    className="w-full h-11 md:h-9 pl-8 pr-9 text-base md:text-sm bg-surface text-ink border border-line-control rounded-xs placeholder:text-ink-muted focus:outline-none focus:border-brand"
                   />
                   {query && (
                     <button
@@ -292,7 +292,7 @@ export const SearchableSelect = ({
                         searchInputRef.current?.focus();
                       }}
                       aria-label="Xóa từ khóa tìm kiếm"
-                      className="absolute right-1.5 w-6 h-6 inline-flex items-center justify-center text-ink-muted hover:text-ink bg-transparent border-0"
+                      className="absolute right-1 w-8 h-8 inline-flex items-center justify-center text-ink-muted hover:text-ink bg-transparent border-0"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>

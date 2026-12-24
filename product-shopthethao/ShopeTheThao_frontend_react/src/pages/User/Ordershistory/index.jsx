@@ -161,8 +161,8 @@ const Ordershistory = () => {
             </div>
 
             {isAuthenticated && (
-              <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
-                <div className="px-3.5 py-2.5 bg-white/[0.06] border border-white/10 rounded-[2px]">
+              <div className="grid grid-cols-2 min-[380px]:grid-cols-3 gap-2 sm:gap-3 shrink-0 w-full sm:w-auto">
+                <div className="px-3 sm:px-3.5 py-2.5 bg-white/[0.06] border border-white/10 rounded-[2px] min-w-0">
                   <span className="block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-white/60">
                     Tổng đơn
                   </span>
@@ -170,7 +170,7 @@ const Ordershistory = () => {
                     {orders.length}
                   </span>
                 </div>
-                <div className="px-3.5 py-2.5 bg-white/[0.06] border border-white/10 rounded-[2px]">
+                <div className="px-3 sm:px-3.5 py-2.5 bg-white/[0.06] border border-white/10 rounded-[2px] min-w-0">
                   <span className="block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-white/60">
                     Hoàn tất
                   </span>
@@ -178,11 +178,11 @@ const Ordershistory = () => {
                     {completedCount}
                   </span>
                 </div>
-                <div className="px-3.5 py-2.5 bg-white/[0.06] border border-white/10 rounded-[2px]">
+                <div className="col-span-2 min-[380px]:col-span-1 px-3 sm:px-3.5 py-2.5 bg-white/[0.06] border border-white/10 rounded-[2px] min-w-0">
                   <span className="block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-white/60">
                     Chi tiêu
                   </span>
-                  <span className="block text-base sm:text-xl font-mono font-extrabold text-white tabular-nums leading-tight mt-0.5 ss-price">
+                  <span className="block text-base sm:text-xl font-mono font-extrabold text-white tabular-nums leading-tight mt-0.5 ss-price truncate">
                     {formatVND(totalSpent)}
                   </span>
                 </div>
@@ -207,27 +207,27 @@ const Ordershistory = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Mã đơn hàng hoặc địa chỉ..."
                 aria-label="Tìm lịch sử đơn hàng"
-                className="w-full min-h-[40px] pl-9 pr-9 text-[16px] sm:text-sm bg-white border border-[#D4D4D4] rounded-[2px] text-[#0A0A0A] placeholder:text-[#8F8F8F] focus:border-[#0A0A0A] focus:outline-none transition-colors"
+                className="w-full min-h-[42px] pl-9 pr-10 text-[16px] md:text-sm bg-white border border-[#D4D4D4] rounded-[2px] text-[#0A0A0A] placeholder:text-[#8F8F8F] focus:border-[#0A0A0A] focus:outline-none transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
                   aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 inline-flex items-center justify-center rounded-[2px] text-[#71717A] hover:text-[#0A0A0A] bg-transparent border-0 cursor-pointer"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 inline-flex items-center justify-center rounded-[2px] text-[#71717A] hover:text-[#0A0A0A] bg-transparent border-0 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
               <input
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
                 aria-label="Từ ngày"
-                className="min-h-[40px] px-2.5 text-xs bg-white border border-[#D4D4D4] rounded-[2px] text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
+                className="flex-1 sm:flex-none min-w-0 min-h-[42px] px-2.5 text-base md:text-xs bg-white border border-[#D4D4D4] rounded-[2px] text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
               />
               <span className="text-xs text-[#71717A]">–</span>
               <input
@@ -235,7 +235,7 @@ const Ordershistory = () => {
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
                 aria-label="Đến ngày"
-                className="min-h-[40px] px-2.5 text-xs bg-white border border-[#D4D4D4] rounded-[2px] text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
+                className="flex-1 sm:flex-none min-w-0 min-h-[42px] px-2.5 text-base md:text-xs bg-white border border-[#D4D4D4] rounded-[2px] text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
               />
             </div>
 

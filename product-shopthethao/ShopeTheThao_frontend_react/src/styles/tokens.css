@@ -235,15 +235,15 @@
   --ss-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ss-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Z-index Layers */
+  /* Z-index Layers (coordinated with Ant Design 1000+ overlays) */
   --ss-z-base: 0;
   --ss-z-sticky: 20;
   --ss-z-header: 40;
   --ss-z-dropdown: 60;
-  --ss-z-drawer: 80;
-  --ss-z-modal: 100;
-  --ss-z-toast: 120;
-  --ss-z-tooltip: 200;
+  --ss-z-drawer: 1050;
+  --ss-z-modal: 1120;
+  --ss-z-toast: 1250;
+  --ss-z-tooltip: 1300;
 
   /* Focus Ring */
   --ss-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #0b1324;
@@ -252,6 +252,13 @@
   /* Legacy aliases */
   --primary-color: var(--ss-primary);
   --font-family: var(--ss-font-sans);
+}
+
+/* Mobile header height matches Header/index.jsx h-14 (56px) below lg */
+@media (max-width: 1023px) {
+  :root {
+    --ss-header-height: 56px;
+  }
 }
 
 /* Storefront Scope: TRIONN-Inspired Dynamic Polarity Obsidian (#0C0D10) ↔ Gallery Light (#EFEFF2 / #FFFFFF) */
@@ -490,17 +497,14 @@
   width: 48%;
   background: linear-gradient(90deg, var(--ss-primary) 0%, var(--ss-accent) 100%);
   border-radius: 9999px;
-  will-change: transform;
   animation: ss-progress-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .ss-loader-orbit {
-  will-change: transform;
   animation: ss-orbit-spin 0.95s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
 .ss-loader-halo {
-  will-change: transform, opacity;
   animation: ss-halo-pulse 1.8s ease-in-out infinite;
 }
 
@@ -700,7 +704,7 @@
 }
 
 .ss-page-enter {
-  animation: ss-page-enter 240ms var(--ss-ease-out) both;
+  animation: ss-page-enter 240ms var(--ss-ease-out) backwards;
 }
 
 .ss-dropdown-enter {

@@ -47,7 +47,10 @@ export const Pagination = ({
       )}
 
       {totalPages > 1 && (
-        <nav aria-label="Phân trang" className="flex items-center gap-1.5">
+        <nav
+        aria-label="Phân trang"
+        className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 max-w-full"
+      >
           <button
             type="button"
             disabled={safeCurrent <= 1}

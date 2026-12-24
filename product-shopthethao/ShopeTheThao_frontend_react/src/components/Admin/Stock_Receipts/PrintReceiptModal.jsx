@@ -151,8 +151,7 @@ const PrintReceiptModal = ({ visible, onClose, receipt, onPrint, printRef }) => 
       {receipt && (
         <div
           ref={printRef}
-          className="ss-print-receipt-area"
-          style={{ padding: "12px 16px" }}
+          className="ss-print-receipt-area p-1 sm:p-4"
         >
           {/* Header */}
           <div style={{ textAlign: "center", marginBottom: 20 }}>

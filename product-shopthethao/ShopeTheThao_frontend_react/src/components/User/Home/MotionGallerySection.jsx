@@ -578,6 +578,9 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                     <img
                       src={item.image}
                       alt={item.title}
+                      width={272}
+                      height={363}
+                      decoding="async"
                       draggable={false}
                       loading="lazy"
                       className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-90 group-hover:scale-[1.06] transition-transform duration-700"
@@ -587,7 +590,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                       aria-hidden="true"
                     />
                     <div className="pointer-events-none relative z-10 p-4 sm:p-5 flex items-center justify-between gap-2">
-                      <span className="px-2.5 py-1 rounded-full bg-[#0C0D10]/70 backdrop-blur-md border border-white/15 text-[9.5px] font-mono font-bold uppercase tracking-[0.14em] text-[#E07A2F]">
+                      <span className="px-2.5 py-1 rounded-full bg-[#0C0D10]/85 border border-white/15 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-[#E07A2F]">
                         {item.tag}
                       </span>
                       <span className="w-8 h-8 rounded-full bg-white text-[#0C0D10] inline-flex items-center justify-center group-hover:bg-[#E07A2F] group-hover:text-white transition-colors">
@@ -615,7 +618,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                       aria-hidden="true"
                     />
                     <div className="relative z-10 flex items-center justify-between gap-2">
-                      <span className="px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-sm text-[9.5px] font-mono font-bold uppercase tracking-[0.14em] text-white">
+                      <span className="px-2.5 py-1 rounded-full bg-black/35 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-white">
                         {item.tag}
                       </span>
                       <span className="w-8 h-8 rounded-full bg-white text-[#C8102E] inline-flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -651,7 +654,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                         className="w-full h-full object-cover object-top group-hover:scale-[1.05] transition-transform duration-500"
                       />
                       <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-1 rounded-full bg-[#0C0D10]/85 backdrop-blur-md text-white text-[9.5px] font-mono font-bold uppercase tracking-[0.1em] truncate max-w-[68%]">
+                        <span className="px-2.5 py-1 rounded-full bg-[#0C0D10]/90 text-white text-[10px] font-mono font-bold uppercase tracking-[0.1em] truncate max-w-[68%]">
                           {item.tag}
                         </span>
                         {item.discountPct > 0 && (
@@ -692,16 +695,16 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
           {activeItem ? (
             <Link
               to={activeItem.to}
-              className="group w-full lg:w-auto inline-flex items-center justify-center sm:justify-start gap-3 min-w-0 max-w-full sm:max-w-[440px] px-5 py-3 rounded-full bg-white/[0.06] backdrop-blur-xl border border-white/15 hover:border-[#E07A2F]/60 no-underline text-white transition-colors"
+              className="group w-full lg:w-auto inline-flex items-center justify-between sm:justify-start gap-2 sm:gap-3 min-w-0 max-w-full sm:max-w-[440px] px-3 sm:px-5 py-2.5 sm:py-3 rounded-full bg-white/[0.08] md:backdrop-blur-xl border border-white/15 hover:border-[#E07A2F]/60 no-underline text-white transition-colors"
             >
               <span className="text-[11px] font-mono font-bold text-[#E07A2F] tabular-nums shrink-0">
                 {String((activeIndex % galleryItems.length) + 1).padStart(2, "0")}/
                 {String(galleryItems.length).padStart(2, "0")}
               </span>
-              <span className="text-[13px] font-semibold truncate group-hover:text-[#E07A2F] transition-colors">
+              <span className="text-[12.5px] sm:text-[13px] font-semibold truncate flex-1 sm:flex-none min-w-0 group-hover:text-[#E07A2F] transition-colors">
                 {activeItem.title}
               </span>
-              <span className="text-[12px] font-mono font-bold text-white/80 tabular-nums shrink-0">
+              <span className="text-[11.5px] sm:text-[12px] font-mono font-bold text-white/85 tabular-nums shrink-0">
                 {activeItem.priceText}
               </span>
               <ArrowUpRight

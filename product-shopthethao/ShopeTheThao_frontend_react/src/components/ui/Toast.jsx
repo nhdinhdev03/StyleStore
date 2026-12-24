@@ -115,7 +115,7 @@ export const ToastProvider = ({ children }) => {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="fixed top-20 right-4 z-toast flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
+        className="fixed top-[calc(var(--ss-header-height,56px)+var(--ss-topbar-height,0px)+12px+env(safe-area-inset-top,0px))] sm:top-20 right-3 sm:right-4 z-toast flex flex-col gap-2.5 w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
       >
         <AnimatePresence initial={false}>
           {toasts.map((item) => {

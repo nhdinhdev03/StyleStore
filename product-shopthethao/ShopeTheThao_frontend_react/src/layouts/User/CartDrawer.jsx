@@ -99,7 +99,7 @@ const CartDrawer = () => {
                 )}
               </>
             )}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
               <Button
                 variant="secondary"
                 size="md"
@@ -211,7 +211,7 @@ const CartDrawer = () => {
                       type="button"
                       onClick={() => removeFromCart(item.cartKey)}
                       aria-label={`Xóa ${item.name} khỏi giỏ hàng`}
-                      className="w-7 h-7 inline-flex items-center justify-center text-ink-muted hover:text-[var(--ss-danger)] bg-transparent border-0 shrink-0 cursor-pointer"
+                      className="w-9 h-9 -mt-1.5 -mr-1.5 inline-flex items-center justify-center text-ink-muted hover:text-[var(--ss-danger)] bg-transparent border-0 shrink-0 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -226,11 +226,11 @@ const CartDrawer = () => {
                           updateCartQuantity(item.cartKey, item.quantity - 1)
                         }
                         aria-label="Giảm số lượng"
-                        className="w-7 h-7 inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-35 bg-transparent border-0 cursor-pointer"
+                        className="w-9 h-9 inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-35 bg-transparent border-0 cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
-                      <span className="w-7 text-center text-xs font-mono font-bold tabular-nums">
+                      <span className="w-8 text-center text-xs font-mono font-bold tabular-nums">
                         {item.quantity}
                       </span>
                       <button
@@ -240,7 +240,7 @@ const CartDrawer = () => {
                           updateCartQuantity(item.cartKey, item.quantity + 1)
                         }
                         aria-label="Tăng số lượng"
-                        className="w-7 h-7 inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-35 bg-transparent border-0 cursor-pointer"
+                        className="w-9 h-9 inline-flex items-center justify-center text-[#0A0A0A] hover:bg-[#F5F5F5] disabled:opacity-35 bg-transparent border-0 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>

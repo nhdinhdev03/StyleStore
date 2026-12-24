@@ -5,6 +5,7 @@ import axiosClient from "api/global/axiosClient";
 import AnnouncementStage, { hasBuiltInCloseControl } from "components/common/AnnouncementStage";
 import { getPopupSizeConfig } from "constants/announcementPresets";
 import { ADMIN_PREFIX } from "constants/routeConstants";
+import { lockScroll, unlockScroll } from "utils/scrollLock";
 
 const EXCLUDED_PREFIXES = [
   `/${ADMIN_PREFIX}`,
@@ -153,6 +154,7 @@ const HolidayAnnouncementModal = () => {
 
   useEffect(() => {
     if (!open) return undefined;
+    lockScroll();
     const onKeyDown = (e) => {
       if (e.key === "Escape") {
         markSeenAnnouncement(announcement, false);
@@ -160,7 +162,10 @@ const HolidayAnnouncementModal = () => {
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      unlockScroll();
+    };
   }, [open, announcement]);
 
   if (!open || !announcement || excluded) return null;
@@ -199,7 +204,7 @@ const HolidayAnnouncementModal = () => {
         aria-label={announcement.title || announcement.name || "Thông báo sự kiện"}
         className="fixed inset-0 z-[1200] bg-transparent"
       >
-        <div className="w-full h-dvh">
+        <div className="w-full h-screen h-dvh pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
           <AnnouncementStage
             announcement={announcement}
             fullViewport
@@ -210,19 +215,19 @@ const HolidayAnnouncementModal = () => {
 
         {/* Discreet detached floating escape hatch — only shown if custom artwork has no built-in close control */}
         {!customHasOwnClose && (
-          <div className="fixed bottom-4 right-4 z-[1210] inline-flex items-center gap-3 px-3.5 py-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-xs text-white/85 shadow-lg">
+          <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-4 z-[1210] inline-flex flex-wrap items-center gap-x-3 gap-y-1 max-w-[calc(100vw-2rem)] px-3.5 py-2 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-xs text-white/90 shadow-lg">
             <button
               type="button"
               onClick={() => handleClose(true)}
-              className="text-white/75 hover:text-white underline-offset-2 hover:underline bg-transparent border-0 p-0 cursor-pointer"
+              className="text-white/80 hover:text-white underline-offset-2 hover:underline bg-transparent border-0 py-1 px-0.5 cursor-pointer"
             >
               Không hiện hôm nay
             </button>
-            <span className="w-px h-3 bg-white/20" aria-hidden="true" />
+            <span className="w-px h-3 bg-white/25" aria-hidden="true" />
             <button
               type="button"
               onClick={() => handleClose(false)}
-              className="inline-flex items-center gap-1 text-white font-semibold hover:text-white/90 bg-transparent border-0 p-0 cursor-pointer"
+              className="inline-flex items-center gap-1 text-white font-semibold hover:text-white/90 bg-transparent border-0 py-1 px-0.5 cursor-pointer"
             >
               <span>Đóng</span>
               <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -239,22 +244,24 @@ const HolidayAnnouncementModal = () => {
       role="dialog"
       aria-modal="true"
       aria-label={announcement.title || announcement.name || "Thông báo sự kiện"}
-      className="fixed inset-0 z-[1200] flex items-center justify-center p-2.5 sm:p-5"
+      className="fixed inset-0 z-[1200] flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] px-2.5 sm:p-5"
     >
       {/* Backdrop */}
       <div
         onClick={() => handleClose(false)}
-        className="fixed inset-0 bg-black/70 backdrop-blur-[5px]"
+        className="fixed inset-0 bg-black/72 touch-none"
         aria-hidden="true"
       />
 
       {/* Frameless Canvas + Detached Floating Control Pill */}
       <div
-        className={`relative z-10 w-full ${sizeConfig.widthClass} max-h-[94dvh] flex flex-col items-center gap-3`}
+        className={`relative z-10 w-full ${sizeConfig.widthClass} max-h-[calc(100dvh-1.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex flex-col items-center gap-2.5 sm:gap-3`}
       >
         <div
           className={`relative w-full ${
-            customHasOwnClose ? "max-h-[90dvh]" : "max-h-[84dvh]"
+            customHasOwnClose
+              ? "max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]"
+              : "max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]"
           } flex flex-col rounded-2xl overflow-hidden shadow-2xl ${
             isCustomCode
               ? "bg-transparent"
@@ -267,37 +274,47 @@ const HolidayAnnouncementModal = () => {
               type="button"
               onClick={() => handleClose(false)}
               aria-label="Đóng thông báo"
-              className="absolute top-3.5 right-3.5 z-30 w-9 h-9 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/25 inline-flex items-center justify-center transition-colors cursor-pointer"
+              className="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 z-30 w-10 h-10 rounded-full bg-black/70 hover:bg-black/90 text-white border border-white/30 inline-flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
 
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain -webkit-overflow-scrolling-touch">
             <AnnouncementStage
               announcement={announcement}
               onCtaClick={handleCtaClick}
               onRequestClose={(hideForToday = false) => handleClose(Boolean(hideForToday))}
               iframeHeight={sizeConfig.defaultHeight}
+              maxIframeHeight={
+                typeof window !== "undefined"
+                  ? Math.max(
+                      300,
+                      Math.round(
+                        window.innerHeight * (customHasOwnClose ? 0.86 : 0.76)
+                      )
+                    )
+                  : undefined
+              }
             />
           </div>
         </div>
 
         {/* Sleek Detached Control Pill — hidden when imported custom HTML already provides its own close controls */}
         {!customHasOwnClose && (
-          <div className="inline-flex items-center gap-3 px-4 py-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-xs text-white/85 shadow-lg shrink-0">
+          <div className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 max-w-full px-4 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-xs text-white/90 shadow-lg shrink-0">
             <button
               type="button"
               onClick={() => handleClose(true)}
-              className="text-white/75 hover:text-white underline-offset-2 hover:underline bg-transparent border-0 p-0 cursor-pointer"
+              className="text-white/80 hover:text-white underline-offset-2 hover:underline bg-transparent border-0 py-1 px-0.5 cursor-pointer"
             >
               Không hiển thị lại hôm nay
             </button>
-            <span className="w-px h-3 bg-white/20" aria-hidden="true" />
+            <span className="w-px h-3 bg-white/25" aria-hidden="true" />
             <button
               type="button"
               onClick={() => handleClose(false)}
-              className="inline-flex items-center gap-1 text-white font-semibold hover:text-white/90 bg-transparent border-0 p-0 cursor-pointer"
+              className="inline-flex items-center gap-1 text-white font-semibold hover:text-white/90 bg-transparent border-0 py-1 px-0.5 cursor-pointer"
             >
               <span>Đóng</span>
               <X className="w-3.5 h-3.5" aria-hidden="true" />

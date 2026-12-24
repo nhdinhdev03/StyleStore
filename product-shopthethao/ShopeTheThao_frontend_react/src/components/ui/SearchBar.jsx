@@ -47,10 +47,10 @@ export const SearchBar = ({
     const onKey = (e) => {
       if (e.key === "Escape") setFocused(false);
     };
-    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("pointerdown", onOutside);
     window.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("pointerdown", onOutside);
       window.removeEventListener("keydown", onKey);
     };
   }, []);
@@ -127,14 +127,14 @@ export const SearchBar = ({
             aria-expanded={focused}
             aria-controls="stylestore-search-suggestions"
             aria-autocomplete="list"
-            className="w-full min-h-[42px] pl-10 pr-9 text-sm bg-surface-subtle border border-line rounded-sm text-ink placeholder:text-ink-muted focus:bg-surface focus:border-brand focus:outline-none transition-colors"
+            className="w-full min-h-[44px] pl-10 pr-10 text-base md:text-sm bg-surface-subtle border border-line rounded-sm text-ink placeholder:text-ink-muted focus:bg-surface focus:border-brand focus:outline-none transition-colors"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label="Xóa từ khóa"
-              className="absolute right-2 w-7 h-7 inline-flex items-center justify-center rounded-xs text-ink-muted hover:text-ink bg-transparent border-0"
+              className="absolute right-1.5 w-9 h-9 inline-flex items-center justify-center rounded-xs text-ink-muted hover:text-ink bg-transparent border-0"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -215,7 +215,7 @@ export const SearchBar = ({
                     <button
                       type="button"
                       onClick={clearRecent}
-                      className="text-[11px] font-medium text-ink-muted hover:text-ink bg-transparent border-0"
+                      className="text-xs font-medium text-ink-muted hover:text-ink bg-transparent border-0 py-1.5 px-2 -mr-2"
                     >
                       Xóa
                     </button>

@@ -399,17 +399,17 @@ const AccountStaffModal = ({
                           value={r.name}
                           label={`${meta.label} (${r.name})`}
                         >
-                          <Space>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-0.5">
                             <Tag color={meta.color} style={{ marginInlineEnd: 0 }}>
                               {r.name}
                             </Tag>
-                            <span>{meta.label}</span>
+                            <span className="font-medium">{meta.label}</span>
                             {r.description && (
                               <span style={{ color: "#64748b", fontSize: 12 }}>
                                 — {r.description}
                               </span>
                             )}
-                          </Space>
+                          </div>
                         </Select.Option>
                       );
                     })}

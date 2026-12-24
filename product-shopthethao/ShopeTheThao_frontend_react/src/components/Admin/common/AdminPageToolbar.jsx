@@ -131,15 +131,15 @@ const AdminPageToolbar = ({
           </div>
         )}
 
-        {/* Mobile (<640px) compact 1-row controls bar */}
+        {/* Mobile (<640px) compact controls bar — avoids truncating long Add CTAs on 320px */}
         {(hasAnyFilterControl || refreshButton || wrappedAction) && (
-          <div className="flex sm:hidden items-center gap-1.5 w-full min-w-0">
+          <div className="flex flex-wrap sm:hidden items-center gap-1.5 w-full min-w-0">
             {useMobileDrawer ? (
               <Button
                 onClick={() => setFiltersOpen((prev) => !prev)}
                 aria-expanded={filtersOpen}
                 aria-label="Mở hoặc thu gọn bộ lọc"
-                className={`!h-[40px] !px-2.5 !rounded-lg shrink-0 inline-flex items-center gap-1.5 !text-[12.5px] !font-semibold ${
+                className={`!h-[40px] !px-3 !rounded-lg shrink-0 inline-flex items-center gap-1.5 !text-[12.5px] !font-semibold ${
                   filtersOpen || count > 0
                     ? "!bg-[#0B1324] !text-white !border-[#0B1324]"
                     : "!bg-white !text-[#0B1324] !border-[#CBD5E1]"
@@ -154,18 +154,18 @@ const AdminPageToolbar = ({
                 )}
               </Button>
             ) : hasSort ? (
-              <div className="flex-1 min-w-0">{sortSelect}</div>
+              <div className="flex-1 min-w-[140px]">{sortSelect}</div>
             ) : null}
 
             {refreshButton}
 
             {wrappedAction ? (
-              <div className="flex-1 min-w-0 flex justify-end">{wrappedAction}</div>
+              <div className="flex-1 min-w-[156px] flex justify-end">{wrappedAction}</div>
             ) : useMobileDrawer && onResetFilters && hasActiveFilters ? (
               <Button
                 icon={<RotateCcw size={13} />}
                 onClick={onResetFilters}
-                className="flex-1 min-w-0 !h-[40px] !px-2.5 !rounded-lg !font-semibold !text-[12.5px] !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2] inline-flex items-center justify-center gap-1"
+                className="flex-1 min-w-[120px] !h-[40px] !px-2.5 !rounded-lg !font-semibold !text-[12.5px] !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2] inline-flex items-center justify-center gap-1"
               >
                 <span className="truncate">Đặt lại{count > 0 ? ` (${count})` : ""}</span>
               </Button>
@@ -177,7 +177,7 @@ const AdminPageToolbar = ({
       {/* Mobile collapsible Filter & Sort Drawer */}
       {useMobileDrawer && filtersOpen && (
         <div className="sm:hidden p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col gap-2">
-          <div className="ss-admin-toolbar-drawer grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
+          <div className="ss-admin-toolbar-drawer grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
             {extra}
             {sortSelect}
           </div>
@@ -186,7 +186,7 @@ const AdminPageToolbar = ({
               <Button
                 icon={<RotateCcw size={13} />}
                 onClick={onResetFilters}
-                className="flex-1 !h-[36px] !px-2.5 !rounded-lg !text-[12.5px] !font-semibold !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2]"
+                className="flex-1 !h-[40px] !px-2.5 !rounded-lg !text-[12.5px] !font-semibold !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2]"
               >
                 Đặt lại{count > 0 ? ` (${count})` : ""}
               </Button>
@@ -198,7 +198,7 @@ const AdminPageToolbar = ({
             <Button
               type="primary"
               onClick={() => setFiltersOpen(false)}
-              className="!h-[36px] !px-4 !rounded-lg !text-[12.5px] !font-semibold !bg-[#0B1324] !border-[#0B1324] shrink-0"
+              className="!h-[40px] !px-4 !rounded-lg !text-[12.5px] !font-semibold !bg-[#0B1324] !border-[#0B1324] shrink-0"
             >
               Xong
             </Button>
@@ -230,7 +230,7 @@ const AdminPageToolbar = ({
             <button
               type="button"
               onClick={onResetFilters}
-              className="sm:hidden inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#B83B23] bg-transparent border-0 p-0 cursor-pointer shrink-0 whitespace-nowrap"
+              className="sm:hidden inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#B83B23] bg-transparent border-0 py-1.5 px-2 -mr-2 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <RotateCcw size={11.5} aria-hidden="true" />
               Đặt lại{count > 0 ? ` (${count})` : ""}

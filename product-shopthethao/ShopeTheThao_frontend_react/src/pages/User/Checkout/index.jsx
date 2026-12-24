@@ -745,31 +745,31 @@ const Checkout = () => {
             </div>
 
             <ol className="grid grid-cols-3 border border-white/15 bg-white/[0.04] divide-x divide-white/10 rounded-[2px] w-full lg:w-auto lg:min-w-[380px]">
-              <li>
+              <li className="min-w-0">
                 <Link
                   to={ROUTES.USER.CART}
-                  className="flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2.5 text-[11.5px] sm:text-xs font-semibold text-white/85 hover:bg-white/[0.06] transition-colors whitespace-nowrap no-underline"
+                  className="flex items-center justify-center gap-1 min-[380px]:gap-1.5 sm:gap-2 px-1.5 sm:px-3.5 py-2.5 text-[10.5px] min-[380px]:text-[11.5px] sm:text-xs font-semibold text-white/85 hover:bg-white/[0.06] transition-colors whitespace-nowrap truncate no-underline"
                 >
-                  <span className="w-5 h-5 rounded-full bg-white text-[#0A0A0A] inline-flex items-center justify-center text-[11px] font-extrabold shrink-0">
+                  <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white text-[#0A0A0A] inline-flex items-center justify-center text-[10px] sm:text-[11px] font-extrabold shrink-0">
                     ✓
                   </span>
-                  <span>Giỏ hàng</span>
+                  <span className="truncate">Giỏ hàng</span>
                 </Link>
               </li>
               <li
                 aria-current="step"
-                className="flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2.5 text-[11.5px] sm:text-xs font-bold text-white bg-white/[0.08] whitespace-nowrap"
+                className="min-w-0 flex items-center justify-center gap-1 min-[380px]:gap-1.5 sm:gap-2 px-1.5 sm:px-3.5 py-2.5 text-[10.5px] min-[380px]:text-[11.5px] sm:text-xs font-bold text-white bg-white/[0.08] whitespace-nowrap"
               >
-                <span className="w-5 h-5 rounded-full bg-[#C8102E] text-white inline-flex items-center justify-center text-[11px] font-mono font-bold shrink-0">
+                <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#C8102E] text-white inline-flex items-center justify-center text-[10px] sm:text-[11px] font-mono font-bold shrink-0">
                   2
                 </span>
-                <span>Thanh toán</span>
+                <span className="truncate">Thanh toán</span>
               </li>
-              <li className="flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-2.5 text-[11.5px] sm:text-xs font-medium text-white/55 whitespace-nowrap">
-                <span className="w-5 h-5 rounded-full border border-white/30 text-white/60 inline-flex items-center justify-center text-[11px] font-mono font-bold shrink-0">
+              <li className="min-w-0 flex items-center justify-center gap-1 min-[380px]:gap-1.5 sm:gap-2 px-1.5 sm:px-3.5 py-2.5 text-[10.5px] min-[380px]:text-[11.5px] sm:text-xs font-medium text-white/55 whitespace-nowrap">
+                <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border border-white/30 text-white/60 inline-flex items-center justify-center text-[10px] sm:text-[11px] font-mono font-bold shrink-0">
                   3
                 </span>
-                <span>Hoàn tất</span>
+                <span className="truncate">Hoàn tất</span>
               </li>
             </ol>
           </div>
@@ -1085,7 +1085,7 @@ const Checkout = () => {
                       onClick={() => removeFromCart(item.cartKey)}
                       aria-label={`Xóa ${item.name} khỏi đơn hàng`}
                       title="Xóa sản phẩm"
-                      className="inline-flex items-center justify-center w-8 h-8 rounded-[2px] border border-[#D4D4D4] bg-white text-[#71717A] hover:text-[#C8102E] hover:border-[#C8102E] hover:bg-[#FDF2F4] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-[2px] border border-[#D4D4D4] bg-white text-[#71717A] hover:text-[#C8102E] hover:border-[#C8102E] hover:bg-[#FDF2F4] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -1125,9 +1125,9 @@ const Checkout = () => {
                         type="button"
                         onClick={removeCoupon}
                         aria-label="Gỡ mã ưu đãi"
-                        className="text-ink-secondary hover:text-ink bg-transparent border-0 cursor-pointer shrink-0"
+                        className="w-8 h-8 -mt-1 -mr-1 inline-flex items-center justify-center text-ink-secondary hover:text-ink bg-transparent border-0 cursor-pointer shrink-0"
                       >
-                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        <X className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
 
@@ -1172,7 +1172,7 @@ const Checkout = () => {
                       }}
                       placeholder="Nhập mã voucher..."
                       aria-label="Mã giảm giá"
-                      className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-white border border-[#D4D4D4] rounded-[2px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-[#0A0A0A] transition-colors"
+                      className="flex-1 min-w-0 min-h-[44px] px-3 text-base md:text-xs bg-white border border-[#D4D4D4] rounded-[2px] uppercase font-mono placeholder:normal-case placeholder:font-sans focus:outline-none focus:border-[#0A0A0A] transition-colors"
                     />
                     <Button
                       type="button"
@@ -1180,7 +1180,7 @@ const Checkout = () => {
                       size="sm"
                       loading={applyingCoupon}
                       onClick={() => handleApplyVoucher(couponInput)}
-                      className="shrink-0"
+                      className="shrink-0 !min-h-[44px]"
                     >
                       Áp dụng
                     </Button>
@@ -1258,13 +1258,13 @@ const Checkout = () => {
       </div>
 
       {/* Sticky Mobile Place-Order Bar */}
-      <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0A0A0A]/15 px-4 pt-3 ss-safe-bottom">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[12.5px] text-[#525252] m-0">
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-header bg-white/95 backdrop-blur-lg border-t border-[#0A0A0A]/15 px-3 sm:px-4 pt-2.5 ss-safe-bottom">
+        <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11.5px] sm:text-[12.5px] text-[#525252] m-0 truncate">
               Tổng thanh toán ({itemsToOrder.length} SP)
             </p>
-            <p className="text-base font-mono font-extrabold text-[#0A0A0A] ss-price m-0">
+            <p className="text-[14.5px] sm:text-base font-mono font-extrabold text-[#0A0A0A] ss-price m-0 truncate">
               {formatVND(cartTotals.total)}
             </p>
           </div>
@@ -1274,7 +1274,7 @@ const Checkout = () => {
             variant="primary"
             size="md"
             loading={submitting}
-            className="shrink-0 !rounded-[2px] !bg-[#0A0A0A] !text-white font-bold uppercase tracking-[0.04em]"
+            className="shrink-0 !min-h-[44px] !px-4 !rounded-[2px] !bg-[#0A0A0A] !text-white font-bold uppercase tracking-[0.04em] whitespace-nowrap"
           >
             {submitting ? "Đang xử lý..." : "Đặt hàng ngay"}
           </Button>

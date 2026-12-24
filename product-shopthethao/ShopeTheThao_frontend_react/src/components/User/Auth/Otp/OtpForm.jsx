@@ -288,7 +288,7 @@ const OtpForm = () => {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Nhập email đăng ký"
                   aria-label="Email nhận lại OTP"
-                  className="flex-1 min-w-0 min-h-[44px] px-3.5 text-xs sm:text-sm bg-[#F8FAFC] border border-[#CBD5E1] rounded-[10px] focus:bg-white focus:border-[#0B1324] focus:shadow-[0_0_0_3px_rgba(11,19,36,0.08)] focus:outline-none transition-all"
+                  className="flex-1 min-w-0 min-h-[44px] px-3.5 text-base md:text-sm bg-[#F8FAFC] border border-[#CBD5E1] rounded-[10px] focus:bg-white focus:border-[#0B1324] focus:shadow-[0_0_0_3px_rgba(11,19,36,0.08)] focus:outline-none transition-all"
                 />
                 <Button
                   type="button"
