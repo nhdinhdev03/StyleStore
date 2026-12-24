@@ -74,6 +74,7 @@ axiosClient.interceptors.response.use(
               message:
                 error.response?.data?.message ||
                 "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+              code: error.response?.data?.code || null,
             },
           })
         );

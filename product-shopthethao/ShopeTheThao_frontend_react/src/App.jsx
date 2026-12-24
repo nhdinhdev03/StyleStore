@@ -20,6 +20,10 @@ import ErrorBoundary from "./components/ErrorBoundary";
 // import SecurityGate from "./components/SecurityGate";
 import HolidayAnnouncementModal from "./components/User/HolidayAnnouncementModal";
 import {
+  ACCOUNT_RESTRICTED_CODE,
+  ACCOUNT_RESTRICTED_FALLBACK_MSG,
+} from "./components/User/Auth/AuthShared";
+import {
   ToastProvider,
   toast,
   BrandPreloader,
@@ -96,20 +100,37 @@ function SessionExpiryWatcher() {
   useEffect(() => {
     let timerId = null;
 
-    const handleExpired = (customMsg) => {
+    const handleExpired = (customMsg, code) => {
       if (notifiedRef.current) return;
       notifiedRef.current = true;
       authApi.clearExpiredSession();
-      toast.warning(
-        "Phiên đăng nhập đã hết hạn",
-        customMsg ||
-          "Phiên đăng nhập đã tự động kết thúc sau thời gian quy định. Vui lòng đăng nhập lại."
-      );
-      if (isProtectedPath(pathname)) {
-        navigate(ROUTES.AUTH.LOGIN, {
-          replace: true,
-          state: { from: pathname },
-        });
+      if (code === ACCOUNT_RESTRICTED_CODE) {
+        const restrictedMsg = customMsg || ACCOUNT_RESTRICTED_FALLBACK_MSG;
+        toast.error("Tài khoản hiện đang bị hạn chế", restrictedMsg, 7000);
+        if (isProtectedPath(pathname) || pathname === ROUTES.AUTH.LOGIN) {
+          navigate(ROUTES.AUTH.LOGIN, {
+            replace: true,
+            state: {
+              from: pathname,
+              authNotice: {
+                code: ACCOUNT_RESTRICTED_CODE,
+                message: restrictedMsg,
+              },
+            },
+          });
+        }
+      } else {
+        toast.warning(
+          "Phiên đăng nhập đã hết hạn",
+          customMsg ||
+            "Phiên đăng nhập đã tự động kết thúc sau thời gian quy định. Vui lòng đăng nhập lại."
+        );
+        if (isProtectedPath(pathname)) {
+          navigate(ROUTES.AUTH.LOGIN, {
+            replace: true,
+            state: { from: pathname },
+          });
+        }
       }
       // Reset guard shortly so future sessions can notify again
       setTimeout(() => {
@@ -140,7 +161,8 @@ function SessionExpiryWatcher() {
       }
     };
 
-    const onAuthExpiredEvent = (e) => handleExpired(e?.detail?.message);
+    const onAuthExpiredEvent = (e) =>
+      handleExpired(e?.detail?.message, e?.detail?.code);
     const onVisibilityOrFocus = () => {
       if (document.visibilityState === "hidden") return;
       scheduleCheck();

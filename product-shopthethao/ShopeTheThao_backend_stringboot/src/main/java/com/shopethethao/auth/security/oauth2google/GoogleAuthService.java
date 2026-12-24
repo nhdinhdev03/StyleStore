@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.shopethethao.auth.otp.util.AccountLockedException;
+import com.shopethethao.auth.otp.util.AccountValidationUtil;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
 import com.shopethethao.modules.role.ERole;
@@ -95,9 +96,10 @@ public class GoogleAuthService {
     }
 
     private void assertAccountUsable(Account account) {
-        if (account.getDeletedAt() != null || (account.getStatus() != null && account.getStatus() == 2)) {
+        if (AccountValidationUtil.isAccountRestricted(account)) {
             throw new AccountLockedException(
-                    "Tài khoản này đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.");
+                    AccountValidationUtil.ACCOUNT_RESTRICTED_MESSAGE,
+                    AccountValidationUtil.ACCOUNT_RESTRICTED_CODE);
         }
         if (account.getStatus() != null && account.getStatus() == 0) {
             throw new AccountLockedException(

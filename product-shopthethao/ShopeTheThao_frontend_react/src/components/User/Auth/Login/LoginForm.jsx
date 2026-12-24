@@ -24,6 +24,10 @@ import {
   AuthBrandLockup,
   SovereigntyMark,
   OtpSpamHint,
+  AccountRestrictedAlert,
+  ACCOUNT_RESTRICTED_CODE,
+  ACCOUNT_RESTRICTED_FALLBACK_MSG,
+  isAccountRestrictedError,
 } from "../AuthShared";
 
 const MODE_EDITORIAL_COPY = {
@@ -72,6 +76,7 @@ const LoginForm = () => {
   });
   const [errors, setErrors] = useState({ id: "", password: "" });
   const [forgotEmail, setForgotEmail] = useState("");
+  const [restrictedNotice, setRestrictedNotice] = useState(null);
 
   // Email OTP quick login state
   const [otpEmail, setOtpEmail] = useState("");
@@ -120,19 +125,40 @@ const LoginForm = () => {
   }, [location.state?.activeTab]);
 
   useEffect(() => {
+    const authNotice = location.state?.authNotice;
+    if (authNotice?.code === ACCOUNT_RESTRICTED_CODE) {
+      setRestrictedNotice(authNotice.message || ACCOUNT_RESTRICTED_FALLBACK_MSG);
+      setMode("login");
+      const nextState = { ...(location.state || {}) };
+      delete nextState.authNotice;
+      window.history.replaceState(
+        Object.keys(nextState).length ? nextState : null,
+        "",
+        location.pathname + location.search
+      );
+    }
+  }, [location.state, location.pathname, location.search]);
+
+  useEffect(() => {
     const params = new URLSearchParams(location.search);
     const oauthErr = params.get("error");
     if (!oauthErr) return;
     const errorMap = {
       unverified_email: "Email Google chưa được xác minh.",
+      account_restricted: ACCOUNT_RESTRICTED_FALLBACK_MSG,
       account_locked: "Tài khoản của bạn hiện đang bị khóa hoặc đã bị vô hiệu hóa.",
       invalid_principal: "Thông tin xác thực Google không hợp lệ.",
       google_auth_failed: "Đăng nhập bằng Google thất bại. Vui lòng thử lại.",
       authentication_error: "Xác thực Google không thành công. Vui lòng thử lại.",
     };
-    message.error(
-      errorMap[oauthErr] || "Đăng nhập Google thất bại. Vui lòng thử lại."
-    );
+    if (oauthErr === "account_restricted") {
+      setRestrictedNotice(ACCOUNT_RESTRICTED_FALLBACK_MSG);
+      message.error("Tài khoản hiện đang bị hạn chế", ACCOUNT_RESTRICTED_FALLBACK_MSG, 7000);
+    } else {
+      message.error(
+        errorMap[oauthErr] || "Đăng nhập Google thất bại. Vui lòng thử lại."
+      );
+    }
     window.history.replaceState(null, "", location.pathname);
   }, [location.search, location.pathname]);
 
@@ -154,6 +180,7 @@ const LoginForm = () => {
     e.preventDefault();
     if (!validate()) return;
 
+    setRestrictedNotice(null);
     manualRedirectRef.current = true;
     try {
       const response = await login({
@@ -179,6 +206,12 @@ const LoginForm = () => {
         err.response?.data?.message ||
         "Đăng nhập thất bại. Vui lòng kiểm tra lại tài khoản và mật khẩu.";
 
+      if (isAccountRestrictedError(err)) {
+        setRestrictedNotice(errorMessage);
+        message.error("Tài khoản hiện đang bị hạn chế", errorMessage, 7000);
+        return;
+      }
+
       if (errorMessage.startsWith("Tài khoản chưa được xác thực:")) {
         message.info(errorMessage.split(":")[1] || errorMessage);
         navigate(ROUTES.AUTH.OTP, { state: { id: formData.id.trim() } });
@@ -198,6 +231,7 @@ const LoginForm = () => {
     }
     setOtpLoading(true);
     setOtpError("");
+    setRestrictedNotice(null);
     try {
       await authApi.requestLoginOtp(trimmed);
       setOtpSent(true);
@@ -206,8 +240,13 @@ const LoginForm = () => {
     } catch (err) {
       const serverMsg =
         err.response?.data?.message || "Không thể gửi mã OTP đăng nhập.";
-      setOtpError(serverMsg);
-      message.error(serverMsg);
+      if (isAccountRestrictedError(err)) {
+        setRestrictedNotice(serverMsg);
+        message.error("Tài khoản hiện đang bị hạn chế", serverMsg, 7000);
+      } else {
+        setOtpError(serverMsg);
+        message.error(serverMsg);
+      }
     } finally {
       setOtpLoading(false);
     }
@@ -222,6 +261,7 @@ const LoginForm = () => {
     }
     setOtpLoading(true);
     setOtpError("");
+    setRestrictedNotice(null);
     manualRedirectRef.current = true;
     try {
       const response = await authApi.verifyLoginOtp({
@@ -241,7 +281,12 @@ const LoginForm = () => {
       manualRedirectRef.current = false;
       const serverMsg =
         err.response?.data?.message || "Mã OTP không đúng hoặc đã hết hạn.";
-      setOtpError(serverMsg);
+      if (isAccountRestrictedError(err)) {
+        setRestrictedNotice(serverMsg);
+        message.error("Tài khoản hiện đang bị hạn chế", serverMsg, 7000);
+      } else {
+        setOtpError(serverMsg);
+      }
     } finally {
       setOtpLoading(false);
     }
@@ -466,7 +511,10 @@ const LoginForm = () => {
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setMode(tab.key)}
+                      onClick={() => {
+                        setMode(tab.key);
+                        setRestrictedNotice(null);
+                      }}
                       className={`relative z-10 min-h-[42px] rounded-[10px] text-sm font-bold border-0 bg-transparent cursor-pointer transition-colors duration-150 ${
                         active ? "text-[#0B1324]" : "text-ink-muted hover:text-ink"
                       }`}
@@ -537,6 +585,13 @@ const LoginForm = () => {
                     })}
                   </div>
 
+                  {restrictedNotice && (
+                    <AccountRestrictedAlert
+                      message={restrictedNotice}
+                      onDismiss={() => setRestrictedNotice(null)}
+                    />
+                  )}
+
                   {loginMethod === "password" ? (
                     <form
                       key="login-method-password"
@@ -555,6 +610,7 @@ const LoginForm = () => {
                           onChange={(e) => {
                             setFormData((p) => ({ ...p, id: e.target.value }));
                             if (errors.id) setErrors((p) => ({ ...p, id: "" }));
+                            if (restrictedNotice) setRestrictedNotice(null);
                           }}
                         />
 

@@ -7,7 +7,12 @@ import useCountdown from "hooks/useCountdown";
 import { ROUTES, sanitizeRedirectPath } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 import GoogleSignInButton from "../Google/GoogleSignInButton";
-import { AuthStepIndicator, OtpSpamHint } from "../AuthShared";
+import {
+  AuthStepIndicator,
+  OtpSpamHint,
+  AccountRestrictedAlert,
+  isAccountRestrictedError,
+} from "../AuthShared";
 
 const RegisterForm = ({
   onLoginClick,
@@ -26,6 +31,7 @@ const RegisterForm = ({
   const [accountId, setAccountId] = useState("");
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
+  const [restrictedNotice, setRestrictedNotice] = useState(null);
 
   const validateEmail = (value) => {
     const v = String(value || "").trim();
@@ -44,6 +50,7 @@ const RegisterForm = ({
 
     setLoading(true);
     setError("");
+    setRestrictedNotice(null);
     try {
       const res = await authApi.signupByEmail(email.trim().toLowerCase());
       setAccountId(res?.id || "");
@@ -53,8 +60,13 @@ const RegisterForm = ({
     } catch (err) {
       const serverMsg =
         err.response?.data?.message || "Không thể gửi mã OTP. Vui lòng thử lại.";
-      setError(serverMsg);
-      message.error(serverMsg);
+      if (isAccountRestrictedError(err)) {
+        setRestrictedNotice(serverMsg);
+        message.error("Tài khoản hiện đang bị hạn chế", serverMsg, 7000);
+      } else {
+        setError(serverMsg);
+        message.error(serverMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -70,6 +82,7 @@ const RegisterForm = ({
 
     setLoading(true);
     setError("");
+    setRestrictedNotice(null);
     onAuthSuccessStart?.();
     try {
       const result = await authApi.getVerifyAccount({
@@ -95,7 +108,12 @@ const RegisterForm = ({
       onAuthSuccessFail?.();
       const serverMsg =
         err.response?.data?.message || "Mã OTP không chính xác hoặc đã hết hạn.";
-      setError(serverMsg);
+      if (isAccountRestrictedError(err)) {
+        setRestrictedNotice(serverMsg);
+        message.error("Tài khoản hiện đang bị hạn chế", serverMsg, 7000);
+      } else {
+        setError(serverMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -104,12 +122,19 @@ const RegisterForm = ({
   const handleResendOtp = async () => {
     if (countdown > 0 || resending) return;
     setResending(true);
+    setRestrictedNotice(null);
     try {
       await authApi.regenerateOtp(email.trim().toLowerCase());
       startCountdown(60);
       message.success("Đã gửi lại mã OTP mới tới email của bạn.");
     } catch (err) {
-      message.error(err.response?.data?.message || "Không thể gửi lại mã OTP.");
+      const serverMsg = err.response?.data?.message || "Không thể gửi lại mã OTP.";
+      if (isAccountRestrictedError(err)) {
+        setRestrictedNotice(serverMsg);
+        message.error("Tài khoản hiện đang bị hạn chế", serverMsg, 7000);
+      } else {
+        message.error(serverMsg);
+      }
     } finally {
       setResending(false);
     }
@@ -132,6 +157,13 @@ const RegisterForm = ({
         currentStep={step}
         steps={["Nhập Email", "Xác thực OTP"]}
       />
+
+      {restrictedNotice && (
+        <AccountRestrictedAlert
+          message={restrictedNotice}
+          onDismiss={() => setRestrictedNotice(null)}
+        />
+      )}
 
       {step === 1 ? (
         <form

@@ -14,19 +14,28 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 public class AccountValidationUtil {
 
+    public static final String ACCOUNT_RESTRICTED_CODE = "ACCOUNT_RESTRICTED";
+    public static final String ACCOUNT_RESTRICTED_MESSAGE =
+            "Hiện tại tài khoản đang bị hạn chế. Vui lòng liên hệ bộ phận hỗ trợ StyleStore (Hotline: 1900 6868 hoặc Email: support@stylestore.vn) để được kiểm tra và hỗ trợ.";
+
+    public static boolean isAccountRestricted(Account account) {
+        return account != null && (account.getDeletedAt() != null
+                || (account.getStatus() != null && account.getStatus() == 2));
+    }
+
     public static void validateAccount(Account account, String password, PasswordEncoder encoder) {
-        if (!account.getVerified()) {
-            throw new AccountNotVerifiedException(
-                "Tài khoản chưa được xác thực: Vui lòng thực hiện xác thực tài khoản để đăng nhập !.");
-        }
-        
-        if (account.getStatus() != null && account.getStatus() == 2) {
-            throw new AccountLockedException("Tài khoản này đã ngừng hoạt động.");
+        if (isAccountRestricted(account)) {
+            throw new AccountLockedException(ACCOUNT_RESTRICTED_MESSAGE, ACCOUNT_RESTRICTED_CODE);
         }
 
         if (account.getStatus() != null && account.getStatus() == 0) {
             throw new AccountLockedException(
                 "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.");
+        }
+
+        if (!Boolean.TRUE.equals(account.getVerified())) {
+            throw new AccountNotVerifiedException(
+                "Tài khoản chưa được xác thực: Vui lòng thực hiện xác thực tài khoản để đăng nhập !.");
         }
         
         if (!account.getHasPassword()) {

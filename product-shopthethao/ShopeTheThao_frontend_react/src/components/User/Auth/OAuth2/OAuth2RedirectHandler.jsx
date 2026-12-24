@@ -6,11 +6,17 @@ import { ADMIN_PREFIX, ROUTES, sanitizeRedirectPath } from "constants/routeConst
 import { getLoginMessage, getRedirectPath } from "utils/roleManager";
 import authApi from "api/Admin/Auth/auth";
 import { Button, LoadingState } from "components/ui";
-import { AuthBrandLockup, SovereigntyMark } from "../AuthShared";
+import {
+  AuthBrandLockup,
+  SovereigntyMark,
+  AccountRestrictedAlert,
+  isAccountRestrictedError,
+} from "../AuthShared";
 
 const OAuth2RedirectHandler = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isRestricted, setIsRestricted] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const exchangedRef = useRef(false);
@@ -82,6 +88,8 @@ const OAuth2RedirectHandler = () => {
         navigate(target, { replace: true });
       } catch (err) {
         const serverMsg = err?.response?.data?.message;
+        const restricted = isAccountRestrictedError(err);
+        setIsRestricted(restricted);
         setError(
           serverMsg ||
             "Đã xảy ra lỗi hoặc mã xác thực Google đã hết hạn. Vui lòng đăng nhập lại."
@@ -119,12 +127,19 @@ const OAuth2RedirectHandler = () => {
               </div>
               <div>
                 <h1 className="text-xl font-display font-extrabold text-ink">
-                  Đăng nhập Google thất bại
+                  {isRestricted
+                    ? "Tài khoản hiện đang bị hạn chế"
+                    : "Đăng nhập Google thất bại"}
                 </h1>
-                <p className="text-sm text-ink-secondary mt-1.5 leading-relaxed">
-                  {error}
-                </p>
+                {!isRestricted && (
+                  <p className="text-sm text-ink-secondary mt-1.5 leading-relaxed">
+                    {error}
+                  </p>
+                )}
               </div>
+              {isRestricted && (
+                <AccountRestrictedAlert message={error} className="w-full" />
+              )}
               <Button
                 type="button"
                 variant="primary"

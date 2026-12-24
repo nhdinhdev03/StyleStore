@@ -4,7 +4,12 @@ import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
 import useCountdown from "hooks/useCountdown";
 import { Input, Button } from "components/ui";
-import { AuthStepIndicator, OtpSpamHint } from "../AuthShared";
+import {
+  AuthStepIndicator,
+  OtpSpamHint,
+  AccountRestrictedAlert,
+  isAccountRestrictedError,
+} from "../AuthShared";
 
 const ForgotPasswordForm = ({
   forgotPasswordEmail,
@@ -19,6 +24,7 @@ const ForgotPasswordForm = ({
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [restrictedNotice, setRestrictedNotice] = useState(null);
 
   const handleSendOtp = async (e) => {
     e?.preventDefault?.();
@@ -30,6 +36,7 @@ const ForgotPasswordForm = ({
     }
 
     setLoading(true);
+    setRestrictedNotice(null);
     try {
       await authApi.sendOtpEmail({ email });
       message.success("Mã OTP đặt lại mật khẩu đã được gửi đến email của bạn.");
@@ -38,8 +45,13 @@ const ForgotPasswordForm = ({
     } catch (err) {
       const serverMsg =
         err.response?.data?.message || "Không thể gửi OTP. Vui lòng thử lại.";
-      setError(serverMsg);
-      message.error(serverMsg);
+      if (isAccountRestrictedError(err)) {
+        setRestrictedNotice(serverMsg);
+        message.error("Tài khoản hiện đang bị hạn chế", serverMsg, 7000);
+      } else {
+        setError(serverMsg);
+        message.error(serverMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -51,14 +63,20 @@ const ForgotPasswordForm = ({
     if (!email) return;
 
     setResending(true);
+    setRestrictedNotice(null);
     try {
       await authApi.sendOtpEmail({ email });
       startCountdown(60);
       message.success("Đã gửi lại mã OTP đặt lại mật khẩu tới email của bạn.");
     } catch (err) {
-      message.error(
-        err.response?.data?.message || "Không thể gửi lại mã OTP. Vui lòng thử lại."
-      );
+      const serverMsg =
+        err.response?.data?.message || "Không thể gửi lại mã OTP. Vui lòng thử lại.";
+      if (isAccountRestrictedError(err)) {
+        setRestrictedNotice(serverMsg);
+        message.error("Tài khoản hiện đang bị hạn chế", serverMsg, 7000);
+      } else {
+        message.error(serverMsg);
+      }
     } finally {
       setResending(false);
     }
@@ -82,6 +100,7 @@ const ForgotPasswordForm = ({
     }
 
     setLoading(true);
+    setRestrictedNotice(null);
     try {
       await authApi.resetPassword({
         email: forgotPasswordEmail.trim(),
@@ -93,8 +112,13 @@ const ForgotPasswordForm = ({
     } catch (err) {
       const serverMsg =
         err.response?.data?.message || "Đặt lại mật khẩu thất bại.";
-      setError(serverMsg);
-      message.error(serverMsg);
+      if (isAccountRestrictedError(err)) {
+        setRestrictedNotice(serverMsg);
+        message.error("Tài khoản hiện đang bị hạn chế", serverMsg, 7000);
+      } else {
+        setError(serverMsg);
+        message.error(serverMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -133,6 +157,13 @@ const ForgotPasswordForm = ({
         currentStep={otpSent ? 2 : 1}
         steps={["Xác nhận Email", "Đặt mật khẩu mới"]}
       />
+
+      {restrictedNotice && (
+        <AccountRestrictedAlert
+          message={restrictedNotice}
+          onDismiss={() => setRestrictedNotice(null)}
+        />
+      )}
 
       {!otpSent ? (
         <form

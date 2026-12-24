@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.shopethethao.auth.otp.util.AccountLockedException;
+import com.shopethethao.auth.otp.util.AccountValidationUtil;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,12 +57,17 @@ public class OAuth2AuthenticationFailureHandler extends SimpleUrlAuthenticationF
             return "google_auth_failed";
         }
         Throwable cause = exception.getCause();
-        if (cause instanceof AccountLockedException) {
-            return "account_locked";
+        if (cause instanceof AccountLockedException ale) {
+            return AccountValidationUtil.ACCOUNT_RESTRICTED_CODE.equals(ale.getCode())
+                    ? "account_restricted"
+                    : "account_locked";
         }
         String msg = exception.getMessage() != null ? exception.getMessage().toLowerCase(Locale.ROOT) : "";
         if (msg.contains("xác minh") || msg.contains("verified")) {
             return "unverified_email";
+        }
+        if (msg.contains("hạn chế")) {
+            return "account_restricted";
         }
         if (msg.contains("khóa") || msg.contains("vô hiệu")) {
             return "account_locked";

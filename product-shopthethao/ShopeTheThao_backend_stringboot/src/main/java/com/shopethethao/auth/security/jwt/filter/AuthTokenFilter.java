@@ -15,7 +15,9 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopethethao.auth.otp.util.AccountValidationUtil;
 import com.shopethethao.auth.security.jwt.util.JwtUtils;
+import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
 import com.shopethethao.auth.security.user.service.UserDetailsServiceImpl;
 
 import jakarta.servlet.FilterChain;
@@ -52,6 +54,14 @@ public class AuthTokenFilter extends OncePerRequestFilter {
           UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
           if (!userDetails.isAccountNonLocked() || !userDetails.isEnabled()) {
+            if (userDetails instanceof UserDetailsImpl details && details.isAccountRestricted()) {
+              sendAuthErrorResponse(
+                  response,
+                  AccountValidationUtil.ACCOUNT_RESTRICTED_MESSAGE,
+                  AccountValidationUtil.ACCOUNT_RESTRICTED_CODE,
+                  true);
+              return;
+            }
             sendAuthErrorResponse(
                 response,
                 "Tài khoản đã bị khóa hoặc chưa được xác thực",

@@ -189,10 +189,13 @@ public class AuthController {
                     .status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse(e.getMessage()));
         } catch (AccountLockedException e) {
-            logFailedLoginSafely(loginRequest.getId(), "Tài khoản bị khóa: " + e.getMessage(), request);
+            String prefix = AccountValidationUtil.ACCOUNT_RESTRICTED_CODE.equals(e.getCode())
+                    ? "Tài khoản đang bị hạn chế: "
+                    : "Tài khoản bị khóa: ";
+            logFailedLoginSafely(loginRequest.getId(), prefix + e.getMessage(), request);
             return ResponseEntity
                     .status(HttpStatus.FORBIDDEN)
-                    .body(new MessageResponse(e.getMessage()));
+                    .body(new MessageResponse(e.getMessage(), e.getCode()));
         } catch (InvalidCredentialsException e) {
             logFailedLoginSafely(loginRequest.getId(), "Sai thông tin đăng nhập: " + e.getMessage(), request);
             return ResponseEntity
@@ -304,8 +307,10 @@ public class AuthController {
 
         OAuth2AuthCodeStore.PendingAuthCode pending = pendingOpt.get();
         Account account = accountDAO.findById(pending.accountId()).orElse(null);
-        if (account == null || account.getDeletedAt() != null
-                || (account.getStatus() != null && account.getStatus() != 1)) {
+        if (AccountValidationUtil.isAccountRestricted(account)) {
+            return restrictedAccountResponse();
+        }
+        if (account == null || (account.getStatus() != null && account.getStatus() != 1)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse("Tài khoản này hiện đang bị khóa hoặc đã bị vô hiệu hóa."));
         }
@@ -363,7 +368,8 @@ public class AuthController {
         } catch (InvalidCredentialsException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new MessageResponse(e.getMessage()));
         } catch (AccountLockedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new MessageResponse(e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse(e.getMessage(), e.getCode()));
         } catch (Exception e) {
             logger.error("Unexpected error during Google authentication: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -385,13 +391,16 @@ public class AuthController {
             Account account;
             if (existingOpt.isPresent()) {
                 Account existing = existingOpt.get();
+                if (AccountValidationUtil.isAccountRestricted(existing)) {
+                    return restrictedAccountResponse();
+                }
+                if (existing.getStatus() != null && existing.getStatus() == 0) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body(new MessageResponse("Tài khoản gắn với email này hiện đã bị khóa."));
+                }
                 if (Boolean.TRUE.equals(existing.getVerified())) {
                     return ResponseEntity.status(HttpStatus.CONFLICT)
                             .body(new MessageResponse("Email này đã được đăng ký. Vui lòng chuyển sang Đăng nhập bằng mật khẩu hoặc mã OTP."));
-                }
-                if (existing.getStatus() != null && (existing.getStatus() == 0 || existing.getStatus() == 2)) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                            .body(new MessageResponse("Tài khoản gắn với email này hiện đã bị khóa."));
                 }
                 account = existing;
             } else {
@@ -475,7 +484,10 @@ public class AuthController {
         }
 
         Account account = accountOpt.get();
-        if (account.getStatus() != null && (account.getStatus() == 0 || account.getStatus() == 2)) {
+        if (AccountValidationUtil.isAccountRestricted(account)) {
+            return restrictedAccountResponse();
+        }
+        if (account.getStatus() != null && account.getStatus() == 0) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse("Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động."));
         }
@@ -531,7 +543,10 @@ public class AuthController {
         }
 
         Account account = accountOpt.get();
-        if (account.getStatus() != null && (account.getStatus() == 0 || account.getStatus() == 2)) {
+        if (AccountValidationUtil.isAccountRestricted(account)) {
+            return restrictedAccountResponse();
+        }
+        if (account.getStatus() != null && account.getStatus() == 0) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse("Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động."));
         }
@@ -581,16 +596,28 @@ public class AuthController {
                 return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu phải có ít nhất 8 ký tự"));
             }
 
-            // Check for existing account
-            if (accountDAO.existsById(signUpRequest.getId())) {
+            // Check for existing account (surface restriction notice if soft-deleted into Trash)
+            Optional<Account> existingById = accountDAO.findById(signUpRequest.getId());
+            if (existingById.isPresent()) {
+                if (AccountValidationUtil.isAccountRestricted(existingById.get())) {
+                    return restrictedAccountResponse();
+                }
                 logger.warn("ID đã tồn tại trong hệ thống: {}", signUpRequest.getId());
                 return ResponseEntity.badRequest().body(new MessageResponse("ID đã tồn tại trong hệ thống!"));
             }
-            if (accountDAO.existsByEmail(signUpRequest.getEmail())) {
+            Optional<Account> existingByEmail = accountDAO.findByEmail(signUpRequest.getEmail());
+            if (existingByEmail.isPresent()) {
+                if (AccountValidationUtil.isAccountRestricted(existingByEmail.get())) {
+                    return restrictedAccountResponse();
+                }
                 logger.warn("Email đã được sử dụn: {}", signUpRequest.getEmail());
                 return ResponseEntity.badRequest().body(new MessageResponse("Email đã được sử dụng!"));
             }
-            if (accountDAO.existsByPhone(signUpRequest.getPhone())) {
+            Optional<Account> existingByPhone = accountDAO.findByPhone(signUpRequest.getPhone());
+            if (existingByPhone.isPresent()) {
+                if (AccountValidationUtil.isAccountRestricted(existingByPhone.get())) {
+                    return restrictedAccountResponse();
+                }
                 logger.warn("Số điện thoại đã được sử dụng: {}", signUpRequest.getPhone());
                 return ResponseEntity.badRequest().body(new MessageResponse("Số điện thoại đã được sử dụng!"));
             }
@@ -815,7 +842,10 @@ public class AuthController {
         }
 
         Account securityAccount = accountOpt.get();
-        if (securityAccount.getStatus() != null && (securityAccount.getStatus() == 0 || securityAccount.getStatus() == 2)) {
+        if (AccountValidationUtil.isAccountRestricted(securityAccount)) {
+            return restrictedAccountResponse();
+        }
+        if (securityAccount.getStatus() != null && securityAccount.getStatus() == 0) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse("Tài khoản đã bị khóa hoặc ngừng hoạt động."));
         }
@@ -938,6 +968,9 @@ public class AuthController {
                     .body(new MessageResponse("Không tìm thấy người dùng với email này: " + email));
         }
         Account securityAccount = securityAccountOpt.get();
+        if (AccountValidationUtil.isAccountRestricted(securityAccount)) {
+            return restrictedAccountResponse();
+        }
         String otp = otpUtil.generateOtp();
         try {
             emailUtil.sendOtpEmail(email, otp, EmailUtil.OtpEmailType.VERIFY);
@@ -975,6 +1008,9 @@ public class AuthController {
         }
 
         Account user = userOpt.get();
+        if (AccountValidationUtil.isAccountRestricted(user)) {
+            return restrictedAccountResponse();
+        }
         String code = otpUtil.generateOtp();
 
         Verifications verification = new Verifications();
@@ -1034,6 +1070,9 @@ public class AuthController {
                 : verification.getAccountId();
         Account user = accountDAO.findById(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
+        if (AccountValidationUtil.isAccountRestricted(user)) {
+            return restrictedAccountResponse();
+        }
 
         user.setPassword(encoder.encode(forgotPassword.getNewPassword()));
         accountDAO.save(user);
@@ -1138,6 +1177,13 @@ public class AuthController {
         }
     }
 
+    private ResponseEntity<MessageResponse> restrictedAccountResponse() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new MessageResponse(
+                        AccountValidationUtil.ACCOUNT_RESTRICTED_MESSAGE,
+                        AccountValidationUtil.ACCOUNT_RESTRICTED_CODE));
+    }
+
     // Thêm endpoint để refresh token
     @PostMapping("/refreshtoken")
     public ResponseEntity<?> refreshtoken(@Valid @RequestBody TokenRefreshRequest request) {
@@ -1147,7 +1193,12 @@ public class AuthController {
                 .map(token -> {
                     refreshTokenService.verifyExpiration(token);
                     Account account = token.getAccount();
-                    if (account.getStatus() != null && (account.getStatus() == 0 || account.getStatus() == 2)) {
+                    if (AccountValidationUtil.isAccountRestricted(account)) {
+                        throw new TokenRefreshException(
+                                requestRefreshToken,
+                                AccountValidationUtil.ACCOUNT_RESTRICTED_MESSAGE);
+                    }
+                    if (account.getStatus() != null && account.getStatus() == 0) {
                         throw new TokenRefreshException(requestRefreshToken, "Tài khoản đã bị khóa hoặc ngừng hoạt động!");
                     }
                     String newToken = jwtUtils.generateTokenFromUsername(account.getId());
