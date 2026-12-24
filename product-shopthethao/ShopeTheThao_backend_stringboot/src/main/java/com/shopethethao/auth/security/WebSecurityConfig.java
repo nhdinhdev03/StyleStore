@@ -145,8 +145,9 @@ public class WebSecurityConfig {
                         "/api/cancel-reason/**",
                         "/api/upload/**").permitAll();
 
-                // Public feedback submission
-                auth.requestMatchers(HttpMethod.POST, "/api/feedback/submit").permitAll();
+                // Public feedback submission & AI shopping assistant
+                auth.requestMatchers(HttpMethod.POST, "/api/feedback/submit", "/api/ai/chat").permitAll();
+                auth.requestMatchers(HttpMethod.GET, "/api/ai/status").permitAll();
 
                 // Authenticated customer + staff endpoints (fine-grained ownership checked in controllers)
                 auth.requestMatchers("/api/accounts/me", "/api/account-addresses/**", "/users/me").authenticated();

@@ -5,12 +5,14 @@ import Footer from "./Footer";
 import CartDrawer from "./CartDrawer";
 import BackToTop from "components/BackToTop";
 import FeedbackModal from "components/FeedbackModal";
+import AiShoppingAssistant from "components/User/AiShoppingAssistant";
 import { ConnectionBanner } from "components/ui";
 
 const UserLayout = ({ children }) => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isHomePage = location.pathname === "/";
+  const hideAiLauncher = location.pathname.startsWith("/checkout");
 
   return (
     <div data-theme="store" className="min-h-dvh flex flex-col bg-canvas text-ink">
@@ -32,6 +34,7 @@ const UserLayout = ({ children }) => {
       <CartDrawer />
       <BackToTop />
       {isHomePage && !mobileMenuOpen && <FeedbackModal />}
+      {!mobileMenuOpen && !hideAiLauncher && <AiShoppingAssistant />}
     </div>
   );
 };

@@ -353,12 +353,12 @@ const Footer = () => {
             </div>
           </div>
 
-          <div className="flex flex-col md:flex-row items-center justify-between gap-3 md:pr-14 text-[12px] text-white/55">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-3 lg:pl-28 md:pr-14 text-[12px] text-white/55">
             <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
-              <p className="m-0">
-                © {new Date().getFullYear()} StyleStore Vietnam. Bảo lưu mọi quyền.
+              <p className="m-0 whitespace-nowrap">
+                © {new Date().getFullYear()} StyleStore Vietnam.
               </p>
-              <nav aria-label="Liên kết chính sách" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              <nav aria-label="Liên kết chính sách" className="flex flex-nowrap items-center justify-center gap-x-2.5 whitespace-nowrap">
                 <Link to="/policy/shipping" className="py-1.5 text-white/55 hover:text-white no-underline transition-colors">
                   Vận chuyển
                 </Link>
@@ -379,11 +379,7 @@ const Footer = () => {
 
       {/* Monumental TRIONN Louvered Striped Wordmark */}
       <div
-        className={`ss-container pt-2 overflow-hidden ${
-          isHomePage
-            ? "pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-4"
-            : "pb-[calc(1rem+env(safe-area-inset-bottom,0px))] md:pb-4"
-        }`}
+        className="ss-container pt-2 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-6 overflow-hidden"
         aria-hidden="true"
       >
         <span className="ss-louvered-wordmark">STYLESTORE</span>

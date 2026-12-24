@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import { Link } from "react-router-dom";
+import { ROUTES } from "constants/routeConstants";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
@@ -664,7 +665,7 @@ const HomeIndex = () => {
             <div
               role="tablist"
               aria-label="Lọc nhanh sản phẩm theo danh mục"
-              className="flex items-center gap-5 sm:gap-7 overflow-x-auto ss-no-scrollbar -mb-[17px] pr-2"
+              className="flex items-center gap-5 sm:gap-7 overflow-x-auto ss-no-scrollbar ss-scroll-fade-r -mb-[17px] pr-8"
             >
               {tabOptions.map((tab) => {
                 const active = selectedCategoryTab === tab;
@@ -756,7 +757,7 @@ const HomeIndex = () => {
               return (
                 <article className="group grid grid-cols-1 md:grid-cols-12 bg-[#F6F5F2] border border-[#0C0D10]/12 hover:border-[#0C0D10]/45 transition-colors overflow-hidden">
                   <Link
-                    to={`/products/${featuredLead.id}`}
+                    to={ROUTES.SHOP.DETAILS(featuredLead.id)}
                     className="md:col-span-5 relative aspect-[4/3] md:aspect-auto md:min-h-[300px] lg:min-h-[340px] bg-[#F5F5F5] overflow-hidden block border-b md:border-b-0 md:border-r border-[#0C0D10]/10"
                   >
                     <ProductImage
@@ -796,7 +797,7 @@ const HomeIndex = () => {
                     </div>
 
                     <Link
-                      to={`/products/${featuredLead.id}`}
+                      to={ROUTES.SHOP.DETAILS(featuredLead.id)}
                       className="no-underline text-[#0C0D10] hover:text-[#C8102E] transition-colors"
                     >
                       <h3 className="font-display font-extrabold text-[20px] sm:text-[26px] lg:text-[30px] leading-[1.12] tracking-[-0.025em] line-clamp-2 m-0">
@@ -846,7 +847,7 @@ const HomeIndex = () => {
 
                     <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 pt-2">
                       <Link
-                        to={`/products/${featuredLead.id}`}
+                        to={ROUTES.SHOP.DETAILS(featuredLead.id)}
                         className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] px-4 sm:px-7 bg-[#0C0D10] text-white hover:bg-[#C8102E] text-[11.5px] sm:text-[12px] font-bold uppercase tracking-[0.06em] sm:tracking-[0.08em] whitespace-nowrap transition-colors no-underline"
                       >
                         <span>Xem chi tiết</span>
@@ -1022,7 +1023,7 @@ const HomeIndex = () => {
 
             {/* Extra BE categories as interactive index rail */}
             {categoryCards.length > 4 && (
-              <div className="mt-5 flex items-center gap-2 overflow-x-auto ss-no-scrollbar pb-1">
+              <div className="mt-5 flex items-center gap-2 overflow-x-auto ss-no-scrollbar ss-scroll-fade-r pr-8 pb-1">
                 {categoryCards.slice(4, 14).map((cat, idx) => (
                   <Link
                     key={`cat-chip-${cat.id}`}
@@ -1061,13 +1062,13 @@ const HomeIndex = () => {
                   Khám phá theo thương hiệu
                 </h2>
               </div>
-              <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#666A73] m-0 tabular-nums">
+              <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#666A73] m-0 tabular-nums whitespace-nowrap shrink-0">
                 {brandStats.length} thương hiệu đang có hàng
               </p>
             </div>
 
             {/* Interactive Brand Count Rail */}
-            <div className="flex items-center gap-2 overflow-x-auto ss-no-scrollbar pb-5 mb-6 border-b border-[#0C0D10]/12">
+            <div className="flex items-center gap-2 overflow-x-auto ss-no-scrollbar ss-scroll-fade-r pr-8 pb-5 mb-6 border-b border-[#0C0D10]/12">
               {[{ name: "ALL", count: activeProducts.length }, ...brandStats.slice(0, 8)].map(
                 ({ name, count }) => {
                   const active = selectedBrandTab === name;
@@ -1166,7 +1167,7 @@ const HomeIndex = () => {
                       className="group flex items-stretch bg-white border border-[#0C0D10]/10 hover:border-[#0C0D10] transition-colors overflow-hidden"
                     >
                       <Link
-                        to={`/products/${product.id}`}
+                        to={ROUTES.SHOP.DETAILS(product.id)}
                         className="relative w-24 sm:w-32 shrink-0 bg-[#EFEFF2] overflow-hidden block"
                       >
                         <ProductImage
@@ -1194,7 +1195,7 @@ const HomeIndex = () => {
                             </span>
                           </div>
                           <Link
-                            to={`/products/${product.id}`}
+                            to={ROUTES.SHOP.DETAILS(product.id)}
                             className="no-underline text-[#0C0D10] hover:text-[#C8102E] transition-colors block mt-1"
                           >
                             <h3 className="text-[14px] sm:text-[15px] font-bold leading-snug line-clamp-1 m-0">
@@ -1225,7 +1226,7 @@ const HomeIndex = () => {
                             <Eye className="w-4 h-4" aria-hidden="true" />
                           </button>
                           <Link
-                            to={`/products/${product.id}`}
+                            to={ROUTES.SHOP.DETAILS(product.id)}
                             aria-label={`Mở chi tiết ${product.name}`}
                             className="w-9 h-9 inline-flex items-center justify-center bg-[#0C0D10] hover:bg-[#E07A2F] text-white transition-colors no-underline"
                           >
@@ -1272,7 +1273,7 @@ const HomeIndex = () => {
                 return (
                   <Link
                     key={`rv-${product.id}`}
-                    to={`/products/${product.id}`}
+                    to={ROUTES.SHOP.DETAILS(product.id)}
                     className="group w-[268px] shrink-0 snap-start md:w-auto flex items-center gap-3 p-2.5 bg-[#FAFAFA] hover:bg-white border border-[#0C0D10]/10 hover:border-[#0C0D10] transition-colors no-underline text-[#0C0D10]"
                   >
                     <div className="w-[72px] h-[72px] shrink-0 bg-[#EFEFF2] overflow-hidden">

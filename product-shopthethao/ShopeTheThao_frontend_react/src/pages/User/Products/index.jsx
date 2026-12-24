@@ -509,7 +509,7 @@ const Products = () => {
             <div
               role="navigation"
               aria-label="Lọc nhanh theo danh mục"
-              className="flex items-center gap-1.5 overflow-x-auto ss-no-scrollbar pt-5 mt-5 border-t border-[#E5E5E5]"
+              className="flex items-center gap-1.5 overflow-x-auto ss-no-scrollbar ss-scroll-fade-r pr-8 pt-5 mt-5 border-t border-[#E5E5E5]"
             >
               <button
                 type="button"

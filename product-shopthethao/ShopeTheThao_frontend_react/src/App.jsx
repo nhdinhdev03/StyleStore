@@ -286,6 +286,19 @@ const App = () => {
                 />
 
                 <Route
+                  path="/profile"
+                  element={<Navigate to="/account/profile" replace />}
+                />
+                <Route
+                  path="/orders-history"
+                  element={<Navigate to="/account/order-history" replace />}
+                />
+                <Route
+                  path="/products/:productId"
+                  element={<LegacyProductRedirect />}
+                />
+
+                <Route
                   path="*"
                   element={
                     <UserLayout>

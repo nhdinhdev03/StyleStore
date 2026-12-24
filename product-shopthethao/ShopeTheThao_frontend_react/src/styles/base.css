@@ -718,6 +718,12 @@ body.ss-admin-active {
   }
 }
 
+/* Soft right-edge fade cue for horizontal scrollable chip/tab strips */
+.ss-scroll-fade-r {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
+}
+
 /* Respect prefers-reduced-motion globally */
 @media (prefers-reduced-motion: reduce) {
   html {
