@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
 import { Mail, ShieldCheck, ArrowLeft, RefreshCw } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import authApi from "api/Admin/Auth/auth";
@@ -8,7 +7,7 @@ import useCountdown from "hooks/useCountdown";
 import { ROUTES, sanitizeRedirectPath } from "constants/routeConstants";
 import { Input, Button } from "components/ui";
 import GoogleSignInButton from "../Google/GoogleSignInButton";
-import { AUTH_PANEL_TRANSITION, AuthStepIndicator, OtpSpamHint } from "../AuthShared";
+import { AuthStepIndicator, OtpSpamHint } from "../AuthShared";
 
 const RegisterForm = ({
   onLoginClick,
@@ -134,174 +133,162 @@ const RegisterForm = ({
         steps={["Nhập Email", "Xác thực OTP"]}
       />
 
-      <AnimatePresence mode="wait" initial={false}>
-        {step === 1 ? (
-          <motion.form
-            key="register-step-1"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={AUTH_PANEL_TRANSITION}
-            onSubmit={handleRequestOtp}
-            noValidate
-            className="flex flex-col gap-4"
-          >
-            <Input
-              label="Địa chỉ Email"
-              type="email"
-              required
-              autoFocus
-              autoComplete="email"
-              placeholder="ban@email.com"
-              value={email}
-              error={error}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (error) setError("");
-              }}
-            />
+      {step === 1 ? (
+        <form
+          key="register-step-1"
+          onSubmit={handleRequestOtp}
+          noValidate
+          className="ss-page-enter flex flex-col gap-4"
+        >
+          <Input
+            label="Địa chỉ Email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="ban@email.com"
+            value={email}
+            error={error}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (error) setError("");
+            }}
+          />
 
-            <p className="flex items-start gap-2 text-xs text-ink-muted leading-relaxed m-0">
-              <span
-                className="w-1.5 h-1.5 rounded-full bg-[#C81E2B] shrink-0 mt-1.5"
+          <p className="flex items-start gap-2 text-xs text-ink-muted leading-relaxed m-0">
+            <span
+              className="w-1.5 h-1.5 rounded-full bg-[#C81E2B] shrink-0 mt-1.5"
+              aria-hidden="true"
+            />
+            <span>
+              Họ tên, số điện thoại, sổ địa chỉ 34 Tỉnh/Thành và mật khẩu có thể cập nhật linh hoạt trong{" "}
+              <strong className="text-ink font-semibold">Hồ sơ cá nhân</strong>.
+            </span>
+          </p>
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
+            leftIcon={<Mail className="w-4 h-4" />}
+            className="rounded-[12px] shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
+          >
+            {loading ? "Đang gửi mã OTP..." : "Tiếp tục & Nhận mã OTP"}
+          </Button>
+
+          <div className="relative my-1">
+            <div className="absolute inset-0 flex items-center" aria-hidden="true">
+              <div className="w-full border-t border-[#0B1324]/[0.08]" />
+            </div>
+            <div className="relative flex justify-center">
+              <span className="bg-white px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                Hoặc tiếp tục với
+              </span>
+            </div>
+          </div>
+
+          <GoogleSignInButton
+            mode="register"
+            disabled={loading}
+            onStart={() => onAuthSuccessStart?.()}
+            onSuccess={(result) => {
+              const displayName =
+                result?.user?.fullname || result?.user?.email || "";
+              const target = sanitizeRedirectPath(
+                redirectTo || sessionStorage.getItem("postLoginRedirect"),
+                ROUTES.HOME
+              );
+              sessionStorage.removeItem("postLoginRedirect");
+              message.success(
+                result?.isNewUser
+                  ? "Đăng ký bằng Google thành công!"
+                  : "Đăng nhập bằng Google thành công!",
+                displayName
+                  ? `Chào mừng ${displayName} đến với StyleStore.`
+                  : "Chào mừng bạn đến với StyleStore.",
+                5000
+              );
+              navigate(target, { replace: true });
+            }}
+            onError={(errMsg) => {
+              onAuthSuccessFail?.();
+              if (errMsg) message.error(errMsg);
+            }}
+          />
+        </form>
+      ) : (
+        <form
+          key="register-step-2"
+          onSubmit={handleVerifyAndComplete}
+          noValidate
+          className="ss-page-enter flex flex-col gap-4"
+        >
+          <div className="px-3.5 py-2.5 rounded-xl bg-[#F5F7FB] border border-[#0B1324]/[0.07] flex items-center justify-between gap-2 text-xs">
+            <span className="text-ink-secondary truncate">
+              Email: <strong className="text-ink font-semibold">{email}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setStep(1);
+                setOtp("");
+                setError("");
+              }}
+              className="inline-flex items-center gap-1 font-semibold text-[#C81E2B] hover:underline bg-transparent border-0 shrink-0 min-h-[30px] px-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              Đổi email
+            </button>
+          </div>
+
+          <Input
+            label="Mã xác thực OTP (6 chữ số)"
+            required
+            maxLength={6}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="● ● ● ● ● ●"
+            inputClassName="font-mono tracking-[0.34em] text-center text-lg font-extrabold rounded-xl"
+            value={otp}
+            error={error}
+            onChange={(e) => {
+              setOtp(e.target.value.replace(/\s+/g, ""));
+              if (error) setError("");
+            }}
+          />
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
+            leftIcon={<ShieldCheck className="w-4 h-4" />}
+            className="rounded-[12px] shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
+          >
+            {loading ? "Đang xác thực..." : "Hoàn tất & Vào trang chủ"}
+          </Button>
+
+          <OtpSpamHint delayMs={10000} />
+
+          <div className="flex items-center justify-between text-xs text-ink-muted pt-1">
+            <span>Chưa nhận được mã?</span>
+            <button
+              type="button"
+              disabled={countdown > 0 || resending}
+              onClick={handleResendOtp}
+              className="inline-flex items-center gap-1.5 font-semibold text-ink hover:text-[#C81E2B] disabled:opacity-50 bg-transparent border-0 min-h-[34px] cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
-              <span>
-                Họ tên, số điện thoại, sổ địa chỉ 34 Tỉnh/Thành và mật khẩu có thể cập nhật linh hoạt trong{" "}
-                <strong className="text-ink font-semibold">Hồ sơ cá nhân</strong>.
-              </span>
-            </p>
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={loading}
-              leftIcon={<Mail className="w-4 h-4" />}
-              className="rounded-[12px] shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
-            >
-              {loading ? "Đang gửi mã OTP..." : "Tiếp tục & Nhận mã OTP"}
-            </Button>
-
-            <div className="relative my-1">
-              <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                <div className="w-full border-t border-[#0B1324]/[0.08]" />
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-white px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                  Hoặc tiếp tục với
-                </span>
-              </div>
-            </div>
-
-            <GoogleSignInButton
-              mode="register"
-              disabled={loading}
-              onStart={() => onAuthSuccessStart?.()}
-              onSuccess={(result) => {
-                const displayName =
-                  result?.user?.fullname || result?.user?.email || "";
-                const target = sanitizeRedirectPath(
-                  redirectTo || sessionStorage.getItem("postLoginRedirect"),
-                  ROUTES.HOME
-                );
-                sessionStorage.removeItem("postLoginRedirect");
-                message.success(
-                  result?.isNewUser
-                    ? "Đăng ký bằng Google thành công!"
-                    : "Đăng nhập bằng Google thành công!",
-                  displayName
-                    ? `Chào mừng ${displayName} đến với StyleStore.`
-                    : "Chào mừng bạn đến với StyleStore.",
-                  5000
-                );
-                navigate(target, { replace: true });
-              }}
-              onError={(errMsg) => {
-                onAuthSuccessFail?.();
-                if (errMsg) message.error(errMsg);
-              }}
-            />
-          </motion.form>
-        ) : (
-          <motion.form
-            key="register-step-2"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={AUTH_PANEL_TRANSITION}
-            onSubmit={handleVerifyAndComplete}
-            noValidate
-            className="flex flex-col gap-4"
-          >
-            <div className="px-3.5 py-2.5 rounded-xl bg-[#F5F7FB] border border-[#0B1324]/[0.07] flex items-center justify-between gap-2 text-xs">
-              <span className="text-ink-secondary truncate">
-                Email: <strong className="text-ink font-semibold">{email}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setStep(1);
-                  setOtp("");
-                  setError("");
-                }}
-                className="inline-flex items-center gap-1 font-semibold text-[#C81E2B] hover:underline bg-transparent border-0 shrink-0 min-h-[30px] px-1.5 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                Đổi email
-              </button>
-            </div>
-
-            <Input
-              label="Mã xác thực OTP (6 chữ số)"
-              required
-              autoFocus
-              maxLength={6}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="● ● ● ● ● ●"
-              inputClassName="font-mono tracking-[0.34em] text-center text-lg font-extrabold rounded-xl"
-              value={otp}
-              error={error}
-              onChange={(e) => {
-                setOtp(e.target.value.replace(/\s+/g, ""));
-                if (error) setError("");
-              }}
-            />
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={loading}
-              leftIcon={<ShieldCheck className="w-4 h-4" />}
-              className="rounded-[12px] shadow-[0_8px_22px_-8px_rgba(11,19,36,0.52)]"
-            >
-              {loading ? "Đang xác thực..." : "Hoàn tất & Vào trang chủ"}
-            </Button>
-
-            <OtpSpamHint delayMs={10000} />
-
-            <div className="flex items-center justify-between text-xs text-ink-muted pt-1">
-              <span>Chưa nhận được mã?</span>
-              <button
-                type="button"
-                disabled={countdown > 0 || resending}
-                onClick={handleResendOtp}
-                className="inline-flex items-center gap-1.5 font-semibold text-ink hover:text-[#C81E2B] disabled:opacity-50 bg-transparent border-0 min-h-[34px] cursor-pointer"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
-                  aria-hidden="true"
-                />
-                {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại mã OTP"}
-              </button>
-            </div>
-          </motion.form>
-        )}
-      </AnimatePresence>
+              {countdown > 0 ? `Gửi lại sau ${countdown}s` : "Gửi lại mã OTP"}
+            </button>
+          </div>
+        </form>
+      )}
 
       <p className="text-center text-xs text-ink-secondary pt-3.5 mt-1 border-t border-[#0B1324]/[0.07] m-0">
         Đã có tài khoản StyleStore?{" "}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   ArrowLeft,
   ShieldCheck,
@@ -21,7 +21,6 @@ import RegisterForm from "../Register/RegisterForm";
 import ForgotPasswordForm from "../ForgotPassword/ForgotPasswordForm";
 import GoogleSignInButton from "../Google/GoogleSignInButton";
 import {
-  AUTH_PANEL_TRANSITION,
   AuthBrandLockup,
   SovereigntyMark,
   OtpSpamHint,
@@ -338,15 +337,10 @@ const LoginForm = () => {
         {/* Lower Editorial Headline + Frosted Proof Strip + Single Unclipped Sovereignty Footer */}
         <div className="relative z-10 flex flex-col gap-6 mt-auto pt-12">
           <div className="max-w-[540px]">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={mode}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={AUTH_PANEL_TRANSITION}
-                className="flex flex-col gap-3.5"
-              >
+            <div
+              key={mode}
+              className="ss-page-enter flex flex-col gap-3.5"
+            >
                 <div className="inline-flex items-center gap-2 w-fit px-3 py-1 rounded-full bg-[#070D19]/65 border border-white/15 backdrop-blur-md">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#E12D39]" aria-hidden="true" />
                   <span className="text-[10.5px] font-mono font-bold uppercase tracking-[0.16em] text-white/90">
@@ -365,8 +359,7 @@ const LoginForm = () => {
                 <p className="text-sm xl:text-[15px] text-white/75 leading-relaxed m-0 max-w-[44ch]">
                   {editorial.description}
                 </p>
-              </motion.div>
-            </AnimatePresence>
+            </div>
           </div>
 
           {/* Frosted Glass Performance Metrics Dock */}
@@ -493,16 +486,12 @@ const LoginForm = () => {
               </div>
             )}
 
-            {/* Smooth Crossfading Active Form Body */}
-            <AnimatePresence mode="wait" initial={false}>
+            {/* Instant-Mount Animated Active Form Body */}
+            <div>
               {mode === "login" && (
-                <motion.div
+                <div
                   key="auth-view-login"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={AUTH_PANEL_TRANSITION}
-                  className="flex flex-col gap-4"
+                  className="ss-page-enter flex flex-col gap-4"
                 >
                   <div className="mb-1">
                     <h2 className="text-2xl sm:text-[26px] font-display font-extrabold tracking-[-0.03em] text-ink m-0">
@@ -548,18 +537,13 @@ const LoginForm = () => {
                     })}
                   </div>
 
-                  <AnimatePresence mode="wait" initial={false}>
-                    {loginMethod === "password" ? (
-                      <motion.form
-                        key="login-method-password"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                        onSubmit={handleLoginSubmit}
-                        noValidate
-                        className="flex flex-col gap-4"
-                      >
+                  {loginMethod === "password" ? (
+                    <form
+                      key="login-method-password"
+                      onSubmit={handleLoginSubmit}
+                      noValidate
+                      className="ss-page-enter flex flex-col gap-4"
+                    >
                         <Input
                           label="Tài khoản / Email / SĐT"
                           name="id"
@@ -623,23 +607,18 @@ const LoginForm = () => {
                         >
                           {loading ? "Đang đăng nhập..." : "Đăng nhập"}
                         </Button>
-                      </motion.form>
+                    </form>
                     ) : !otpSent ? (
-                      <motion.form
-                        key="login-method-otp-request"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                        onSubmit={handleRequestLoginOtp}
-                        noValidate
-                        className="flex flex-col gap-4"
-                      >
+                    <form
+                      key="login-method-otp-request"
+                      onSubmit={handleRequestLoginOtp}
+                      noValidate
+                      className="ss-page-enter flex flex-col gap-4"
+                    >
                         <Input
                           label="Email đã đăng ký"
                           type="email"
                           required
-                          autoFocus
                           autoComplete="email"
                           placeholder="ban@email.com"
                           value={otpEmail}
@@ -662,18 +641,14 @@ const LoginForm = () => {
                             ? "Đang gửi mã OTP..."
                             : "Gửi mã OTP đăng nhập"}
                         </Button>
-                      </motion.form>
+                    </form>
                     ) : (
-                      <motion.form
-                        key="login-method-otp-verify"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                        onSubmit={handleVerifyLoginOtp}
-                        noValidate
-                        className="flex flex-col gap-4"
-                      >
+                    <form
+                      key="login-method-otp-verify"
+                      onSubmit={handleVerifyLoginOtp}
+                      noValidate
+                      className="ss-page-enter flex flex-col gap-4"
+                    >
                         <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-2 text-xs">
                           <span className="text-ink-secondary truncate">
                             Email:{" "}
@@ -697,7 +672,6 @@ const LoginForm = () => {
                         <Input
                           label="Mã OTP (6 chữ số)"
                           required
-                          autoFocus
                           maxLength={6}
                           inputMode="numeric"
                           autoComplete="one-time-code"
@@ -746,9 +720,8 @@ const LoginForm = () => {
                               : "Gửi lại OTP"}
                           </button>
                         </div>
-                      </motion.form>
+                    </form>
                     )}
-                  </AnimatePresence>
 
                   <div className="relative my-1.5">
                     <div
@@ -773,16 +746,13 @@ const LoginForm = () => {
                     onSuccess={handleGoogleSuccess}
                     onError={handleGoogleError}
                   />
-                </motion.div>
+                </div>
               )}
 
               {mode === "register" && (
-                <motion.div
+                <div
                   key="auth-view-register"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={AUTH_PANEL_TRANSITION}
+                  className="ss-page-enter"
                 >
                   <RegisterForm
                     initialEmail={location.state?.prefillEmail || ""}
@@ -795,25 +765,22 @@ const LoginForm = () => {
                       manualRedirectRef.current = false;
                     }}
                   />
-                </motion.div>
+                </div>
               )}
 
               {mode === "forgot" && (
-                <motion.div
+                <div
                   key="auth-view-forgot"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={AUTH_PANEL_TRANSITION}
+                  className="ss-page-enter"
                 >
                   <ForgotPasswordForm
                     forgotPasswordEmail={forgotEmail}
                     setForgotPasswordEmail={setForgotEmail}
                     onCancel={() => setMode("login")}
                   />
-                </motion.div>
+                </div>
               )}
-            </AnimatePresence>
+            </div>
           </motion.div>
         </div>
 
