@@ -18,6 +18,9 @@ import jakarta.servlet.http.HttpServletRequest;
 public class AiAssistantAPI {
 
     private static final int MAX_REQUESTS_PER_MINUTE = 25;
+    private static final long WINDOW_MS = 60_000L;
+    private static final int CLEANUP_THRESHOLD = 200;
+
     private final AiShoppingService aiShoppingService;
     private final ConcurrentHashMap<String, RateWindow> rateWindows = new ConcurrentHashMap<>();
 
@@ -43,8 +46,11 @@ public class AiAssistantAPI {
 
     private boolean allowRequest(String ip) {
         long now = System.currentTimeMillis();
+        if (rateWindows.size() > CLEANUP_THRESHOLD) {
+            rateWindows.entrySet().removeIf(e -> now - e.getValue().windowStart > WINDOW_MS * 2);
+        }
         RateWindow win = rateWindows.compute(ip, (k, existing) -> {
-            if (existing == null || now - existing.windowStart > 60_000L) {
+            if (existing == null || now - existing.windowStart > WINDOW_MS) {
                 return new RateWindow(now, 1);
             }
             existing.count++;

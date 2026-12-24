@@ -288,7 +288,7 @@ const AiShoppingAssistant = () => {
     (prefs.brand ? 1 : 0) +
     (prefs.size ? 1 : 0);
 
-  const sendMessage = async (textOverride, prefsOverride = null) => {
+  const sendMessage = async (textOverride, prefsOverride = null, requestType = "chat") => {
     const text = String(textOverride !== undefined ? textOverride : input).trim();
     if (sending) return;
     if (!text && !prefsOverride) return;
@@ -315,6 +315,7 @@ const AiShoppingAssistant = () => {
     try {
       const res = await aiAssistantApi.chat({
         message: text,
+        requestType,
         history: nextHistory,
         preferences: buildPayloadPrefs(prefsOverride),
       });
@@ -369,7 +370,7 @@ const AiShoppingAssistant = () => {
       parts.length > 0
         ? `Tìm giúp mình: ${parts.join(", ")}`
         : "Gợi ý sản phẩm nổi bật nhất hiện tại";
-    sendMessage(summaryText, prefs);
+    sendMessage(summaryText, prefs, "filter");
   };
 
   const handleResetChat = () => {
@@ -523,7 +524,7 @@ const AiShoppingAssistant = () => {
                             const next = { ...prefs, mode: key };
                             setPrefs(next);
                             if (key !== "all") {
-                              sendMessage(`Gợi ý nhóm ${label}`, next);
+                              sendMessage(`Gợi ý nhóm ${label}`, next, "filter");
                             }
                           }}
                           className={`px-2 py-1 text-[10px] sm:text-[10.5px] font-mono font-bold uppercase tracking-[0.02em] whitespace-nowrap border rounded-none cursor-pointer transition-colors shrink-0 ${
@@ -840,7 +841,7 @@ const AiShoppingAssistant = () => {
                                   <div className="mt-auto pt-1 flex items-end justify-between gap-1">
                                     <div className="min-w-0">
                                       <span className="block text-[12px] font-mono font-bold text-[#0B0D12] tabular-nums leading-none">
-                                        {formatVND(p.price)}
+                                        {p.maxPrice && p.maxPrice > p.price ? `Từ ${formatVND(p.price)}` : formatVND(p.price)}
                                       </span>
                                       {p.compareAtPrice && p.compareAtPrice > p.price && (
                                         <span className="block text-[10px] font-mono text-[#A1A1AA] line-through tabular-nums mt-0.5">
@@ -887,7 +888,7 @@ const AiShoppingAssistant = () => {
                         onClick={() => {
                           const next = { ...prefs, mode };
                           setPrefs(next);
-                          sendMessage(prompt, next);
+                          sendMessage(prompt, next, "filter");
                         }}
                         className="text-left p-2.5 border border-[#E4E4E7] hover:border-[#0B0D12] bg-[#FAFAFA] hover:bg-white rounded-none cursor-pointer transition-colors flex flex-col gap-1"
                       >

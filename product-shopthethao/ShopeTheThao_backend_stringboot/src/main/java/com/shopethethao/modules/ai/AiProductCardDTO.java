@@ -19,6 +19,7 @@ public class AiProductCardDTO {
     private String category;
     private String brand;
     private BigDecimal price;
+    private BigDecimal maxPrice;
     private BigDecimal compareAtPrice;
     private int discountPercentage;
     private String thumbnail;

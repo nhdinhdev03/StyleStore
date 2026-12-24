@@ -9,6 +9,7 @@ import lombok.Data;
 public class AiChatRequest {
 
     private String message;
+    private String requestType; // "chat" (default) or "filter" (quick tab/filter clicks — 0 AI quota)
     private List<HistoryTurn> history;
     private Preferences preferences;
 
@@ -20,7 +21,8 @@ public class AiChatRequest {
 
     @Data
     public static class Preferences {
-        private String mode; // "all", "new", "bestseller", "featured", "budget"
+        private String mode; // "all", "new", "bestseller", "featured", "budget", "expensive", "cheapest",
+                             // "discount"
         private BigDecimal minPrice;
         private BigDecimal maxPrice;
         private String category;
