@@ -14,7 +14,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -52,6 +54,9 @@ import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.PersistenceException;
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
@@ -98,6 +103,12 @@ public class TrashAPI {
 
     @Autowired
     private UserHistoryService userHistoryService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @GetMapping
     public ResponseEntity<?> listTrash(
@@ -494,7 +505,6 @@ public class TrashAPI {
         }
     }
 
-    @Transactional
     @DeleteMapping("/{module}/{id}/permanent")
     public ResponseEntity<?> permanentDeleteItem(
             @PathVariable String module,
@@ -507,95 +517,138 @@ public class TrashAPI {
 
         String mod = module != null ? module.trim().toUpperCase() : "";
         String actor = getCurrentUserId();
+        String clientIp = request != null ? request.getRemoteAddr() : null;
+        String userAgent = request != null ? request.getHeader("User-Agent") : null;
 
         try {
-            String deletedLabel;
-            switch (mod) {
-                case "PRODUCTS" -> {
-                    Integer pid = Integer.valueOf(id);
-                    Optional<Product> opt = productsDAO.findById(pid);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Sản phẩm #" + pid + " (" + opt.get().getName() + ")";
-                    productsDAO.delete(opt.get());
-                    productsDAO.flush();
+            // Pre-check NO_ACTION foreign key dependencies for accounts so we return a clean
+            // 409 Conflict explanation instead of hitting a SQL Server FK constraint rollback.
+            if ("ACCOUNTS".equals(mod) || "STAFF".equals(mod)) {
+                Optional<Account> checkOpt = accountDAO.findById(id);
+                if (checkOpt.isEmpty() || checkOpt.get().getDeletedAt() == null) {
+                    return notFoundInTrash();
                 }
-                case "CATEGORIES" -> {
-                    Integer cid = Integer.valueOf(id);
-                    Optional<Categorie> opt = categorieDAO.findById(cid);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Danh mục #" + cid + " (" + opt.get().getName() + ")";
-                    categorieDAO.deleteById(cid);
-                    categorieDAO.flush();
+                List<String> blockers = findAccountDeleteBlockers(id);
+                if (!blockers.isEmpty()) {
+                    String blockedMsg = "Không thể xóa vĩnh viễn tài khoản #" + id
+                            + " vì đang liên kết với: " + String.join(", ", blockers)
+                            + ". Vui lòng giữ trong Thùng rác hoặc khóa tài khoản để bảo toàn dữ liệu.";
+                    if (actor != null && userHistoryService != null) {
+                        userHistoryService.logUserActionSafely(
+                                actor,
+                                UserActionType.PERMANENT_DELETE_DATA,
+                                "Chặn xóa vĩnh viễn tài khoản #" + id + " (" + String.join(", ", blockers) + ")",
+                                clientIp,
+                                userAgent,
+                                0);
+                    }
+                    return ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(new MessageResponse(blockedMsg));
                 }
-                case "BRANDS" -> {
-                    Integer bid = Integer.valueOf(id);
-                    Optional<Brand> opt = brandDAO.findById(bid);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Thương hiệu #" + bid + " (" + opt.get().getName() + ")";
-                    brandDAO.deleteById(bid);
-                    brandDAO.flush();
+            }
+
+            // Run delete inside an explicit TransactionTemplate so any FK DataIntegrityViolationException
+            // rolls back cleanly inside catch instead of throwing UnexpectedRollbackException (HTTP 500).
+            TransactionTemplate txTemplate = new TransactionTemplate(transactionManager);
+            String deletedLabel = txTemplate.execute(status -> {
+                switch (mod) {
+                    case "PRODUCTS" -> {
+                        Integer pid = Integer.valueOf(id);
+                        Optional<Product> opt = productsDAO.findById(pid);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Sản phẩm #" + pid + " (" + opt.get().getName() + ")";
+                        productsDAO.delete(opt.get());
+                        productsDAO.flush();
+                        return label;
+                    }
+                    case "CATEGORIES" -> {
+                        Integer cid = Integer.valueOf(id);
+                        Optional<Categorie> opt = categorieDAO.findById(cid);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Danh mục #" + cid + " (" + opt.get().getName() + ")";
+                        categorieDAO.deleteById(cid);
+                        categorieDAO.flush();
+                        return label;
+                    }
+                    case "BRANDS" -> {
+                        Integer bid = Integer.valueOf(id);
+                        Optional<Brand> opt = brandDAO.findById(bid);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Thương hiệu #" + bid + " (" + opt.get().getName() + ")";
+                        brandDAO.deleteById(bid);
+                        brandDAO.flush();
+                        return label;
+                    }
+                    case "SUPPLIERS" -> {
+                        Integer sid = Integer.valueOf(id);
+                        Optional<Supplier> opt = supplierDAO.findById(sid);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Nhà cung cấp #" + sid + " (" + opt.get().getName() + ")";
+                        supplierDAO.deleteById(sid);
+                        supplierDAO.flush();
+                        return label;
+                    }
+                    case "SIZES" -> {
+                        Integer szId = Integer.valueOf(id);
+                        Optional<Size> opt = sizeDAO.findById(szId);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Kích cỡ #" + szId + " (" + opt.get().getName() + ")";
+                        sizeDAO.deleteById(szId);
+                        sizeDAO.flush();
+                        return label;
+                    }
+                    case "ATTRIBUTES" -> {
+                        Integer aid = Integer.valueOf(id);
+                        Optional<ProductAttributes> opt = productAttributesDAO.findById(aid);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Thuộc tính #" + aid + " (" + opt.get().getName() + ")";
+                        productAttributesDAO.deleteById(aid);
+                        productAttributesDAO.flush();
+                        return label;
+                    }
+                    case "VARIANTS" -> {
+                        Integer vid = Integer.valueOf(id);
+                        Optional<ProductSize> opt = productSizeDAO.findById(vid);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Biến thể SKU " + opt.get().getSku();
+                        productSizeDAO.deleteById(vid);
+                        productSizeDAO.flush();
+                        return label;
+                    }
+                    case "ACCOUNTS", "STAFF" -> {
+                        Optional<Account> opt = accountDAO.findById(id);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Tài khoản #" + id;
+                        accountDAO.deleteById(id);
+                        accountDAO.flush();
+                        return label;
+                    }
+                    case "COMMENTS" -> {
+                        Integer cmId = Integer.valueOf(id);
+                        Optional<Comment> opt = commentDAO.findById(cmId);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Bình luận #" + cmId;
+                        commentDAO.deleteById(cmId);
+                        commentDAO.flush();
+                        return label;
+                    }
+                    case "STOCK_RECEIPTS" -> {
+                        Integer srId = Integer.valueOf(id);
+                        Optional<StockReceipt> opt = stockReceiptsDAO.findById(srId);
+                        if (opt.isEmpty() || opt.get().getDeletedAt() == null) return null;
+                        String label = "Phiếu nhập kho #" + srId;
+                        inventoryTransactionDAO.deleteByReceiptId(srId);
+                        receiptProductDAO.deleteByStockReceiptId(srId);
+                        stockReceiptsDAO.deleteById(srId);
+                        stockReceiptsDAO.flush();
+                        return label;
+                    }
+                    default -> throw new IllegalArgumentException("Loại dữ liệu không hợp lệ: " + module);
                 }
-                case "SUPPLIERS" -> {
-                    Integer sid = Integer.valueOf(id);
-                    Optional<Supplier> opt = supplierDAO.findById(sid);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Nhà cung cấp #" + sid + " (" + opt.get().getName() + ")";
-                    supplierDAO.deleteById(sid);
-                    supplierDAO.flush();
-                }
-                case "SIZES" -> {
-                    Integer szId = Integer.valueOf(id);
-                    Optional<Size> opt = sizeDAO.findById(szId);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Kích cỡ #" + szId + " (" + opt.get().getName() + ")";
-                    sizeDAO.deleteById(szId);
-                    sizeDAO.flush();
-                }
-                case "ATTRIBUTES" -> {
-                    Integer aid = Integer.valueOf(id);
-                    Optional<ProductAttributes> opt = productAttributesDAO.findById(aid);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Thuộc tính #" + aid + " (" + opt.get().getName() + ")";
-                    productAttributesDAO.deleteById(aid);
-                    productAttributesDAO.flush();
-                }
-                case "VARIANTS" -> {
-                    Integer vid = Integer.valueOf(id);
-                    Optional<ProductSize> opt = productSizeDAO.findById(vid);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Biến thể SKU " + opt.get().getSku();
-                    productSizeDAO.deleteById(vid);
-                    productSizeDAO.flush();
-                }
-                case "ACCOUNTS", "STAFF" -> {
-                    Optional<Account> opt = accountDAO.findById(id);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Tài khoản #" + id;
-                    accountDAO.deleteById(id);
-                    accountDAO.flush();
-                }
-                case "COMMENTS" -> {
-                    Integer cmId = Integer.valueOf(id);
-                    Optional<Comment> opt = commentDAO.findById(cmId);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Bình luận #" + cmId;
-                    commentDAO.deleteById(cmId);
-                    commentDAO.flush();
-                }
-                case "STOCK_RECEIPTS" -> {
-                    Integer srId = Integer.valueOf(id);
-                    Optional<StockReceipt> opt = stockReceiptsDAO.findById(srId);
-                    if (opt.isEmpty() || opt.get().getDeletedAt() == null) return notFoundInTrash();
-                    deletedLabel = "Phiếu nhập kho #" + srId;
-                    inventoryTransactionDAO.deleteByReceiptId(srId);
-                    receiptProductDAO.deleteByStockReceiptId(srId);
-                    stockReceiptsDAO.deleteById(srId);
-                    stockReceiptsDAO.flush();
-                }
-                default -> {
-                    return ResponseEntity.badRequest()
-                            .body(new MessageResponse("Loại dữ liệu không hợp lệ: " + module));
-                }
+            });
+
+            if (deletedLabel == null) {
+                return notFoundInTrash();
             }
 
             if (actor != null && userHistoryService != null) {
@@ -603,21 +656,48 @@ public class TrashAPI {
                         actor,
                         UserActionType.PERMANENT_DELETE_DATA,
                         "Xóa vĩnh viễn khỏi Thùng rác: " + deletedLabel,
-                        request != null ? request.getRemoteAddr() : null,
-                        request != null ? request.getHeader("User-Agent") : null,
+                        clientIp,
+                        userAgent,
                         1);
             }
 
             return ResponseEntity.ok(new MessageResponse("Đã xóa vĩnh viễn " + deletedLabel + "."));
-        } catch (DataIntegrityViolationException e) {
+        } catch (IllegalArgumentException e) {
+            String msg = e instanceof NumberFormatException
+                    ? "Mã bản ghi không hợp lệ."
+                    : e.getMessage();
+            return ResponseEntity.badRequest().body(new MessageResponse(msg));
+        } catch (DataIntegrityViolationException | PersistenceException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(new MessageResponse("Không thể xóa vĩnh viễn vì dữ liệu đang được liên kết với đơn hàng hoặc lịch sử hệ thống."));
-        } catch (NumberFormatException e) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Mã bản ghi không hợp lệ."));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new MessageResponse("Lỗi khi xóa vĩnh viễn dữ liệu: " + e.getMessage()));
         }
+    }
+
+    private List<String> findAccountDeleteBlockers(String accountId) {
+        List<String> blockers = new ArrayList<>();
+        long invoices = countByQuery("SELECT COUNT(1) FROM dbo.Invoices WHERE user_id = :id", accountId);
+        if (invoices > 0) blockers.add(invoices + " hóa đơn");
+        long statusHistory = countByQuery("SELECT COUNT(1) FROM dbo.Invoice_Status_History WHERE changed_by = :id", accountId);
+        if (statusHistory > 0) blockers.add(statusHistory + " lịch sử trạng thái đơn");
+        long stockReceipts = countByQuery("SELECT COUNT(1) FROM dbo.Stock_Receipts WHERE created_by = :id", accountId);
+        if (stockReceipts > 0) blockers.add(stockReceipts + " phiếu nhập kho");
+        long comments = countByQuery("SELECT COUNT(1) FROM dbo.Comments WHERE user_id = :id", accountId);
+        if (comments > 0) blockers.add(comments + " bình luận");
+        long lockReasons = countByQuery("SELECT COUNT(1) FROM dbo.lock_reasons WHERE account_id = :id", accountId);
+        if (lockReasons > 0) blockers.add(lockReasons + " lịch sử khóa tài khoản");
+        long userHistories = countByQuery("SELECT COUNT(1) FROM dbo.UserHistory WHERE user_id = :id", accountId);
+        if (userHistories > 0) blockers.add(userHistories + " nhật ký hoạt động");
+        return blockers;
+    }
+
+    private long countByQuery(String sql, String id) {
+        Object result = entityManager.createNativeQuery(sql)
+                .setParameter("id", id)
+                .getSingleResult();
+        return result instanceof Number n ? n.longValue() : 0L;
     }
 
     private ResponseEntity<MessageResponse> notFoundInTrash() {

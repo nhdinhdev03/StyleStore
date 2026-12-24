@@ -10,8 +10,8 @@ import {
   Tabs,
   Badge,
   Empty,
-  message,
 } from "antd";
+import { toast as message } from "components/ui/Toast";
 import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { RotateCcw, Trash2, ShieldAlert, Package, Users, FolderOpen } from "lucide-react";
 import dayjs from "dayjs";
@@ -174,11 +174,15 @@ const AdminTrash = () => {
       const res = await trashApi.permanentDelete(record.module, record.id);
       message.success(res?.message || "Đã xóa vĩnh viễn bản ghi.");
       fetchTrash();
+      return true;
     } catch (error) {
       message.error(
         error?.response?.data?.message ||
-          "Không thể xóa vĩnh viễn bản ghi đang có dữ liệu liên kết!"
+          "Không thể xóa vĩnh viễn bản ghi đang có dữ liệu liên kết!",
+        undefined,
+        6000
       );
+      return false;
     } finally {
       setBusyKey(null);
     }

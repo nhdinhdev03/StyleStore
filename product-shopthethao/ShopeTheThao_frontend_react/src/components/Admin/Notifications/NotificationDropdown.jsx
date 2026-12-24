@@ -120,6 +120,8 @@ const NotificationDropdown = () => {
   const adminActivitiesRef = useRef([]);
   const hasLoadedInitialAuthRef = useRef(false);
   const hasLoadedInitialAdminRef = useRef(false);
+  const toastedAuthIdsRef = useRef(new Set());
+  const toastedAdminIdsRef = useRef(new Set());
   const loadingTimeoutRef = useRef(null);
 
   useEffect(() => {
@@ -162,6 +164,8 @@ const NotificationDropdown = () => {
     setActiveTabKey("1");
     hasLoadedInitialAuthRef.current = false;
     hasLoadedInitialAdminRef.current = false;
+    toastedAuthIdsRef.current.clear();
+    toastedAdminIdsRef.current.clear();
     userHistorySSE.closeAllConnections();
   }, [viewerIdentityKey]);
 
@@ -212,11 +216,17 @@ const NotificationDropdown = () => {
       }
 
       const authList = filterVisible(authResponse?.data?.content || []);
+      authList.forEach((item) => {
+        if (item?.idHistory != null) toastedAuthIdsRef.current.add(item.idHistory);
+      });
       setAuthActivities(authList);
       hasLoadedInitialAuthRef.current = true;
 
       if (isAdmin) {
         const adminList = filterVisible(adminResponse?.data?.content || []);
+        adminList.forEach((item) => {
+          if (item?.idHistory != null) toastedAdminIdsRef.current.add(item.idHistory);
+        });
         setAdminActivities(adminList);
         hasLoadedInitialAdminRef.current = true;
       } else {
@@ -261,14 +271,25 @@ const NotificationDropdown = () => {
           : newItem;
       });
 
-      if (hasLoadedInitialAuthRef.current && !dropdownOpenRef.current) {
-        const newItems = updatedContent.filter(
-          (item) =>
-            item.readStatus === 0 &&
-            !authActivitiesRef.current.some(
-              (existing) => existing.idHistory === item.idHistory
-            )
-        );
+      if (!hasLoadedInitialAuthRef.current) {
+        updatedContent.forEach((item) => {
+          if (item?.idHistory != null) toastedAuthIdsRef.current.add(item.idHistory);
+        });
+      } else if (!dropdownOpenRef.current) {
+        const normalizedViewer = String(viewerUserId || "").trim().toLowerCase();
+        const newItems = updatedContent.filter((item) => {
+          if (item?.idHistory == null || toastedAuthIdsRef.current.has(item.idHistory)) {
+            return false;
+          }
+          toastedAuthIdsRef.current.add(item.idHistory);
+          if (item.readStatus !== 0) return false;
+          if (authActivitiesRef.current.some((existing) => existing.idHistory === item.idHistory)) {
+            return false;
+          }
+          // Skip self-triggered login/logout echo — page already shows action feedback
+          const actorId = String(item.userId || "").trim().toLowerCase();
+          return !normalizedViewer || actorId !== normalizedViewer;
+        });
         if (newItems.length > 0) {
           const latestSummary = buildReadableActivitySummary(newItems[0]);
           message.info(
@@ -299,14 +320,25 @@ const NotificationDropdown = () => {
               : newItem;
           });
 
-          if (hasLoadedInitialAdminRef.current && !dropdownOpenRef.current) {
-            const newItems = updatedContent.filter(
-              (item) =>
-                item.readStatus === 0 &&
-                !adminActivitiesRef.current.some(
-                  (existing) => existing.idHistory === item.idHistory
-                )
-            );
+          if (!hasLoadedInitialAdminRef.current) {
+            updatedContent.forEach((item) => {
+              if (item?.idHistory != null) toastedAdminIdsRef.current.add(item.idHistory);
+            });
+          } else if (!dropdownOpenRef.current) {
+            const normalizedViewer = String(viewerUserId || "").trim().toLowerCase();
+            const newItems = updatedContent.filter((item) => {
+              if (item?.idHistory == null || toastedAdminIdsRef.current.has(item.idHistory)) {
+                return false;
+              }
+              toastedAdminIdsRef.current.add(item.idHistory);
+              if (item.readStatus !== 0) return false;
+              if (adminActivitiesRef.current.some((existing) => existing.idHistory === item.idHistory)) {
+                return false;
+              }
+              // Skip self-triggered admin action echo — current page already shows the success/error toast
+              const actorId = String(item.userId || "").trim().toLowerCase();
+              return !normalizedViewer || actorId !== normalizedViewer;
+            });
             if (newItems.length > 0) {
               const latestSummary = buildReadableActivitySummary(newItems[0]);
               message.info(
@@ -329,7 +361,7 @@ const NotificationDropdown = () => {
       authUnsubscribe();
       adminUnsubscribe();
     };
-  }, [isAdmin, filterVisible, viewerIdentityKey]);
+  }, [isAdmin, filterVisible, viewerIdentityKey, viewerUserId]);
 
   // Sync when items are marked read from UserHistory page
   useEffect(() => {

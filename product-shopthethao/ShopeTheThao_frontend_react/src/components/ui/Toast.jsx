@@ -57,6 +57,7 @@ const TONE_MAP = {
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
   const timersRef = useRef(new Map());
+  const lastShownRef = useRef({ key: "", at: 0 });
 
   const dismiss = useCallback((id) => {
     const timer = timersRef.current.get(id);
@@ -70,13 +71,25 @@ export const ToastProvider = ({ children }) => {
   const show = useCallback(
     ({ title, description, tone = "info", duration = 3600 }) => {
       if (!title) return null;
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const now = Date.now();
+      const dedupeKey = `${tone}|${String(title).trim()}|${String(description || "").trim()}`;
+      // Skip exact duplicate notifications triggered back-to-back
+      if (lastShownRef.current.key === dedupeKey && now - lastShownRef.current.at < 2500) {
+        return null;
+      }
+      lastShownRef.current = { key: dedupeKey, at: now };
+
+      // Clear any previous toast timers so strictly 1 notification is shown at a time
+      timersRef.current.forEach((timerId) => clearTimeout(timerId));
+      timersRef.current.clear();
+
+      const id = `${now}-${Math.random().toString(36).slice(2, 7)}`;
       const theme =
         typeof window !== "undefined" &&
         window.location.pathname.startsWith(`/${ADMIN_PREFIX}`)
           ? "admin"
           : "store";
-      setToasts((prev) => [...prev.slice(-3), { id, title, description, tone, theme }]);
+      setToasts([{ id, title, description, tone, theme }]);
       if (duration > 0) {
         const timer = setTimeout(() => dismiss(id), duration);
         timersRef.current.set(id, timer);
@@ -117,8 +130,8 @@ export const ToastProvider = ({ children }) => {
         aria-atomic="false"
         className="fixed top-[calc(var(--ss-header-height,56px)+var(--ss-topbar-height,0px)+12px+env(safe-area-inset-top,0px))] sm:top-20 right-3 sm:right-4 z-toast flex flex-col gap-2.5 w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
       >
-        <AnimatePresence initial={false}>
-          {toasts.map((item) => {
+        <AnimatePresence mode="wait" initial={false}>
+          {toasts.slice(-1).map((item) => {
             const cfg = TONE_MAP[item.tone] || TONE_MAP.info;
             const Icon = cfg.Icon;
             return (
@@ -126,10 +139,10 @@ export const ToastProvider = ({ children }) => {
                 key={item.id}
                 data-theme={item.theme || "store"}
                 role="status"
-                initial={{ opacity: 0, x: 24, scale: 0.96 }}
+                initial={{ opacity: 0, x: 20, scale: 0.97 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 24, scale: 0.96 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                exit={{ opacity: 0, x: 20, scale: 0.97, transition: { duration: 0.12 } }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 className={`pointer-events-auto flex items-start gap-3 p-4 rounded-md border shadow-ss-lg ${cfg.classes}`}
               >
                 <Icon
