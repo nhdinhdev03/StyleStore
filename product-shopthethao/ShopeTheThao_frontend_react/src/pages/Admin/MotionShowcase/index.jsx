@@ -76,6 +76,8 @@ const AdminMotionShowcase = () => {
   const [syncingDefaults, setSyncingDefaults] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [sectionTab, setSectionTab] = useState("ALL_VIEW"); // ALL_VIEW | RUNNING | APPAREL | DEALS | ALL | HIDDEN
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Multi-select product picker modal
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -119,6 +121,14 @@ const AdminMotionShowcase = () => {
     window.addEventListener("ss:be-reconnected", onReconnected);
     return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [fetchItems]);
+
+  useEffect(() => {
+    const liveIds = new Set(items.map((it) => it.id));
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => liveIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [items]);
 
   const productMap = useMemo(() => {
     const map = new Map();
@@ -171,6 +181,53 @@ const AdminMotionShowcase = () => {
       return true;
     });
   }, [items, sectionTab, searchText, productMap]);
+
+  const visibleIds = useMemo(() => filteredItems.map((it) => it.id), [filteredItems]);
+  const selectedInView = useMemo(
+    () => visibleIds.filter((id) => selectedIds.includes(id)),
+    [visibleIds, selectedIds]
+  );
+  const allVisibleSelected =
+    visibleIds.length > 0 && selectedInView.length === visibleIds.length;
+  const someVisibleSelected = selectedInView.length > 0 && !allVisibleSelected;
+
+  const toggleSelectItem = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllVisible = (checked) => {
+    setSelectedIds((prev) => {
+      if (checked) {
+        return Array.from(new Set([...prev, ...visibleIds]));
+      }
+      const removeSet = new Set(visibleIds);
+      return prev.filter((id) => !removeSet.has(id));
+    });
+  };
+
+  const handleBulkDelete = async (targetIds, clearAll = false) => {
+    if (!clearAll && (!Array.isArray(targetIds) || targetIds.length === 0)) return;
+    setBulkDeleting(true);
+    try {
+      const res = await motionShowcaseApi.bulkDelete(
+        clearAll ? { all: true } : { ids: targetIds }
+      );
+      setItems(Array.isArray(res?.items) ? res.items : []);
+      setSelectedIds([]);
+      notifyMotionShowcaseUpdated();
+      message.success(
+        `Đã gỡ nhanh ${res?.deletedCount ?? targetIds.length} sản phẩm khỏi Showcase 3D.`
+      );
+    } catch (err) {
+      message.error(
+        err?.response?.data?.message || "Không thể xóa nhanh sản phẩm khỏi Showcase 3D."
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
 
   const pickerCategoryOptions = useMemo(() => {
     const names = Array.from(
@@ -611,24 +668,110 @@ const AdminMotionShowcase = () => {
             </Empty>
           </div>
         ) : (
-          <div className="divide-y divide-[#f4f4f5]">
-            {filteredItems.map((item, idx) => {
-              const prod = productMap.get(Number(item.productId));
-              const available = prod ? isProductAvailable(prod) : false;
-              const tabInfo = TAB_META[item.tabGroup] || TAB_META.ALL;
-              const auraInfo = AURA_META[item.auraTheme] || AURA_META.AUTO;
-              const globalIndex = items.findIndex((r) => r.id === item.id);
-
-              return (
-                <div
-                  key={item.id}
-                  className={`p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3.5 transition-colors ${
-                    item.isActive ? "bg-white hover:bg-[#fafafa]" : "bg-[#fafafa]/80 opacity-80"
-                  }`}
+          <>
+            {/* Quick-Delete & Multi-Select Header Bar */}
+            <div className="px-3.5 sm:px-4 py-2.5 bg-[#fafafa] border-b border-[#f4f4f5] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Checkbox
+                  checked={allVisibleSelected}
+                  indeterminate={someVisibleSelected}
+                  onChange={(e) => toggleSelectAllVisible(e.target.checked)}
                 >
-                  {/* Order + Thumbnail + Info */}
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="flex flex-col items-center gap-0.5 shrink-0">
+                  <span className="text-[12.5px] font-medium text-[#3f3f46]">
+                    {selectedInView.length > 0
+                      ? `Đã chọn ${selectedInView.length} / ${filteredItems.length} mục`
+                      : `Chọn tất cả (${filteredItems.length})`}
+                  </span>
+                </Checkbox>
+                {selectedInView.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds([])}
+                    className="text-[12px] font-medium text-[#71717a] hover:text-[#09090b] bg-transparent border-0 p-0 cursor-pointer underline underline-offset-2"
+                  >
+                    Bỏ chọn
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
+                {selectedInView.length > 0 && (
+                  <Popconfirm
+                    title={`Xóa ${selectedInView.length} mục đã chọn?`}
+                    description="Sản phẩm gốc trong kho vẫn giữ nguyên — chỉ gỡ khỏi Showcase 3D."
+                    okText="Xóa đã chọn"
+                    cancelText="Hủy"
+                    okButtonProps={{ danger: true }}
+                    onConfirm={() => handleBulkDelete(selectedInView, false)}
+                  >
+                    <Button
+                      danger
+                      size="small"
+                      loading={bulkDeleting}
+                      icon={<Trash2 className="w-3.5 h-3.5" />}
+                    >
+                      Xóa đã chọn ({selectedInView.length})
+                    </Button>
+                  </Popconfirm>
+                )}
+                <Popconfirm
+                  title={
+                    isFiltered
+                      ? `Xóa nhanh ${filteredItems.length} mục đang lọc?`
+                      : `Xóa nhanh toàn bộ ${items.length} mục trong Showcase 3D?`
+                  }
+                  description="Sản phẩm gốc trong kho vẫn giữ nguyên — chỉ gỡ khỏi Showcase 3D."
+                  okText="Xóa nhanh"
+                  cancelText="Hủy"
+                  okButtonProps={{ danger: true }}
+                  onConfirm={() =>
+                    isFiltered
+                      ? handleBulkDelete(visibleIds, false)
+                      : handleBulkDelete([], true)
+                  }
+                >
+                  <Button
+                    danger
+                    size="small"
+                    loading={bulkDeleting}
+                    icon={<Trash2 className="w-3.5 h-3.5" />}
+                  >
+                    {isFiltered
+                      ? `Xóa nhanh đang lọc (${filteredItems.length})`
+                      : `Xóa nhanh tất cả (${items.length})`}
+                  </Button>
+                </Popconfirm>
+              </div>
+            </div>
+
+            <div className="divide-y divide-[#f4f4f5]">
+              {filteredItems.map((item, idx) => {
+                const prod = productMap.get(Number(item.productId));
+                const available = prod ? isProductAvailable(prod) : false;
+                const tabInfo = TAB_META[item.tabGroup] || TAB_META.ALL;
+                const auraInfo = AURA_META[item.auraTheme] || AURA_META.AUTO;
+                const globalIndex = items.findIndex((r) => r.id === item.id);
+                const isChecked = selectedIds.includes(item.id);
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3.5 transition-colors ${
+                      isChecked
+                        ? "bg-[#fef2f2]/40"
+                        : item.isActive
+                        ? "bg-white hover:bg-[#fafafa]"
+                        : "bg-[#fafafa]/80 opacity-80"
+                    }`}
+                  >
+                    {/* Order + Thumbnail + Info */}
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <Checkbox
+                        checked={isChecked}
+                        onChange={() => toggleSelectItem(item.id)}
+                        aria-label={`Chọn ${prod?.name || item.productId}`}
+                      />
+                      <div className="flex flex-col items-center gap-0.5 shrink-0">
                       <Tooltip title={isFiltered ? "Đặt lại bộ lọc để đổi thứ tự" : "Đưa lên trước"}>
                         <button
                           type="button"
@@ -780,7 +923,8 @@ const AdminMotionShowcase = () => {
                 </div>
               );
             })}
-          </div>
+            </div>
+          </>
         )}
       </div>
 

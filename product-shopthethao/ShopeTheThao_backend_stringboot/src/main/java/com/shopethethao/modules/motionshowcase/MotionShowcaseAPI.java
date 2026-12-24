@@ -176,6 +176,64 @@ public class MotionShowcaseAPI {
         return ResponseEntity.ok(new MessageResponse("Đã gỡ sản phẩm khỏi Showcase 3D."));
     }
 
+    @PostMapping("/bulk-delete")
+    @Transactional
+    public ResponseEntity<?> bulkDelete(@RequestBody(required = false) Map<String, Object> body) {
+        boolean deleteAll = body != null && Boolean.TRUE.equals(body.get("all"));
+        if (deleteAll) {
+            long count = motionShowcaseDAO.count();
+            if (count > 0) {
+                motionShowcaseDAO.deleteAll();
+            }
+            return ResponseEntity.ok(Map.of(
+                    "deletedCount", count,
+                    "items", List.of()
+            ));
+        }
+
+        Object rawIds = body != null ? body.get("ids") : null;
+        if (!(rawIds instanceof List<?> list) || list.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Vui lòng chọn ít nhất 1 mục để xóa khỏi Showcase 3D."));
+        }
+
+        Set<Integer> uniqueIds = new LinkedHashSet<>();
+        for (Object raw : list) {
+            if (raw == null) continue;
+            try {
+                int itemId = Integer.parseInt(String.valueOf(raw).trim());
+                if (itemId > 0) uniqueIds.add(itemId);
+            } catch (NumberFormatException ignored) {
+                // Skip invalid id entries
+            }
+        }
+        if (uniqueIds.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Danh sách mã mục cần xóa không hợp lệ."));
+        }
+
+        List<MotionShowcaseItem> toDelete = motionShowcaseDAO.findAllById(uniqueIds);
+        int deletedCount = toDelete.size();
+        if (deletedCount > 0) {
+            motionShowcaseDAO.deleteAll(toDelete);
+        }
+
+        List<MotionShowcaseItem> remaining = motionShowcaseDAO.findAllByOrderBySortOrderAscIdAsc();
+        int order = 1;
+        for (MotionShowcaseItem item : remaining) {
+            if (item.getSortOrder() == null || item.getSortOrder() != order) {
+                item.setSortOrder(order);
+                motionShowcaseDAO.save(item);
+            }
+            order++;
+        }
+
+        return ResponseEntity.ok(Map.of(
+                "deletedCount", deletedCount,
+                "items", remaining
+        ));
+    }
+
     private String normalizeAndValidate(MotionShowcaseItem payload, MotionShowcaseItem existing) {
         if (payload == null) {
             return "Dữ liệu không hợp lệ.";

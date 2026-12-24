@@ -51,6 +51,14 @@ const motionShowcaseApi = {
     const res = await axiosClient.delete(`/motion-showcase/${id}`);
     return res.data;
   },
+
+  bulkDelete: async ({ ids = null, all = false } = {}) => {
+    const res = await axiosClient.post("/motion-showcase/bulk-delete", {
+      ids,
+      all,
+    });
+    return res.data;
+  },
 };
 
 export const notifyMotionShowcaseUpdated = () => {
