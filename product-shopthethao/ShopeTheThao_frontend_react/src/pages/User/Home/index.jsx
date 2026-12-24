@@ -482,27 +482,27 @@ const HomeIndex = () => {
       <section
         id="new-arrivals"
         ref={newDropSectionRef}
-        className="relative bg-white border-t border-[#0C0D10]/[0.08] overflow-hidden py-14 sm:py-20"
+        className="relative bg-white border-t border-[#0C0D10]/[0.08] overflow-hidden py-9 sm:py-12 lg:py-14"
         aria-labelledby="new-arrivals-heading"
       >
         <div className="relative z-10 ss-container">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8 sm:mb-10 pb-6 border-b border-[#0C0D10]/[0.08]">
-            <div className="flex flex-col gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3.5 sm:gap-4 mb-5 sm:mb-7 pb-4 border-b border-[#0C0D10]/[0.08]">
+            <div className="flex flex-col gap-1.5 min-w-0">
               <h2
                 id="new-arrivals-heading"
-                className="font-display font-extrabold text-[clamp(2rem,4.2vw,3.25rem)] text-[#0C0D10] m-0 leading-[1.04] tracking-[-0.035em]"
+                className="font-display font-extrabold text-[clamp(1.45rem,2.6vw,2.15rem)] text-[#0C0D10] m-0 leading-[1.08] tracking-[-0.03em]"
               >
                 Hàng Mới Về
               </h2>
-              <p className="text-[14px] sm:text-[15px] text-[#4A4D55] m-0 leading-relaxed">
+              <p className="text-[13px] sm:text-[14px] text-[#4A4D55] m-0 leading-relaxed">
                 Thiết kế vừa cập kho — ưu tiên sẵn size, giao nhanh 1–4 ngày.
               </p>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <Link
                 to="/products?sort=newest"
-                className="group inline-flex items-center gap-2 min-h-[42px] px-5 sm:px-6 rounded-full bg-[#0C0D10] text-white text-[12px] font-bold uppercase tracking-[0.09em] hover:bg-[#C8102E] transition-colors no-underline whitespace-nowrap"
+                className="group inline-flex items-center gap-2 min-h-[40px] sm:min-h-[42px] px-4 sm:px-5 rounded-full bg-[#0C0D10] text-white text-[11.5px] sm:text-[12px] font-bold uppercase tracking-[0.08em] hover:bg-[#C8102E] transition-colors no-underline whitespace-nowrap"
               >
                 <span>Xem tất cả</span>
                 <ArrowRight
@@ -515,8 +515,8 @@ const HomeIndex = () => {
 
           {catalogLoading ? (
             <ProductGridSkeleton
-              count={4}
-              colsClass="grid-cols-2 lg:grid-cols-4"
+              count={5}
+              colsClass="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
             />
           ) : newestProducts.length > 0 ? (
             <>
@@ -533,21 +533,21 @@ const HomeIndex = () => {
                 }}
                 onTouchStart={handleNewDropTouchStart}
                 onTouchEnd={handleNewDropTouchEnd}
-                className="flex overflow-x-auto snap-x snap-mandatory ss-no-scrollbar gap-3.5 sm:gap-5 pb-2 pt-0.5"
+                className="flex overflow-x-auto snap-x snap-mandatory ss-no-scrollbar gap-3 sm:gap-4 pb-2 pt-0.5"
               >
                 {newestProducts.map((product, idx) => {
                   const isTopDrop = idx < 3;
                   return (
                     <div
                       key={`new-${product.id}`}
-                      className="relative flex flex-col self-stretch w-[74vw] sm:w-[44vw] md:w-[30vw] lg:w-[23.2%] shrink-0 snap-start"
+                      className="relative flex flex-col self-stretch w-[54%] min-[375px]:w-[43.5%] sm:w-[31%] lg:w-[23.5%] xl:w-[18.8%] shrink-0 snap-start"
                     >
                       <span
                         aria-hidden="true"
-                        className={`pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-mono font-bold uppercase tracking-[0.08em] tabular-nums ${
+                        className={`pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-mono font-bold uppercase tracking-[0.06em] tabular-nums ${
                           isTopDrop
-                            ? "bg-[#0C0D10]/90 backdrop-blur-md text-white shadow-sm"
-                            : "bg-white/95 backdrop-blur-md text-[#0C0D10] ring-1 ring-inset ring-black/10"
+                            ? "bg-[#0C0D10]/90 text-white shadow-sm"
+                            : "bg-white/95 text-[#0C0D10] ring-1 ring-inset ring-black/10"
                         }`}
                       >
                         {isTopDrop && (
@@ -568,8 +568,8 @@ const HomeIndex = () => {
                 })}
               </div>
 
-              {/* Minimal Architectural Progress Rail */}
-              <div className="mt-7 flex items-center gap-4">
+              {/* Minimal Architectural Progress Rail (GPU scaleX transform) */}
+              <div className="mt-4 sm:mt-6 flex items-center gap-3.5">
                 <span className="hidden sm:inline-flex items-center gap-1.5 text-[10.5px] font-mono font-semibold uppercase tracking-[0.14em] text-[#666A73] shrink-0">
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
@@ -590,9 +590,9 @@ const HomeIndex = () => {
                   aria-hidden="true"
                 >
                   <div
-                    className="h-full rounded-full bg-[#0C0D10] transition-[width] duration-200 ease-out"
+                    className="h-full w-full origin-left rounded-full bg-[#0C0D10] transition-transform duration-200 ease-out"
                     style={{
-                      width: `${Math.round(newDropProgress * 100)}%`,
+                      transform: `scaleX(${Math.max(0.05, Math.min(1, newDropProgress)).toFixed(4)})`,
                     }}
                   />
                 </div>

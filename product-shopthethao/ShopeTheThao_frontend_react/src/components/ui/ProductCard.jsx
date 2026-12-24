@@ -538,52 +538,49 @@ export const ProductCard = ({
           {activeColorName ? ` · ${activeColorName}` : product.category && product.brand ? ` · ${product.category}` : ""}
         </p>
 
-        {/* Bottom-pinned Price + Mobile 1-Tap Add Button */}
-        <div className="mt-auto flex flex-col gap-2 pt-0.5">
-          {/* Price Row (Bold Black + Tactical Crimson Strikethrough) */}
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-h-[1.45em]">
-            <span className="text-[13.5px] min-[380px]:text-[15px] sm:text-[16px] font-mono font-bold text-[#0A0A0A] ss-price leading-tight">
-              {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
+        {/* Price Row (top-aligned under brand line -> 0px price delta even when discounted price wraps on 320-390px) */}
+        <div className="flex flex-wrap items-baseline content-start gap-x-2 gap-y-0.5 min-h-[2.6em] sm:min-h-[1.45em] pt-0.5">
+          <span className="text-[13.5px] min-[380px]:text-[15px] sm:text-[16px] font-mono font-bold text-[#0A0A0A] ss-price leading-tight">
+            {product.hasPriceRange ? `Từ ${formatVND(discountedPrice)}` : formatVND(discountedPrice)}
+          </span>
+          {hasDiscount && (
+            <span className="text-[11.5px] min-[380px]:text-[13px] font-mono text-accent line-through ss-price">
+              {formatVND(compareAtPrice)}
             </span>
-            {hasDiscount && (
-              <span className="text-[11.5px] min-[380px]:text-[13px] font-mono text-accent line-through ss-price">
-                {formatVND(compareAtPrice)}
-              </span>
-            )}
-          </div>
+          )}
+        </div>
 
-          {/* Mobile / Touch Clear 1-Tap Add Button */}
-          <div className="lg:hidden">
-            <button
-              type="button"
-              disabled={isOutOfStock}
-              onClick={(e) => handleQuickAdd(e)}
-              aria-label={
-                isOutOfStock
-                  ? `${product.name} đã hết hàng`
-                  : `Thêm ${product.name} vào giỏ hàng`
-              }
-              className={`w-full min-h-[44px] px-2 min-[380px]:px-3 rounded-full border text-[11px] min-[380px]:text-[12px] font-bold uppercase tracking-[0.04em] min-[380px]:tracking-[0.06em] inline-flex items-center justify-center gap-1 min-[380px]:gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer ${
-                justAdded
-                  ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
-                  : isOutOfStock
-                  ? "bg-[#EFEFF2] border-[#E2E3E8] text-[#8B8F99] cursor-not-allowed"
-                  : "bg-[#0C0D10] border-[#0C0D10] text-white"
-              }`}
-            >
-              {justAdded ? (
-                <>
-                  <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Đã thêm</span>
-                </>
-              ) : (
-                <>
-                  <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{isOutOfStock ? "Hết hàng" : "Thêm giỏ"}</span>
-                </>
-              )}
-            </button>
-          </div>
+        {/* Bottom-pinned Mobile / Touch Clear 1-Tap Add Button */}
+        <div className="mt-auto pt-1.5 lg:hidden">
+          <button
+            type="button"
+            disabled={isOutOfStock}
+            onClick={(e) => handleQuickAdd(e)}
+            aria-label={
+              isOutOfStock
+                ? `${product.name} đã hết hàng`
+                : `Thêm ${product.name} vào giỏ hàng`
+            }
+            className={`w-full min-h-[44px] px-2 min-[380px]:px-3 rounded-full border text-[11px] min-[380px]:text-[12px] font-bold uppercase tracking-[0.04em] min-[380px]:tracking-[0.06em] inline-flex items-center justify-center gap-1 min-[380px]:gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer ${
+              justAdded
+                ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
+                : isOutOfStock
+                ? "bg-[#EFEFF2] border-[#E2E3E8] text-[#8B8F99] cursor-not-allowed"
+                : "bg-[#0C0D10] border-[#0C0D10] text-white"
+            }`}
+          >
+            {justAdded ? (
+              <>
+                <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Đã thêm</span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{isOutOfStock ? "Hết hàng" : "Thêm giỏ"}</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
     </article>
