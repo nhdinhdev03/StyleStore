@@ -22,7 +22,9 @@ import { getRoleMeta } from "hooks/roles";
 import { networkStatus, useNetworkStatus } from "utils/networkStatus";
 import NotificationDropdown from "components/Admin/Notifications/NotificationDropdown";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
+import { Separator } from "components/ui/shadcn";
 import { ADMIN_NAV_GROUPS } from "../Sidebar/Sidebar";
+import BreadcrumbAdmin from "../BreadcrumbAdmin/BreadcrumbAdmin";
 
 const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
   const navigate = useNavigate();
@@ -130,9 +132,9 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
 
   return (
     <>
-      <header className="shrink-0 z-header h-16 bg-white/90 backdrop-blur-md border-b border-[#0B1324]/[0.07] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 shadow-[0_1px_2px_rgba(11,19,36,0.025)]">
-        {/* Left: Sidebar Toggle + Command Search Trigger */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+      <header className="shrink-0 z-header h-14 bg-white/85 backdrop-blur-md border-b border-[#e4e4e7]/90 px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+        {/* Left: Sidebar Trigger + Inline Breadcrumb (desktop) + Command Search Trigger */}
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
           <button
             type="button"
             onClick={onToggleSidebar}
@@ -143,7 +145,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
                 ? "Mở rộng thanh điều hướng"
                 : "Thu gọn thanh điều hướng"
             }
-            className="w-10 h-10 rounded-[10px] border border-[#0B1324]/[0.1] bg-white hover:bg-[#F5F7FB] hover:border-[#0B1324]/25 text-ink inline-flex items-center justify-center transition-all duration-fast shrink-0 cursor-pointer shadow-[0_1px_2px_rgba(11,19,36,0.04)]"
+            className="w-8 h-8 rounded-md border border-transparent hover:border-[#e4e4e7] hover:bg-[#f4f4f5] text-[#09090b] inline-flex items-center justify-center transition-colors shrink-0 cursor-pointer bg-transparent"
           >
             {isMobile ? (
               <Menu className="w-4 h-4" aria-hidden="true" />
@@ -154,24 +156,30 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
             )}
           </button>
 
+          <Separator orientation="vertical" className="hidden lg:block h-4 mr-1" />
+
+          <div className="hidden lg:block min-w-0 truncate">
+            <BreadcrumbAdmin />
+          </div>
+
           {/* Quick Command Palette Trigger (Ctrl+K) */}
           <button
             type="button"
             onClick={() => setCmdOpen(true)}
-            className="hidden sm:inline-flex items-center justify-between gap-3 w-full max-w-sm h-[38px] px-3.5 rounded-[10px] border border-[#0B1324]/[0.09] bg-[#F5F7FB] hover:border-[#0B1324]/25 hover:bg-white text-xs text-ink-muted transition-all duration-fast cursor-pointer"
+            className="hidden sm:inline-flex items-center justify-between gap-3 lg:ml-auto w-full max-w-[260px] xl:max-w-[300px] h-9 px-3 rounded-md border border-[#e4e4e7] bg-[#fafafa] hover:bg-white hover:border-[#d4d4d8] text-xs text-[#71717a] transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 truncate">
-              <Search className="w-3.5 h-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-              <span className="truncate">Chuyển nhanh chức năng quản trị...</span>
+              <Search className="w-3.5 h-3.5 shrink-0 text-[#a1a1aa]" aria-hidden="true" />
+              <span className="truncate">Tìm chức năng...</span>
             </span>
-            <kbd className="px-1.5 py-0.5 rounded-[5px] bg-white border border-[#0B1324]/[0.1] font-mono text-[10px] font-semibold text-ink-secondary shrink-0 shadow-[0_1px_1px_rgba(11,19,36,0.04)]">
+            <kbd className="px-1.5 py-0.5 rounded bg-white border border-[#e4e4e7] font-mono text-[10px] font-medium text-[#71717a] shrink-0">
               Ctrl K
             </kbd>
           </button>
         </div>
 
         {/* Right: Live Status, Storefront Link, Notifications, Profile */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => networkStatus.probeNow({ force: true })}
@@ -184,17 +192,17 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
             }
             className={`${
               net.status === "online" ? "hidden xl:inline-flex" : "hidden sm:inline-flex"
-            } items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
+            } items-center gap-1.5 h-8 px-2.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
               net.status === "online" && !net.checking
-                ? "bg-[#ECFDF5] border-[#A7F3D0]/80 text-[#047857] hover:bg-[#D1FAE5]"
-                : "bg-[#F1F5F9] border-[#CBD5E1] text-[#334155] hover:bg-[#E2E8F0]"
+                ? "bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d] hover:bg-[#dcfce7]"
+                : "bg-[#f4f4f5] border-[#e4e4e7] text-[#52525b] hover:bg-[#e4e4e7]"
             }`}
           >
             <span
               className={`w-1.5 h-1.5 rounded-full ${
                 net.status === "online" && !net.checking
-                  ? "bg-[#059669] ss-live-dot"
-                  : "bg-[#64748B] animate-pulse"
+                  ? "bg-[#16a34a] ss-live-dot"
+                  : "bg-[#71717a] animate-pulse"
               }`}
             />
             {net.status === "online" && !net.checking
@@ -206,16 +214,16 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
             type="button"
             onClick={() => setCmdOpen(true)}
             aria-label="Tìm nhanh chức năng quản trị"
-            className="sm:hidden w-10 h-10 rounded-[10px] border border-[#0B1324]/[0.1] bg-white text-ink inline-flex items-center justify-center cursor-pointer"
+            className="sm:hidden w-9 h-9 rounded-md border border-[#e4e4e7] bg-white text-[#09090b] inline-flex items-center justify-center cursor-pointer"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
           </button>
 
           <Link
             to={ROUTES.HOME}
-            className="hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[10px] border border-[#0B1324]/[0.1] bg-white text-xs font-semibold text-ink-secondary hover:text-ink hover:border-[#0B1324]/30 hover:bg-[#F8FAFC] transition-all duration-fast shadow-[0_1px_2px_rgba(11,19,36,0.03)]"
+            className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#e4e4e7] bg-white text-xs font-medium text-[#09090b] hover:bg-[#f4f4f5] transition-colors no-underline shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
           >
-            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+            <ExternalLink className="w-3.5 h-3.5 text-[#71717a]" aria-hidden="true" />
             <span>Cửa hàng</span>
           </Link>
 
@@ -223,29 +231,29 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
 
           <Dropdown
             align="right"
-            widthClass="w-60"
+            widthClass="w-56"
             trigger={({ open, toggle }) => (
               <button
                 type="button"
                 onClick={toggle}
                 aria-expanded={open}
                 aria-label="Menu tài khoản quản trị"
-                className="inline-flex items-center gap-1.5 sm:gap-2.5 min-h-[40px] pl-1 pr-2 sm:pl-1.5 sm:pr-3 rounded-[10px] border border-[#0B1324]/[0.1] bg-white hover:border-[#0B1324]/25 hover:bg-[#F8FAFC] transition-all duration-fast cursor-pointer shadow-[0_1px_2px_rgba(11,19,36,0.03)]"
+                className="inline-flex items-center gap-1.5 sm:gap-2 h-9 pl-1 pr-2 rounded-md border border-[#e4e4e7] bg-white hover:bg-[#f4f4f5] transition-colors cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
               >
                 <UserAvatar
                   src={user?.image}
                   name={user?.fullname || user?.id || "A"}
-                  size={28}
+                  size={26}
                 />
                 <span className="hidden md:flex flex-col items-start text-left leading-tight">
-                  <span className="text-xs font-bold text-ink max-w-[120px] truncate">
+                  <span className="text-xs font-medium text-[#09090b] max-w-[120px] truncate">
                     {user?.fullname || user?.id || "Quản trị viên"}
                   </span>
-                  <span className="text-[10px] font-medium text-ink-muted truncate max-w-[120px]">
+                  <span className="text-[10px] text-[#71717a] truncate max-w-[120px]">
                     {roleLabel}
                   </span>
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
+                <ChevronDown className="w-3.5 h-3.5 text-[#71717a] shrink-0" aria-hidden="true" />
               </button>
             )}
           >
@@ -291,22 +299,22 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
         </div>
       </header>
 
-      {/* Ctrl+K Quick Command Palette Modal */}
+      {/* Ctrl+K Quick Command Palette Dialog (shadcn/ui Command style) */}
       {cmdOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Chuyển nhanh trang quản trị"
-          className="fixed inset-0 z-modal flex items-start justify-center pt-[max(1rem,calc(env(safe-area-inset-top,0px)+1rem))] sm:pt-[11vh] px-3 sm:px-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-[#0B1324]/55 backdrop-blur-[4px]"
+          className="fixed inset-0 z-modal flex items-start justify-center pt-[max(1rem,calc(env(safe-area-inset-top,0px)+1rem))] sm:pt-[12vh] px-3 sm:px-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-[#09090b]/45 backdrop-blur-[2px]"
           onClick={() => setCmdOpen(false)}
         >
           <div
-            className="ss-dropdown-enter w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col bg-surface border border-[#0B1324]/[0.12] rounded-2xl shadow-[0_32px_64px_-16px_rgba(11,19,36,0.32)] overflow-hidden"
+            className="ss-dropdown-enter w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col bg-white border border-[#e4e4e7] rounded-lg shadow-[0_10px_38px_-10px_rgba(0,0,0,0.22),0_10px_20px_-15px_rgba(0,0,0,0.18)] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={handleCmdKeyDown}
           >
-            <div className="flex items-center gap-2.5 px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-line shrink-0">
-              <Search className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-[#e4e4e7] shrink-0">
+              <Search className="w-4 h-4 text-[#a1a1aa] shrink-0" aria-hidden="true" />
               <input
                 ref={inputRef}
                 type="text"
@@ -316,21 +324,21 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
                   setActiveIdx(0);
                 }}
                 placeholder="Tìm trang quản trị (VD: don hang, san pham)..."
-                className="flex-1 min-w-0 text-base sm:text-sm text-ink bg-transparent border-0 focus:outline-none placeholder:text-ink-muted"
+                className="flex-1 min-w-0 text-sm text-[#09090b] bg-transparent border-0 focus:outline-none placeholder:text-[#a1a1aa]"
               />
               <button
                 type="button"
                 onClick={() => setCmdOpen(false)}
                 aria-label="Đóng hộp tìm kiếm"
-                className="w-10 h-10 -mr-1.5 rounded-lg inline-flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle bg-transparent border-0 cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-md inline-flex items-center justify-center text-[#71717a] hover:text-[#09090b] hover:bg-[#f4f4f5] bg-transparent border-0 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            <ul className="flex-1 min-h-0 max-h-80 overflow-y-auto overscroll-contain py-1.5 m-0 p-0 list-none">
+            <ul className="flex-1 min-h-0 max-h-80 overflow-y-auto overscroll-contain p-1.5 m-0 list-none">
               {filteredCommands.length === 0 ? (
-                <li className="px-4 py-8 text-center text-xs text-ink-muted">
+                <li className="px-4 py-8 text-center text-xs text-[#71717a]">
                   Không tìm thấy mục quản trị phù hợp với “{cmdQuery}”.
                 </li>
               ) : (
@@ -343,34 +351,30 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
                         type="button"
                         onMouseEnter={() => setActiveIdx(idx)}
                         onClick={() => handleSelectCommand(item)}
-                        className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left border-0 transition-colors cursor-pointer ${
+                        className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-md text-left border-0 transition-colors cursor-pointer ${
                           active
-                            ? "bg-brand text-white"
-                            : "bg-transparent text-ink hover:bg-surface-subtle"
+                            ? "bg-[#f4f4f5] text-[#09090b]"
+                            : "bg-transparent text-[#52525b] hover:bg-[#f4f4f5] hover:text-[#09090b]"
                         }`}
                       >
-                        <span className="flex items-center gap-3 min-w-0">
+                        <span className="flex items-center gap-2.5 min-w-0">
                           <Icon
                             className={`w-4 h-4 shrink-0 ${
-                              active ? "text-white" : "text-ink-muted"
+                              active ? "text-[#09090b]" : "text-[#71717a]"
                             }`}
                             aria-hidden="true"
                           />
                           <span className="min-w-0">
-                            <span className="block text-sm font-semibold truncate">
+                            <span className="block text-[13px] font-medium truncate">
                               {item.label}
                             </span>
-                            <span
-                              className={`block text-[11px] truncate ${
-                                active ? "text-white/70" : "text-ink-muted"
-                              }`}
-                            >
+                            <span className="block text-[11px] truncate text-[#71717a]">
                               {item.group}
                             </span>
                           </span>
                         </span>
                         {active && (
-                          <CornerDownLeft className="w-3.5 h-3.5 text-white/80 shrink-0" aria-hidden="true" />
+                          <CornerDownLeft className="w-3.5 h-3.5 text-[#71717a] shrink-0" aria-hidden="true" />
                         )}
                       </button>
                     </li>
@@ -379,7 +383,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
               )}
             </ul>
 
-            <div className="px-4 py-2 border-t border-line-subtle bg-canvas flex items-center justify-between text-[11px] text-ink-muted shrink-0">
+            <div className="px-3.5 py-2 border-t border-[#e4e4e7] bg-[#fafafa] flex items-center justify-between text-[11px] text-[#71717a] shrink-0">
               <span className="hidden sm:inline">↑↓ di chuyển · Enter để mở · ESC để đóng</span>
               <span className="sm:hidden">Chạm để mở nhanh</span>
               <span className="font-mono">{filteredCommands.length} mục</span>

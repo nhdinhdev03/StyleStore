@@ -1,19 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Empty,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Select,
-  Switch,
-  Tag,
-  Tooltip,
-  message,
-} from "antd";
+import { Alert, Button, Checkbox, Empty, Form, Input, Modal, Popconfirm, Select, Switch, Tag, Tooltip } from "components/ui/shadcn";
+import { toast as message } from "components/ui/Toast";
 import {
   ArrowDown,
   ArrowUp,
@@ -50,7 +37,7 @@ const TAB_GROUP_OPTIONS = [
 ];
 
 const AURA_OPTIONS = [
-  { value: "AUTO", label: "Tự động (theo giảm giá)", color: "#64748B" },
+  { value: "AUTO", label: "Tự động (theo giảm giá)", color: "#71717a" },
   { value: "AMBER", label: "Hổ phách (Amber)", color: "#E07A2F" },
   { value: "CRIMSON", label: "Đỏ Crimson", color: "#C8102E" },
   { value: "SLATE", label: "Xám Titan (Slate)", color: "#94A3B8" },
@@ -456,7 +443,7 @@ const AdminMotionShowcase = () => {
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Trang chủ · SPORT IN MOTION</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[#0B1324] m-0 mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-display font-extrabold text-[#09090b] m-0 mt-0.5">
             Quản lý Showcase 3D Trang chủ
           </h1>
           <p className="text-[13px] text-[#556070] m-0 mt-1">
@@ -469,7 +456,7 @@ const AdminMotionShowcase = () => {
             to={ROUTES.HOME}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[10px] border border-[#CBD5E1] bg-white text-[#0B1324] text-[13px] font-semibold hover:border-[#0B1324] transition-colors no-underline"
+            className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[10px] border border-[#e4e4e7] bg-white text-[#09090b] text-[13px] font-semibold hover:border-[#18181b] transition-colors no-underline"
           >
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Xem trang chủ</span>
@@ -497,20 +484,20 @@ const AdminMotionShowcase = () => {
       {/* Stat Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "Tổng đang ghim", value: stats.total, color: "#0B1324" },
+          { label: "Tổng đang ghim", value: stats.total, color: "#18181b" },
           { label: "Đang hiển thị", value: stats.active, color: "#047857" },
           { label: "Đang tạm ẩn", value: stats.hidden, color: "#B45309" },
           {
             label: "Cảnh báo sản phẩm",
             value: stats.missing,
-            color: stats.missing > 0 ? "#B91C1C" : "#64748B",
+            color: stats.missing > 0 ? "#B91C1C" : "#71717a",
           },
         ].map((st) => (
           <div
             key={st.label}
-            className="rounded-xl bg-white border border-[#0B1324]/[0.08] px-4 py-3.5 shadow-sm"
+            className="rounded-xl bg-white border border-[#18181b]/[0.08] px-4 py-3.5 shadow-sm"
           >
-            <p className="text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-[#64748B] m-0">
+            <p className="text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-[#71717a] m-0">
               {st.label}
             </p>
             <p
@@ -567,7 +554,7 @@ const AdminMotionShowcase = () => {
       )}
 
       {/* Categorized Tab Bar + Search Toolbar */}
-      <div className="rounded-xl bg-white border border-[#0B1324]/[0.08] p-3 sm:p-4 shadow-sm space-y-3">
+      <div className="rounded-xl bg-white border border-[#18181b]/[0.08] p-3 sm:p-4 shadow-sm space-y-3">
         <div
           role="tablist"
           aria-label="Phân loại thẻ Showcase 3D"
@@ -591,14 +578,14 @@ const AdminMotionShowcase = () => {
                 onClick={() => setSectionTab(tab.key)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
                   active
-                    ? "bg-[#0B1324] text-white border-[#0B1324]"
-                    : "bg-[#F8FAFC] text-[#334155] border-[#E2E8F0] hover:border-[#0B1324]/40 hover:text-[#0B1324]"
+                    ? "bg-[#18181b] text-white border-[#18181b]"
+                    : "bg-[#fafafa] text-[#52525b] border-[#e4e4e7] hover:border-[#18181b]/40 hover:text-[#09090b]"
                 }`}
               >
                 <span>{tab.label}</span>
                 <span
                   className={`text-[11px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
-                    active ? "bg-white/20 text-white" : "bg-[#E2E8F0] text-[#475569]"
+                    active ? "bg-white/20 text-white" : "bg-[#e4e4e7] text-[#52525b]"
                   }`}
                 >
                   {tab.count}
@@ -611,7 +598,7 @@ const AdminMotionShowcase = () => {
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
           <Input
             allowClear
-            prefix={<Search className="w-4 h-4 text-[#64748B]" />}
+            prefix={<Search className="w-4 h-4 text-[#71717a]" />}
             placeholder="Tìm theo tên sản phẩm, mã SP, thương hiệu, nhãn tùy chỉnh..."
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
@@ -624,9 +611,9 @@ const AdminMotionShowcase = () => {
       </div>
 
       {/* Main List */}
-      <div className="rounded-xl bg-white border border-[#0B1324]/[0.08] shadow-sm overflow-hidden">
+      <div className="rounded-xl bg-white border border-[#18181b]/[0.08] shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-[#64748B] text-sm">
+          <div className="py-16 text-center text-[#71717a] text-sm">
             Đang tải danh sách Showcase 3D...
           </div>
         ) : filteredItems.length === 0 ? (
@@ -659,7 +646,7 @@ const AdminMotionShowcase = () => {
             </Empty>
           </div>
         ) : (
-          <div className="divide-y divide-[#0B1324]/[0.07]">
+          <div className="divide-y divide-[#f4f4f5]">
             {filteredItems.map((item, idx) => {
               const prod = productMap.get(Number(item.productId));
               const available = prod ? isProductAvailable(prod) : false;
@@ -671,7 +658,7 @@ const AdminMotionShowcase = () => {
                 <div
                   key={item.id}
                   className={`p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3.5 transition-colors ${
-                    item.isActive ? "bg-white hover:bg-[#F8FAFC]" : "bg-[#F8FAFC]/80 opacity-80"
+                    item.isActive ? "bg-white hover:bg-[#fafafa]" : "bg-[#fafafa]/80 opacity-80"
                   }`}
                 >
                   {/* Order + Thumbnail + Info */}
@@ -682,13 +669,13 @@ const AdminMotionShowcase = () => {
                           type="button"
                           disabled={isFiltered || globalIndex <= 0}
                           onClick={() => handleMove(globalIndex, -1)}
-                          className="w-7 h-6 rounded border border-[#E2E8F0] bg-white text-[#0B1324] inline-flex items-center justify-center hover:border-[#0B1324] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-7 h-6 rounded border border-[#e4e4e7] bg-white text-[#09090b] inline-flex items-center justify-center hover:border-[#18181b] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                           aria-label="Di chuyển lên"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
                       </Tooltip>
-                      <span className="text-[11px] font-mono font-bold text-[#64748B] tabular-nums">
+                      <span className="text-[11px] font-mono font-bold text-[#71717a] tabular-nums">
                         #{globalIndex + 1}
                       </span>
                       <Tooltip title={isFiltered ? "Đặt lại bộ lọc để đổi thứ tự" : "Đưa xuống sau"}>
@@ -696,7 +683,7 @@ const AdminMotionShowcase = () => {
                           type="button"
                           disabled={isFiltered || globalIndex >= items.length - 1}
                           onClick={() => handleMove(globalIndex, 1)}
-                          className="w-7 h-6 rounded border border-[#E2E8F0] bg-white text-[#0B1324] inline-flex items-center justify-center hover:border-[#0B1324] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                          className="w-7 h-6 rounded border border-[#e4e4e7] bg-white text-[#09090b] inline-flex items-center justify-center hover:border-[#18181b] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                           aria-label="Di chuyển xuống"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
@@ -704,7 +691,7 @@ const AdminMotionShowcase = () => {
                       </Tooltip>
                     </div>
 
-                    <div className="w-16 h-20 rounded-lg overflow-hidden bg-[#F1F5F9] border border-[#E2E8F0] shrink-0">
+                    <div className="w-16 h-20 rounded-lg overflow-hidden bg-[#f4f4f5] border border-[#e4e4e7] shrink-0">
                       {prod ? (
                         <ProductImage
                           src={prod.thumbnail || prod.images?.[0]}
@@ -720,14 +707,14 @@ const AdminMotionShowcase = () => {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                        <span className="text-[11px] font-mono font-bold text-[#64748B]">
+                        <span className="text-[11px] font-mono font-bold text-[#71717a]">
                           ID #{item.productId}
                         </span>
                         <Tag color={tabInfo.color} className="m-0 text-[11px]">
                           {tabInfo.short}
                         </Tag>
                         <span
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] px-1.5 py-0.5 rounded bg-[#F1F5F9]"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#52525b] px-1.5 py-0.5 rounded bg-[#f4f4f5]"
                           title="Màu quầng sáng nền khi thẻ nằm giữa"
                         >
                           <span
@@ -743,11 +730,11 @@ const AdminMotionShowcase = () => {
                         )}
                       </div>
 
-                      <p className="text-[14px] font-bold text-[#0B1324] truncate m-0">
+                      <p className="text-[14px] font-bold text-[#09090b] truncate m-0">
                         {item.customTitle || prod?.name || `Sản phẩm #${item.productId} (không tồn tại)`}
                       </p>
                       {item.customTitle && prod?.name && (
-                        <p className="text-[12px] text-[#64748B] truncate m-0">
+                        <p className="text-[12px] text-[#71717a] truncate m-0">
                           Gốc: {prod.name}
                         </p>
                       )}
@@ -755,10 +742,10 @@ const AdminMotionShowcase = () => {
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[12px]">
                         {prod ? (
                           <>
-                            <span className="font-mono font-bold text-[#0B1324]">
+                            <span className="font-mono font-bold text-[#09090b]">
                               {formatVND(getDiscountedPrice(prod))}
                             </span>
-                            <span className="text-[#64748B]">
+                            <span className="text-[#71717a]">
                               {[prod.brand, prod.category].filter(Boolean).join(" · ")}
                             </span>
                             <span
@@ -779,7 +766,7 @@ const AdminMotionShowcase = () => {
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-[#F1F5F9]">
+                  <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-[#f4f4f5]">
                     <Tooltip title="Đổi nhanh nhóm tab hiển thị">
                       <Select
                         size="small"
@@ -793,7 +780,7 @@ const AdminMotionShowcase = () => {
                       />
                     </Tooltip>
                     <div className="flex items-center gap-1.5 mx-1">
-                      <span className="text-[12px] text-[#64748B]">
+                      <span className="text-[12px] text-[#71717a]">
                         {item.isActive ? "Hiện" : "Ẩn"}
                       </span>
                       <Switch
@@ -853,7 +840,7 @@ const AdminMotionShowcase = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             <Input
               allowClear
-              prefix={<Search className="w-4 h-4 text-[#64748B]" />}
+              prefix={<Search className="w-4 h-4 text-[#71717a]" />}
               placeholder="Tìm tên, hãng, danh mục..."
               value={pickerSearch}
               onChange={(e) => setPickerSearch(e.target.value)}
@@ -885,7 +872,7 @@ const AdminMotionShowcase = () => {
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[12px] text-[#64748B]">
+            <div className="flex items-center gap-2 text-[12px] text-[#71717a]">
               <span>Ánh sáng nền:</span>
               <Select
                 size="small"
@@ -905,10 +892,10 @@ const AdminMotionShowcase = () => {
             </div>
           </div>
 
-          <div className="text-[12px] text-[#64748B] flex items-center justify-between">
+          <div className="text-[12px] text-[#71717a] flex items-center justify-between">
             <span>
               Đang hiển thị <strong>{pickerProducts.length}</strong> sản phẩm · Đã chọn{" "}
-              <strong className="text-[#0B1324]">{pickerSelectedIds.length}</strong>
+              <strong className="text-[#09090b]">{pickerSelectedIds.length}</strong>
             </span>
             {pickerSelectedIds.length > 0 && (
               <button
@@ -921,13 +908,13 @@ const AdminMotionShowcase = () => {
             )}
           </div>
 
-          <div className="max-h-[420px] overflow-y-auto divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-lg">
+          <div className="max-h-[420px] overflow-y-auto divide-y divide-[#f4f4f5] border border-[#e4e4e7] rounded-lg">
             {catalogLoading ? (
-              <div className="py-12 text-center text-sm text-[#64748B]">
+              <div className="py-12 text-center text-sm text-[#71717a]">
                 Đang tải danh sách sản phẩm...
               </div>
             ) : pickerProducts.length === 0 ? (
-              <div className="py-10 text-center text-sm text-[#64748B]">
+              <div className="py-10 text-center text-sm text-[#71717a]">
                 Không tìm thấy sản phẩm phù hợp.
               </div>
             ) : (
@@ -941,14 +928,14 @@ const AdminMotionShowcase = () => {
                     onClick={() => togglePickerId(p.id)}
                     className={`flex items-center gap-3 px-3 py-2.5 transition-colors ${
                       alreadyPinned
-                        ? "bg-[#F8FAFC] opacity-60 cursor-not-allowed"
+                        ? "bg-[#fafafa] opacity-60 cursor-not-allowed"
                         : checked
                         ? "bg-[#EFF6FF] cursor-pointer"
-                        : "hover:bg-[#F8FAFC] cursor-pointer"
+                        : "hover:bg-[#fafafa] cursor-pointer"
                     }`}
                   >
                     <Checkbox checked={alreadyPinned || checked} disabled={alreadyPinned} />
-                    <div className="w-11 h-14 rounded overflow-hidden bg-[#F1F5F9] shrink-0 border border-[#E2E8F0]">
+                    <div className="w-11 h-14 rounded overflow-hidden bg-[#f4f4f5] shrink-0 border border-[#e4e4e7]">
                       <ProductImage
                         src={p.thumbnail || p.images?.[0]}
                         alt={p.name}
@@ -956,15 +943,15 @@ const AdminMotionShowcase = () => {
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold text-[#0B1324] truncate m-0">
+                      <p className="text-[13px] font-semibold text-[#09090b] truncate m-0">
                         {p.name}
                       </p>
-                      <p className="text-[11.5px] text-[#64748B] truncate m-0">
+                      <p className="text-[11.5px] text-[#71717a] truncate m-0">
                         #{p.id} · {[p.brand, p.category].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-[12.5px] font-mono font-bold text-[#0B1324] m-0">
+                      <p className="text-[12.5px] font-mono font-bold text-[#09090b] m-0">
                         {formatVND(getDiscountedPrice(p))}
                       </p>
                       {alreadyPinned ? (
@@ -1000,7 +987,7 @@ const AdminMotionShowcase = () => {
         {editingItem && (
           <div className="space-y-4 pt-2">
             {editingProduct && (
-              <div className="flex items-center gap-3 p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+              <div className="flex items-center gap-3 p-2.5 rounded-lg bg-[#fafafa] border border-[#e4e4e7]">
                 <div className="w-12 h-14 rounded overflow-hidden bg-white shrink-0">
                   <ProductImage
                     src={editingProduct.thumbnail || editingProduct.images?.[0]}
@@ -1009,10 +996,10 @@ const AdminMotionShowcase = () => {
                   />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[13px] font-bold text-[#0B1324] truncate m-0">
+                  <p className="text-[13px] font-bold text-[#09090b] truncate m-0">
                     {editingProduct.name}
                   </p>
-                  <p className="text-[12px] font-mono text-[#64748B] m-0">
+                  <p className="text-[12px] font-mono text-[#71717a] m-0">
                     #{editingProduct.id} · {formatVND(getDiscountedPrice(editingProduct))}
                   </p>
                 </div>

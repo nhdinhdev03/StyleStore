@@ -1,18 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-  Table,
-  Button,
-  Tag,
-  Space,
-  Tooltip,
-  Popconfirm,
-  Tabs,
-  Badge,
-  Empty,
-} from "antd";
+import { Table, Button, Tag, Space, Tooltip, Popconfirm, Tabs, Badge, Empty } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
-import { ExclamationCircleOutlined } from "@ant-design/icons";
+import { AlertCircle as ExclamationCircleOutlined } from "lucide-react";
 import { RotateCcw, Trash2, ShieldAlert, Package, Users, FolderOpen } from "lucide-react";
 import dayjs from "dayjs";
 import trashApi from "api/Admin/Trash/trashApi";
@@ -362,8 +352,8 @@ const AdminTrash = () => {
               count={count}
               size="small"
               style={{
-                backgroundColor: tab.key === activeModule ? "#0B1324" : "#E2E8F0",
-                color: tab.key === activeModule ? "#ffffff" : "#475569",
+                backgroundColor: tab.key === activeModule ? "#18181b" : "#e4e4e7",
+                color: tab.key === activeModule ? "#ffffff" : "#52525b",
               }}
             />
           )}
@@ -587,7 +577,7 @@ const AdminTrash = () => {
                   type="primary"
                   icon={<RotateCcw size={15} />}
                   loading={busyKey === `${mobileDetailTrash.module}-${mobileDetailTrash.id}`}
-                  className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                  className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#18181b] !border-[#18181b]"
                 >
                   Khôi phục
                 </Button>

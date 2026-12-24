@@ -1,6 +1,6 @@
 import React from "react";
-import { Dropdown, Modal, Popconfirm, Tooltip } from "antd";
-import { ExclamationCircleOutlined } from "@ant-design/icons";
+import { Dropdown, Modal, Popconfirm, Tooltip } from "components/ui/shadcn";
+import { AlertCircle as ExclamationCircleOutlined } from "lucide-react";
 import { MoreHorizontal } from "lucide-react";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 

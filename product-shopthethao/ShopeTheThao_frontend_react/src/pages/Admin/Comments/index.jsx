@@ -10,7 +10,7 @@ import {
   Send,
   MessageSquare,
 } from "lucide-react";
-import { Modal, Input, Select, Tooltip, Button as AntButton } from "antd";
+import { Modal, Input, Select, Tooltip, Button as AntButton } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import axiosClient from "api/global/axiosClient";
 import { DataTable, ConfirmDialog, ErrorState } from "components/ui";
@@ -388,8 +388,8 @@ const Comments = () => {
             hint="Chạm vào bình luận để xem chi tiết, phản hồi, ẩn hoặc xóa."
             onItemClick={setMobileDetailComment}
             renderLeading={() => (
-              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                <MessageSquare className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
+                <MessageSquare className="w-4 h-4 text-[#09090b]" aria-hidden="true" />
               </div>
             )}
             renderTitle={(row) => row.content}
@@ -456,7 +456,7 @@ const Comments = () => {
                       setMobileDetailComment(null);
                       openReplyModal(target, null);
                     }}
-                    className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                    className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#18181b] !border-[#18181b]"
                   >
                     Phản hồi
                   </AntButton>
@@ -489,27 +489,27 @@ const Comments = () => {
           >
             {mobileDetailComment && (
               <div className="flex flex-col gap-3">
-                <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                  <p className="text-[10.5px] font-bold uppercase tracking-[0.05em] text-[#64748B] m-0 mb-1">
+                <div className="p-3 rounded-lg bg-[#fafafa] border border-[#e4e4e7]">
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.05em] text-[#71717a] m-0 mb-1">
                     Nội dung khách hàng
                   </p>
-                  <p className={`text-[13.5px] leading-relaxed m-0 ${mobileDetailComment.isHidden ? "line-through text-[#64748B]" : "text-[#0B1324]"}`}>
+                  <p className={`text-[13.5px] leading-relaxed m-0 ${mobileDetailComment.isHidden ? "line-through text-[#71717a]" : "text-[#09090b]"}`}>
                     {mobileDetailComment.content}
                   </p>
                 </div>
 
                 {mobileDetailComment.replies?.length > 0 && (
                   <div className="flex flex-col gap-2">
-                    <p className="text-[10.5px] font-bold uppercase tracking-[0.05em] text-[#64748B] m-0">
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.05em] text-[#71717a] m-0">
                       Phản hồi từ StyleStore ({mobileDetailComment.replies.length})
                     </p>
                     {mobileDetailComment.replies.map((reply) => (
                       <div
                         key={reply.id}
-                        className="p-3 rounded-lg bg-white border border-[#E2E8F0] border-l-4 border-l-[#0B1324]"
+                        className="p-3 rounded-lg bg-white border border-[#e4e4e7] border-l-4 border-l-[#18181b]"
                       >
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="text-[12px] font-bold text-[#0B1324]">
+                          <span className="text-[12px] font-bold text-[#09090b]">
                             {reply.account?.fullname || reply.account?.id || "Admin"}
                           </span>
                           {canModerateComments && (
@@ -521,7 +521,7 @@ const Comments = () => {
                                   setMobileDetailComment(null);
                                   openReplyModal(parent, reply);
                                 }}
-                                className="p-1.5 rounded bg-[#F1F5F9] text-[#0B1324] border-0 cursor-pointer"
+                                className="p-1.5 rounded bg-[#f4f4f5] text-[#09090b] border-0 cursor-pointer"
                                 aria-label="Sửa phản hồi"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -540,7 +540,7 @@ const Comments = () => {
                             </div>
                           )}
                         </div>
-                        <p className="text-[12.5px] text-[#334155] m-0 whitespace-pre-line">
+                        <p className="text-[12.5px] text-[#52525b] m-0 whitespace-pre-line">
                           {reply.content}
                         </p>
                       </div>

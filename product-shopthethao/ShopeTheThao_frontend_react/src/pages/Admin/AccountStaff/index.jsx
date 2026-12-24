@@ -1,23 +1,8 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  message,
-  Button,
-  Form,
-  Modal,
-  Row,
-  Select,
-  Tag,
-  Tooltip,
-  Space,
-  Col,
-  Table,
-} from "antd";
-import {
-  EnvironmentOutlined,
-  PhoneOutlined,
-  PlusOutlined,
-} from "@ant-design/icons";
+import { Button, Form, Modal, Row, Select, Tag, Tooltip, Space, Col, Table } from "components/ui/shadcn";
+import { toast as message } from "components/ui/Toast";
+import { MapPin as EnvironmentOutlined, Phone as PhoneOutlined, Plus as PlusOutlined } from "lucide-react";
 import { Users, UserCheck, ShieldCheck, Lock, Unlock, Shield } from "lucide-react";
 import {
   AdminMobileList,
@@ -42,7 +27,7 @@ import {
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import { getRoleMeta, ADMIN_ACTIONS } from "hooks/roles";
 import { getStoredRoles, isStrictAdmin, canPerformAction } from "utils/roleManager";
-import ErrorBoundary from "antd/es/alert/ErrorBoundary";
+import ErrorBoundary from "components/ErrorBoundary";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
 const AccountStaff = () => {

@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Form } from "antd";
+import { Form } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import { Ruler, ArrowUpDown, Hash } from "lucide-react";
 import sizeApi from "api/Admin/Sizes/SizesApi";
@@ -261,8 +261,8 @@ const Sizes = () => {
             hint="Chạm vào kích thước để xem chi tiết, chỉnh sửa hoặc xóa."
             onItemClick={setMobileDetailSize}
             renderLeading={(item) => (
-              <div className="min-w-[44px] h-10 px-2 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                <span className="font-mono text-[12px] font-bold text-[#0B1324]">
+              <div className="min-w-[44px] h-10 px-2 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
+                <span className="font-mono text-[12px] font-bold text-[#09090b]">
                   {item.name}
                 </span>
               </div>
@@ -288,7 +288,7 @@ const Sizes = () => {
           onClose={() => setMobileDetailSize(null)}
           code={mobileDetailSize?.id}
           badge={
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F1F5F9] text-[#0B1324] text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#f4f4f5] text-[#09090b] text-[11px] font-semibold">
               <Ruler className="w-3 h-3" aria-hidden="true" />
               Kích cỡ
             </span>

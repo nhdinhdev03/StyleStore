@@ -1,26 +1,6 @@
 import React, { useState } from "react";
-import {
-  Modal,
-  Form,
-  Input,
-  Select,
-  DatePicker,
-  Upload,
-  Checkbox,
-  Row,
-  Col,
-  Button,
-  Space,
-  Tag,
-  Tooltip,
-} from "antd";
-import {
-  UserOutlined,
-  PhoneOutlined,
-  MailOutlined,
-  HomeOutlined,
-  UnlockOutlined,
-} from "@ant-design/icons";
+import { Modal, Form, Input, Select, DatePicker, Upload, Checkbox, Row, Col, Button, Space, Tag, Tooltip } from "components/ui/shadcn";
+import { User as UserOutlined, Phone as PhoneOutlined, Mail as MailOutlined, Home as HomeOutlined, Unlock as UnlockOutlined } from "lucide-react";
 import { Lock, Pencil, UserPlus } from "lucide-react";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 

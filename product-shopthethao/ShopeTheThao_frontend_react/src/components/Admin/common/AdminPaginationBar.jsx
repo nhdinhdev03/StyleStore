@@ -1,5 +1,5 @@
 import React from "react";
-import { Select, Button } from "antd";
+import { Select, Button } from "components/ui/shadcn";
 import PaginationComponent from "components/User/PaginationComponent";
 
 const DEFAULT_PAGE_SIZES = [5, 10, 20, 50];

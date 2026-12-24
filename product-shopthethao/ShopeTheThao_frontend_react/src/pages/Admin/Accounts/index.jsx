@@ -1,23 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  message,
-  Button,
-  Form,
-  Modal,
-  Row,
-  Select,
-  Tag,
-  Space,
-  Tooltip,
-  Col,
-  Table,
-} from "antd";
-import {
-  PlusOutlined,
-  PhoneOutlined,
-  EnvironmentOutlined,
-} from "@ant-design/icons";
+import { Button, Form, Modal, Row, Select, Tag, Space, Tooltip, Col, Table } from "components/ui/shadcn";
+import { toast as message } from "components/ui/Toast";
+import { Plus as PlusOutlined, Phone as PhoneOutlined, MapPin as EnvironmentOutlined } from "lucide-react";
 import { Users, UserCheck, ShieldCheck, Lock, Unlock } from "lucide-react";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
 

@@ -1,22 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Table,
-  Button,
-  Modal,
-  Form,
-  Input,
-  InputNumber,
-  DatePicker,
-  Select,
-  Radio,
-  Switch,
-  Tag,
-  Tooltip,
-  Popconfirm,
-  Row,
-  Col,
-  Tabs,
-} from "antd";
+import { Table, Button, Modal, Form, Input, InputNumber, DatePicker, Select, Radio, Switch, Tag, Tooltip, Popconfirm, Row, Col, Tabs } from "components/ui/shadcn";
 import {
   Megaphone,
   Plus,
@@ -853,14 +836,14 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           onItemClick={setMobileDetailItem}
           renderLeading={(record) => (
             <div
-              className="w-10 h-10 rounded-lg border border-[#E2E8F0] flex items-center justify-center shrink-0"
+              className="w-10 h-10 rounded-lg border border-[#e4e4e7] flex items-center justify-center shrink-0"
               style={
                 isTopBarItem(record)
                   ? {
                       backgroundColor: record.tickerBgColor || "#0A0A0A",
                       color: record.tickerTextColor || "#FFFFFF",
                     }
-                  : { backgroundColor: "#F1F5F9" }
+                  : { backgroundColor: "#f4f4f5" }
               }
             >
               {isTopBarItem(record) ? (
@@ -868,7 +851,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
               ) : record.renderMode === "CUSTOM_CODE" ? (
                 <Code2 className="w-4 h-4 text-[#7C3AED]" aria-hidden="true" />
               ) : (
-                <Megaphone className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+                <Megaphone className="w-4 h-4 text-[#09090b]" aria-hidden="true" />
               )}
             </div>
           )}
@@ -930,7 +913,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
           />
         </div>
         {data.length > 0 && (
-          <div className="px-4 py-2.5 border-t border-[#0B1324]/[0.06] bg-[#F8FAFC]/60">
+          <div className="px-4 py-2.5 border-t border-[#18181b]/[0.06] bg-[#fafafa]/60">
             <AdminPaginationBar
               currentPage={pagination.currentPage}
               totalPages={pagination.totalPages}
@@ -951,7 +934,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
       {/* Header */}
       <div className="mb-0">
         <h1 className="page-title flex items-center gap-2.5">
-          <span className="w-9 h-9 rounded-xl bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(11,19,36,0.28)]">
+          <span className="w-9 h-9 rounded-xl bg-[#18181b] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(0,0,0,0.08)]">
             <Megaphone className="w-[18px] h-[18px]" />
           </span>
           <span>Thông báo đầu trang &amp; Popup Dịp lễ</span>
@@ -1109,7 +1092,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
       {showTopBarSection && (
         <section
           aria-labelledby="topbar-section-heading"
-          className="rounded-xl bg-white border border-[#0B1324]/[0.09] shadow-sm overflow-hidden"
+          className="rounded-xl bg-white border border-[#18181b]/[0.09] shadow-sm overflow-hidden"
         >
           <div className="px-4 sm:px-5 py-3.5 bg-[#F0FDFA]/70 border-b border-[#0D9488]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -1120,7 +1103,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                 <div className="flex flex-wrap items-center gap-2">
                   <h2
                     id="topbar-section-heading"
-                    className="text-[15px] font-display font-extrabold text-[#0B1324] m-0"
+                    className="text-[15px] font-display font-extrabold text-[#09090b] m-0"
                   >
                     1. Thanh thông báo đầu trang (Header)
                   </h2>
@@ -1131,7 +1114,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                     {topBarLiveCount} đang bật
                   </Tag>
                 </div>
-                <p className="text-[12px] text-[#475569] m-0 mt-0.5">
+                <p className="text-[12px] text-[#52525b] m-0 mt-0.5">
                   Chạy luân phiên trên dải thông báo phía trên thanh điều hướng (hiệu ứng Fade / Slide / Chạy chữ).
                 </p>
               </div>
@@ -1161,7 +1144,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
       {showPopupSection && (
         <section
           aria-labelledby="popup-section-heading"
-          className="rounded-xl bg-white border border-[#0B1324]/[0.09] shadow-sm overflow-hidden"
+          className="rounded-xl bg-white border border-[#18181b]/[0.09] shadow-sm overflow-hidden"
         >
           <div className="px-4 sm:px-5 py-3.5 bg-[#F5F3FF]/80 border-b border-[#7C3AED]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -1172,7 +1155,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                 <div className="flex flex-wrap items-center gap-2">
                   <h2
                     id="popup-section-heading"
-                    className="text-[15px] font-display font-extrabold text-[#0B1324] m-0"
+                    className="text-[15px] font-display font-extrabold text-[#09090b] m-0"
                   >
                     2. Popup Dịp lễ &amp; Toàn trang
                   </h2>
@@ -1183,7 +1166,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                     {popupLiveCount} đang bật
                   </Tag>
                 </div>
-                <p className="text-[12px] text-[#475569] m-0 mt-0.5">
+                <p className="text-[12px] text-[#52525b] m-0 mt-0.5">
                   Cửa sổ chào mừng dịp lễ, khuyến mãi lớn hoặc mã HTML · CSS · JS toàn màn hình.
                 </p>
               </div>
@@ -1312,10 +1295,10 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         deleteTitle={`Xóa thông báo "${mobileDetailItem?.name}"?`}
       >
         {mobileDetailItem && (
-          <div className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+          <div className="flex items-center justify-between p-3 rounded-lg bg-[#fafafa] border border-[#e4e4e7]">
             <div>
-              <p className="text-[13px] font-bold text-[#0B1324] m-0">Bật hiển thị trên web</p>
-              <p className="text-[11.5px] text-[#64748B] m-0">Tắt hoặc bật tức thì không cần mở form sửa</p>
+              <p className="text-[13px] font-bold text-[#09090b] m-0">Bật hiển thị trên web</p>
+              <p className="text-[11.5px] text-[#71717a] m-0">Tắt hoặc bật tức thì không cần mở form sửa</p>
             </div>
             <Switch
               checked={Boolean(mobileDetailItem.isActive)}

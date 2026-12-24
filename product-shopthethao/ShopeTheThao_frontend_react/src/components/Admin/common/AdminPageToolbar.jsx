@@ -1,12 +1,16 @@
 import React, { useState } from "react";
-import { Button, Input, Select, Tooltip } from "antd";
+import { Button, Input, Select, Tooltip } from "components/ui/shadcn";
 import {
-  FilterOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-} from "@ant-design/icons";
-import { ArrowUpDown, ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal } from "lucide-react";
+  ArrowUpDown,
+  ChevronDown,
+  ChevronUp,
+  Filter as FilterOutlined,
+  Plus as PlusOutlined,
+  RotateCcw,
+  RotateCw,
+  Search as SearchOutlined,
+  SlidersHorizontal,
+} from "lucide-react";
 
 /**
  * Unified Admin Search + Filters + Sort + Reset + Refresh + Primary Action Toolbar.
@@ -54,7 +58,7 @@ const AdminPageToolbar = ({
         icon={actionIcon}
         disabled={actionDisabled}
         onClick={onAction}
-        className="!h-[40px] !px-3 sm:!px-4 !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324] shrink-0 whitespace-nowrap !text-[12.5px] sm:!text-[13px] max-w-full overflow-hidden"
+        className="!h-[38px] !px-3 sm:!px-4 !rounded-md !font-medium !bg-[#18181b] !border-[#18181b] hover:!bg-[#27272a] !text-[#fafafa] shrink-0 whitespace-nowrap !text-[12.5px] sm:!text-[13px] max-w-full overflow-hidden"
       >
         <span className="truncate">{actionLabel}</span>
       </Button>
@@ -63,11 +67,11 @@ const AdminPageToolbar = ({
   const refreshButton = onRefresh ? (
     <Tooltip title="Làm mới dữ liệu">
       <Button
-        icon={<ReloadOutlined spin={refreshLoading} />}
+        icon={<RotateCw className={`w-3.5 h-3.5 ${refreshLoading ? "animate-spin" : ""}`} />}
         onClick={onRefresh}
         disabled={refreshLoading}
         aria-label="Làm mới dữ liệu"
-        className="!h-[40px] !w-[40px] !p-0 !rounded-lg shrink-0 inline-flex items-center justify-center"
+        className="!h-[38px] !w-[38px] !p-0 !rounded-md !border-[#e4e4e7] shrink-0 inline-flex items-center justify-center"
       />
     </Tooltip>
   ) : null;
@@ -77,8 +81,8 @@ const AdminPageToolbar = ({
       value={sortValue}
       onChange={onSortChange}
       placeholder={sortPlaceholder}
-      suffixIcon={<ArrowUpDown size={13} className="text-[#64748B]" />}
-      className="w-full sm:w-[170px] !h-[40px]"
+      suffixIcon={<ArrowUpDown size={13} className="text-[#71717a]" />}
+      className="w-full sm:w-[170px] !h-[38px]"
       options={sortOptions}
       aria-label="Sắp xếp danh sách"
     />
@@ -90,7 +94,7 @@ const AdminPageToolbar = ({
         <Button
           icon={<RotateCcw size={13} />}
           onClick={onResetFilters}
-          className="!h-[40px] !px-3 !rounded-lg !font-semibold !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2] hover:!bg-[#FEE2E2] inline-flex items-center justify-center gap-1.5 shrink-0"
+          className="!h-[38px] !px-3 !rounded-md !font-medium !text-[#b91c1c] !border-[#fecaca] !bg-[#fef2f2] hover:!bg-[#fee2e2] inline-flex items-center justify-center gap-1.5 shrink-0"
         >
           <span>
             Đặt lại{count > 0 ? ` (${count})` : ""}
@@ -117,9 +121,9 @@ const AdminPageToolbar = ({
             allowClear
             value={searchValue}
             onChange={(e) => onSearchChange?.(e.target.value)}
-            prefix={<SearchOutlined className="text-[#94A3B8]" />}
+            prefix={<SearchOutlined className="text-[#a1a1aa]" />}
             placeholder={searchPlaceholder}
-            className="w-full sm:flex-1 sm:min-w-[200px] !h-[40px] !rounded-lg"
+            className="w-full sm:flex-1 sm:min-w-[200px] !h-[38px] !rounded-md"
           />
         )}
 
@@ -139,10 +143,10 @@ const AdminPageToolbar = ({
                 onClick={() => setFiltersOpen((prev) => !prev)}
                 aria-expanded={filtersOpen}
                 aria-label="Mở hoặc thu gọn bộ lọc"
-                className={`!h-[40px] !px-3 !rounded-lg shrink-0 inline-flex items-center gap-1.5 !text-[12.5px] !font-semibold ${
+                className={`!h-[38px] !px-3 !rounded-md shrink-0 inline-flex items-center gap-1.5 !text-[12.5px] !font-medium ${
                   filtersOpen || count > 0
-                    ? "!bg-[#0B1324] !text-white !border-[#0B1324]"
-                    : "!bg-white !text-[#0B1324] !border-[#CBD5E1]"
+                    ? "!bg-[#18181b] !text-[#fafafa] !border-[#18181b]"
+                    : "!bg-white !text-[#09090b] !border-[#e4e4e7]"
                 }`}
               >
                 <SlidersHorizontal size={13.5} aria-hidden="true" />
@@ -165,7 +169,7 @@ const AdminPageToolbar = ({
               <Button
                 icon={<RotateCcw size={13} />}
                 onClick={onResetFilters}
-                className="flex-1 min-w-[120px] !h-[40px] !px-2.5 !rounded-lg !font-semibold !text-[12.5px] !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2] inline-flex items-center justify-center gap-1"
+                className="flex-1 min-w-[120px] !h-[38px] !px-2.5 !rounded-md !font-medium !text-[12.5px] !text-[#b91c1c] !border-[#fecaca] !bg-[#fef2f2] inline-flex items-center justify-center gap-1"
               >
                 <span className="truncate">Đặt lại{count > 0 ? ` (${count})` : ""}</span>
               </Button>
@@ -176,29 +180,29 @@ const AdminPageToolbar = ({
 
       {/* Mobile collapsible Filter & Sort Drawer */}
       {useMobileDrawer && filtersOpen && (
-        <div className="sm:hidden p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col gap-2">
+        <div className="sm:hidden p-2.5 rounded-lg bg-[#fafafa] border border-[#e4e4e7] flex flex-col gap-2">
           <div className="ss-admin-toolbar-drawer grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
             {extra}
             {sortSelect}
           </div>
-          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#E2E8F0]">
+          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#e4e4e7]">
             {onResetFilters && hasActiveFilters ? (
               <Button
                 icon={<RotateCcw size={13} />}
                 onClick={onResetFilters}
-                className="flex-1 !h-[40px] !px-2.5 !rounded-lg !text-[12.5px] !font-semibold !text-[#B83B23] !border-[#FECACA] !bg-[#FEF2F2]"
+                className="flex-1 !h-[38px] !px-2.5 !rounded-md !text-[12.5px] !font-medium !text-[#b91c1c] !border-[#fecaca] !bg-[#fef2f2]"
               >
                 Đặt lại{count > 0 ? ` (${count})` : ""}
               </Button>
             ) : (
-              <span className="text-[11px] text-[#64748B]">
+              <span className="text-[11px] text-[#71717a]">
                 Lọc trên toàn bộ dữ liệu hệ thống
               </span>
             )}
             <Button
               type="primary"
               onClick={() => setFiltersOpen(false)}
-              className="!h-[40px] !px-4 !rounded-lg !text-[12.5px] !font-semibold !bg-[#0B1324] !border-[#0B1324] shrink-0"
+              className="!h-[38px] !px-4 !rounded-md !text-[12.5px] !font-medium !bg-[#18181b] !border-[#18181b] shrink-0"
             >
               Xong
             </Button>
@@ -219,7 +223,7 @@ const AdminPageToolbar = ({
       {(resultText || (hasActiveFilters && onResetFilters)) && (
         <div className="flex items-center justify-between gap-2 px-0.5 min-h-[20px]">
           {resultText ? (
-            <div className="flex items-center gap-1.5 text-[11.5px] text-[#64748B] min-w-0">
+            <div className="flex items-center gap-1.5 text-[11.5px] text-[#71717a] min-w-0">
               <FilterOutlined className="text-[11px] shrink-0" />
               <span className="truncate">{resultText}</span>
             </div>
@@ -230,7 +234,7 @@ const AdminPageToolbar = ({
             <button
               type="button"
               onClick={onResetFilters}
-              className="sm:hidden inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#B83B23] bg-transparent border-0 py-1.5 px-2 -mr-2 cursor-pointer shrink-0 whitespace-nowrap"
+              className="sm:hidden inline-flex items-center gap-1 text-[11.5px] font-medium text-[#b91c1c] bg-transparent border-0 py-1.5 px-2 -mr-2 cursor-pointer shrink-0 whitespace-nowrap"
             >
               <RotateCcw size={11.5} aria-hidden="true" />
               Đặt lại{count > 0 ? ` (${count})` : ""}

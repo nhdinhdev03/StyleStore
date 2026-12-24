@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Tooltip, Space, Image } from "antd";
+import { Tooltip, Space, Image } from "components/ui/shadcn";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Badge } from "components/ui";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
@@ -58,11 +58,11 @@ const VariantSummaryCell = ({ sizes, record }) => {
     <div className="flex flex-col gap-1.5 min-w-0">
       {/* Compact overview line */}
       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
-        <span className="font-mono font-bold text-[#0B1324] bg-[#EEF2F6] px-1.5 py-0.5 rounded">
+        <span className="font-mono font-bold text-[#09090b] bg-[#f4f4f5] px-1.5 py-0.5 rounded">
           {sizes.length} biến thể
         </span>
         {distinctColors.length > 0 && (
-          <span className="inline-flex items-center gap-1 bg-[#F8FAFC] border border-[#E2E8F0] px-1.5 py-0.5 rounded">
+          <span className="inline-flex items-center gap-1 bg-[#fafafa] border border-[#e4e4e7] px-1.5 py-0.5 rounded">
             <span className="inline-flex items-center -space-x-1">
               {distinctColors.slice(0, 5).map((col, idx) => (
                 <span
@@ -89,7 +89,7 @@ const VariantSummaryCell = ({ sizes, record }) => {
         {visibleSizes.map((size, index) => (
           <div
             key={size.id || index}
-            className="flex items-center justify-between gap-2 text-[11.5px] font-mono tabular-nums leading-snug py-1 px-2 rounded-md bg-[#F8FAFC] border border-[#E8EDF4]"
+            className="flex items-center justify-between gap-2 text-[11.5px] font-mono tabular-nums leading-snug py-1 px-2 rounded-md bg-[#fafafa] border border-[#E8EDF4]"
           >
             <div className="flex items-center gap-1.5 min-w-0 truncate">
               {size.color?.hexCode && (
@@ -114,7 +114,7 @@ const VariantSummaryCell = ({ sizes, record }) => {
               >
                 {size.quantity} SP
               </span>
-              <span className="text-[#CBD5E1]">|</span>
+              <span className="text-[#e4e4e7]">|</span>
               <span className="font-semibold text-ink">
                 {formatVND(size.price ?? record.price ?? 0)}
               </span>
@@ -245,7 +245,7 @@ const ProductColumns = (handleEditData, handleDelete, options = {}) => {
               ))}
               {extraCount > 0 && (
                 <Tooltip title={`Tổng ${imgs.length} hình ảnh`}>
-                  <span className="w-[34px] h-[46px] rounded-md bg-[#F1F5F9] border border-[#CBD5E1] text-[11px] font-mono font-bold text-[#334155] inline-flex items-center justify-center shrink-0">
+                  <span className="w-[34px] h-[46px] rounded-md bg-[#f4f4f5] border border-[#e4e4e7] text-[11px] font-mono font-bold text-[#52525b] inline-flex items-center justify-center shrink-0">
                     +{extraCount}
                   </span>
                 </Tooltip>

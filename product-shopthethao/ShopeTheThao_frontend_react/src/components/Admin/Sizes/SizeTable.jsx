@@ -1,7 +1,7 @@
 import React from "react";
-import { Table, Input } from "antd";
+import { Table, Input } from "components/ui/shadcn";
 import ActionColumn from "components/Admin/tableColumns/ActionColumn";
-import { SearchOutlined } from "@ant-design/icons";
+import { Search as SearchOutlined } from "lucide-react";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 
 const SizeTable = ({
@@ -40,14 +40,14 @@ const SizeTable = ({
                 clearFilters?.();
                 confirm();
               }}
-              className="px-2.5 py-1 rounded text-[12px] border border-[#E2E8F0] bg-white text-[#334155] cursor-pointer"
+              className="px-2.5 py-1 rounded text-[12px] border border-[#e4e4e7] bg-white text-[#52525b] cursor-pointer"
             >
               Đặt lại
             </button>
             <button
               type="button"
               onClick={() => confirm()}
-              className="px-2.5 py-1 rounded text-[12px] border-0 bg-[#0B1324] text-white font-semibold cursor-pointer"
+              className="px-2.5 py-1 rounded text-[12px] border-0 bg-[#18181b] text-white font-semibold cursor-pointer"
             >
               Lọc
             </button>

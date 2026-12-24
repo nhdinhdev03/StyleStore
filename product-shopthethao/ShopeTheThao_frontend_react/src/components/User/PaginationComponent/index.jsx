@@ -30,10 +30,10 @@ const PaginationComponent = ({ totalPages = 1, currentPage = 1, setCurrentPage }
         disabled={safeCurrent === 1}
         onClick={() => setCurrentPage(Math.max(1, safeCurrent - 1))}
         aria-label="Trang trước"
-        className="inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-[8px] border border-[#D5DDE8] bg-white text-xs font-semibold text-ink hover:border-[#0B1324] hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer"
+        className="inline-flex items-center justify-center gap-1 min-w-[34px] min-h-[34px] px-2 sm:px-3 rounded-md border border-[#e4e4e7] bg-white text-xs font-medium text-[#09090b] hover:bg-[#f4f4f5] hover:border-[#d4d4d8] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer"
       >
-        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Trang trước</span>
+        <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+        <span className="hidden sm:inline">Trước</span>
       </button>
 
       <div className="inline-flex items-center gap-1 shrink-0">
@@ -46,10 +46,10 @@ const PaginationComponent = ({ totalPages = 1, currentPage = 1, setCurrentPage }
               aria-current={page === safeCurrent ? "page" : undefined}
               aria-label={`Trang ${page}`}
               className={[
-                "inline-flex items-center justify-center min-w-[34px] min-h-[38px] sm:min-w-[36px] sm:min-h-[36px] px-1.5 sm:px-2 rounded-[8px] text-xs font-mono font-semibold tabular-nums border transition-all cursor-pointer",
+                "inline-flex items-center justify-center min-w-[34px] min-h-[34px] px-2 rounded-md text-xs font-mono font-medium tabular-nums border transition-colors cursor-pointer",
                 page === safeCurrent
-                  ? "bg-[#0B1324] text-white border-[#0B1324] shadow-[0_2px_8px_-2px_rgba(11,19,36,0.38)]"
-                  : "bg-white text-ink-secondary border-[#E2E8F0] hover:border-[#0B1324] hover:text-ink",
+                  ? "bg-[#18181b] text-[#fafafa] border-[#18181b] shadow-sm"
+                  : "bg-white text-[#52525b] border-[#e4e4e7] hover:bg-[#f4f4f5] hover:text-[#09090b]",
               ].join(" ")}
             >
               {page}
@@ -58,7 +58,7 @@ const PaginationComponent = ({ totalPages = 1, currentPage = 1, setCurrentPage }
             <span
               key={`e-${index}`}
               aria-hidden="true"
-              className="inline-flex items-center justify-center w-5 sm:w-7 h-8 text-xs text-ink-muted"
+              className="inline-flex items-center justify-center w-5 sm:w-6 h-8 text-xs text-[#71717a]"
             >
               …
             </span>
@@ -71,10 +71,10 @@ const PaginationComponent = ({ totalPages = 1, currentPage = 1, setCurrentPage }
         disabled={safeCurrent === safeTotal}
         onClick={() => setCurrentPage(Math.min(safeTotal, safeCurrent + 1))}
         aria-label="Trang sau"
-        className="inline-flex items-center justify-center gap-1 min-w-[36px] min-h-[38px] sm:min-h-[36px] px-2 sm:px-3 rounded-[8px] border border-[#D5DDE8] bg-white text-xs font-semibold text-ink hover:border-[#0B1324] hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer"
+        className="inline-flex items-center justify-center gap-1 min-w-[34px] min-h-[34px] px-2 sm:px-3 rounded-md border border-[#e4e4e7] bg-white text-xs font-medium text-[#09090b] hover:bg-[#f4f4f5] hover:border-[#d4d4d8] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer"
       >
-        <span className="hidden sm:inline">Trang sau</span>
-        <ChevronRight className="w-4 h-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Sau</span>
+        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
     </nav>
   );

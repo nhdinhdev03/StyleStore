@@ -1,6 +1,6 @@
 import React from 'react';
-import { Table, Tooltip, Input } from 'antd';
-import { SearchOutlined } from "@ant-design/icons";
+import { Table, Tooltip, Input } from "components/ui/shadcn";
+import { Search as SearchOutlined } from "lucide-react";
 import ActionColumn from '../tableColumns/ActionColumn';
 import { matchesVietnamese } from 'utils/vietnameseSearch';
 
@@ -12,7 +12,7 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
       key: "id",
       width: 76,
       sorter: (a, b) => Number(a?.id || 0) - Number(b?.id || 0),
-      render: (id) => <span className="font-mono font-semibold text-[#475569]">#{id}</span>,
+      render: (id) => <span className="font-mono font-semibold text-[#52525b]">#{id}</span>,
     },
     {
       title: "Tên danh mục",
@@ -36,14 +36,14 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
                 clearFilters?.();
                 confirm();
               }}
-              className="px-2.5 py-1 rounded text-[12px] border border-[#E2E8F0] bg-white text-[#334155] cursor-pointer"
+              className="px-2.5 py-1 rounded text-[12px] border border-[#e4e4e7] bg-white text-[#52525b] cursor-pointer"
             >
               Đặt lại
             </button>
             <button
               type="button"
               onClick={() => confirm()}
-              className="px-2.5 py-1 rounded text-[12px] border-0 bg-[#0B1324] text-white font-semibold cursor-pointer"
+              className="px-2.5 py-1 rounded text-[12px] border-0 bg-[#18181b] text-white font-semibold cursor-pointer"
             >
               Lọc
             </button>
@@ -56,7 +56,7 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
       onFilter: (value, record) => matchesVietnamese(value, record.name),
       render: (text) => (
         <Tooltip title={text || "Không có tên danh mục"} placement="top">
-          <span className="ellipsis-text font-semibold text-[#0B1324]">
+          <span className="ellipsis-text font-semibold text-[#09090b]">
             {text?.length > 35
               ? `${text.substring(0, 35)}...`
               : text || "Không có tên danh mục"}
@@ -85,14 +85,14 @@ const CategoryTable = ({ categories, loading, handleEditData, handleDelete }) =>
                 clearFilters?.();
                 confirm();
               }}
-              className="px-2.5 py-1 rounded text-[12px] border border-[#E2E8F0] bg-white text-[#334155] cursor-pointer"
+              className="px-2.5 py-1 rounded text-[12px] border border-[#e4e4e7] bg-white text-[#52525b] cursor-pointer"
             >
               Đặt lại
             </button>
             <button
               type="button"
               onClick={() => confirm()}
-              className="px-2.5 py-1 rounded text-[12px] border-0 bg-[#0B1324] text-white font-semibold cursor-pointer"
+              className="px-2.5 py-1 rounded text-[12px] border-0 bg-[#18181b] text-white font-semibold cursor-pointer"
             >
               Lọc
             </button>

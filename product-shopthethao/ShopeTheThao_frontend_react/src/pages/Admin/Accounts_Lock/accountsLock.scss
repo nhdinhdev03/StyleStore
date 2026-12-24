@@ -74,7 +74,7 @@ $font-xxl: 24px;
     .page-title {
       @include heading-xl;
       margin: 0;
-      color: #1e293b;
+      color: #27272a;
     }
 
     .lock-status-tag {
@@ -122,10 +122,6 @@ $font-xxl: 24px;
     .filter-select {
       width: 100%;
 
-      &.ant-select-focused .ant-select-selector,
-      .ant-select-selector:hover {
-        border-color: var(--ss-primary);
-      }
     }
 
     .reset-filter-btn {
@@ -149,16 +145,6 @@ $font-xxl: 24px;
       }
     }
 
-    .ant-select-selector,
-    .ant-input-affix-wrapper,
-    .ant-btn {
-      border-radius: 6px;
-      transition: all 0.3s;
-
-      &:hover {
-        border-color: var(--ss-primary);
-      }
-    }
   }
 
   .table-container {
@@ -168,28 +154,6 @@ $font-xxl: 24px;
     .locked-accounts-table {
       width: 100%;
 
-      .ant-table {
-        font-size: $font-base;
-        
-        @include responsive($breakpoint-mobile-l) {
-          font-size: $font-sm;
-        }
-      }
-
-      .ant-table-thead > tr > th {
-        background-color: var(--ss-surface-subtle);
-        color: var(--ss-primary);
-        font-weight: 600;
-        font-size: $font-base;
-        
-        @include responsive($breakpoint-mobile-l) {
-          font-size: $font-sm;
-        }
-      }
-
-      .ant-table-tbody > tr:hover > td {
-        background-color: #e6f4ff;
-      }
     }
 
     .empty-table {
@@ -264,11 +228,6 @@ $font-xxl: 24px;
 
   // Lock reason styles
   .lock-reason {
-    .ant-alert {
-      margin-bottom: 8px;
-      padding: 8px 12px;
-      border-radius: 4px;
-    }
 
     .reason-item {
       background: #fff7e6;
@@ -298,7 +257,7 @@ $font-xxl: 24px;
     align-items: center;
     gap: 8px;
     font-weight: 600;
-    color: #1e293b;
+    color: #27272a;
   }
 
   .unlock-modal-content {
@@ -366,9 +325,6 @@ $font-xxl: 24px;
         @include heading-md;
       }
       
-      .ant-alert {
-        margin-bottom: 8px;
-      }
     }
   }
 
@@ -376,7 +332,7 @@ $font-xxl: 24px;
     display: flex;
     align-items: center;
     font-size: $font-lg;
-    color: #1e293b;
+    color: #27272a;
   }
 
   .unlock-modal-content {
@@ -389,15 +345,12 @@ $font-xxl: 24px;
     }
 
     .unlock-warning {
-      .ant-alert {
-        border-radius: 6px;
-      }
     }
 
     .lock-reason-section {
       h4 {
         font-size: $font-md;
-        color: #1e293b;
+        color: #27272a;
       }
     }
   }

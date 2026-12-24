@@ -1,20 +1,6 @@
-import {
-  LockOutlined,
-  UnlockOutlined,
-} from "@ant-design/icons";
-import {
-  Alert,
-  Badge,
-  Button,
-  Col,
-  message,
-  Modal,
-  Row,
-  Select,
-  Space,
-  Table,
-  Tag,
-} from "antd";
+import { Lock as LockOutlined, Unlock as UnlockOutlined } from "lucide-react";
+import { Alert, Badge, Button, Col, Modal, Row, Select, Space, Table, Tag } from "components/ui/shadcn";
+import { toast as message } from "components/ui/Toast";
 import { accountsUserApi, lockreasonsApi } from "api/Admin";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import UserStatCard from "components/Admin/Accounts/UserStatCard";
@@ -443,7 +429,7 @@ const AccountsLock = () => {
                   setMobileDetailLocked(null);
                   showUnlockModal(target);
                 }}
-                className="w-full !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                className="w-full !h-[42px] !rounded-lg !font-semibold !bg-[#18181b] !border-[#18181b]"
               >
                 Mở khóa tài khoản
               </Button>
@@ -452,7 +438,7 @@ const AccountsLock = () => {
         >
           {mobileDetailLocked && (
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#64748B] m-0 mb-2">
+              <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#71717a] m-0 mb-2">
                 Lý do khóa tài khoản
               </p>
               {renderLockReasons(mobileDetailLocked)}

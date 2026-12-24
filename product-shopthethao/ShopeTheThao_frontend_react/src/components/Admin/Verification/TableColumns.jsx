@@ -1,5 +1,5 @@
 import React from "react";
-import { Tag, Tooltip } from "antd";
+import { Tag, Tooltip } from "components/ui/shadcn";
 import { Eye } from "lucide-react";
 import AccountInfoCard from "./AccountInfoCard";
 import { AccountStatusTag } from "components/Admin/Accounts/AccountStatusBadges";

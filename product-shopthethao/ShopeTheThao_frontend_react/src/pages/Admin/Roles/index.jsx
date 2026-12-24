@@ -1,14 +1,7 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import {
-  Table,
-  Modal,
-  Form,
-  Input,
-  Select,
-  Tag,
-  message,
-} from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { Table, Modal, Form, Input, Select, Tag } from "components/ui/shadcn";
+import { toast as message } from "components/ui/Toast";
+import { Plus as PlusOutlined } from "lucide-react";
 import { Pencil, Shield, ShieldPlus, Lock, CheckCircle2 } from "lucide-react";
 import { rolesApi } from "api/Admin";
 import useClientPagination from "hooks/useClientPagination";
@@ -215,7 +208,7 @@ const Roles = () => {
             <Tag color={meta.color} className="!m-0 !font-mono !font-bold !text-[11.5px]">
               {name}
             </Tag>
-            <span className="text-[12.5px] font-medium text-[#475569]">
+            <span className="text-[12.5px] font-medium text-[#52525b]">
               {meta.label}
             </span>
           </div>
@@ -228,7 +221,7 @@ const Roles = () => {
       key: "description",
       width: 320,
       render: (desc) => (
-        <span className="text-[13px] text-[#334155]">{desc || "—"}</span>
+        <span className="text-[13px] text-[#52525b]">{desc || "—"}</span>
       ),
     },
     ActionColumn(handleEditData, deleteRole),
@@ -239,7 +232,7 @@ const Roles = () => {
       <div className="content-wrapper">
         <div className="mb-3">
           <h2 className="page-title !mb-1">Quản lý Vai trò</h2>
-          <p className="text-[12.5px] text-[#64748B] m-0">
+          <p className="text-[12.5px] text-[#71717a] m-0">
             Cấu hình các nhóm vai trò người dùng &amp; vận hành (vai trò tối cao ADMIN được hệ thống bảo vệ riêng)
           </p>
         </div>
@@ -399,8 +392,8 @@ const Roles = () => {
             hint="Chạm vào vai trò để xem mô tả, chỉnh sửa hoặc xóa."
             onItemClick={setMobileDetailRole}
             renderLeading={() => (
-              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                <Shield className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
+                <Shield className="w-4 h-4 text-[#09090b]" aria-hidden="true" />
               </div>
             )}
             renderTitle={(role) => role.name}

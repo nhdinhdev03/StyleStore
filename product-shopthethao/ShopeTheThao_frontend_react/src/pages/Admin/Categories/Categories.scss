@@ -95,14 +95,7 @@ $font-xxl: 24px;
       height: 40px;
       border-radius: 6px;
       
-      .ant-input {
-        font-size: $font-base;
-      }
       
-      .ant-input-prefix {
-        color: var(--ss-primary);
-        margin-right: 8px;
-      }
       
       &:hover, &:focus {
         border-color: var(--ss-primary);
@@ -146,17 +139,6 @@ $font-xxl: 24px;
     }
   }
 }
-.categories-page .ant-table-thead > tr > th {
-  background-color: var(--ss-surface-subtle);
-  color: var(--ss-primary);
-  font-weight: 600;
-  border-right: 1px solid #f0f0f0;
-  
-  &:last-child {
-    border-right: none;
-  }
-}
-
 
 // Maintaining legacy styles from the original file
 .ellipsis-text {
@@ -176,56 +158,16 @@ $font-xxl: 24px;
   border-radius: 12px;
   overflow: visible;
   
-  .ant-table-wrapper {
-    width: 100%;
-  }
   
-  .ant-table-thead > tr > th {
-    background-color: var(--ss-surface-subtle);
-    color: var(--ss-primary);
-    font-weight: 600;
-    border-right: 1px solid #f0f0f0;
-    
-    &:last-child {
-      border-right: none;
-    }
-    
-    // Custom column header styles
-    .column-header {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--ss-primary);
-      font-weight: 600;
-    }
-  }
   
-  .ant-table-tbody > tr > td {
-    border-right: 1px solid #f0f0f0;
-    
-    &:last-child {
-      border-right: none;
-    }
-  }
   
   @include responsive($breakpoint-tablet) {
     font-size: $font-sm;
     
-    .ant-table {
-      font-size: $font-sm;
-      min-width: 0;
-    }
   }
   
   @include responsive($breakpoint-mobile-l) {
-    .ant-table-cell {
-      padding: 8px 4px;
-    }
     
-    .ant-btn {
-      padding: 4px 8px;
-      font-size: $font-xs;
-    }
   }
 }
 
@@ -265,40 +207,6 @@ $font-xxl: 24px;
 }
 
 // Modal styles (maintaining from original file)
-.custom-modal .ant-modal-content {
-  padding: 24px;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-
-.custom-modal .ant-modal-header {
-  margin-bottom: 24px;
-  border-bottom: 1px solid #f0f0f0;
-  padding-bottom: 16px;
-}
-
-.custom-modal .ant-modal-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: #262626;
-}
-
-.custom-modal .ant-form-item-label > label {
-  font-weight: 500;
-  color: #262626;
-}
-
-.custom-modal .ant-input-affix-wrapper,
-.custom-modal .ant-input {
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid #d9d9d9;
-}
-
-.custom-modal .ant-input-affix-wrapper:hover,
-.custom-modal .ant-input:hover {
-  border-color: var(--ss-primary-hover);
-}
 
 .modal-footer {
   display: flex;
@@ -307,13 +215,6 @@ $font-xxl: 24px;
   margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid #f0f0f0;
-}
-
-.modal-footer .ant-btn {
-  height: 38px;
-  padding: 0 20px;
-  border-radius: 6px;
-  font-weight: 500;
 }
 
 .reset-button {

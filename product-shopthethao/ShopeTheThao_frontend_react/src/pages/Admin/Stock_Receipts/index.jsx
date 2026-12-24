@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Table, Button, Modal, Form, Select, Tag } from "antd";
+import { Table, Button, Modal, Form, Select, Tag } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import { FileText, Pencil, Plus, Printer, Package, Truck, Wallet } from "lucide-react";
 import { productsApi, suppliersApi, stock_ReceiptsAPi } from "api/Admin";
@@ -673,8 +673,8 @@ const Stock_Receipts = () => {
             hint="Chạm vào phiếu nhập để xem chi tiết SKU, in phiếu hoặc thao tác."
             onItemClick={setMobileDetailReceipt}
             renderLeading={() => (
-              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                <FileText className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
+                <FileText className="w-4 h-4 text-[#09090b]" aria-hidden="true" />
               </div>
             )}
             renderTitle={(r) => `PNK-${String(r.id).padStart(4, "0")} · ${r.supplierName || "—"}`}
@@ -786,26 +786,26 @@ const Stock_Receipts = () => {
           {Array.isArray(mobileDetailReceipt?.receiptProducts) &&
             mobileDetailReceipt.receiptProducts.length > 0 && (
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#64748B] m-0 mb-2">
+                <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-[#71717a] m-0 mb-2">
                   Chi tiết biến thể ({mobileDetailReceipt.receiptProducts.length})
                 </p>
-                <div className="rounded-lg border border-[#E2E8F0] divide-y divide-[#E2E8F0] overflow-hidden">
+                <div className="rounded-lg border border-[#e4e4e7] divide-y divide-[#e4e4e7] overflow-hidden">
                   {mobileDetailReceipt.receiptProducts.map((p, idx) => (
                     <div
                       key={`${p.variantId || p.productId || idx}`}
                       className="p-2.5 bg-white flex items-start justify-between gap-2"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-[12.5px] font-semibold text-[#0B1324] m-0 leading-snug">
+                        <p className="text-[12.5px] font-semibold text-[#09090b] m-0 leading-snug">
                           {p.productName}
                         </p>
                         {(p.sizeName || p.colorName || p.sku) && (
-                          <p className="text-[11px] font-mono text-[#64748B] m-0 mt-0.5">
+                          <p className="text-[11px] font-mono text-[#71717a] m-0 mt-0.5">
                             {[p.sizeName, p.colorName, p.sku].filter(Boolean).join(" · ")}
                           </p>
                         )}
                       </div>
-                      <span className="text-[12px] font-mono font-semibold text-[#334155] whitespace-nowrap shrink-0 tabular-nums">
+                      <span className="text-[12px] font-mono font-semibold text-[#52525b] whitespace-nowrap shrink-0 tabular-nums">
                         {p.quantity} × {formatVND(p.price)}
                       </span>
                     </div>

@@ -5,11 +5,11 @@ import React from "react";
  * Replaces inconsistent raw emojis and centered/left drifts across pages.
  */
 const TONE_STYLES = {
-  primary: "bg-[#0B1324] text-white",
-  edit: "bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]",
-  danger: "bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]",
-  info: "bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]",
-  success: "bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0]",
+  primary: "bg-[#18181b] text-[#fafafa]",
+  edit: "bg-[#fefce8] text-[#a16207] border border-[#fde047]",
+  danger: "bg-[#fef2f2] text-[#b91c1c] border border-[#fecaca]",
+  info: "bg-[#eff6ff] text-[#1d4ed8] border border-[#bfdbfe]",
+  success: "bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0]",
 };
 
 const AdminModalTitle = ({
@@ -21,20 +21,20 @@ const AdminModalTitle = ({
   <div className="flex items-center gap-3 pr-6 text-left">
     {Icon && (
       <span
-        className={`w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 ${
+        className={`w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${
           TONE_STYLES[tone] || TONE_STYLES.primary
         }`}
         aria-hidden="true"
       >
-        <Icon size={17} strokeWidth={2.2} />
+        <Icon size={16} strokeWidth={2} />
       </span>
     )}
     <div className="min-w-0">
-      <div className="text-[15.5px] font-bold text-[#0B1324] leading-snug truncate">
+      <div className="text-[15px] font-semibold tracking-tight text-[#09090b] leading-snug truncate">
         {title}
       </div>
       {subtitle && (
-        <div className="text-[12px] font-normal text-[#64748B] leading-tight mt-0.5 truncate">
+        <div className="text-[12px] font-normal text-[#71717a] leading-tight mt-0.5 truncate">
           {subtitle}
         </div>
       )}

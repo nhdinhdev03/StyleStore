@@ -388,48 +388,54 @@
   }
 }
 
-/* Admin Console Scope: Obsidian Command · Flagship Retail Operations 2026 */
+/* Admin Console Scope: shadcn/ui Zinc (New York) Design System */
 [data-theme="admin"] {
-  --ss-btn-shadow: 0 6px 18px -6px rgba(11, 19, 36, 0.42);
-  --ss-btn-shadow-hover: 0 10px 24px -6px rgba(11, 19, 36, 0.5);
-  --ss-control-radius: 10px;
-  --ss-field-radius: 10px;
-  --bg-canvas: #f2f4f8;
-  --ss-bg: #f2f4f8;
-  --ss-bg-rgb: 242 244 248;
+  --ss-btn-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --ss-btn-shadow-hover: 0 2px 6px -1px rgba(0, 0, 0, 0.08);
+  --ss-control-radius: 6px;
+  --ss-field-radius: 6px;
+  --bg-canvas: #fafafa;
+  --ss-bg: #fafafa;
+  --ss-bg-rgb: 250 250 250;
   --ss-surface: #ffffff;
-  --ss-surface-subtle: #f5f7fb;
-  --ss-surface-subtle-rgb: 245 247 251;
-  --ss-border: rgba(11, 19, 36, 0.09);
-  --ss-border-subtle: rgba(11, 19, 36, 0.06);
-  --ss-border-strong: rgba(11, 19, 36, 0.14);
-  --ss-border-control: #8b97a8;
+  --ss-surface-subtle: #f4f4f5;
+  --ss-surface-subtle-rgb: 244 244 245;
+  --ss-text: #09090b;
+  --ss-text-rgb: 9 9 11;
+  --ss-text-secondary: #52525b;
+  --ss-text-secondary-rgb: 82 82 91;
+  --ss-text-muted: #71717a;
+  --ss-text-muted-rgb: 113 113 122;
+  --ss-border: #e4e4e7;
+  --ss-border-subtle: #f4f4f5;
+  --ss-border-strong: #d4d4d8;
+  --ss-border-control: #e4e4e7;
+  --ss-primary: #18181b;
+  --ss-primary-rgb: 24 24 27;
+  --ss-primary-hover: #27272a;
+  --ss-primary-hover-rgb: 39 39 42;
   --ss-font-display: "Plus Jakarta Sans", "Be Vietnam Pro", -apple-system, sans-serif;
-  --ss-sidebar-bg: #0a1120;
-  --ss-sidebar-surface: #111c33;
-  --ss-sidebar-group: #8d9db8; /* >= 6.8:1 on #0a1120 — WCAG AA */
-  --ss-admin-card-shadow: 0 1px 2px rgba(11, 19, 36, 0.04), 0 8px 24px -12px rgba(11, 19, 36, 0.08);
-  --ss-admin-card-shadow-hover: 0 2px 6px rgba(11, 19, 36, 0.05), 0 14px 32px -12px rgba(11, 19, 36, 0.12);
+  --ss-sidebar-bg: #fafafa;
+  --ss-sidebar-surface: #f4f4f5;
+  --ss-sidebar-group: #71717a;
+  --ss-admin-card-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+  --ss-admin-card-shadow-hover: 0 4px 12px -4px rgba(0, 0, 0, 0.08);
 }
 
-/* Subtle ambient canvas depth scoped strictly to Admin workspace */
+/* Clean flat shadcn/ui Zinc canvas scoped strictly to Admin workspace */
 [data-theme="admin"] .ss-admin-main {
-  background-color: #f2f4f8;
-  background-image:
-    radial-gradient(at 0% 0%, rgba(200, 30, 43, 0.032) 0px, transparent 42%),
-    radial-gradient(at 100% 0%, rgba(29, 78, 216, 0.036) 0px, transparent 45%);
+  background-color: #fafafa;
+  background-image: none;
 }
 
 [data-theme="admin"] .ss-admin-sidebar-surface {
-  background: linear-gradient(180deg, #0b1324 0%, #0d172b 58%, #070d19 100%);
+  background: #fafafa;
 }
 
 [data-theme="admin"] .ss-admin-hero {
-  background:
-    radial-gradient(circle at 92% -10%, rgba(225, 45, 57, 0.24) 0%, transparent 48%),
-    radial-gradient(circle at 12% 110%, rgba(59, 130, 246, 0.16) 0%, transparent 50%),
-    linear-gradient(135deg, #0b1324 0%, #131f3a 58%, #0e172a 100%);
-  box-shadow: 0 1px 2px rgba(11, 19, 36, 0.12), 0 16px 36px -18px rgba(11, 19, 36, 0.42);
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
 }
 
 /* Touch devices: expand interactive targets to >= 44px */

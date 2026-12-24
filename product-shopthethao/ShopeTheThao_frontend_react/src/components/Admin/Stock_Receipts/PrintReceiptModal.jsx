@@ -1,5 +1,5 @@
 import React from "react";
-import { Modal, Button, Typography, Row, Col, Table, Divider, Tag } from "antd";
+import { Modal, Button, Typography, Row, Col, Table, Divider, Tag } from "components/ui/shadcn";
 import { Printer } from "lucide-react";
 import dayjs from "dayjs";
 import { formatVND } from "context/ShopContext";

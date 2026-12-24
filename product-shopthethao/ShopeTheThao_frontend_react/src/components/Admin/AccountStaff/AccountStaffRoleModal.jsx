@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Modal, Select, Input, Space, Tag, Alert, Button } from "antd";
+import { Modal, Select, Input, Space, Tag, Alert, Button } from "components/ui/shadcn";
 import { ShieldAlert, UserCog } from "lucide-react";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import { getRoleMeta } from "hooks/roles";
@@ -109,8 +109,8 @@ const AccountStaffRoleModal = ({
               alignItems: "center",
               gap: 12,
               padding: "12px 14px",
-              background: "#f8fafc",
-              border: "1px solid #e2e8f0",
+              background: "#fafafa",
+              border: "1px solid #e4e4e7",
               borderRadius: 10,
             }}
           >
@@ -120,18 +120,18 @@ const AccountStaffRoleModal = ({
               size={44}
             />
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontWeight: 600, color: "#0f172a", fontSize: 15 }}>
+              <div style={{ fontWeight: 600, color: "#09090b", fontSize: 15 }}>
                 {account.fullname || account.id}{" "}
-                <span style={{ fontWeight: 400, color: "#64748b", fontSize: 13 }}>
+                <span style={{ fontWeight: 400, color: "#71717a", fontSize: 13 }}>
                   ({account.id})
                 </span>
               </div>
-              <div style={{ color: "#64748b", fontSize: 13, overflow: "hidden", textOverflow: "ellipsis" }}>
+              <div style={{ color: "#71717a", fontSize: 13, overflow: "hidden", textOverflow: "ellipsis" }}>
                 {account.email || "Chưa cập nhật email"}
               </div>
               <div style={{ marginTop: 6 }}>
                 <Space size={[4, 4]} wrap>
-                  <span style={{ fontSize: 12, color: "#475569" }}>Hiện tại:</span>
+                  <span style={{ fontSize: 12, color: "#52525b" }}>Hiện tại:</span>
                   {Array.isArray(account.roles) && account.roles.length > 0 ? (
                     account.roles.map((r) => {
                       const meta = getRoleMeta(r.name);
@@ -156,7 +156,7 @@ const AccountStaffRoleModal = ({
                 display: "block",
                 fontWeight: 600,
                 fontSize: 13,
-                color: "#1e293b",
+                color: "#27272a",
                 marginBottom: 6,
               }}
             >
@@ -198,11 +198,11 @@ const AccountStaffRoleModal = ({
                       }}
                     >
                       <div>
-                        <div style={{ fontWeight: 500, color: "#0f172a" }}>
+                        <div style={{ fontWeight: 500, color: "#09090b" }}>
                           {meta.label}
                         </div>
                         {desc && (
-                          <div style={{ fontSize: 12, color: "#64748b" }}>
+                          <div style={{ fontSize: 12, color: "#71717a" }}>
                             {desc}
                           </div>
                         )}
@@ -247,7 +247,7 @@ const AccountStaffRoleModal = ({
                 display: "block",
                 fontWeight: 500,
                 fontSize: 13,
-                color: "#1e293b",
+                color: "#27272a",
                 marginBottom: 6,
               }}
             >
@@ -264,7 +264,7 @@ const AccountStaffRoleModal = ({
             />
           </div>
 
-          <div style={{ fontSize: 12, color: "#64748b", lineHeight: 1.5 }}>
+          <div style={{ fontSize: 12, color: "#71717a", lineHeight: 1.5 }}>
             Quyền truy cập API có hiệu lực ngay lập tức. Nhân viên nên đăng xuất và đăng nhập lại để cập nhật đầy đủ menu giao diện theo chức vụ mới.
           </div>
         </div>

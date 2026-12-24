@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Form, Input, InputNumber, Select, Row, Col, Upload, Button } from "antd";
+import { Form, Input, InputNumber, Select, Row, Col, Upload, Button } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
-import { LinkOutlined, StarFilled, StarOutlined } from "@ant-design/icons";
+import { Link2 as LinkOutlined, Star as StarOutlined } from "lucide-react";
 import SizeFields from "./FormFields/SizeFields";
 import uploadApi from "api/service/uploadApi";
 
@@ -11,7 +11,7 @@ const renderColorOptionLabel = (color) => (
   <span className="inline-flex items-center gap-2 min-w-0">
     <span
       className="w-3 h-3 rounded-full border border-black/20 shrink-0"
-      style={{ backgroundColor: color?.hexCode || "#64748B" }}
+      style={{ backgroundColor: color?.hexCode || "#71717a" }}
       aria-hidden="true"
     />
     <span className="truncate">{color?.name || "Không tên"}</span>
@@ -85,7 +85,7 @@ const ProductForm = ({
     const tabs = Array.from(grouped.entries()).map(([id, count]) => ({
       key: id,
       count,
-      color: colorLookup.get(id) || { id, name: `Màu #${id}`, hexCode: "#64748B" },
+      color: colorLookup.get(id) || { id, name: `Màu #${id}`, hexCode: "#71717a" },
     }));
     return { total: list.length, tabs, unassignedCount };
   }, [FileList, colorLookup]);
@@ -280,11 +280,11 @@ const ProductForm = ({
           )}
 
           {Array.isArray(FileList) && FileList.length > 0 && (
-            <div className="flex flex-col gap-2.5 -mt-1 mb-4 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+            <div className="flex flex-col gap-2.5 -mt-1 mb-4 p-3 rounded-xl bg-[#fafafa] border border-[#e4e4e7]">
               {/* Color filter tabs for quick visual sorting */}
               {(imageColorTabs.tabs.length > 0) && (
-                <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[#E2E8F0]">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mr-1">
+                <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[#e4e4e7]">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#71717a] mr-1">
                     Lọc ảnh theo màu:
                   </span>
                   <button
@@ -292,8 +292,8 @@ const ProductForm = ({
                     onClick={() => setActiveImageColorFilter("ALL")}
                     className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-colors cursor-pointer ${
                       effectiveImageFilter === "ALL"
-                        ? "bg-[#0B1324] text-white border-[#0B1324]"
-                        : "bg-white text-[#334155] border-[#CBD5E1] hover:border-[#0B1324]"
+                        ? "bg-[#18181b] text-white border-[#18181b]"
+                        : "bg-white text-[#52525b] border-[#e4e4e7] hover:border-[#18181b]"
                     }`}
                   >
                     Tất cả ({imageColorTabs.total})
@@ -307,15 +307,15 @@ const ProductForm = ({
                         onClick={() => setActiveImageColorFilter(tab.key)}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-colors cursor-pointer ${
                           active
-                            ? "bg-[#0B1324] text-white border-[#0B1324]"
-                            : "bg-white text-[#334155] border-[#CBD5E1] hover:border-[#0B1324]"
+                            ? "bg-[#18181b] text-white border-[#18181b]"
+                            : "bg-white text-[#52525b] border-[#e4e4e7] hover:border-[#18181b]"
                         }`}
                       >
                         <span
                           className={`w-2.5 h-2.5 rounded-full border shrink-0 ${
                             active ? "border-white/70" : "border-black/20"
                           }`}
-                          style={{ backgroundColor: tab.color.hexCode || "#64748B" }}
+                          style={{ backgroundColor: tab.color.hexCode || "#71717a" }}
                         />
                         <span>
                           {tab.color.name} ({tab.count})
@@ -329,8 +329,8 @@ const ProductForm = ({
                       onClick={() => setActiveImageColorFilter("NONE")}
                       className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-colors cursor-pointer ${
                         effectiveImageFilter === "NONE"
-                          ? "bg-[#0B1324] text-white border-[#0B1324]"
-                          : "bg-white text-[#64748B] border-[#CBD5E1] hover:border-[#0B1324]"
+                          ? "bg-[#18181b] text-white border-[#18181b]"
+                          : "bg-white text-[#71717a] border-[#e4e4e7] hover:border-[#18181b]"
                       }`}
                     >
                       Màu chung ({imageColorTabs.unassignedCount})
@@ -350,14 +350,14 @@ const ProductForm = ({
                     return null;
                   }
                   const matchedColor = colorKey !== "NONE" ? colorLookup.get(colorKey) : null;
-                  const stripeHex = matchedColor?.hexCode || "#CBD5E1";
+                  const stripeHex = matchedColor?.hexCode || "#e4e4e7";
                   const thumbSrc = file.url || file.preview || "";
                   const isCover = idx === 0;
                   const isHover = idx === 1;
                   return (
                     <div
                       key={file.uid || idx}
-                      className="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-[#E2E8F0] transition-colors"
+                      className="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-[#e4e4e7] transition-colors"
                       style={{ borderLeft: `4px solid ${stripeHex}` }}
                     >
                       {thumbSrc && (
@@ -367,18 +367,18 @@ const ProductForm = ({
                           width={48}
                           height={48}
                           loading="lazy"
-                          className="w-12 h-12 object-cover rounded-md border border-[#E2E8F0] shrink-0 bg-[#F5F5F5]"
+                          className="w-12 h-12 object-cover rounded-md border border-[#e4e4e7] shrink-0 bg-[#F5F5F5]"
                         />
                       )}
                       <div className="flex flex-col gap-1 min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
                           <span
                             className="text-[11.5px] font-bold truncate"
-                            style={{ color: isCover ? "#b83b23" : "#0B1324" }}
+                            style={{ color: isCover ? "#b83b23" : "#18181b" }}
                           >
                             {isCover ? (
                               <>
-                                <StarFilled style={{ color: "#b83b23", marginRight: 4 }} />
+                                <StarOutlined size={13} fill="currentColor" style={{ color: "#b83b23", marginRight: 4 }} />
                                 #{idx + 1} · Ảnh bìa
                               </>
                             ) : isHover ? (

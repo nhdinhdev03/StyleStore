@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Form, Input, InputNumber, Select, Button, Row, Col, Tooltip } from "antd";
+import { Form, Input, InputNumber, Select, Button, Row, Col, Tooltip } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
-import { MinusCircleOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { MinusCircle as MinusCircleOutlined, Plus as PlusOutlined, Zap as ThunderboltOutlined } from "lucide-react";
 import { vndFormatter, vndParser } from "utils/formatters";
 import { formatVND } from "context/ShopContext";
 
@@ -9,7 +9,7 @@ const renderColorOptionLabel = (color) => (
   <span className="inline-flex items-center gap-2 min-w-0">
     <span
       className="w-3 h-3 rounded-full border border-black/20 shrink-0"
-      style={{ backgroundColor: color?.hexCode || "#64748B" }}
+      style={{ backgroundColor: color?.hexCode || "#71717a" }}
       aria-hidden="true"
     />
     <span className="truncate">{color?.name || "Không tên"}</span>
@@ -115,7 +115,7 @@ const SizeFields = ({
       const maxPrice = g.prices.length > 0 ? Math.max(...g.prices) : null;
       return {
         ...g,
-        color: colorLookup.get(g.key) || { id: g.key, name: `Màu #${g.key}`, hexCode: "#64748B" },
+        color: colorLookup.get(g.key) || { id: g.key, name: `Màu #${g.key}`, hexCode: "#71717a" },
         priceHint:
           minPrice === null
             ? ""
@@ -178,12 +178,12 @@ const SizeFields = ({
   };
 
   return (
-    <div className="flex flex-col gap-2.5 pt-2 border-t border-[#E2E8F0]">
+    <div className="flex flex-col gap-2.5 pt-2 border-t border-[#e4e4e7]">
       {/* Section Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] font-bold text-[#0B1324]">
+        <span className="text-[13px] font-bold text-[#09090b]">
           Biến thể sản phẩm ({watchedSizes.length}) —{" "}
-          <span className="font-normal text-[#64748B]">
+          <span className="font-normal text-[#71717a]">
             Nhận diện nhanh theo vạch màu &amp; ảnh thu nhỏ
           </span>
         </span>
@@ -191,14 +191,14 @@ const SizeFields = ({
 
       {/* Color Filter Tabs (Zero-scroll navigation across multi-color products) */}
       {colorTabs.tabs.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+        <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-[#fafafa] border border-[#e4e4e7]">
           <button
             type="button"
             onClick={() => setActiveColorFilter("ALL")}
             className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-colors cursor-pointer ${
               effectiveFilter === "ALL"
-                ? "bg-[#0B1324] text-white border-[#0B1324]"
-                : "bg-white text-[#334155] border-[#CBD5E1] hover:border-[#0B1324]"
+                ? "bg-[#18181b] text-white border-[#18181b]"
+                : "bg-white text-[#52525b] border-[#e4e4e7] hover:border-[#18181b]"
             }`}
           >
             Tất cả màu ({colorTabs.total})
@@ -213,8 +213,8 @@ const SizeFields = ({
                 onClick={() => setActiveColorFilter(tab.key)}
                 className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full text-[11.5px] font-semibold border transition-colors cursor-pointer ${
                   active
-                    ? "bg-[#0B1324] text-white border-[#0B1324]"
-                    : "bg-white text-[#334155] border-[#CBD5E1] hover:border-[#0B1324]"
+                    ? "bg-[#18181b] text-white border-[#18181b]"
+                    : "bg-white text-[#52525b] border-[#e4e4e7] hover:border-[#18181b]"
                 }`}
               >
                 {thumb ? (
@@ -228,14 +228,14 @@ const SizeFields = ({
                     className={`w-3.5 h-3.5 ml-1 rounded-full border shrink-0 ${
                       active ? "border-white/70" : "border-black/20"
                     }`}
-                    style={{ backgroundColor: tab.color.hexCode || "#64748B" }}
+                    style={{ backgroundColor: tab.color.hexCode || "#71717a" }}
                   />
                 )}
                 <span>
                   {tab.color.name} ({tab.count})
                 </span>
                 {tab.priceHint && (
-                  <span className={`font-mono text-[10.5px] ${active ? "text-white/75" : "text-[#64748B]"}`}>
+                  <span className={`font-mono text-[10.5px] ${active ? "text-white/75" : "text-[#71717a]"}`}>
                     · {tab.priceHint}
                   </span>
                 )}
@@ -248,8 +248,8 @@ const SizeFields = ({
               onClick={() => setActiveColorFilter("NONE")}
               className={`px-2.5 py-1 rounded-full text-[11.5px] font-semibold border transition-colors cursor-pointer ${
                 effectiveFilter === "NONE"
-                  ? "bg-[#0B1324] text-white border-[#0B1324]"
-                  : "bg-white text-[#64748B] border-[#CBD5E1] hover:border-[#0B1324]"
+                  ? "bg-[#18181b] text-white border-[#18181b]"
+                  : "bg-white text-[#71717a] border-[#e4e4e7] hover:border-[#18181b]"
               }`}
             >
               Chưa gán màu ({colorTabs.unassignedCount})
@@ -261,7 +261,7 @@ const SizeFields = ({
       {/* Selected Color Visual Banner + 1-Click Bulk Price Toolbar */}
       {watchedSizes.length > 0 && (
         <div
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[#E2E8F0]"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[#e4e4e7]"
           style={
             activeColorMeta?.hexCode
               ? { borderLeft: `4px solid ${activeColorMeta.hexCode}` }
@@ -276,20 +276,20 @@ const SizeFields = ({
                     key={`${src}-${i}`}
                     src={src}
                     alt=""
-                    className="w-8 h-8 rounded-md object-cover border border-[#E2E8F0] bg-[#F5F5F5]"
+                    className="w-8 h-8 rounded-md object-cover border border-[#e4e4e7] bg-[#F5F5F5]"
                   />
                 ))}
               </div>
             )}
             <div className="min-w-0">
-              <p className="text-[11.5px] font-bold text-[#0B1324] m-0 truncate">
+              <p className="text-[11.5px] font-bold text-[#09090b] m-0 truncate">
                 {activeColorMeta
                   ? `Đang lọc màu: ${activeColorMeta.name}`
                   : effectiveFilter === "NONE"
                     ? "Đang lọc biến thể chưa gán màu"
                     : "Đặt giá nhanh cho tất cả biến thể"}
               </p>
-              <p className="text-[11px] text-[#64748B] m-0">
+              <p className="text-[11px] text-[#71717a] m-0">
                 {activeColorMeta
                   ? "Áp dụng 1 lần cho toàn bộ size của màu này"
                   : "Chọn tab màu phía trên để chỉnh từng màu riêng biệt"}
@@ -338,7 +338,7 @@ const SizeFields = ({
 
       {/* Single Desktop Column Header (replaces repeating labels 35 times!) */}
       {watchedSizes.length > 0 && (
-        <div className="hidden sm:grid grid-cols-[44px_1.1fr_1.3fr_0.8fr_1.1fr_1.1fr_40px] gap-2 px-3 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+        <div className="hidden sm:grid grid-cols-[44px_1.1fr_1.3fr_0.8fr_1.1fr_1.1fr_40px] gap-2 px-3 text-[11px] font-bold uppercase tracking-wider text-[#71717a]">
           <span>Ảnh</span>
           <span>Kích cỡ *</span>
           <span>Màu sắc</span>
@@ -360,7 +360,7 @@ const SizeFields = ({
                   : "NONE";
               const isVisible = effectiveFilter === "ALL" || effectiveFilter === rowColorId;
               const matchedColor = rowColorId !== "NONE" ? colorLookup.get(rowColorId) : null;
-              const stripeHex = matchedColor?.hexCode || "#CBD5E1";
+              const stripeHex = matchedColor?.hexCode || "#e4e4e7";
               const rowThumb =
                 rowColorId !== "NONE"
                   ? (imagesByColor.map.get(rowColorId) || [])[0] || imagesByColor.fallback
@@ -385,7 +385,7 @@ const SizeFields = ({
                       ? "bg-[#EFF6FF] border-[#60A5FA] ring-2 ring-[#2563EB]/30"
                       : isOutOfStock
                       ? "bg-[#FEF2F2]/60 border-[#FECACA]"
-                      : "bg-[#FAFBFD] border-[#E2E8F0] hover:bg-white"
+                      : "bg-[#FAFBFD] border-[#e4e4e7] hover:bg-white"
                   }`}
                 >
                   {isHighlighted && (
@@ -413,7 +413,7 @@ const SizeFields = ({
                           : "Chưa gán màu (dùng ảnh chung)"
                       }
                     >
-                      <div className="w-9 h-9 rounded-md overflow-hidden border border-[#E2E8F0] bg-[#F1F5F9] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-md overflow-hidden border border-[#e4e4e7] bg-[#f4f4f5] flex items-center justify-center shrink-0">
                         {rowThumb ? (
                           <img
                             src={rowThumb}
@@ -542,10 +542,10 @@ const SizeFields = ({
                           <img
                             src={rowThumb}
                             alt=""
-                            className="w-8 h-8 rounded object-cover border border-[#E2E8F0] shrink-0"
+                            className="w-8 h-8 rounded object-cover border border-[#e4e4e7] shrink-0"
                           />
                         )}
-                        <span className="text-xs font-bold text-[#0B1324] truncate">
+                        <span className="text-xs font-bold text-[#09090b] truncate">
                           {matchedColor ? matchedColor.name : "Chưa gán màu"}
                         </span>
                       </div>

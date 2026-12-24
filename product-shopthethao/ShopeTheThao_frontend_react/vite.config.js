@@ -79,7 +79,7 @@ export default defineConfig({
           if (id.includes("framer-motion")) return "motion";
           if (id.includes("lucide-react")) return "icons";
           if (id.includes("axios") || id.includes("dayjs")) return "utils-vendor";
-          if (id.includes("antd") || id.includes("@ant-design") || id.includes("rc-")) return "antd-vendor";
+          if (id.includes("@radix-ui") || id.includes("class-variance-authority") || id.includes("tailwind-merge") || id.includes("clsx")) return "ui-vendor";
           if (id.includes("react-dom") || id.includes("react-router-dom") || /[\\/]react[\\/]/.test(id)) return "react-vendor";
         },
       },

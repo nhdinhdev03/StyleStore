@@ -49,9 +49,6 @@ $breakpoint-mobile-m: 375px;
       height: 40px;
       border-radius: 6px;
       
-      .ant-input {
-        font-size: 14px;
-      }
       
       .search-icon {
         color: var(--ss-primary);
@@ -79,14 +76,7 @@ $breakpoint-mobile-m: 375px;
   }
   
   .detailed-invoices-table {
-    .ant-table-thead > tr > th {
-      background: #f6f6f6;
-      font-weight: 600;
-    }
 
-    .ant-table-tbody > tr:hover > td {
-      background: #f8f8f8;
-    }
   }
 }
 
@@ -139,17 +129,6 @@ $breakpoint-mobile-m: 375px;
 
 .column-id {
   text-align: center;
-}
-
-.detailed-invoices-page .ant-table-wrapper {
-  .ant-table-thead > tr > th {
-    background: #f6f6f6;
-    font-weight: 600;
-  }
-
-  .ant-table-tbody > tr:hover > td {
-    background: #f8f8f8;
-  }
 }
 
 @media (max-width: 1200px) {

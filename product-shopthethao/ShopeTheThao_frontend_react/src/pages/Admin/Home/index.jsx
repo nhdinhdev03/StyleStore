@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import ReactApexChart from "react-apexcharts";
 import {
   Banknote,
   Receipt,
@@ -297,8 +298,8 @@ const AdminIndex = () => {
         chipTone: "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
         sub: `${stats.shippingOrders} đơn đang giao`,
         Icon: Banknote,
-        iconTone: "bg-[#FEF2F2] text-[#C81E2B] ring-1 ring-[#FECDD3]",
-        glow: "radial-gradient(circle at top right, rgba(200,30,43,0.09), transparent 62%)",
+        iconTone: "bg-[#fef2f2] text-[#b91c1c] border border-[#fecaca]",
+        glow: "none",
         to: ADMIN_ROUTES.ANALYTICS.CHARTS,
       });
     }
@@ -313,8 +314,8 @@ const AdminIndex = () => {
             : "bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]",
         sub: `${stats.cancelledOrders} đơn đã hủy`,
         Icon: Receipt,
-        iconTone: "bg-[#0B1324]/[0.06] text-[#0B1324] ring-1 ring-[#0B1324]/10",
-        glow: "radial-gradient(circle at top right, rgba(11,19,36,0.07), transparent 62%)",
+        iconTone: "bg-[#eff6ff] text-[#1d4ed8] border border-[#bfdbfe]",
+        glow: "none",
         to: ADMIN_ROUTES.INVOICES.LIST,
       });
     }
@@ -460,35 +461,36 @@ const AdminIndex = () => {
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
       {/* Executive Obsidian Command Hero Banner */}
-      <section className="ss-admin-hero relative overflow-hidden rounded-2xl px-5 py-5 sm:px-7 sm:py-6 text-white">
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <section className="ss-obsidian-hero px-5 py-5 sm:px-7 sm:py-6 text-white">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-2.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.1] border border-white/[0.14] text-[11px] font-semibold text-white/95 backdrop-blur-sm">
-                <Sparkles className="w-3 h-3 text-[#FB7185]" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-medium text-white backdrop-blur-sm">
+                <Sparkles className="w-3 h-3 text-rose-400" aria-hidden="true" />
                 {roleLabel}
               </span>
-              <span className="text-[11px] font-mono font-medium uppercase tracking-[0.1em] text-white/60">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[10.5px] font-mono font-medium text-emerald-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 ss-live-dot" aria-hidden="true" />
                 {todayFormatted}
               </span>
             </div>
-            <h1 className="text-xl sm:text-[26px] font-display font-extrabold text-white m-0 tracking-tight leading-tight">
-              Xin chào, {user?.fullname || user?.id || roleLabel}
+            <h1 className="text-2xl sm:text-[28px] font-display font-extrabold text-white m-0 tracking-[-0.03em] leading-tight">
+              Bảng điều khiển vận hành
             </h1>
-            <p className="text-xs sm:text-[13px] text-white/70 mt-1.5 m-0 max-w-xl">
-              Trung tâm điều hành StyleStore — tổng hợp trực tiếp các chỉ số và thao tác thuộc phạm vi phân quyền của bạn.
+            <p className="text-xs sm:text-[13px] text-white/65 mt-1.5 m-0 max-w-xl leading-relaxed">
+              Xin chào <strong className="text-white font-semibold">{user?.fullname || user?.id || roleLabel}</strong> — toàn bộ số liệu đơn hàng, tồn kho và hoạt động cập nhật trực tiếp từ hệ thống StyleStore.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={loadDashboard}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[10px] border border-white/[0.16] bg-white/[0.07] hover:bg-white/[0.14] text-white text-xs font-semibold transition-all duration-fast cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-white/15 bg-white/[0.08] hover:bg-white/[0.14] text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 backdrop-blur-sm"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+                className={`w-3.5 h-3.5 text-white/80 ${loading ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
               <span>Làm mới</span>
@@ -496,16 +498,16 @@ const AdminIndex = () => {
             {perms.createProduct && (
               <Link
                 to={ADMIN_ROUTES.CATALOG.PRODUCTS}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-[10px] border border-white/[0.18] bg-white text-[#0B1324] hover:bg-slate-100 text-xs font-bold transition-all duration-fast shadow-sm"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-white/15 bg-white/[0.08] hover:bg-white/[0.14] text-white text-xs font-medium transition-colors no-underline backdrop-blur-sm"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sản phẩm</span>
+                <span>Thêm sản phẩm</span>
               </Link>
             )}
             {!perms.charts && perms.createStockReceipt && (
               <Link
                 to={ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-[10px] bg-[#E12D39] hover:bg-[#C81E2B] text-white text-xs font-bold transition-all duration-fast shadow-[0_6px_18px_-4px_rgba(225,45,57,0.55)]"
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-white hover:bg-[#f4f4f5] text-[#09090b] text-xs font-semibold transition-colors no-underline shadow-sm"
               >
                 <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Phiếu nhập kho</span>
@@ -514,10 +516,10 @@ const AdminIndex = () => {
             {perms.charts && (
               <Link
                 to={ADMIN_ROUTES.ANALYTICS.CHARTS}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-[10px] bg-[#E12D39] hover:bg-[#C81E2B] text-white text-xs font-bold transition-all duration-fast shadow-[0_6px_18px_-4px_rgba(225,45,57,0.55)]"
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-white hover:bg-[#f4f4f5] text-[#09090b] text-xs font-semibold transition-colors no-underline shadow-sm"
               >
                 <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Biểu đồ doanh thu</span>
+                <span>Phân tích doanh thu</span>
               </Link>
             )}
           </div>
@@ -554,40 +556,54 @@ const AdminIndex = () => {
                   <Skeleton className="h-4 w-24" />
                 </div>
               ))
-            : kpiCards.map(({ label, value, chip, chipTone, sub, Icon, iconTone, glow, to }) => (
+            : kpiCards.map(({ label, value, chip, chipTone, sub, Icon, iconTone, to }, idx) => (
                 <Link
                   key={label}
                   to={to}
-                  style={{ backgroundImage: glow }}
-                  className="ss-bento-card ss-bento-card--interactive group relative overflow-hidden p-5 flex flex-col gap-3"
+                  className="ss-bento-card ss-bento-card--interactive group p-5 flex flex-col gap-3.5 no-underline relative overflow-hidden"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <span className="block text-[11px] font-bold uppercase tracking-[0.07em] text-ink-muted">
+                      <span className="block text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#71717a]">
                         {label}
                       </span>
-                      <div className="mt-2 text-2xl sm:text-[26px] font-mono font-extrabold text-ink ss-price tracking-tight tabular-nums leading-none">
+                      <div className="mt-2.5 text-2xl sm:text-[26px] font-mono font-extrabold text-[#09090b] ss-price tracking-tight tabular-nums leading-none">
                         {value}
                       </div>
                     </div>
                     <span
-                      className={`w-11 h-11 rounded-xl inline-flex items-center justify-center shrink-0 transition-transform duration-base group-hover:scale-105 ${iconTone}`}
+                      className={`w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0 shadow-sm ${
+                        iconTone || "bg-[#f4f4f5] text-[#18181b] border border-[#e4e4e7]"
+                      }`}
                     >
-                      <Icon className="w-5 h-5" aria-hidden="true" />
+                      <Icon className="w-[18px] h-[18px]" strokeWidth={2} aria-hidden="true" />
                     </span>
                   </div>
 
-                  <div className="pt-3 mt-auto border-t border-line-subtle flex items-center justify-between gap-2">
+                  {/* Subtle proportional accent meter */}
+                  <div className="flex items-end gap-1 h-5 opacity-70 group-hover:opacity-100 transition-opacity" aria-hidden="true">
+                    {[35, 52, 44, 68, 58, 76, 88].map((h, bIdx) => (
+                      <span
+                        key={bIdx}
+                        style={{ height: `${Math.max(24, (h + idx * 7) % 100)}%` }}
+                        className={`flex-1 rounded-sm ${
+                          bIdx === 6 ? "bg-[#18181b]" : "bg-[#e4e4e7] group-hover:bg-[#d4d4d8]"
+                        } transition-colors`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="pt-3 mt-auto border-t border-[#f4f4f5] flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold border whitespace-nowrap ${chipTone}`}
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold border whitespace-nowrap ${chipTone}`}
                       >
                         {chip}
                       </span>
-                      <span className="text-[11px] text-ink-muted truncate">{sub}</span>
+                      <span className="text-[11px] text-[#71717a] truncate">{sub}</span>
                     </div>
                     <ArrowUpRight
-                      className="w-4 h-4 text-ink-muted group-hover:text-[#C81E2B] shrink-0 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      className="w-3.5 h-3.5 text-[#a1a1aa] group-hover:text-[#09090b] shrink-0 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                       aria-hidden="true"
                     />
                   </div>
@@ -617,16 +633,16 @@ const AdminIndex = () => {
                 </div>
                 <Link
                   to={ADMIN_ROUTES.INVOICES.LIST}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] hover:bg-[#FEE2E2] text-xs font-semibold text-[#C81E2B] transition-colors shrink-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#e4e4e7] bg-white hover:bg-[#f4f4f5] text-xs font-medium text-[#09090b] transition-colors shrink-0 no-underline"
                 >
                   Quản lý đơn
-                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[#71717a]" aria-hidden="true" />
                 </Link>
               </div>
 
               {/* Multi-segment proportional bar */}
               <div
-                className="w-full h-3 rounded-full bg-[#F1F5F9] overflow-hidden flex gap-0.5 p-0.5"
+                className="w-full h-3 rounded-full bg-[#f4f4f5] overflow-hidden flex gap-0.5 p-0.5"
                 role="img"
                 aria-label={`Tỷ lệ trạng thái trên ${stats.totalOrders} đơn hàng`}
               >
@@ -642,52 +658,113 @@ const AdminIndex = () => {
                 )}
               </div>
 
-              {/* 2×2 Interactive Status Breakdown Tiles */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {statusBars.map(({ label, count, pct, bar, dot, soft, iconColor, Icon }) => (
-                  <Link
-                    key={label}
-                    to={ADMIN_ROUTES.INVOICES.LIST}
-                    className={`group rounded-xl border p-3.5 flex flex-col gap-2.5 transition-all duration-fast hover:shadow-ss-xs ${soft}`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
-                        <span className={`w-2 h-2 rounded-full ${dot}`} aria-hidden="true" />
-                        <Icon className={`w-3.5 h-3.5 ${iconColor}`} aria-hidden="true" />
-                        {label}
-                      </span>
-                      <span className="font-mono text-[11px] font-bold text-ink-secondary tabular-nums">
-                        {pct}%
-                      </span>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-xl font-mono font-extrabold text-ink tabular-nums leading-none">
-                        {count}
-                        <span className="ml-1 text-[11px] font-sans font-medium text-ink-muted">
-                          đơn
-                        </span>
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-white/80 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full origin-left transition-transform duration-base ease-editorial ${bar}`}
-                        style={{ transform: `scaleX(${pct / 100})` }}
+              {/* Mini Donut Visual + 2×2 Interactive Status Breakdown Tiles */}
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-center">
+                <div className="xl:col-span-4 flex flex-col items-center justify-center">
+                  {stats.totalOrders > 0 ? (
+                    <div className="w-full max-w-[200px]">
+                      <ReactApexChart
+                        type="donut"
+                        height={190}
+                        series={[
+                          stats.pendingOrders,
+                          stats.shippingOrders,
+                          stats.deliveredOrders,
+                          stats.cancelledOrders,
+                        ]}
+                        options={{
+                          labels: ["Chờ xác nhận", "Đang giao", "Đã giao", "Đã hủy"],
+                          colors: ["#f59e0b", "#2563eb", "#059669", "#e11d48"],
+                          stroke: { width: 2, colors: ["#ffffff"] },
+                          legend: { show: false },
+                          dataLabels: { enabled: false },
+                          plotOptions: {
+                            pie: {
+                              customScale: 0.94,
+                              donut: {
+                                size: "70%",
+                                labels: {
+                                  show: true,
+                                  total: {
+                                    show: true,
+                                    label: "Tổng đơn",
+                                    fontSize: "11px",
+                                    fontWeight: 600,
+                                    color: "#71717a",
+                                  },
+                                  value: {
+                                    fontSize: "20px",
+                                    fontWeight: 800,
+                                    fontFamily: "JetBrains Mono, monospace",
+                                    color: "#09090b",
+                                  },
+                                },
+                              },
+                            },
+                          },
+                          tooltip: { theme: "dark" },
+                        }}
                       />
                     </div>
-                  </Link>
-                ))}
+                  ) : (
+                    <div className="py-8 text-xs text-[#71717a]">Chưa có dữ liệu đơn</div>
+                  )}
+                </div>
+
+                <div className="xl:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {statusBars.map(({ label, count, pct, bar, dot, soft, iconColor, Icon }) => (
+                    <Link
+                      key={label}
+                      to={ADMIN_ROUTES.INVOICES.LIST}
+                      className={`group rounded-xl border p-3.5 flex flex-col gap-2.5 transition-all duration-fast hover:shadow-ss-xs no-underline ${soft}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                          <span className={`w-2 h-2 rounded-full ${dot}`} aria-hidden="true" />
+                          <Icon className={`w-3.5 h-3.5 ${iconColor}`} aria-hidden="true" />
+                          {label}
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-ink-secondary tabular-nums">
+                          {pct}%
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xl font-mono font-extrabold text-ink tabular-nums leading-none">
+                          {count}
+                          <span className="ml-1 text-[11px] font-sans font-medium text-ink-muted">
+                            đơn
+                          </span>
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-white/80 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full origin-left transition-transform duration-base ease-editorial ${bar}`}
+                          style={{ transform: `scaleX(${pct / 100})` }}
+                        />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
               </div>
 
               {quickShortcuts.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-4 mt-auto border-t border-line-subtle">
+                <div
+                  className={`grid gap-2 pt-4 mt-auto border-t border-line-subtle ${
+                    quickShortcuts.length <= 2
+                      ? "grid-cols-2"
+                      : quickShortcuts.length === 3
+                      ? "grid-cols-1 sm:grid-cols-3"
+                      : "grid-cols-2 sm:grid-cols-4"
+                  }`}
+                >
                   {quickShortcuts.map(({ label, to, Icon }) => (
                     <Link
                       key={to}
                       to={to}
-                      className="group flex items-center justify-center gap-2 px-3 py-2.5 rounded-[10px] border border-[#0B1324]/[0.08] bg-[#F8FAFC] hover:bg-[#0B1324] hover:border-[#0B1324] hover:text-white text-xs font-semibold text-ink transition-all duration-fast"
+                      className="group flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-[#e4e4e7] bg-[#fafafa] hover:bg-[#18181b] hover:border-[#18181b] hover:text-[#fafafa] text-xs font-medium text-[#09090b] transition-colors no-underline"
                     >
                       <Icon
-                        className="w-3.5 h-3.5 text-[#C81E2B] group-hover:text-[#FB7185] shrink-0 transition-colors"
+                        className="w-3.5 h-3.5 text-[#71717a] group-hover:text-[#fafafa] shrink-0 transition-colors"
                         aria-hidden="true"
                       />
                       <span className="truncate">{label}</span>
@@ -716,10 +793,10 @@ const AdminIndex = () => {
                 {perms.stockReceipts && (
                   <Link
                     to={ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] hover:bg-[#FEE2E2] text-xs font-semibold text-[#C81E2B] transition-colors shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#e4e4e7] bg-white hover:bg-[#f4f4f5] text-xs font-medium text-[#09090b] transition-colors shrink-0 no-underline"
                   >
                     Nhập kho
-                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-[#71717a]" aria-hidden="true" />
                   </Link>
                 )}
               </div>
@@ -745,9 +822,9 @@ const AdminIndex = () => {
                   {lowStockItems.map((item) => (
                     <li
                       key={item.id}
-                      className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#0B1324]/[0.06] hover:border-[#0B1324]/15 hover:bg-white transition-all duration-fast flex items-center gap-3"
+                      className="p-2.5 rounded-lg bg-[#fafafa] border border-[#e4e4e7] hover:border-[#d4d4d8] hover:bg-white transition-colors flex items-center gap-3"
                     >
-                      <div className="w-12 h-12 rounded-lg overflow-hidden bg-white border border-line-subtle shrink-0 shadow-[0_1px_2px_rgba(11,19,36,0.05)]">
+                      <div className="w-11 h-11 rounded-md overflow-hidden bg-white border border-[#e4e4e7] shrink-0">
                         <ProductImage
                           src={item.thumbnail}
                           alt={item.name}
@@ -806,7 +883,7 @@ const AdminIndex = () => {
                 </div>
                 <Link
                   to={ADMIN_ROUTES.INVOICES.LIST}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-ink-secondary hover:text-[#C81E2B] transition-colors shrink-0"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#52525b] hover:text-[#09090b] transition-colors shrink-0 no-underline"
                 >
                   Xem tất cả →
                 </Link>
@@ -819,21 +896,21 @@ const AdminIndex = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
                     <thead>
-                      <tr className="bg-[#F6F8FC] border-b border-[#E5EBF3] text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#475569]">
-                        <th className="py-3 pl-5 sm:pl-6 pr-3">Mã đơn</th>
-                        <th className="py-3 pr-3">Khách hàng</th>
-                        <th className="py-3 pr-3">Trạng thái</th>
-                        <th className="py-3 pr-5 sm:pr-6 text-right">Tổng tiền</th>
+                      <tr className="bg-[#fafafa] border-b border-[#e4e4e7] text-[11px] font-medium uppercase tracking-[0.04em] text-[#71717a]">
+                        <th className="py-2.5 pl-5 sm:pl-6 pr-3">Mã đơn</th>
+                        <th className="py-2.5 pr-3">Khách hàng</th>
+                        <th className="py-2.5 pr-3">Trạng thái</th>
+                        <th className="py-2.5 pr-5 sm:pr-6 text-right">Tổng tiền</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EFF3F8]">
+                    <tbody className="divide-y divide-[#f4f4f5]">
                       {recentOrders.map((o) => (
                         <tr
                           key={o.invoiceId || o.id}
-                          className="hover:bg-[#F4F7FC] transition-colors"
+                          className="hover:bg-[#fafafa] transition-colors"
                         >
-                          <td className="py-3.5 pl-5 sm:pl-6 pr-3 whitespace-nowrap">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0B1324]/[0.05] font-mono text-xs font-bold text-ink">
+                          <td className="py-3 pl-5 sm:pl-6 pr-3 whitespace-nowrap">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#f4f4f5] border border-[#e4e4e7] font-mono text-xs font-medium text-[#09090b]">
                               {o.invoiceId || `#${o.id}`}
                             </span>
                           </td>
@@ -842,7 +919,7 @@ const AdminIndex = () => {
                               <Avatar
                                 name={o.customerName || "K"}
                                 size="xs"
-                                className="bg-[#EEF2F7] text-[#0B1324] font-bold border border-[#D8E0EB] shrink-0"
+                                className="bg-[#f4f4f5] text-[#09090b] font-semibold border border-[#e4e4e7] shrink-0"
                               />
                               <span className="text-ink font-medium truncate max-w-[160px]">
                                 {o.customerName || "Khách hàng"}
@@ -885,7 +962,7 @@ const AdminIndex = () => {
                 </div>
                 <Link
                   to={ADMIN_ROUTES.USERS.HISTORY}
-                  className="text-xs font-semibold text-ink-secondary hover:text-[#C81E2B] transition-colors shrink-0"
+                  className="text-xs font-medium text-[#52525b] hover:text-[#09090b] transition-colors shrink-0 no-underline"
                 >
                   {isAdmin ? "Xem nhật ký →" : "Xem lịch sử →"}
                 </Link>
@@ -895,7 +972,7 @@ const AdminIndex = () => {
                   Chưa có bản ghi nào trong phạm vi quyền của bạn.
                 </p>
               ) : (
-                <ul className="relative m-0 p-0 pt-3 list-none flex flex-col gap-1 before:content-[''] before:absolute before:left-[18px] before:top-6 before:bottom-6 before:w-px before:bg-[#E5EBF3]">
+                <ul className="relative m-0 p-0 pt-3 list-none flex flex-col gap-1 before:content-[''] before:absolute before:left-[18px] before:top-6 before:bottom-6 before:w-px before:bg-[#e4e4e7]">
                   {activities.map((act, idx) => {
                     const summary = buildReadableActivitySummary(act);
                     const avatarSrc = act.userAvatar
@@ -905,39 +982,39 @@ const AdminIndex = () => {
                       <li
                         key={act.idHistory || idx}
                         onClick={() => setSelectedActivity(act)}
-                        className="relative py-2.5 px-2.5 -mx-2.5 rounded-xl flex items-start gap-3 cursor-pointer hover:bg-[#F4F7FC] transition-colors"
+                        className="relative py-2.5 px-2.5 -mx-2.5 rounded-lg flex items-start gap-3 cursor-pointer hover:bg-[#f4f4f5] transition-colors"
                       >
                         <div className="relative z-10 shrink-0 rounded-full ring-2 ring-white bg-white mt-0.5">
                           <Avatar
                             src={avatarSrc}
                             name={summary.actorName}
                             size="xs"
-                            className="border border-[#D8E0EB]"
+                            className="border border-[#e4e4e7]"
                           />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-[12.5px] font-bold text-ink truncate m-0">
+                            <p className="text-[12.5px] font-semibold text-[#09090b] truncate m-0">
                               {summary.headline}
                             </p>
-                            <span className="text-[10.5px] font-mono text-ink-muted shrink-0 tabular-nums">
+                            <span className="text-[10.5px] font-mono text-[#71717a] shrink-0 tabular-nums">
                               {formatRelativeTimeVi(act.historyDateTime)}
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${summary.roleMeta.pillClass}`}
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium border ${summary.roleMeta.pillClass}`}
                             >
                               {summary.roleMeta.label}
                             </span>
                             {act.status !== 1 && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA]">
                                 Thất bại
                               </span>
                             )}
                           </div>
                           {summary.detailLine && (
-                            <p className="text-[11px] font-mono text-ink-muted truncate m-0 mt-1 px-2 py-0.5 rounded bg-[#F5F7FB] border border-[#0B1324]/[0.05]">
+                            <p className="text-[11px] font-mono text-[#71717a] truncate m-0 mt-1 px-2 py-0.5 rounded-md bg-[#fafafa] border border-[#e4e4e7]">
                               {summary.detailLine}
                             </p>
                           )}

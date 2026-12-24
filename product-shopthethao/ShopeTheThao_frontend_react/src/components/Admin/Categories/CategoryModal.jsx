@@ -1,6 +1,6 @@
 import React from "react";
-import { Modal, Form, Input } from "antd";
-import { FolderOpenOutlined } from "@ant-design/icons";
+import { Modal, Form, Input } from "components/ui/shadcn";
+import { FolderOpen as FolderOpenOutlined } from "lucide-react";
 import { FolderPlus, Pencil } from "lucide-react";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 import "pages/Admin/Categories/Categories.scss";
@@ -88,9 +88,9 @@ const CategoryModal = ({
         </Form.Item>
 
         {slugPreview && (
-          <div className="-mt-2 mb-4 px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] text-[#64748B]">
+          <div className="-mt-2 mb-4 px-3 py-2 rounded-lg bg-[#fafafa] border border-[#e4e4e7] text-[12px] text-[#71717a]">
             Đường dẫn dự kiến:{" "}
-            <span className="font-mono font-semibold text-[#0B1324]">
+            <span className="font-mono font-semibold text-[#09090b]">
               /danh-muc/{slugPreview}
             </span>
           </div>

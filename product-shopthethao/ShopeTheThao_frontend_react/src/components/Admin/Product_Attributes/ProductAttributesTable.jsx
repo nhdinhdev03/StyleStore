@@ -1,5 +1,5 @@
 import React from "react";
-import { Table } from "antd";
+import { Table } from "components/ui/shadcn";
 import ActionColumn from "../tableColumns/ActionColumn";
 
 const ProductAttributesTable = ({

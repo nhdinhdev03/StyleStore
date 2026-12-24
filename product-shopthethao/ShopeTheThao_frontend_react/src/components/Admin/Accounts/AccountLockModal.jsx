@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Modal, Form, Input, Button, Tag } from "antd";
+import { Modal, Form, Input, Button, Tag } from "components/ui/shadcn";
 import { Lock } from "lucide-react";
 
 const AccountLockModal = ({ open, account, loading, onCancel, onConfirm }) => {

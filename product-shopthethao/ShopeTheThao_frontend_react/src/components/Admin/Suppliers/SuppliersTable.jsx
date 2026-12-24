@@ -1,5 +1,5 @@
 import React from 'react';
-import { Table, Tooltip } from 'antd';
+import { Table, Tooltip } from "components/ui/shadcn";
 import ActionColumn from 'components/Admin/tableColumns/ActionColumn';
 import AdminPaginationBar from 'components/Admin/common/AdminPaginationBar';
 
@@ -23,7 +23,7 @@ const SuppliersTable = ({
       key: 'id',
       width: 78,
       sorter: (a, b) => Number(a?.id || 0) - Number(b?.id || 0),
-      render: (id) => <span className="font-mono font-semibold text-[#475569]">#{id}</span>
+      render: (id) => <span className="font-mono font-semibold text-[#52525b]">#{id}</span>
     },
     {
       title: 'Tên nhà cung cấp',
@@ -33,7 +33,7 @@ const SuppliersTable = ({
       sorter: (a, b) => (a?.name || '').localeCompare(b?.name || ''),
       render: (name) => (
         <Tooltip title={name}>
-          <div className="name-cell font-semibold text-[#0B1324]">{name || '—'}</div>
+          <div className="name-cell font-semibold text-[#09090b]">{name || '—'}</div>
         </Tooltip>
       )
     },
@@ -47,7 +47,7 @@ const SuppliersTable = ({
           <Tooltip title={email}>
             <a
               href={`mailto:${email}`}
-              className="email-cell whitespace-nowrap truncate block text-[#334155] hover:underline"
+              className="email-cell whitespace-nowrap truncate block text-[#52525b] hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
               {email}
@@ -66,7 +66,7 @@ const SuppliersTable = ({
         phone ? (
           <a
             href={`tel:${phone}`}
-            className="font-mono whitespace-nowrap text-[#0B1324] hover:underline"
+            className="font-mono whitespace-nowrap text-[#09090b] hover:underline"
             onClick={(e) => e.stopPropagation()}
           >
             {phone}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Modal, Button, Typography, Row, Col, Table, Divider, Tag, Spin } from "antd";
+import { Modal, Button, Typography, Row, Col, Table, Divider, Tag, Spin } from "components/ui/shadcn";
 import { Printer, Receipt, MapPin, Phone, User, CreditCard, Calendar } from "lucide-react";
 import dayjs from "dayjs";
 import { formatVND } from "context/ShopContext";

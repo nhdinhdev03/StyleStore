@@ -2,7 +2,7 @@
 module.exports = {
   content: ["./src/**/*.{js,jsx,ts,tsx}"],
   corePlugins: {
-    // Keep Ant Design & custom base reset harmonious without preflight collisions
+    // Keep custom base reset harmonious with shadcn/ui Zinc & Storefront sharp styles
     preflight: false,
   },
   theme: {

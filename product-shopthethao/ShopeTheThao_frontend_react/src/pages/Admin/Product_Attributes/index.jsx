@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Form } from "antd";
+import { Form } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import { SlidersHorizontal, Hash, CheckCircle2 } from "lucide-react";
 import {
@@ -239,8 +239,8 @@ const ProductAttributes = () => {
             hint="Chạm vào thuộc tính để xem chi tiết, chỉnh sửa hoặc xóa."
             onItemClick={setMobileDetailItem}
             renderLeading={() => (
-              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4 text-[#475569]" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
+                <SlidersHorizontal className="w-4 h-4 text-[#52525b]" aria-hidden="true" />
               </div>
             )}
             renderTitle={(item) => item.name}

@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, Drawer, Popconfirm, Tag } from "antd";
+import { Button, Drawer, Popconfirm, Tag } from "components/ui/shadcn";
 import { ChevronLeft, Edit3, Trash2 } from "lucide-react";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 
@@ -106,7 +106,7 @@ const AdminMobileSheet = ({
             type="button"
             onClick={onClose}
             aria-label="Quay lại danh sách"
-            className="h-10 pl-1 pr-3 -ml-1.5 rounded-xl bg-transparent hover:bg-[#F1F5F9] active:scale-95 text-[#0B1324] border-0 inline-flex items-center gap-1 text-[14px] font-bold cursor-pointer transition-all shrink-0"
+            className="h-10 pl-1 pr-3 -ml-1.5 rounded-md bg-transparent hover:bg-[#f4f4f5] active:scale-95 text-[#09090b] border-0 inline-flex items-center gap-1 text-[13.5px] font-semibold cursor-pointer transition-all shrink-0"
           >
             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
             <span>Quay lại</span>
@@ -115,7 +115,7 @@ const AdminMobileSheet = ({
           {((code !== undefined && code !== null && code !== "") || badge) && (
             <div className="flex items-center gap-1.5 min-w-0 justify-end">
               {code !== undefined && code !== null && code !== "" && (
-                <span className="text-[11px] font-mono font-bold text-[#334155] bg-[#EEF2F7] border border-[#DCE3EE] px-2 py-0.5 rounded-md shrink-0">
+                <span className="text-[11px] font-mono font-medium text-[#52525b] bg-[#f4f4f5] border border-[#e4e4e7] px-2 py-0.5 rounded-md shrink-0">
                   {String(code).startsWith("#") ? code : `#${code}`}
                 </span>
               )}
@@ -138,35 +138,35 @@ const AdminMobileSheet = ({
       {/* Scrollable Content */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 flex flex-col gap-4">
         {(title || subtitle) && (
-          <div className="pb-3 border-b border-[#E2E8F0]">
-            <h3 className="text-[18px] font-extrabold text-[#0B1324] leading-[1.35] m-0 break-words tracking-[-0.02em]">
+          <div className="pb-3 border-b border-[#e4e4e7]">
+            <h3 className="text-[17px] font-semibold text-[#09090b] leading-[1.35] m-0 break-words tracking-[-0.02em]">
               {title || "Chi tiết"}
             </h3>
             {subtitle && (
-              <p className="text-[13px] font-medium text-[#475569] m-0 mt-1 break-words">
+              <p className="text-[13px] text-[#71717a] m-0 mt-1 break-words">
                 {subtitle}
               </p>
             )}
           </div>
         )}
         {fields.length > 0 && (
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
             {fields
               .filter((f) => f && f.hidden !== true)
               .map((field, idx) => (
                 <div
                   key={field.key || field.label || idx}
-                  className={`p-3 sm:p-3.5 rounded-xl bg-[#F4F7FB] border border-[#D8E1EC] min-w-0 ${
+                  className={`p-3 rounded-lg bg-[#fafafa] border border-[#e4e4e7] min-w-0 ${
                     field.fullWidth ? "min-[360px]:col-span-2" : ""
                   }`}
                 >
-                  <span className="block text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#475569]">
+                  <span className="block text-[10.5px] font-medium uppercase tracking-[0.04em] text-[#71717a]">
                     {field.label}
                   </span>
                   <div
-                    className={`mt-1 text-[13.5px] font-bold break-words leading-snug ${
+                    className={`mt-1 text-[13.5px] font-semibold break-words leading-snug ${
                       field.mono ? "font-mono tabular-nums" : ""
-                    } ${field.valueClassName || "text-[#0B1324]"}`}
+                    } ${field.valueClassName || "text-[#09090b]"}`}
                   >
                     {field.value ?? "—"}
                   </div>
@@ -193,7 +193,7 @@ const AdminMobileSheet = ({
                     onClose?.();
                     onEdit();
                   }}
-                  className="flex-1 min-w-[120px] !h-[44px] !rounded-xl !text-[13.5px] !font-bold !bg-[#0B1324] !border-[#0B1324] !text-white shadow-sm"
+                  className="flex-1 min-w-[120px] !h-[42px] !rounded-md !text-[13px] !font-medium !bg-[#18181b] !border-[#18181b] !text-[#fafafa] shadow-sm"
                 >
                   {editLabel}
                 </Button>
@@ -215,7 +215,7 @@ const AdminMobileSheet = ({
                   <Button
                     danger
                     icon={<Trash2 className="w-4 h-4" />}
-                    className="!h-[44px] !px-3.5 !rounded-xl !text-[13px] !font-bold !border-[#FCA5A5] !bg-[#FEF2F2] !text-[#B91C1C] hover:!bg-[#FEE2E2] shrink-0"
+                    className="!h-[42px] !px-3.5 !rounded-md !text-[13px] !font-medium !border-[#fecaca] !bg-[#fef2f2] !text-[#b91c1c] hover:!bg-[#fee2e2] shrink-0"
                   >
                     {deleteLabel}
                   </Button>

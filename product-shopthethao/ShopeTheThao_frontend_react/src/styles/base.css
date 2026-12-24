@@ -204,11 +204,7 @@ textarea {
 @media (max-width: 768px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
   select,
-  textarea,
-  .ant-input,
-  .ant-input-number-input,
-  .ant-select-selection-search-input,
-  .ant-picker-input > input {
+  textarea {
     font-size: 16px !important;
   }
 }
@@ -512,28 +508,6 @@ textarea {
   background-color: rgba(255, 255, 255, 0.36);
 }
 
-/* Ant Design Layout Alignment (tokens driven by ADMIN_ANTD_THEME) */
-.ant-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ant-btn-icon-only {
-  padding-inline: 0;
-}
-
-.ant-btn-icon-only .ant-btn-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-
-.ant-pagination .ant-pagination-item-active a {
-  color: var(--ss-on-primary);
-}
-
 /* Unified Square Action Buttons across ALL Admin Tables */
 .ss-action-btn {
   width: var(--ss-action-btn-size);
@@ -670,64 +644,6 @@ body.ss-admin-active {
   }
 }
 
-/* Global responsive Ant Design Modal sizing */
-.ant-modal-wrap .ant-modal {
-  max-width: calc(100vw - 24px);
-}
-
-.ant-modal-wrap .ant-modal-content {
-  max-height: calc(100vh - 24px);
-  max-height: calc(100dvh - 24px);
-  display: flex;
-  flex-direction: column;
-}
-
-.ant-modal-wrap .ant-modal-body {
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
-@media (max-width: 640px) {
-  .ant-modal-wrap .ant-modal {
-    max-width: calc(100vw - 16px) !important;
-    margin: 8px auto !important;
-    top: 0 !important;
-    padding-bottom: 0 !important;
-  }
-
-  .ant-modal-wrap .ant-modal-content {
-    max-height: calc(100vh - 16px);
-    max-height: calc(100dvh - 16px);
-    padding: 14px 12px;
-    border-radius: 14px;
-  }
-
-  .ant-modal-wrap .ant-modal-footer {
-    padding-bottom: max(0px, env(safe-area-inset-bottom));
-  }
-
-  /* Stack Ant Design dual-panel RangePicker vertically on phones */
-  .ant-picker-dropdown {
-    max-width: calc(100vw - 16px) !important;
-  }
-
-  .ant-picker-dropdown .ant-picker-panel-container {
-    max-width: calc(100vw - 16px) !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .ant-picker-dropdown .ant-picker-panels {
-    flex-direction: column !important;
-  }
-
-  .ant-select-dropdown {
-    max-width: calc(100vw - 16px) !important;
-  }
-}
-
 /* Clean A4 Print Layout for Warehouse Receipt / Voucher Modals */
 @media print {
   @page {
@@ -749,43 +665,17 @@ body.ss-admin-active {
   }
 
   body.ss-printing > #root,
-  .ant-modal-mask,
-  .ss-print-receipt-modal .ant-modal-close,
-  .ss-print-receipt-modal .ant-modal-footer,
+  [data-radix-dialog-overlay],
   .no-print {
     display: none !important;
   }
 
-  .ss-print-receipt-modal.ant-modal-wrap {
+  .ss-print-receipt-modal {
     position: static !important;
     inset: auto !important;
     overflow: visible !important;
     padding: 0 !important;
     background: #ffffff !important;
-  }
-
-  .ss-print-receipt-modal .ant-modal {
-    position: static !important;
-    top: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-
-  .ss-print-receipt-modal .ant-modal-content {
-    box-shadow: none !important;
-    border: none !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
-    max-height: none !important;
-    overflow: visible !important;
-  }
-
-  .ss-print-receipt-modal .ant-modal-body {
-    padding: 0 !important;
-    max-height: none !important;
-    overflow: visible !important;
   }
 
   .ss-print-receipt-area {

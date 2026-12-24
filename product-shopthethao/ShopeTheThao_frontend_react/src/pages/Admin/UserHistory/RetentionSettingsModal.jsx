@@ -1,14 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Modal,
-  Switch,
-  InputNumber,
-  Select,
-  Button,
-  Popconfirm,
-  Spin,
-  Tag,
-} from "antd";
+import { Modal, Switch, InputNumber, Select, Button, Popconfirm, Spin, Tag } from "components/ui/shadcn";
 import dayjs from "dayjs";
 import {
   Clock,

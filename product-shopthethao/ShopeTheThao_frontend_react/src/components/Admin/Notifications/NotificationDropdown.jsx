@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Badge, Dropdown, Spin, Empty, Tabs, Button } from "antd";
+import { Badge, Dropdown, Spin, Empty, Tabs, Button } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import {
   Bell,
@@ -586,10 +586,10 @@ const NotificationDropdown = () => {
       {isMobileViewport && (
         <div className="notif-mobile-topbar">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-7 h-7 rounded-lg bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0">
-              <Bell size={14} strokeWidth={2.2} aria-hidden="true" />
+            <span className="w-7 h-7 rounded-md bg-[#18181b] text-[#fafafa] inline-flex items-center justify-center shrink-0">
+              <Bell size={14} strokeWidth={2} aria-hidden="true" />
             </span>
-            <span className="text-sm font-display font-bold text-[#0B1324] truncate">
+            <span className="text-sm font-semibold tracking-tight text-[#09090b] truncate">
               Thông báo hoạt động
             </span>
             {totalUnread > 0 && (
@@ -600,7 +600,7 @@ const NotificationDropdown = () => {
             type="button"
             onClick={() => setDropdownOpen(false)}
             aria-label="Đóng thông báo"
-            className="w-10 h-10 -mr-1.5 rounded-lg bg-[#F1F5F9] text-[#475569] hover:text-[#0B1324] hover:bg-[#E2E8F0] inline-flex items-center justify-center border-0 cursor-pointer shrink-0 transition-colors"
+            className="w-9 h-9 -mr-1 rounded-md bg-[#f4f4f5] text-[#52525b] hover:text-[#09090b] hover:bg-[#e4e4e7] inline-flex items-center justify-center border border-[#e4e4e7] cursor-pointer shrink-0 transition-colors"
           >
             <X size={16} aria-hidden="true" />
           </button>
@@ -746,7 +746,6 @@ const NotificationDropdown = () => {
           placement="bottomRight"
           arrow={{ pointAtCenter: true }}
           dropdownRender={() => notificationDropdownContent}
-          destroyPopupOnHide={false}
         >
           {triggerButton}
         </Dropdown>

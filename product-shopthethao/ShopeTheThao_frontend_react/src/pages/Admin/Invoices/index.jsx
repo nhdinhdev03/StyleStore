@@ -1,26 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getUploadImageUrl } from "config/env";
-import {
-  Table,
-  message,
-  Row,
-  Space,
-  Button,
-  Tooltip,
-  Tabs,
-  Modal,
-  Form,
-  Input,
-  Select,
-  Image,
-  Tag,
-  Descriptions,
-  Empty,
-  Typography,
-  Card,
-  Col,
-} from "antd";
+import { Table, Row, Space, Button, Tooltip, Tabs, Modal, Form, Input, Select, Image, Tag, Descriptions, Empty, Typography, Card, Col } from "components/ui/shadcn";
+import { toast as message } from "components/ui/Toast";
 import {
   Truck,
   Eye,
@@ -41,12 +23,7 @@ import { StatusBadge } from "components/ui";
 import { formatVND } from "context/ShopContext";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
 
-import {
-  UserOutlined,
-  CalendarOutlined,
-  TagOutlined,
-  ShoppingOutlined,
-} from "@ant-design/icons";
+import { User as UserOutlined, Calendar as CalendarOutlined, Tag as TagOutlined, ShoppingBag as ShoppingOutlined } from "lucide-react";
 
 
 import dayjs from "dayjs";
@@ -116,7 +93,7 @@ const renderPaymentMeta = (record) => {
       </span>
       <span
         className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-          isPaid ? "text-[#047857]" : "text-[#64748B]"
+          isPaid ? "text-[#047857]" : "text-[#71717a]"
         }`}
       >
         <span
@@ -676,8 +653,8 @@ const Invoices = () => {
           record.status === "Chờ xử lý";
         return (
           <div className="flex flex-col gap-0.5">
-            <span className="text-[12.5px] font-semibold text-[#0B1324] whitespace-nowrap">
-              <CalendarOutlined className="mr-1.5 text-[#64748B]" />
+            <span className="text-[12.5px] font-semibold text-[#09090b] whitespace-nowrap">
+              <CalendarOutlined className="mr-1.5 text-[#71717a]" />
               {date ? dayjs(date).format("DD/MM/YYYY HH:mm") : "—"}
             </span>
             {age.label && (
@@ -687,7 +664,7 @@ const Invoices = () => {
                     ? "text-[#B45309] font-semibold"
                     : isPending && age.level === "new"
                     ? "text-[#047857]"
-                    : "text-[#64748B]"
+                    : "text-[#71717a]"
                 }`}
               >
                 {age.label}
@@ -724,23 +701,23 @@ const Invoices = () => {
         const displayName = record.recipientName || name || "Khách hàng";
         return (
           <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 font-bold text-[13px] text-[#0B1324] truncate">
-              <UserOutlined className="text-[#64748B] shrink-0" />
+            <span className="inline-flex items-center gap-1.5 font-bold text-[13px] text-[#09090b] truncate">
+              <UserOutlined className="text-[#71717a] shrink-0" />
               <span className="truncate">{displayName}</span>
             </span>
             {record.recipientPhone && (
               <a
                 href={`tel:${record.recipientPhone}`}
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1.5 text-[11.5px] font-mono text-[#334155] hover:text-[#1D4ED8] hover:underline"
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-mono text-[#52525b] hover:text-[#1D4ED8] hover:underline"
               >
-                <Phone size={11} className="text-[#64748B] shrink-0" />
+                <Phone size={11} className="text-[#71717a] shrink-0" />
                 {record.recipientPhone}
               </a>
             )}
             {record.address && (
               <Tooltip title={record.address}>
-                <span className="inline-flex items-center gap-1.5 text-[11px] text-[#64748B] max-w-[230px] truncate">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-[#71717a] max-w-[230px] truncate">
                   <MapPin size={11} className="text-[#94A3B8] shrink-0" />
                   <span className="truncate">{record.address}</span>
                 </span>
@@ -776,11 +753,11 @@ const Invoices = () => {
               </span>
             )}
             {ship > 0 ? (
-              <span className="text-[10.5px] font-mono text-[#64748B] whitespace-nowrap">
+              <span className="text-[10.5px] font-mono text-[#71717a] whitespace-nowrap">
                 Ship +{formatVND(ship)}
               </span>
             ) : (
-              <span className="text-[10.5px] font-medium text-[#64748B]">
+              <span className="text-[10.5px] font-medium text-[#71717a]">
                 Freeship
               </span>
             )}
@@ -907,7 +884,7 @@ const Invoices = () => {
                 size="small"
                 icon={<Truck size={14} strokeWidth={2.2} />}
                 onClick={() => handleStatusUpdate(record.invoiceId, "DELIVERED")}
-                className="!h-[32px] !px-2.5 !rounded-lg !font-bold !text-[12px] !bg-[#0B1324] hover:!bg-[#1E293B] !border-[#0B1324] inline-flex items-center gap-1"
+                className="!h-[32px] !px-2.5 !rounded-lg !font-bold !text-[12px] !bg-[#18181b] hover:!bg-[#27272a] !border-[#18181b] inline-flex items-center gap-1"
               >
                 Đã giao
               </Button>
@@ -1177,7 +1154,7 @@ const Invoices = () => {
                       ? "bg-[#FEF3C7] border-[#FDE68A] text-[#B45309]"
                       : isPending
                       ? "bg-[#EFF6FF] border-[#BFDBFE] text-[#1D4ED8]"
-                      : "bg-[#F1F5F9] border-[#E2E8F0] text-[#0B1324]"
+                      : "bg-[#f4f4f5] border-[#e4e4e7] text-[#09090b]"
                   }`}
                 >
                   <Receipt className="w-4 h-4" aria-hidden="true" />
@@ -1262,7 +1239,7 @@ const Invoices = () => {
         ? "bg-[#DBEAFE] text-[#1D4ED8] border-[#BFDBFE]"
         : tone === "delivered" && count > 0
         ? "bg-[#D1FAE5] text-[#047857] border-[#A7F3D0]"
-        : "bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]";
+        : "bg-[#f4f4f5] text-[#52525b] border-[#e4e4e7]";
 
     return (
       <span className="inline-flex items-center gap-2">
@@ -1426,7 +1403,7 @@ const Invoices = () => {
             setIsModalVisible(false);
             handleStatusUpdate(targetId, "DELIVERED");
           }}
-          className="inline-flex items-center gap-1.5 !bg-[#0B1324] !border-[#0B1324]"
+          className="inline-flex items-center gap-1.5 !bg-[#18181b] !border-[#18181b]"
         >
           <Truck size={16} />
           <span>Xác nhận đã giao</span>
@@ -1754,7 +1731,7 @@ const Invoices = () => {
         <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
           <div>
             <h2 className="page-title !mb-1">Quản lý Hóa Đơn</h2>
-            <p className="text-[12.5px] text-[#64748B] m-0">
+            <p className="text-[12.5px] text-[#71717a] m-0">
               Kiểm tra nhanh thông tin người nhận, hình thức thanh toán và xác nhận đơn chỉ với 1 chạm
             </p>
           </div>
@@ -1900,7 +1877,7 @@ const Invoices = () => {
                       setMobileDetailOrder(null);
                       handleStatusUpdate(id, "DELIVERED");
                     }}
-                    className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                    className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#18181b] !border-[#18181b]"
                   >
                     Đã giao hàng
                   </Button>
@@ -1922,7 +1899,7 @@ const Invoices = () => {
                         onOk: () => updateInvoiceStatus(id, "PENDING"),
                       });
                     }}
-                    className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                    className="flex-1 min-w-[110px] !h-[42px] !rounded-lg !font-semibold !bg-[#18181b] !border-[#18181b]"
                   >
                     Khôi phục
                   </Button>

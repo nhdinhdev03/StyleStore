@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Form, Select } from "antd";
+import { Form, Select } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import { FolderOpen, FileText, AlertCircle } from "lucide-react";
 import { categoriesApi } from "api/Admin";
@@ -317,8 +317,8 @@ const Categories = () => {
             hint="Chạm vào danh mục để xem chi tiết, chỉnh sửa hoặc xóa."
             onItemClick={setMobileDetailCategory}
             renderLeading={() => (
-              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                <FolderOpen className="w-4 h-4 text-[#475569]" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
+                <FolderOpen className="w-4 h-4 text-[#52525b]" aria-hidden="true" />
               </div>
             )}
             renderTitle={(item) => item.name}
@@ -327,7 +327,7 @@ const Categories = () => {
             }
             renderMeta={(item) =>
               item.description ? (
-                <span className="text-[11px] text-[#64748B] truncate max-w-[200px]">
+                <span className="text-[11px] text-[#71717a] truncate max-w-[200px]">
                   {item.description}
                 </span>
               ) : null

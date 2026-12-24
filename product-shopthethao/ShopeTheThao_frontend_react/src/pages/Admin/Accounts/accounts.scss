@@ -62,13 +62,6 @@
 }
 
 /* Scope table cell tweaks inside .accounts-page */
-.accounts-page .ant-table-thead > tr > th {
-  text-align: center;
-}
-
-.accounts-page .ant-table-cell {
-  padding: 12px;
-}
 
 /* Ngăn chặn sao chép trong bảng */
 .no-copy {
@@ -129,14 +122,6 @@
 }
 
 .action-buttons {
-  .ant-btn {
-    border-radius: 4px;
-    
-    &:hover {
-      transform: translateY(-1px);
-      transition: transform 0.2s;
-    }
-  }
 }
 
 .locked-user-info {
@@ -152,9 +137,6 @@
 }
 
 .lock-reason {
-  .ant-alert {
-    border-radius: 4px;
-  }
 
   .no-reason {
     color: #8c8c8c;
@@ -166,18 +148,4 @@
 .account-tabs {
   width: 100%;
   
-  .ant-tabs-nav {
-    margin-bottom: 20px;
-    
-    .ant-tabs-tab {
-      padding: 10px 16px;
-      
-      &.ant-tabs-tab-active {
-        .ant-tabs-tab-btn {
-          font-weight: 600;
-          color: var(--ss-primary);
-        }
-      }
-    }
-  }
 }

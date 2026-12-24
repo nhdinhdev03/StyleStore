@@ -1,5 +1,5 @@
 import React from "react";
-import { Space, Tooltip } from "antd";
+import { Space, Tooltip } from "components/ui/shadcn";
 import { Unlock, Eye } from "lucide-react";
 import { Badge } from "components/ui";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";

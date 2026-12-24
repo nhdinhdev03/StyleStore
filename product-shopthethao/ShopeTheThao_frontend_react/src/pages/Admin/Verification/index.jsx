@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Table, Row, Select, Col, DatePicker, Modal, Tag, Button } from "antd";
+import { Table, Row, Select, Col, DatePicker, Modal, Tag, Button } from "components/ui/shadcn";
 import { Users, CheckCircle2, Clock, Lock, ShieldCheck, ArrowUpRight } from "lucide-react";
 import { useVerificationsManagement } from "hooks/useVerificationsManagement";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
@@ -214,7 +214,7 @@ const Verifications = () => {
                   used
                     ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]"
                     : expired
-                    ? "bg-[#F1F5F9] border-[#E2E8F0] text-[#64748B]"
+                    ? "bg-[#f4f4f5] border-[#e4e4e7] text-[#71717a]"
                     : "bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]"
                 }`}
               >
@@ -338,7 +338,7 @@ const Verifications = () => {
                       : ADMIN_ROUTES.USERS.ACCOUNTS
                   );
                 }}
-                className="w-full !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                className="w-full !h-[42px] !rounded-lg !font-semibold !bg-[#18181b] !border-[#18181b]"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <span>
@@ -353,7 +353,7 @@ const Verifications = () => {
           }
         >
           {detailRecord?.account && (
-            <div className="p-3 rounded-lg border border-[#E2E8F0] bg-white">
+            <div className="p-3 rounded-lg border border-[#e4e4e7] bg-white">
               <p className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-muted mb-2 m-0">
                 Thông tin tài khoản liên kết
               </p>
@@ -400,7 +400,7 @@ const Verifications = () => {
           }
           title={
             <span className="inline-flex items-center gap-2">
-              <ShieldCheck size={17} className="text-[#0B1324]" aria-hidden="true" />
+              <ShieldCheck size={17} className="text-[#09090b]" aria-hidden="true" />
               <span>Chi tiết lượt xác thực OTP #{detailRecord?.id}</span>
             </span>
           }
@@ -415,7 +415,7 @@ const Verifications = () => {
               detailRecord.expiresAt && new Date(detailRecord.expiresAt) < new Date();
             return (
               <div className="flex flex-col gap-4 pt-2">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-[#fafafa] border border-[#e4e4e7] text-xs">
                   <div>
                     <span className="text-ink-muted block mb-1">Mục đích</span>
                     <Tag color={cfg.color} style={{ margin: 0 }}>{cfg.label}</Tag>
@@ -459,7 +459,7 @@ const Verifications = () => {
                 </div>
 
                 {detailRecord.account && (
-                  <div className="p-3.5 rounded-xl border border-[#E2E8F0] bg-white">
+                  <div className="p-3.5 rounded-xl border border-[#e4e4e7] bg-white">
                     <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted mb-2.5 m-0">
                       Thông tin tài khoản liên kết
                     </p>

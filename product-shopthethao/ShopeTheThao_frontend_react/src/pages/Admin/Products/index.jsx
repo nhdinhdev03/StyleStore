@@ -1,12 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Form,
-  Modal,
-  Select,
-  message,
-  Table,
-} from "antd";
+import { Form, Modal, Select, Table } from "components/ui/shadcn";
+import { toast as message } from "components/ui/Toast";
 import { ChevronRight, Package, Pencil, Plus, CheckCircle2, AlertTriangle, Layers } from "lucide-react";
 
 import uploadApi from "api/service/uploadApi";
@@ -898,19 +893,19 @@ const Products = () => {
 
         {isMobile ? (
           <div className="flex flex-col gap-2">
-            <p className="text-[12px] text-[#64748B] m-0 px-0.5">
+            <p className="text-[12px] text-[#71717a] m-0 px-0.5">
               Chạm vào sản phẩm để xem chi tiết, chỉnh sửa hoặc xóa.
             </p>
             {loading ? (
-              <div className="py-10 text-center text-sm text-[#64748B] bg-white border border-[#E2E8F0] rounded-xl">
+              <div className="py-10 text-center text-sm text-[#71717a] bg-white border border-[#e4e4e7] rounded-xl">
                 Đang tải danh sách sản phẩm...
               </div>
             ) : products.length === 0 ? (
-              <div className="py-10 text-center text-sm text-[#64748B] bg-white border border-[#E2E8F0] rounded-xl">
+              <div className="py-10 text-center text-sm text-[#71717a] bg-white border border-[#e4e4e7] rounded-xl">
                 Không có sản phẩm nào phù hợp.
               </div>
             ) : (
-              <div className="bg-white border border-[#E2E8F0] rounded-xl divide-y divide-[#E2E8F0] overflow-hidden">
+              <div className="bg-white border border-[#e4e4e7] rounded-xl divide-y divide-[#e4e4e7] overflow-hidden">
                 {displayedProducts.map((product, index) => {
                   const stock = calculateTotalQuantity(product.sizes || []);
                   const effectiveStock =
@@ -938,9 +933,9 @@ const Products = () => {
                       key={product.id ?? `product-m-${index}`}
                       type="button"
                       onClick={() => setMobileDetailProduct(product)}
-                      className="w-full p-3 flex items-center gap-3 text-left bg-white hover:bg-[#F8FAFC] active:bg-[#F1F5F9] border-0 cursor-pointer transition-colors"
+                      className="w-full p-3 flex items-center gap-3 text-left bg-white hover:bg-[#fafafa] active:bg-[#f4f4f5] border-0 cursor-pointer transition-colors"
                     >
-                      <div className="w-12 h-14 rounded-lg overflow-hidden bg-[#F1F5F9] border border-[#E2E8F0] shrink-0 flex items-center justify-center">
+                      <div className="w-12 h-14 rounded-lg overflow-hidden bg-[#f4f4f5] border border-[#e4e4e7] shrink-0 flex items-center justify-center">
                         {firstImage ? (
                           <img
                             src={getUploadImageUrl(firstImage)}
@@ -957,10 +952,10 @@ const Products = () => {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <p className="text-[13.5px] font-bold text-[#0B1324] leading-snug line-clamp-2 m-0">
+                        <p className="text-[13.5px] font-bold text-[#09090b] leading-snug line-clamp-2 m-0">
                           {product.name || "Không có tên sản phẩm"}
                         </p>
-                        <p className="text-[11.5px] text-[#64748B] truncate m-0 mt-0.5">
+                        <p className="text-[11.5px] text-[#71717a] truncate m-0 mt-0.5">
                           #{product.id}
                           {product.categorie?.name
                             ? ` · ${product.categorie.name}`
@@ -968,7 +963,7 @@ const Products = () => {
                           {product.brand?.name ? ` · ${product.brand.name}` : ""}
                         </p>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[12.5px] font-mono font-bold text-[#0B1324] tabular-nums">
+                          <span className="text-[12.5px] font-mono font-bold text-[#09090b] tabular-nums">
                             {hasRange ? `Từ ${formatVND(minPrice)}` : formatVND(minPrice)}
                           </span>
                           <span

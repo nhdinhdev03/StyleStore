@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Modal, Form, Select } from "antd";
+import { Modal, Form, Select } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import { Pencil, Truck, Phone, Mail } from "lucide-react";
 import { suppliersApi } from "api/Admin";
@@ -302,8 +302,8 @@ const Suppliers = () => {
             hint="Chạm vào nhà cung cấp để xem liên hệ, chỉnh sửa hoặc xóa."
             onItemClick={setMobileDetailSupplier}
             renderLeading={() => (
-              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                <Truck className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
+                <Truck className="w-4 h-4 text-[#09090b]" aria-hidden="true" />
               </div>
             )}
             renderTitle={(item) => item.name}
@@ -312,7 +312,7 @@ const Suppliers = () => {
             }
             renderMeta={(item) =>
               item.email ? (
-                <span className="text-[11px] text-[#64748B] truncate max-w-[220px]">
+                <span className="text-[11px] text-[#71717a] truncate max-w-[220px]">
                   {item.email}
                 </span>
               ) : null

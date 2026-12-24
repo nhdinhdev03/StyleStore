@@ -6,40 +6,40 @@ import React from "react";
  */
 const TONE_MAP = {
   neutral: {
-    activeBorder: "border-[#0B1324] ring-2 ring-[#0B1324]/15 bg-[#F8FAFC]",
-    iconWrap: "bg-[#F1F5F9] text-[#0B1324]",
-    valueColor: "text-[#0B1324]",
-    dotColor: "bg-[#64748B]",
+    activeBorder: "border-[#18181b] ring-1 ring-[#18181b] bg-white",
+    iconWrap: "bg-[#f4f4f5] text-[#18181b]",
+    valueColor: "text-[#09090b]",
+    dotColor: "bg-[#71717a]",
   },
   amber: {
-    activeBorder: "border-[#F59E0B] ring-2 ring-[#F59E0B]/20 bg-[#FFFBEB]/60",
-    iconWrap: "bg-[#FEF3C7] text-[#B45309]",
-    valueColor: "text-[#B45309]",
-    dotColor: "bg-[#D97706]",
+    activeBorder: "border-[#d97706] ring-1 ring-[#d97706]/40 bg-[#fffbeb]/40",
+    iconWrap: "bg-[#fef3c7] text-[#b45309]",
+    valueColor: "text-[#09090b]",
+    dotColor: "bg-[#d97706]",
   },
   blue: {
-    activeBorder: "border-[#3B82F6] ring-2 ring-[#3B82F6]/20 bg-[#EFF6FF]/60",
-    iconWrap: "bg-[#DBEAFE] text-[#1D4ED8]",
-    valueColor: "text-[#1D4ED8]",
-    dotColor: "bg-[#2563EB]",
+    activeBorder: "border-[#2563eb] ring-1 ring-[#2563eb]/40 bg-[#eff6ff]/40",
+    iconWrap: "bg-[#dbeafe] text-[#1d4ed8]",
+    valueColor: "text-[#09090b]",
+    dotColor: "bg-[#2563eb]",
   },
   green: {
-    activeBorder: "border-[#10B981] ring-2 ring-[#10B981]/20 bg-[#ECFDF5]/60",
-    iconWrap: "bg-[#D1FAE5] text-[#047857]",
-    valueColor: "text-[#047857]",
-    dotColor: "bg-[#059669]",
+    activeBorder: "border-[#16a34a] ring-1 ring-[#16a34a]/40 bg-[#f0fdf4]/40",
+    iconWrap: "bg-[#dcfce7] text-[#15803d]",
+    valueColor: "text-[#09090b]",
+    dotColor: "bg-[#16a34a]",
   },
   red: {
-    activeBorder: "border-[#EF4444] ring-2 ring-[#EF4444]/20 bg-[#FEF2F2]/60",
-    iconWrap: "bg-[#FEE2E2] text-[#B91C1C]",
-    valueColor: "text-[#B91C1C]",
-    dotColor: "bg-[#DC2626]",
+    activeBorder: "border-[#dc2626] ring-1 ring-[#dc2626]/40 bg-[#fef2f2]/40",
+    iconWrap: "bg-[#fee2e2] text-[#b91c1c]",
+    valueColor: "text-[#09090b]",
+    dotColor: "bg-[#dc2626]",
   },
   purple: {
-    activeBorder: "border-[#8B5CF6] ring-2 ring-[#8B5CF6]/20 bg-[#F5F3FF]/60",
-    iconWrap: "bg-[#EDE9FE] text-[#6D28D9]",
-    valueColor: "text-[#6D28D9]",
-    dotColor: "bg-[#7C3AED]",
+    activeBorder: "border-[#7c3aed] ring-1 ring-[#7c3aed]/40 bg-[#f5f3ff]/40",
+    iconWrap: "bg-[#ede9fe] text-[#6d28d9]",
+    valueColor: "text-[#09090b]",
+    dotColor: "bg-[#7c3aed]",
   },
 };
 
@@ -88,19 +88,19 @@ const AdminStatStrip = ({
             key={item.key || item.label}
             type={isInteractive ? "button" : undefined}
             onClick={item.onClick}
-            className={`text-left p-2.5 sm:p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 min-w-0 h-full ${spanLastThree} ${
+            className={`text-left p-3 sm:p-4 rounded-lg border shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all flex flex-col justify-between gap-2 min-w-0 h-full ${spanLastThree} ${
               isInteractive ? "cursor-pointer" : ""
             } ${
               isActive
                 ? tone.activeBorder
                 : isInteractive
-                ? "bg-[#FAFBFD] border-[#E2E8F0] hover:bg-white hover:border-[#CBD5E1]"
-                : "bg-[#FAFBFD] border-[#E2E8F0]"
+                ? "bg-white border-[#e4e4e7] hover:border-[#a1a1aa]"
+                : "bg-white border-[#e4e4e7]"
             }`}
           >
-            {/* Top row: Full readable label + compact icon */}
-            <div className="flex items-start justify-between gap-1.5 w-full min-w-0">
-              <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.04em] text-[#64748B] leading-snug min-w-0 flex-1">
+            {/* Top row: Label + compact icon */}
+            <div className="flex items-start justify-between gap-2 w-full min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-[#71717a] leading-snug min-w-0 flex-1">
                 {item.dot && (
                   <span
                     className={`w-1.5 h-1.5 rounded-full shrink-0 ${tone.dotColor} ${
@@ -113,33 +113,33 @@ const AdminStatStrip = ({
               </div>
               {Icon && (
                 <span
-                  className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${tone.iconWrap}`}
+                  className={`w-7 h-7 sm:w-8 sm:h-8 rounded-md inline-flex items-center justify-center shrink-0 ${tone.iconWrap}`}
                   aria-hidden="true"
                 >
-                  <Icon className="w-3.5 h-3.5 sm:w-[17px] sm:h-[17px]" strokeWidth={2.2} />
+                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={1.85} />
                 </span>
               )}
             </div>
 
-            {/* Full-width value & hint — zero truncation of numbers on 320px/360px phones */}
+            {/* Full-width value & hint */}
             <div className="min-w-0 w-full">
               {loading ? (
-                <div className="h-6 sm:h-7 w-14 sm:w-16 rounded-md bg-[#E2E8F0] animate-pulse" />
+                <div className="h-6 sm:h-7 w-14 sm:w-16 rounded-md bg-[#f4f4f5] animate-pulse" />
               ) : (
                 <div
-                  className={`font-mono font-extrabold tabular-nums leading-tight break-words ${
+                  className={`font-mono font-bold tracking-tight tabular-nums leading-tight break-words ${
                     item.valueSize === "md"
-                      ? "text-[14px] min-[380px]:text-[16px] sm:text-[20px]"
+                      ? "text-[15px] min-[380px]:text-[17px] sm:text-[20px]"
                       : "text-[20px] sm:text-2xl"
                   } ${
-                    item.highlightValue !== false ? tone.valueColor : "text-[#0B1324]"
+                    item.highlightValue !== false ? tone.valueColor : "text-[#09090b]"
                   }`}
                 >
                   {formattedValue}
                 </div>
               )}
               {item.hint && (
-                <div className="text-[10.5px] sm:text-[11px] text-[#64748B] leading-snug mt-0.5 break-words">
+                <div className="text-[11px] text-[#71717a] leading-snug mt-0.5 break-words">
                   {item.hint}
                 </div>
               )}

@@ -1,11 +1,6 @@
 import React from "react";
-import { Form, Input, Row, Col } from "antd";
-import {
-  HomeOutlined,
-  MailOutlined,
-  PhoneOutlined,
-  ShopOutlined,
-} from "@ant-design/icons";
+import { Form, Input, Row, Col } from "components/ui/shadcn";
+import { Home as HomeOutlined, Mail as MailOutlined, Phone as PhoneOutlined, Store as ShopOutlined } from "lucide-react";
 
 const SupplierForm = ({ form, onFinish }) => {
   return (

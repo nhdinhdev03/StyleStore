@@ -1,12 +1,6 @@
 import React from "react";
-import { Card, Typography, Space, Tooltip } from "antd";
-import {
-  PhoneOutlined,
-  MailOutlined,
-  HomeOutlined,
-  CalendarOutlined,
-  StarOutlined,
-} from "@ant-design/icons";
+import { Card, Typography, Space, Tooltip } from "components/ui/shadcn";
+import { Phone as PhoneOutlined, Mail as MailOutlined, Home as HomeOutlined, Calendar as CalendarOutlined, Star as StarOutlined } from "lucide-react";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import { AccountVerifiedTag } from "components/Admin/Accounts/AccountStatusBadges";
 

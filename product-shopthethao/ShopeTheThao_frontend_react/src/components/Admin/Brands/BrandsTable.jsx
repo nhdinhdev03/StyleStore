@@ -1,5 +1,5 @@
 import React from "react";
-import { Table } from "antd";
+import { Table } from "components/ui/shadcn";
 
 const BrandsTable = ({ brands, loading, columns }) => {
   return (

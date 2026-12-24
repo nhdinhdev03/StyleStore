@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button, Table, Tag, Select, Space, Tooltip } from "antd";
+import { Button, Table, Tag, Select, Space, Tooltip } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import { Eye, Printer, ShoppingBag, Receipt, Banknote, CreditCard, Wallet } from "lucide-react";
 import dayjs from "dayjs";
@@ -544,7 +544,7 @@ const Detailed_Invoices = () => {
             renderLeading={(record) => {
               const imgUrl = record.product?.images?.[0]?.imageUrl;
               return (
-                <div className="w-11 h-12 rounded-lg overflow-hidden bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                <div className="w-11 h-12 rounded-lg overflow-hidden bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
                   {imgUrl ? (
                     <img
                       src={getUploadImageUrl(imgUrl)}
@@ -568,7 +568,7 @@ const Detailed_Invoices = () => {
               const lineTotal = Math.round(Number(record.unitPrice || 0) * Number(record.quantity || 0));
               return (
                 <>
-                  <span className="text-[12px] font-mono font-bold text-[#0B1324] tabular-nums">
+                  <span className="text-[12px] font-mono font-bold text-[#09090b] tabular-nums">
                     {`${new Intl.NumberFormat("vi-VN").format(lineTotal)}₫`}
                   </span>
                   <Tag color="green" className="!m-0 !text-[10.5px] !font-mono">
@@ -685,7 +685,7 @@ const Detailed_Invoices = () => {
                     setMobileDetailLine(null);
                     openInvoicePreview(target, true);
                   }}
-                  className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                  className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#18181b] !border-[#18181b]"
                 >
                   In A4
                 </Button>

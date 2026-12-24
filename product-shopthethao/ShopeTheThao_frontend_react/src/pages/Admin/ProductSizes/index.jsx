@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button as AntButton, Select, Tooltip } from "antd";
+import { Button as AntButton, Select, Tooltip } from "components/ui/shadcn";
 import { RefreshCw, ExternalLink, PackagePlus, Boxes, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
@@ -375,13 +375,13 @@ const ProductSizes = () => {
             hint="Chạm vào biến thể để xem SKU, giá và thao tác nhanh."
             onItemClick={setMobileDetailVariant}
             renderLeading={(row) => (
-              <div className="min-w-[46px] h-11 px-2 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex flex-col items-center justify-center shrink-0">
-                <span className="font-mono text-[11px] font-bold text-[#0B1324] leading-tight">
+              <div className="min-w-[46px] h-11 px-2 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7] flex flex-col items-center justify-center shrink-0">
+                <span className="font-mono text-[11px] font-bold text-[#09090b] leading-tight">
                   {row.sizeName}
                 </span>
                 {row.colorHex && (
                   <span
-                    className="w-2.5 h-2.5 rounded-full border border-[#CBD5E1] mt-0.5"
+                    className="w-2.5 h-2.5 rounded-full border border-[#e4e4e7] mt-0.5"
                     style={{ backgroundColor: row.colorHex }}
                   />
                 )}
@@ -393,7 +393,7 @@ const ProductSizes = () => {
             }
             renderMeta={(row) => (
               <>
-                <span className="text-[12px] font-mono font-bold text-[#0B1324] tabular-nums">
+                <span className="text-[12px] font-mono font-bold text-[#09090b] tabular-nums">
                   {formatVND(row.price)}
                 </span>
                 <StatusBadge
@@ -406,7 +406,7 @@ const ProductSizes = () => {
                       : "IN_STOCK"
                   }
                 />
-                <span className="text-[11px] font-mono font-semibold text-[#475569]">
+                <span className="text-[11px] font-mono font-semibold text-[#52525b]">
                   Tồn: {row.quantity}
                 </span>
               </>
@@ -444,7 +444,7 @@ const ProductSizes = () => {
                   <span className="inline-flex items-center gap-1.5">
                     {mobileDetailVariant.colorHex && (
                       <span
-                        className="w-3 h-3 rounded-full border border-[#CBD5E1]"
+                        className="w-3 h-3 rounded-full border border-[#e4e4e7]"
                         style={{ backgroundColor: mobileDetailVariant.colorHex }}
                       />
                     )}
@@ -507,7 +507,7 @@ const ProductSizes = () => {
                       }`
                     );
                   }}
-                  className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#0B1324] !border-[#0B1324]"
+                  className="flex-1 !h-[42px] !rounded-lg !font-semibold !bg-[#18181b] !border-[#18181b]"
                 >
                   Nhập thêm kho
                 </AntButton>

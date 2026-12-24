@@ -1,26 +1,6 @@
 import React, { useState } from "react";
-import {
-  Modal,
-  Form,
-  Input,
-  Select,
-  DatePicker,
-  Upload,
-  Checkbox,
-  Row,
-  Col,
-  Button,
-  Space,
-  Tag,
-  Tooltip,
-} from "antd";
-import {
-  UserOutlined,
-  PhoneOutlined,
-  MailOutlined,
-  HomeOutlined,
-  UnlockOutlined,
-} from "@ant-design/icons";
+import { Modal, Form, Input, Select, DatePicker, Upload, Checkbox, Row, Col, Button, Space, Tag, Tooltip } from "components/ui/shadcn";
+import { User as UserOutlined, Phone as PhoneOutlined, Mail as MailOutlined, Home as HomeOutlined, Unlock as UnlockOutlined } from "lucide-react";
 import dayjs from "dayjs";
 import { Lock, Pencil, UserPlus } from "lucide-react";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
@@ -405,7 +385,7 @@ const AccountStaffModal = ({
                             </Tag>
                             <span className="font-medium">{meta.label}</span>
                             {r.description && (
-                              <span style={{ color: "#64748b", fontSize: 12 }}>
+                              <span style={{ color: "#71717a", fontSize: 12 }}>
                                 — {r.description}
                               </span>
                             )}

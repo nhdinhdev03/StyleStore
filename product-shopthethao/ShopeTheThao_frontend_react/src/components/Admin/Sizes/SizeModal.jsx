@@ -1,5 +1,5 @@
 import React from "react";
-import { Modal, Form, Input, InputNumber } from "antd";
+import { Modal, Form, Input, InputNumber } from "components/ui/shadcn";
 import { Ruler, Pencil } from "lucide-react";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 
@@ -90,8 +90,8 @@ const SizeModal = ({
         </div>
 
         {!editSize && (
-          <div className="mt-4 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
+          <div className="mt-4 p-3 rounded-xl bg-[#fafafa] border border-[#e4e4e7]">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-[#71717a] mb-2">
               Gợi ý chọn nhanh
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -105,7 +105,7 @@ const SizeModal = ({
                       sortOrder: (idx + 1) * 10,
                     })
                   }
-                  className="px-2.5 py-1 rounded-md text-[12px] font-mono font-semibold bg-white border border-[#CBD5E1] text-[#0B1324] hover:bg-[#0B1324] hover:text-white hover:border-[#0B1324] transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-md text-[12px] font-mono font-semibold bg-white border border-[#e4e4e7] text-[#09090b] hover:bg-[#18181b] hover:text-white hover:border-[#18181b] transition-colors cursor-pointer"
                 >
                   {preset}
                 </button>

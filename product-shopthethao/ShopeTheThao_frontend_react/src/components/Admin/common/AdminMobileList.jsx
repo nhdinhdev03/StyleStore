@@ -21,7 +21,7 @@ const AdminMobileList = ({
   if (loading) {
     return (
       <div className="flex flex-col gap-2">
-        <div className="py-10 text-center text-sm text-[#64748B] bg-white border border-[#E2E8F0] rounded-xl">
+        <div className="py-10 text-center text-sm text-[#71717a] bg-white border border-[#e4e4e7] rounded-lg">
           Đang tải dữ liệu...
         </div>
       </div>
@@ -30,7 +30,7 @@ const AdminMobileList = ({
 
   if (!items || items.length === 0) {
     return (
-      <div className="py-10 text-center text-sm text-[#64748B] bg-white border border-[#E2E8F0] rounded-xl">
+      <div className="py-10 text-center text-sm text-[#71717a] bg-white border border-[#e4e4e7] rounded-lg">
         {emptyText}
       </div>
     );
@@ -39,9 +39,9 @@ const AdminMobileList = ({
   return (
     <div className="flex flex-col gap-2">
       {hint && (
-        <p className="text-[12px] text-[#64748B] m-0 px-0.5">{hint}</p>
+        <p className="text-[12px] text-[#71717a] m-0 px-0.5">{hint}</p>
       )}
-      <div className="bg-white border border-[#E2E8F0] rounded-xl divide-y divide-[#E2E8F0] overflow-hidden">
+      <div className="bg-white border border-[#e4e4e7] rounded-lg divide-y divide-[#f4f4f5] overflow-hidden">
         {items.map((item, idx) => {
           const key = getKey ? getKey(item, idx) : item.id ?? idx;
           return (
@@ -49,18 +49,18 @@ const AdminMobileList = ({
               key={key}
               type="button"
               onClick={() => onItemClick?.(item, idx)}
-              className="w-full p-3 flex items-center gap-3 text-left bg-white hover:bg-[#F8FAFC] active:bg-[#F1F5F9] border-0 cursor-pointer transition-colors"
+              className="w-full p-3 flex items-center gap-3 text-left bg-white hover:bg-[#fafafa] active:bg-[#f4f4f5] border-0 cursor-pointer transition-colors"
             >
               {renderLeading && (
                 <div className="shrink-0">{renderLeading(item, idx)}</div>
               )}
 
               <div className="flex-1 min-w-0">
-                <div className="text-[13.5px] font-bold text-[#0B1324] leading-snug line-clamp-2">
+                <div className="text-[13.5px] font-semibold text-[#09090b] leading-snug line-clamp-2">
                   {renderTitle ? renderTitle(item, idx) : item.name || `#${item.id}`}
                 </div>
                 {renderSubtitle && (
-                  <div className="text-[11.5px] text-[#64748B] truncate mt-0.5">
+                  <div className="text-[11.5px] text-[#71717a] truncate mt-0.5">
                     {renderSubtitle(item, idx)}
                   </div>
                 )}
@@ -76,7 +76,7 @@ const AdminMobileList = ({
               )}
 
               <ChevronRight
-                className="w-4 h-4 text-[#94A3B8] shrink-0"
+                className="w-4 h-4 text-[#a1a1aa] shrink-0"
                 aria-hidden="true"
               />
             </button>

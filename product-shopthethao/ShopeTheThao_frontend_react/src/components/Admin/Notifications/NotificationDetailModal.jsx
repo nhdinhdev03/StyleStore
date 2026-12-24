@@ -1,6 +1,6 @@
 import React, { forwardRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Modal, Badge, Tag, Tooltip, Button } from "antd";
+import { Modal, Badge, Tag, Tooltip, Button } from "components/ui/shadcn";
 import {
   Clock,
   Globe,

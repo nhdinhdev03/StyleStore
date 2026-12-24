@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Form, Select, Tag, Tooltip } from "antd";
+import { Form, Select, Tag, Tooltip } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import { Award, Mail, Phone } from "lucide-react";
 
@@ -195,7 +195,7 @@ const Brands = () => {
       key: "id",
       width: 78,
       sorter: (a, b) => Number(a?.id || 0) - Number(b?.id || 0),
-      render: (id) => <span className="font-mono font-semibold text-[#475569]">#{id}</span>,
+      render: (id) => <span className="font-mono font-semibold text-[#52525b]">#{id}</span>,
     },
     {
       title: "Tên thương hiệu",
@@ -217,7 +217,7 @@ const Brands = () => {
         phone ? (
           <a
             href={`tel:${phone}`}
-            className="font-mono text-[#0B1324] hover:underline"
+            className="font-mono text-[#09090b] hover:underline"
             onClick={(e) => e.stopPropagation()}
           >
             {phone}
@@ -236,7 +236,7 @@ const Brands = () => {
           <Tooltip title={email}>
             <a
               href={`mailto:${email}`}
-              className="text-[#334155] hover:underline"
+              className="text-[#52525b] hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
               {email}
@@ -357,8 +357,8 @@ const Brands = () => {
             hint="Chạm vào thương hiệu để xem thông tin liên hệ, chỉnh sửa hoặc xóa."
             onItemClick={setMobileDetailBrand}
             renderLeading={() => (
-              <div className="w-10 h-10 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center shrink-0">
-                <Award className="w-4 h-4 text-[#0B1324]" aria-hidden="true" />
+              <div className="w-10 h-10 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
+                <Award className="w-4 h-4 text-[#09090b]" aria-hidden="true" />
               </div>
             )}
             renderTitle={(item) => item.name}
@@ -371,7 +371,7 @@ const Brands = () => {
                   <Tag className="!m-0 !text-[10.5px] !rounded">{item.address}</Tag>
                 )}
                 {item.email && (
-                  <span className="text-[11px] text-[#64748B] truncate max-w-[180px]">
+                  <span className="text-[11px] text-[#71717a] truncate max-w-[180px]">
                     {item.email}
                   </span>
                 )}

@@ -86,20 +86,26 @@ const Charts = () => {
     };
   }, [invoices]);
 
-  // Revenue by date (real invoices excluding CANCELLED)
+  // Revenue by date — strictly sorted chronologically before slicing last 12 days
   const revenueByDate = useMemo(() => {
     const map = {};
     invoices
       .filter((inv) => String(inv.status).toUpperCase() !== "CANCELLED")
       .forEach((inv) => {
-        const key = inv.orderDate
-          ? new Date(inv.orderDate).toLocaleDateString("vi-VN")
-          : "Không rõ";
-        map[key] = (map[key] || 0) + Number(inv.totalAmount || 0);
+        if (!inv.orderDate) return;
+        const d = new Date(inv.orderDate);
+        if (Number.isNaN(d.getTime())) return;
+        const isoKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        map[isoKey] = (map[isoKey] || 0) + Number(inv.totalAmount || 0);
       });
-    const entries = Object.entries(map).slice(-12);
+    const entries = Object.entries(map)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-12);
     return {
-      labels: entries.map(([k]) => k),
+      labels: entries.map(([iso]) => {
+        const [, m, day] = iso.split("-");
+        return `${day}/${m}`;
+      }),
       values: entries.map(([, v]) => v),
     };
   }, [invoices]);
@@ -148,23 +154,23 @@ const Charts = () => {
 
   return (
     <div className="flex flex-col gap-5 sm:gap-6">
-      {/* Executive Analytics Header */}
-      <section className="ss-admin-hero rounded-2xl px-5 py-5 sm:px-7 sm:py-6 text-white">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Executive Obsidian Analytics Header */}
+      <section className="ss-obsidian-hero px-5 py-5 sm:px-7 sm:py-6 text-white">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-display font-extrabold text-white m-0 tracking-tight">
-              Biểu đồ & Phân tích doanh thu
+              Biểu đồ &amp; Phân tích doanh thu
             </h1>
-            <p className="text-xs sm:text-[13px] text-white/70 mt-1 m-0">
+            <p className="text-xs sm:text-[13px] text-white/65 mt-1 m-0">
               Tổng hợp trực tiếp từ {invoices.length} đơn hàng và {products.length} sản phẩm trên hệ thống StyleStore.
             </p>
           </div>
           <button
             type="button"
             onClick={loadAnalytics}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-[10px] border border-white/[0.16] bg-white/[0.08] hover:bg-white/[0.16] text-white text-xs font-semibold transition-all duration-fast cursor-pointer shrink-0 self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg border border-white/15 bg-white/[0.08] hover:bg-white/[0.16] text-white text-xs font-medium transition-colors cursor-pointer shrink-0 self-start sm:self-auto backdrop-blur-sm"
           >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <RefreshCw className="w-3.5 h-3.5 text-white/80" aria-hidden="true" />
             <span>Cập nhật số liệu</span>
           </button>
         </div>
@@ -178,44 +184,44 @@ const Charts = () => {
             value: formatVND(kpi.totalRevenue),
             sub: `${kpi.validOrders} đơn (trừ đơn hủy)`,
             Icon: TrendingUp,
-            iconTone: "bg-[#FEF2F2] text-[#C81E2B] ring-1 ring-[#FECDD3]",
+            iconTone: "bg-[#fef2f2] text-[#b91c1c] border border-[#fecaca]",
           },
           {
             label: "Giá trị đơn TB",
             value: formatVND(kpi.avgOrder),
             sub: "Trung bình mỗi đơn hợp lệ",
             Icon: ShoppingBag,
-            iconTone: "bg-[#0B1324]/[0.06] text-[#0B1324] ring-1 ring-[#0B1324]/10",
+            iconTone: "bg-[#eff6ff] text-[#1d4ed8] border border-[#bfdbfe]",
           },
           {
             label: "Tỷ lệ giao thành công",
             value: `${kpi.successRate}%`,
             sub: `${kpi.deliveredCount}/${invoices.length} đơn đã hoàn tất`,
             Icon: CheckCircle2,
-            iconTone: "bg-[#ECFDF5] text-[#047857] ring-1 ring-[#A7F3D0]",
+            iconTone: "bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0]",
           },
           {
             label: "Sản phẩm phân tích",
             value: products.length.toLocaleString("vi-VN"),
             sub: `${categoryData.labels.length} nhóm danh mục`,
             Icon: Package,
-            iconTone: "bg-[#EFF6FF] text-[#1D4ED8] ring-1 ring-[#BFDBFE]",
+            iconTone: "bg-[#f4f4f5] text-[#18181b] border border-[#e4e4e7]",
           },
         ].map(({ label, value, sub, Icon, iconTone }) => (
-          <div key={label} className="ss-bento-card p-5 flex items-start justify-between gap-3">
+          <div key={label} className="ss-bento-card ss-bento-card--interactive p-5 flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-ink-muted m-0">
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#71717a] m-0">
                 {label}
               </p>
-              <p className="mt-2 text-2xl font-mono font-extrabold text-ink tabular-nums tracking-tight m-0 leading-none">
+              <p className="mt-2.5 text-2xl font-mono font-extrabold text-[#09090b] tabular-nums tracking-tight m-0 leading-none">
                 {value}
               </p>
-              <p className="mt-2 text-[11px] text-ink-muted m-0 truncate">{sub}</p>
+              <p className="mt-2 text-[11px] text-[#71717a] m-0 truncate">{sub}</p>
             </div>
             <span
               className={`w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0 ${iconTone}`}
             >
-              <Icon className="w-5 h-5" aria-hidden="true" />
+              <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
             </span>
           </div>
         ))}
@@ -244,11 +250,11 @@ const Charts = () => {
                   fontFamily: "Be Vietnam Pro, sans-serif",
                   zoom: { enabled: false },
                 },
-                colors: ["#C81E2B"],
-                stroke: { curve: "smooth", width: 3 },
+                colors: ["#18181b"],
+                stroke: { curve: "smooth", width: 2.5 },
                 fill: {
                   type: "gradient",
-                  gradient: { shadeIntensity: 1, opacityFrom: 0.24, opacityTo: 0.02, stops: [0, 95, 100] },
+                  gradient: { shadeIntensity: 1, opacityFrom: 0.16, opacityTo: 0.01, stops: [0, 95, 100] },
                 },
                 markers: { size: 4, strokeColors: "#ffffff", strokeWidth: 2, hover: { size: 6 } },
                 dataLabels: { enabled: false },
@@ -261,7 +267,7 @@ const Charts = () => {
                   labels: { formatter: (val) => formatVND(val) },
                 },
                 tooltip: { theme: "dark", y: { formatter: (val) => formatVND(val) } },
-                grid: { borderColor: "#EAEFF6", strokeDashArray: 4 },
+                grid: { borderColor: "#e4e4e7", strokeDashArray: 4 },
               }}
             />
           ) : (
@@ -282,36 +288,54 @@ const Charts = () => {
             </p>
           </div>
           {invoices.length > 0 ? (
-            <ReactApexChart
-              type="donut"
-              height={310}
-              series={statusData.values}
-              options={{
-                labels: statusData.labels,
-                colors: ["#D97706", "#2563EB", "#059669", "#E11D48"],
-                stroke: { width: 3, colors: ["#ffffff"] },
-                legend: { position: "bottom", fontFamily: "Be Vietnam Pro, sans-serif", fontSize: "12px" },
-                plotOptions: {
-                  pie: {
-                    donut: {
-                      size: "66%",
-                      labels: {
-                        show: true,
-                        total: {
+            <div className="w-full overflow-hidden">
+              <ReactApexChart
+                type="donut"
+                height={310}
+                width="100%"
+                series={statusData.values}
+                options={{
+                  labels: statusData.labels,
+                  colors: ["#f59e0b", "#2563eb", "#059669", "#e11d48"],
+                  stroke: { width: 3, colors: ["#ffffff"] },
+                  chart: { toolbar: { show: false }, fontFamily: "Be Vietnam Pro, sans-serif" },
+                  legend: {
+                    position: "bottom",
+                    horizontalAlign: "center",
+                    fontFamily: "Be Vietnam Pro, sans-serif",
+                    fontSize: "12px",
+                    itemMargin: { horizontal: 8, vertical: 4 },
+                  },
+                  plotOptions: {
+                    pie: {
+                      customScale: 0.88,
+                      offsetY: -4,
+                      donut: {
+                        size: "66%",
+                        labels: {
                           show: true,
-                          label: "Tổng đơn",
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          color: "#5A6577",
+                          total: {
+                            show: true,
+                            label: "Tổng đơn",
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            color: "#71717a",
+                          },
+                          value: {
+                            fontSize: "20px",
+                            fontWeight: 800,
+                            fontFamily: "JetBrains Mono, monospace",
+                            color: "#09090b",
+                          },
                         },
                       },
                     },
                   },
-                },
-                dataLabels: { enabled: false },
-                tooltip: { theme: "dark" },
-              }}
-            />
+                  dataLabels: { enabled: false },
+                  tooltip: { theme: "dark" },
+                }}
+              />
+            </div>
           ) : (
             <p className="text-sm text-ink-muted py-12 text-center m-0">
               Chưa có đơn hàng nào.
@@ -336,13 +360,13 @@ const Charts = () => {
               series={[{ name: "Sản phẩm", data: categoryData.values }]}
               options={{
                 chart: { toolbar: { show: false }, fontFamily: "Be Vietnam Pro, sans-serif" },
-                colors: ["#0B1324"],
+                colors: ["#18181b"],
                 plotOptions: {
-                  bar: { borderRadius: 8, borderRadiusApplication: "end", columnWidth: "42%" },
+                  bar: { borderRadius: 6, borderRadiusApplication: "end", columnWidth: "40%" },
                 },
                 dataLabels: {
                   enabled: true,
-                  style: { fontSize: "12px", fontWeight: 700, colors: ["#ffffff"] },
+                  style: { fontSize: "12px", fontWeight: 600, colors: ["#fafafa"] },
                 },
                 xaxis: {
                   categories: categoryData.labels,
@@ -350,7 +374,7 @@ const Charts = () => {
                   axisTicks: { show: false },
                 },
                 tooltip: { theme: "dark" },
-                grid: { borderColor: "#EAEFF6", strokeDashArray: 4 },
+                grid: { borderColor: "#e4e4e7", strokeDashArray: 4 },
               }}
             />
           ) : (

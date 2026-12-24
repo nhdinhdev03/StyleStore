@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Modal, Descriptions, Tag, Space, Button, Tooltip } from "antd";
+import { Modal, Descriptions, Tag, Space, Button, Tooltip } from "components/ui/shadcn";
 import { ExternalLink, FileSpreadsheet, Mail, Monitor, Smartphone, Globe } from "lucide-react";
 import dayjs from "dayjs";
 import { getActionMeta } from "./actionMeta";

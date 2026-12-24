@@ -95,14 +95,7 @@ $font-xxl: 24px;
       height: 40px;
       border-radius: 6px;
       
-      .ant-input {
-        font-size: $font-base;
-      }
       
-      .ant-input-prefix {
-        color: var(--ss-primary);
-        margin-right: 8px;
-      }
       
       &:hover, &:focus {
         border-color: var(--ss-primary);
@@ -149,46 +142,16 @@ $font-xxl: 24px;
     border-radius: 12px;
     overflow: visible;
     
-    .ant-table-wrapper {
-      width: 100%;
-    }
     
-    .ant-table-thead > tr > th {
-      background-color: var(--ss-surface-subtle);
-      color: var(--ss-primary);
-      font-weight: 600;
-      border-right: 1px solid #f0f0f0;
-      
-      &:last-child {
-        border-right: none;
-      }
-    }
     
-    .ant-table-tbody > tr > td {
-      border-right: 1px solid #f0f0f0;
-      
-      &:last-child {
-        border-right: none;
-      }
-    }
     
     @include responsive($breakpoint-tablet) {
       font-size: $font-sm;
       
-      .ant-table {
-        font-size: $font-sm;
-      }
     }
     
     @include responsive($breakpoint-mobile-l) {
-      .ant-table-cell {
-        padding: 8px 4px;
-      }
       
-      .ant-btn {
-        padding: 4px 8px;
-        font-size: $font-xs;
-      }
     }
   }
   
@@ -200,17 +163,10 @@ $font-xxl: 24px;
     gap: 10px;
     margin-top: 20px;
     
-    .ant-select {
-      margin-left: 16px;
-    }
     
     @include responsive($breakpoint-mobile-l) {
       flex-direction: column;
       
-      .ant-select {
-        margin-left: 0;
-        margin-top: 10px;
-      }
     }
   }
 }

@@ -1,11 +1,6 @@
 import React from "react";
-import { Modal, Form, Input, Row, Col } from "antd";
-import {
-  TagOutlined,
-  PhoneOutlined,
-  MailOutlined,
-  HomeOutlined,
-} from "@ant-design/icons";
+import { Modal, Form, Input, Row, Col } from "components/ui/shadcn";
+import { Tag as TagOutlined, Phone as PhoneOutlined, Mail as MailOutlined, Home as HomeOutlined } from "lucide-react";
 import { Award, Pencil } from "lucide-react";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 

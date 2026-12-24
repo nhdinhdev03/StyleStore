@@ -1,17 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Table,
-  Button,
-  Modal,
-  Form,
-  Input,
-  InputNumber,
-  DatePicker,
-  Select,
-  Radio,
-  Tag,
-  Tooltip,
-} from "antd";
+import { Table, Button, Modal, Form, Input, InputNumber, DatePicker, Select, Radio, Tag, Tooltip } from "components/ui/shadcn";
 import {
   Ticket,
   Plus,
@@ -405,7 +393,7 @@ const AdminVouchers = () => {
       width: 175,
       render: (code) => (
         <div className="inline-flex items-center gap-1.5">
-          <span className="px-2.5 py-1 rounded bg-[#0b1324] text-white font-mono text-xs font-bold tracking-wider">
+          <span className="px-2.5 py-1 rounded bg-[#18181b] text-white font-mono text-xs font-bold tracking-wider">
             {code}
           </span>
           <Tooltip title="Sao chép mã">
@@ -685,7 +673,7 @@ const AdminVouchers = () => {
             renderLeading={(record) => {
               const isPercent = String(record.discountType).toUpperCase() === "PERCENT";
               return (
-                <div className="min-w-[54px] h-11 px-2 rounded-lg bg-[#0B1324] text-white flex items-center justify-center shrink-0">
+                <div className="min-w-[54px] h-11 px-2 rounded-lg bg-[#18181b] text-white flex items-center justify-center shrink-0">
                   <span className="font-mono text-[11px] font-bold">
                     {isPercent ? `-${Number(record.discountValue)}%` : `${Math.round(Number(record.discountValue) / 1000)}K`}
                   </span>
@@ -706,7 +694,7 @@ const AdminVouchers = () => {
                     {st.label}
                   </Tag>
                   {record.endsAt && (
-                    <span className="text-[11px] font-mono text-[#64748B]">
+                    <span className="text-[11px] font-mono text-[#71717a]">
                       HSD: {dayjs(record.endsAt).format("DD/MM/YY")}
                     </span>
                   )}

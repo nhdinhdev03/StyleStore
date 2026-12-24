@@ -1,7 +1,7 @@
 import React from "react";
-import { Modal, Form, Input } from "antd";
+import { Modal, Form, Input } from "components/ui/shadcn";
 import { SlidersHorizontal, Pencil } from "lucide-react";
-import { TagsOutlined } from "@ant-design/icons";
+import { Tags as TagsOutlined } from "lucide-react";
 import AdminModalTitle from "components/Admin/common/AdminModalTitle";
 
 const ProductAttributesModal = ({

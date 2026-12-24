@@ -1,22 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Button,
-  Col,
-  DatePicker,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Radio,
-  Row,
-  Select,
-  Slider,
-  Switch,
-  Table,
-  Tabs,
-  Tag,
-  Tooltip,
-} from "antd";
+import { Button, Col, DatePicker, Form, Input, InputNumber, Modal, Radio, Row, Select, Slider, Switch, Table, Tabs, Tag, Tooltip } from "components/ui/shadcn";
 import {
   ArrowDown,
   ArrowUp,
@@ -586,7 +569,7 @@ const AdminHeroSlides = () => {
                   disabled={reordering || isCustomOrderActive || globalIdx <= 0}
                   onClick={() => handleMove(record, -1)}
                   aria-label="Đưa slide lên trước"
-                  className="w-6 h-5 rounded border border-[#E2E8F0] bg-white hover:border-[#0B1324] text-ink disabled:opacity-30 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                  className="w-6 h-5 rounded border border-[#e4e4e7] bg-white hover:border-[#18181b] text-ink disabled:opacity-30 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
                 >
                   <ArrowUp size={11} />
                 </button>
@@ -597,7 +580,7 @@ const AdminHeroSlides = () => {
                   disabled={reordering || isCustomOrderActive || globalIdx === slides.length - 1}
                   onClick={() => handleMove(record, 1)}
                   aria-label="Đưa slide xuống sau"
-                  className="w-6 h-5 rounded border border-[#E2E8F0] bg-white hover:border-[#0B1324] text-ink disabled:opacity-30 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                  className="w-6 h-5 rounded border border-[#e4e4e7] bg-white hover:border-[#18181b] text-ink disabled:opacity-30 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
                 >
                   <ArrowDown size={11} />
                 </button>
@@ -614,20 +597,28 @@ const AdminHeroSlides = () => {
       render: (_, record) => {
         const src = resolveHeroImageUrl(record.imageUrl);
         return (
-          <div className="relative w-32 h-[72px] rounded-lg overflow-hidden bg-[#0B1324] border border-[#E2E8F0] shrink-0">
+          <div className="relative w-32 h-[72px] rounded-lg overflow-hidden bg-[#18181b] border border-[#e4e4e7] shrink-0">
             {src ? (
               <img
                 src={src}
                 alt={record.imageAlt || record.name}
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                  const fallback = e.currentTarget.nextElementSibling;
+                  if (fallback) fallback.style.display = "flex";
+                }}
                 className="w-full h-full object-cover"
               />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-white/50">
-                <ImageIcon size={18} />
-              </div>
-            )}
+            ) : null}
+            <div
+              style={{ display: src ? "none" : "flex" }}
+              className="w-full h-full items-center justify-center flex-col gap-0.5 text-white/60 bg-[#18181b]"
+            >
+              <ImageIcon size={16} />
+              <span className="text-[9px] font-mono">No img</span>
+            </div>
             {record.mobileImageUrl && (
-              <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[#0B1324]/80 text-white text-[9px] font-mono font-bold">
+              <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[#18181b]/80 text-white text-[9px] font-mono font-bold">
                 +Mobile
               </span>
             )}
@@ -644,7 +635,7 @@ const AdminHeroSlides = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-bold text-ink text-sm">{record.name}</span>
             {record.eyebrow && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[10px] font-mono font-semibold text-ink-secondary">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#f4f4f5] text-[10px] font-mono font-semibold text-ink-secondary">
                 <span
                   className="w-1.5 h-1.5 rounded-full"
                   style={{ backgroundColor: record.accentColor || "#E12D39" }}
@@ -735,7 +726,7 @@ const AdminHeroSlides = () => {
       {/* Header */}
       <div className="mb-0">
         <h1 className="page-title flex items-center gap-2.5">
-          <span className="w-9 h-9 rounded-xl bg-[#0B1324] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(11,19,36,0.28)]">
+          <span className="w-9 h-9 rounded-xl bg-[#18181b] text-white inline-flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(0,0,0,0.08)]">
             <Layers className="w-[18px] h-[18px]" />
           </span>
           <span>Slideshow &amp; Banner Trang chủ</span>
@@ -872,7 +863,7 @@ const AdminHeroSlides = () => {
           renderLeading={(record) => {
             const src = resolveHeroImageUrl(record.imageUrl);
             return (
-              <div className="w-16 h-11 rounded-lg overflow-hidden bg-[#0B1324] border border-[#E2E8F0] shrink-0 flex items-center justify-center">
+              <div className="w-16 h-11 rounded-lg overflow-hidden bg-[#18181b] border border-[#e4e4e7] shrink-0 flex items-center justify-center">
                 {src ? (
                   <img
                     src={src}
@@ -897,7 +888,7 @@ const AdminHeroSlides = () => {
                 <Tag color={st.color} className="!m-0 !text-[10.5px]">
                   {st.label}
                 </Tag>
-                <span className="text-[11px] font-mono text-[#64748B]">
+                <span className="text-[11px] font-mono text-[#71717a]">
                   #{record.sortOrder ?? 1} · {TRANSITION_LABELS[record.transitionEffect] || "Ken Burns"}
                 </span>
               </>
@@ -987,7 +978,7 @@ const AdminHeroSlides = () => {
         {mobileDetailSlide && (
           <div className="flex flex-col gap-3">
             {resolveHeroImageUrl(mobileDetailSlide.imageUrl) && (
-              <div className="w-full h-36 rounded-lg overflow-hidden bg-[#0B1324] border border-[#E2E8F0]">
+              <div className="w-full h-36 rounded-lg overflow-hidden bg-[#18181b] border border-[#e4e4e7]">
                 <img
                   src={resolveHeroImageUrl(mobileDetailSlide.imageUrl)}
                   alt={mobileDetailSlide.imageAlt || mobileDetailSlide.name}
@@ -995,10 +986,10 @@ const AdminHeroSlides = () => {
                 />
               </div>
             )}
-            <div className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+            <div className="flex items-center justify-between p-3 rounded-lg bg-[#fafafa] border border-[#e4e4e7]">
               <div>
-                <p className="text-[13px] font-bold text-[#0B1324] m-0">Bật hiển thị trên Trang chủ</p>
-                <p className="text-[11.5px] text-[#64748B] m-0">Đổi trạng thái ngay lập tức</p>
+                <p className="text-[13px] font-bold text-[#09090b] m-0">Bật hiển thị trên Trang chủ</p>
+                <p className="text-[11.5px] text-[#71717a] m-0">Đổi trạng thái ngay lập tức</p>
               </div>
               <Switch
                 checked={Boolean(mobileDetailSlide.isActive)}
@@ -1120,7 +1111,7 @@ const AdminHeroSlides = () => {
                                 key={tpl.key}
                                 type="button"
                                 onClick={() => handleApplyTemplate(tpl)}
-                                className="text-left p-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0B1324] hover:bg-white transition-all cursor-pointer"
+                                className="text-left p-2.5 rounded-lg border border-[#e4e4e7] bg-[#fafafa] hover:border-[#18181b] hover:bg-white transition-all cursor-pointer"
                               >
                                 <p className="text-xs font-bold text-ink m-0 truncate">
                                   {tpl.label}
@@ -1234,8 +1225,8 @@ const AdminHeroSlides = () => {
                                   }
                                   className={`px-2 py-1 rounded text-[11px] border cursor-pointer transition-colors ${
                                     watchedValues?.imageUrl === img.url
-                                      ? "bg-[#0B1324] text-white border-[#0B1324]"
-                                      : "bg-white text-ink-secondary border-[#CBD5E1] hover:border-[#0B1324]"
+                                      ? "bg-[#18181b] text-white border-[#18181b]"
+                                      : "bg-white text-ink-secondary border-[#e4e4e7] hover:border-[#18181b]"
                                   }`}
                                 >
                                   {img.label}
@@ -1327,7 +1318,7 @@ const AdminHeroSlides = () => {
                                   primaryCtaUrl: s.value,
                                 })
                               }
-                              className="px-2 py-0.5 rounded bg-[#F1F5F9] hover:bg-[#E2E8F0] border-0 text-[11px] text-ink-secondary cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-[#f4f4f5] hover:bg-[#e4e4e7] border-0 text-[11px] text-ink-secondary cursor-pointer"
                             >
                               {s.label}
                             </button>
@@ -1411,7 +1402,7 @@ const AdminHeroSlides = () => {
                                   }
                                   className={`w-7 h-7 rounded-full border-2 cursor-pointer transition-transform ${
                                     active
-                                      ? "scale-110 border-[#0B1324]"
+                                      ? "scale-110 border-[#18181b]"
                                       : "border-white shadow"
                                   }`}
                                   style={{ backgroundColor: sw.value }}
@@ -1540,13 +1531,13 @@ const AdminHeroSlides = () => {
 
           {/* Right Live Preview Column */}
           <div className="xl:col-span-5 min-w-0">
-            <div className="xl:sticky xl:top-2 flex flex-col gap-2.5 p-3 rounded-2xl bg-[#F4F6FA] border border-[#E2E8F0]">
+            <div className="xl:sticky xl:top-2 flex flex-col gap-2.5 p-3 rounded-2xl bg-[#F4F6FA] border border-[#e4e4e7]">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink">
                   <Eye className="w-3.5 h-3.5 text-accent" />
                   Xem trước trực tiếp
                 </span>
-                <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-white border border-[#E2E8F0]">
+                <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-white border border-[#e4e4e7]">
                   {[
                     { key: "desktop", Icon: Monitor, label: "Desktop" },
                     { key: "tablet", Icon: Tablet, label: "Tablet" },
@@ -1559,7 +1550,7 @@ const AdminHeroSlides = () => {
                       title={label}
                       className={`px-2 py-1 rounded-md border-0 inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer transition-colors ${
                         editorPreviewDevice === key
-                          ? "bg-[#0B1324] text-white"
+                          ? "bg-[#18181b] text-white"
                           : "bg-transparent text-ink-secondary hover:text-ink"
                       }`}
                     >
@@ -1570,7 +1561,7 @@ const AdminHeroSlides = () => {
                 </div>
               </div>
 
-              <div className="flex justify-center overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#0B1324]">
+              <div className="flex justify-center overflow-hidden rounded-xl border border-[#e4e4e7] bg-[#18181b]">
                 <div
                   className="transition-all duration-base"
                   style={{
@@ -1611,7 +1602,7 @@ const AdminHeroSlides = () => {
         title={
           <div className="flex flex-wrap items-center justify-between gap-3 pr-6">
             <span className="font-bold text-ink">{previewTitle}</span>
-            <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0]">
+            <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#f4f4f5] border border-[#e4e4e7]">
               {[
                 { key: "desktop", Icon: Monitor, label: "Desktop" },
                 { key: "tablet", Icon: Tablet, label: "Tablet" },
@@ -1623,7 +1614,7 @@ const AdminHeroSlides = () => {
                   onClick={() => setPreviewDevice(key)}
                   className={`px-2.5 py-1 rounded-md border-0 inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                     previewDevice === key
-                      ? "bg-[#0B1324] text-white"
+                      ? "bg-[#18181b] text-white"
                       : "bg-transparent text-ink-secondary hover:text-ink"
                   }`}
                 >
@@ -1635,7 +1626,7 @@ const AdminHeroSlides = () => {
           </div>
         }
       >
-        <div className="pt-2 flex justify-center bg-[#F4F6FA] rounded-xl p-3 border border-[#E2E8F0]">
+        <div className="pt-2 flex justify-center bg-[#F4F6FA] rounded-xl p-3 border border-[#e4e4e7]">
           <div
             className="rounded-xl overflow-hidden shadow-lg transition-all duration-base"
             style={{

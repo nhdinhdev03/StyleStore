@@ -1,20 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Table,
-  Space,
-  Tag,
-  DatePicker,
-  Select,
-  Tabs,
-  Button as AntButton,
-  Tooltip,
-} from "antd";
+import { Table, Space, Tag, DatePicker, Select, Tabs, Button as AntButton, Tooltip } from "components/ui/shadcn";
 import dayjs from "dayjs";
-import {
-  ClockCircleOutlined,
-  ReloadOutlined,
-  CheckOutlined,
-} from "@ant-design/icons";
+import { Clock as ClockCircleOutlined, RotateCw as ReloadOutlined, Check as CheckOutlined } from "lucide-react";
 import {
   ShieldAlert,
   ShieldCheck,

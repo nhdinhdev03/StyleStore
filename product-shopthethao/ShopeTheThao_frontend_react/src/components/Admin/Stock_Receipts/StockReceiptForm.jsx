@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Form, Select, DatePicker, Input, InputNumber, Button, Row, Col, Divider, Tooltip } from "antd";
+import { Form, Select, DatePicker, Input, InputNumber, Button, Row, Col, Divider, Tooltip } from "components/ui/shadcn";
 import { Plus, Trash2 } from "lucide-react";
 import dayjs from "dayjs";
 import { formatVND } from "context/ShopContext";
@@ -195,10 +195,10 @@ const StockReceiptForm = ({ form, suppliers = [], products = [] }) => {
                           return (
                             <div className="flex items-center justify-between gap-2 py-0.5 min-w-0">
                               <div className="min-w-0">
-                                <div className="text-[12.5px] font-semibold text-[#0B1324] truncate">
+                                <div className="text-[12.5px] font-semibold text-[#09090b] truncate">
                                   {m.productName}
                                 </div>
-                                <div className="flex items-center gap-1.5 text-[11px] text-[#64748B]">
+                                <div className="flex items-center gap-1.5 text-[11px] text-[#71717a]">
                                   <span>Size {m.sizeLabel}</span>
                                   {m.colorName && (
                                     <span className="inline-flex items-center gap-1">
