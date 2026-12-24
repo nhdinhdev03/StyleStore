@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Ensures dbo.Site_Announcements exists on startup even when Hibernate ddl-auto=none.
+ * Intentionally does NOT seed sample announcements — all popups and top bars are managed by Admin.
  */
 @Component
 public class SiteAnnouncementSchemaInitializer implements ApplicationRunner {
@@ -127,80 +128,9 @@ public class SiteAnnouncementSchemaInitializer implements ApplicationRunner {
                     + "AND object_id = OBJECT_ID('dbo.Site_Announcements')) "
                     + "CREATE INDEX IX_Site_Announcements_Type_Active ON dbo.Site_Announcements (display_type, is_active, priority DESC, id DESC)");
 
-            seedDefaultTopBarAnnouncements();
+            log.info("Verified dbo.Site_Announcements schema.");
         } catch (Exception ex) {
             log.warn("Could not auto-initialize dbo.Site_Announcements: {}", ex.getMessage());
         }
-    }
-
-    private void seedDefaultTopBarAnnouncements() {
-        Integer existingCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM dbo.Site_Announcements WHERE display_type = 'TOP_BAR'",
-                Integer.class);
-        if (existingCount != null && existingCount > 0) {
-            return;
-        }
-
-        String insertSql = "INSERT INTO dbo.Site_Announcements "
-                + "(name, display_type, render_mode, theme_preset, badge_text, title, cta_label, cta_url, "
-                + "effect_type, popup_size, ticker_bg_color, ticker_text_color, ticker_accent_color, "
-                + "ticker_animation, ticker_speed_ms, display_scope, display_frequency, is_active, priority) "
-                + "VALUES (?, 'TOP_BAR', 'TEMPLATE', 'MINIMAL', ?, ?, ?, ?, 'NONE', 'LARGE', ?, ?, ?, ?, ?, ?, 'EVERY_VISIT', 1, ?)";
-
-        jdbcTemplate.update(insertSql,
-                "Thanh thông báo: Miễn phí vận chuyển 500K",
-                "FREESHIP",
-                "Miễn phí vận chuyển toàn quốc cho đơn hàng từ 500.000₫",
-                "Mua ngay",
-                "/products",
-                "#0A0A0A", "#FFFFFF", "#FACC15",
-                "FADE", 4500, "ALL_STOREFRONT", 60);
-
-        jdbcTemplate.update(insertSql,
-                "Thanh thông báo: Đổi size tận nhà 30 ngày",
-                "CAM KẾT",
-                "Đổi size tận nhà miễn phí trong 30 ngày · Cam kết chính hãng 100%",
-                "Xem chính sách",
-                "/policy/returns",
-                "#064E3B", "#FFFFFF", "#6EE7B7",
-                "SLIDE", 4800, "ALL_STOREFRONT", 50);
-
-        jdbcTemplate.update(insertSql,
-                "Thanh thông báo: Hàng mới mùa giải 2026",
-                "MỚI",
-                "Hàng mới về mùa giải 2026 — Khám phá bộ sưu tập thể thao ngay",
-                "Khám phá",
-                "/products?sort=newest",
-                "#0F172A", "#FFFFFF", "#38BDF8",
-                "SLIDE", 4800, "ALL_STOREFRONT", 40);
-
-        jdbcTemplate.update(insertSql,
-                "Thanh thông báo: Flash Sale Cuối Tuần",
-                "HOT SALE",
-                "Ưu đãi lên đến 40% các mẫu giày chạy bộ & trang phục tập luyện chọn lọc",
-                "Săn deal",
-                "/products?sort=price-asc",
-                "#991B1B", "#FFFFFF", "#FDE047",
-                "FADE", 4500, "ALL_STOREFRONT", 30);
-
-        jdbcTemplate.update(insertSql,
-                "Thanh thông báo: Mã giảm giá thành viên",
-                "VOUCHER",
-                "Nhập mã giảm giá tại bước thanh toán để nhận thêm ưu đãi độc quyền",
-                "Xem bán chạy",
-                "/products?sort=bestseller",
-                "#1E1B4B", "#FFFFFF", "#C4B5FD",
-                "FADE", 4500, "ALL_STOREFRONT", 20);
-
-        jdbcTemplate.update(insertSql,
-                "Thanh thông báo: Hỗ trợ khách hàng",
-                "HỖ TRỢ",
-                "Hotline tư vấn chọn size & đơn hàng 1900 6868 (08:00 – 21:00 mỗi ngày)",
-                "Liên hệ",
-                "/about",
-                "#18181B", "#F4F4F5", "#FB7185",
-                "FADE", 5000, "HOME_ONLY", 10);
-
-        log.info("Seeded 6 default TOP_BAR announcements into dbo.Site_Announcements.");
     }
 }

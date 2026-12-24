@@ -32,77 +32,12 @@ import {
 } from "components/ui";
 import QuickView from "components/User/Products/QuickView";
 
-const POSTER_IMG = "/images/auth-editorial.jpg";
-const CAMPAIGN_BANNER_IMG =
-  "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fm=webp&fit=crop&w=1600&q=85";
-
 const TRUST_HIGHLIGHTS = [
   { icon: Truck, label: "Freeship đơn từ 500K", to: "/policy/shipping" },
   { icon: RotateCcw, label: "Đổi size tận nhà 30 ngày", to: "/policy/returns" },
   { icon: ShieldCheck, label: "Chính hãng 100%", to: "/about" },
   { icon: Headphones, label: "Tư vấn 1900 6868", to: "/contact" },
 ];
-
-const TRAINING_MODALITIES = {
-  ALL: [
-    {
-      title: "Chạy bộ & tốc độ",
-      subtitle: "Siêu nhẹ, thoáng khí, hoàn trả năng lượng",
-      image:
-        "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fm=webp&fit=crop&w=900&q=80",
-      to: "/products?q=ch%E1%BA%A1y",
-    },
-    {
-      title: "Tập tạ & sức mạnh",
-      subtitle: "Phom gọn linh hoạt, bền bỉ từng hiệp tập",
-      image:
-        "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fm=webp&fit=crop&w=900&q=80",
-      to: "/products?sort=bestseller",
-    },
-    {
-      title: "Phụ kiện hiệu suất",
-      subtitle: "Vớ, nón, kính & túi tập chuẩn gu",
-      image:
-        "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fm=webp&fit=crop&w=900&q=80",
-      to: "/products?sort=newest",
-    },
-    {
-      title: "Outlet · Ưu đãi",
-      subtitle: "Săn giá tốt cho trang bị chính hãng",
-      image: "/images/auth-editorial.jpg",
-      to: "/products?sort=price-asc",
-    },
-  ],
-  PERFORMANCE: [
-    {
-      title: "Chạy đường dài",
-      subtitle: "Đệm êm, kiểm soát mồ hôi suốt hành trình",
-      image:
-        "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fm=webp&fit=crop&w=900&q=80",
-      to: "/products?q=ch%E1%BA%A1y",
-    },
-    {
-      title: "Cường độ cao (HIIT)",
-      subtitle: "Co giãn 4 chiều, bám sát chuyển động",
-      image:
-        "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fm=webp&fit=crop&w=900&q=80",
-      to: "/products?sort=bestseller",
-    },
-    {
-      title: "Phòng gym chuyên sâu",
-      subtitle: "Thiết kế tối giản, tôn dáng vận động viên",
-      image:
-        "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fm=webp&fit=crop&w=900&q=80",
-      to: "/products",
-    },
-    {
-      title: "Phục hồi & hằng ngày",
-      subtitle: "Chất liệu mềm thoáng mặc từ sáng tới tối",
-      image: "/images/auth-editorial.jpg",
-      to: "/products?sort=newest",
-    },
-  ],
-};
 
 const HomeIndex = () => {
   const {
@@ -121,7 +56,6 @@ const HomeIndex = () => {
   const [activeHeroSlide, setActiveHeroSlide] = useState(null);
   const [selectedCategoryTab, setSelectedCategoryTab] = useState("ALL");
   const [selectedBrandTab, setSelectedBrandTab] = useState("ALL");
-  const [trainingMode, setTrainingMode] = useState("ALL");
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const prefersReducedMotion = useReducedMotion();
   const [newDropPaused, setNewDropPaused] = useState(false);
@@ -424,9 +358,6 @@ const HomeIndex = () => {
     );
   }, []);
 
-  const modalityItems =
-    TRAINING_MODALITIES[trainingMode] || TRAINING_MODALITIES.ALL;
-
   return (
     <div className="bg-white text-[#0C0D10]">
       {/* ================================================================
@@ -724,47 +655,7 @@ const HomeIndex = () => {
           />
         ) : (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-              {/* Desktop Vertical Rounded Editorial Poster */}
-              <Link
-                to={
-                  selectedCategoryTab === "ALL" ||
-                  selectedCategoryTab === "NEWEST"
-                    ? "/products?sort=newest"
-                    : `/products?category=${encodeURIComponent(selectedCategoryTab)}`
-                }
-                className="hidden xl:flex group relative rounded-2xl overflow-hidden bg-[#0C0D10] text-white flex-col justify-end p-6 min-h-[380px] no-underline ring-1 ring-inset ring-white/10"
-              >
-                <ProductImage
-                  src={POSTER_IMG}
-                  alt="Bộ sưu tập thể thao StyleStore"
-                  className="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-slow ease-editorial"
-                />
-                <div
-                  className="absolute inset-0 bg-gradient-to-t from-[#0C0D10]/90 via-[#0C0D10]/30 to-transparent"
-                  aria-hidden="true"
-                />
-                <div className="relative z-10 flex flex-col gap-2">
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#E07A2F]">
-                    StyleStore Edit
-                  </span>
-                  <h3 className="font-display text-2xl font-extrabold text-white leading-[1.12] tracking-[-0.02em] m-0">
-                    {selectedCategoryTab === "ALL"
-                      ? "Hiệu suất đỉnh cao"
-                      : selectedCategoryTab === "NEWEST"
-                        ? "Hàng mới lên kệ"
-                        : selectedCategoryTab}
-                  </h3>
-                  <span className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-[0.1em] text-white mt-2">
-                    <span>Khám phá</span>
-                    <ArrowRight
-                      className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform"
-                      aria-hidden="true"
-                    />
-                  </span>
-                </div>
-              </Link>
-
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
               {showcaseProducts.slice(0, 8).map((product, idx) => (
                 <ProductCard
                   key={product.id}
@@ -793,134 +684,7 @@ const HomeIndex = () => {
       </section>
 
       {/* ================================================================
-          7. DARK OBSIDIAN PERFORMANCE LAB & TRAINING MODALITIES
-         ================================================================ */}
-      <section
-        className="ss-obsidian-ambient text-white py-12 sm:py-16 lg:py-20"
-        aria-label="Chọn theo bộ môn"
-      >
-        <div className="ss-container flex flex-col gap-10 sm:gap-14">
-          {/* Rounded Editorial Campaign Banner */}
-          <div className="relative overflow-hidden rounded-3xl bg-[#14161B] border border-white/10 min-h-[340px] sm:min-h-[420px] flex items-end">
-            <ProductImage
-              src={CAMPAIGN_BANNER_IMG}
-              alt="StyleStore Performance Training Campaign"
-              className="absolute inset-0 w-full h-full object-cover object-center opacity-65"
-            />
-            <div
-              className="absolute inset-0 bg-gradient-to-t from-[#0C0D10]/95 via-[#0C0D10]/45 to-transparent"
-              aria-hidden="true"
-            />
-            <div className="relative z-10 p-6 sm:p-10 lg:p-14 max-w-2xl flex flex-col gap-4">
-              <span className="inline-flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#E07A2F]">
-                <span className="w-4 h-[1px] bg-[#E07A2F]" aria-hidden="true" />
-                StyleStore Performance Lab
-              </span>
-              <h2 className="font-display font-extrabold text-[1.95rem] sm:text-[2.8rem] lg:text-[3.3rem] text-white leading-[1.06] tracking-[-0.03em] m-0">
-                Chọn lọc cho mọi buổi tập.
-              </h2>
-              <p className="text-[14px] sm:text-[15px] text-white/80 leading-relaxed m-0 max-w-lg">
-                Chất liệu thoáng khí, phom dáng chuẩn thể hình người Việt — sẵn
-                sàng đồng hành từ phòng tập, đường chạy đến nhịp sống đô thị.
-              </p>
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <Link
-                  to="/products"
-                  className="inline-flex items-center gap-2 min-h-[46px] px-7 rounded-full bg-white text-[#0C0D10] text-[12px] font-extrabold uppercase tracking-[0.1em] hover:bg-[#E07A2F] hover:text-white transition-colors no-underline"
-                >
-                  <span>Mua sắm ngay</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  to="/products?sort=price-asc"
-                  className="ss-trionn-cta-link text-white no-underline"
-                >
-                  <span>Xem Outlet</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-          </div>
-
-          <div className="ss-trionn-divider is-dark" aria-hidden="true">
-            <span className="ss-trionn-divider-tick">+</span>
-          </div>
-
-          {/* Modality Cards Grid */}
-          <div>
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
-              <div>
-                <p className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-white/55 m-0">
-                  Train Your Way
-                </p>
-                <h2 className="font-display font-extrabold text-[1.9rem] sm:text-[2.6rem] text-white mt-1.5 m-0 leading-[1.05] tracking-[-0.03em]">
-                  Bạn tập luyện thế nào?
-                </h2>
-              </div>
-
-              <div
-                role="tablist"
-                aria-label="Chế độ xem bộ môn"
-                className="inline-flex flex-wrap p-1 rounded-full bg-white/[0.08] border border-white/15 w-fit max-w-full"
-              >
-                {[
-                  { key: "ALL", label: "Nhu cầu chính" },
-                  { key: "PERFORMANCE", label: "Cường độ tập" },
-                ].map(({ key, label }) => {
-                  const active = trainingMode === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setTrainingMode(key)}
-                      className={`px-3.5 sm:px-4 min-h-[40px] sm:min-h-[38px] rounded-full text-[11.5px] sm:text-[12px] font-bold uppercase tracking-[0.05em] sm:tracking-[0.06em] border-0 cursor-pointer transition-colors whitespace-nowrap ${
-                        active
-                          ? "bg-white text-[#0C0D10]"
-                          : "bg-transparent text-white/75 hover:text-white"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {modalityItems.map((item) => (
-                <Link
-                  key={item.title}
-                  to={item.to}
-                  className="group relative aspect-[3/4] rounded-2xl overflow-hidden bg-[#14161B] ring-1 ring-inset ring-white/15 flex flex-col justify-end p-3 sm:p-5 no-underline"
-                >
-                  <ProductImage
-                    src={item.image}
-                    alt={item.title}
-                    className="absolute inset-0 w-full h-full object-cover opacity-75 group-hover:scale-[1.05] transition-transform duration-slow ease-editorial"
-                  />
-                  <div
-                    className="absolute inset-0 bg-gradient-to-t from-[#0C0D10]/90 via-[#0C0D10]/30 to-transparent"
-                    aria-hidden="true"
-                  />
-                  <div className="relative z-10 flex flex-col gap-1 sm:gap-1.5">
-                    <h3 className="font-display text-[15px] min-[380px]:text-[17px] sm:text-[20px] font-extrabold text-white leading-[1.15] tracking-[-0.02em] m-0">
-                      {item.title}
-                    </h3>
-                    <p className="text-[11.5px] min-[380px]:text-[12.5px] sm:text-[13px] text-white/75 line-clamp-2 m-0">
-                      {item.subtitle}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================
-          8. GALLERY LIGHT (#F4F4F6) — LOOKBOOK DANH MỤC & THƯƠNG HIỆU
+          7. GALLERY LIGHT (#F4F4F6) — LOOKBOOK DANH MỤC & THƯƠNG HIỆU
          ================================================================ */}
       {categoryCards.length > 0 && (
         <section

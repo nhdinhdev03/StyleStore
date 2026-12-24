@@ -65,8 +65,27 @@ import {
   parseImportedHtmlDocument,
 } from "constants/announcementPresets";
 import { matchesVietnamese } from "utils/vietnameseSearch";
-import { getFriendlyApiError } from "utils/networkStatus";
+import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 import { toast as message } from "components/ui/Toast";
+
+const notifyAnnouncementsChanged = () => {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event("announcements-updated"));
+  try {
+    localStorage.setItem("stylestore_announcements_updated", String(Date.now()));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      const channel = new BroadcastChannel("stylestore_announcements");
+      channel.postMessage({ type: "UPDATED", at: Date.now() });
+      channel.close();
+    } catch {
+      // Ignore unsupported BroadcastChannel errors
+    }
+  }
+};
 
 const { RangePicker } = DatePicker;
 const { TextArea } = Input;
@@ -121,6 +140,7 @@ const AdminAnnouncements = () => {
   const isMobile = useIsMobileViewport(768);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -150,7 +170,10 @@ const AdminAnnouncements = () => {
     try {
       const list = await announcementsApi.getAll();
       setItems(list);
+      setFetchError(null);
     } catch (err) {
+      setItems([]);
+      setFetchError(err);
       if (!err?.isNetworkError) {
         message.error(getFriendlyApiError(err, "Không thể tải danh sách thông báo dịp lễ."));
       }
@@ -161,6 +184,12 @@ const AdminAnnouncements = () => {
 
   useEffect(() => {
     fetchAnnouncements();
+  }, [fetchAnnouncements]);
+
+  useEffect(() => {
+    const onReconnected = () => fetchAnnouncements();
+    window.addEventListener("ss:be-reconnected", onReconnected);
+    return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [fetchAnnouncements]);
 
   const stats = useMemo(() => {
@@ -524,7 +553,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
     try {
       const updated = await announcementsApi.toggleActive(record.id, checked);
       setItems((prev) => prev.map((it) => (it.id === record.id ? updated : it)));
-      window.dispatchEvent(new Event("announcements-updated"));
+      notifyAnnouncementsChanged();
       message.success(
         checked
           ? `Đã bật hiển thị "${record.name}" trên trang web.`
@@ -543,7 +572,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
     try {
       await announcementsApi.delete(id);
       message.success("Đã xóa thông báo sự kiện.");
-      window.dispatchEvent(new Event("announcements-updated"));
+      notifyAnnouncementsChanged();
       fetchAnnouncements();
     } catch (err) {
       message.error(err?.response?.data?.message || "Không thể xóa thông báo.");
@@ -629,7 +658,7 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
         message.success(`Đã tạo mới thông báo "${payload.name}".`);
       }
       setModalOpen(false);
-      window.dispatchEvent(new Event("announcements-updated"));
+      notifyAnnouncementsChanged();
       fetchAnnouncements();
     } catch (err) {
       if (err?.errorFields) return;
@@ -1120,7 +1149,9 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
             data: topBarFiltered,
             pagination: topBarPagination,
             columns: topBarColumns,
-            emptyText: "Chưa có thanh thông báo đầu trang nào phù hợp.",
+            emptyText: fetchError
+              ? CONNECTING_MESSAGE
+              : "Chưa có thanh thông báo đầu trang nào phù hợp.",
             itemLabel: "thanh đầu trang",
           })}
         </section>
@@ -1170,7 +1201,9 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
             data: popupFiltered,
             pagination: popupPagination,
             columns: popupColumns,
-            emptyText: "Chưa có popup dịp lễ nào phù hợp.",
+            emptyText: fetchError
+              ? CONNECTING_MESSAGE
+              : "Chưa có popup dịp lễ nào phù hợp.",
             itemLabel: "popup dịp lễ",
           })}
         </section>

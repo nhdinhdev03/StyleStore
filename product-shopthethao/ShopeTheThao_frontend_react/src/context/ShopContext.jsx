@@ -402,10 +402,14 @@ export const ShopProvider = ({ children }) => {
 
       if (catRes.status === "fulfilled" && Array.isArray(catRes.value.data)) {
         setCategories(catRes.value.data);
+      } else if (catRes.status === "rejected") {
+        setCategories([]);
       }
 
       if (brandRes.status === "fulfilled" && Array.isArray(brandRes.value.data)) {
         setBrands(brandRes.value.data);
+      } else if (brandRes.status === "rejected") {
+        setBrands([]);
       }
 
       if (prodRes.status === "fulfilled" && Array.isArray(prodRes.value.data)) {
@@ -477,6 +481,7 @@ export const ShopProvider = ({ children }) => {
           return changed ? reconciled : prev;
         });
       } else {
+        setProducts([]);
         const errObj = prodRes.status === "rejected" ? prodRes.reason : null;
         const status = errObj?.response?.status;
         setCatalogError(

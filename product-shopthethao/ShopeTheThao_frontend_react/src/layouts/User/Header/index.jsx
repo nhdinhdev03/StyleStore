@@ -41,48 +41,6 @@ import { isAdminOrStaff } from "utils/roleManager";
 import announcementsApi from "api/Admin/Announcements/announcementsApi";
 import { getContrastText } from "components/common/AnnouncementTopBarPreview";
 
-const FALLBACK_TOP_BAR_ANNOUNCEMENTS = [
-  {
-    id: "fallback-freeship",
-    badgeText: "FREESHIP",
-    title: "Miễn phí vận chuyển toàn quốc cho đơn hàng từ 500.000₫",
-    ctaLabel: "Mua ngay",
-    ctaUrl: "/products",
-    tickerBgColor: "#0A0A0A",
-    tickerTextColor: "#FFFFFF",
-    tickerAccentColor: "#FACC15",
-    tickerAnimation: "FADE",
-    tickerSpeedMs: 4500,
-    displayScope: "ALL_STOREFRONT",
-  },
-  {
-    id: "fallback-returns",
-    badgeText: "CAM KẾT",
-    title: "Đổi size tận nhà miễn phí trong 30 ngày · Cam kết chính hãng 100%",
-    ctaLabel: "Xem chính sách",
-    ctaUrl: "/policy/returns",
-    tickerBgColor: "#064E3B",
-    tickerTextColor: "#FFFFFF",
-    tickerAccentColor: "#6EE7B7",
-    tickerAnimation: "SLIDE",
-    tickerSpeedMs: 4800,
-    displayScope: "ALL_STOREFRONT",
-  },
-  {
-    id: "fallback-new",
-    badgeText: "MỚI",
-    title: "Hàng mới về mùa giải 2026 — Khám phá bộ sưu tập ngay",
-    ctaLabel: "Khám phá",
-    ctaUrl: "/products?sort=newest",
-    tickerBgColor: "#0F172A",
-    tickerTextColor: "#FFFFFF",
-    tickerAccentColor: "#38BDF8",
-    tickerAnimation: "SLIDE",
-    tickerSpeedMs: 4800,
-    displayScope: "ALL_STOREFRONT",
-  },
-];
-
 const PRICE_QUICK_LINKS = [
   { label: "Dưới 500.000₫", to: "/products?maxPrice=500000" },
   {
@@ -120,7 +78,7 @@ const Header = ({ onMobileMenuToggle }) => {
 
   const [scrolled, setScrolled] = useState(false);
   const [heroTheme, setHeroTheme] = useState("none"); // "dark" | "light" | "none"
-  const [topBarItems, setTopBarItems] = useState(FALLBACK_TOP_BAR_ANNOUNCEMENTS);
+  const [topBarItems, setTopBarItems] = useState([]);
   const [tickerOpen, setTickerOpen] = useState(true);
   const [tickerIdx, setTickerIdx] = useState(0);
   const [tickerHovered, setTickerHovered] = useState(false);
@@ -156,7 +114,7 @@ const Header = ({ onMobileMenuToggle }) => {
     return () => observer.disconnect();
   }, [location.pathname]);
 
-  // Fetch customizable top-bar announcements from DB (fallback gracefully if API unreachable)
+  // Fetch customizable top-bar announcements strictly from BE/Admin (zero hardcoded fallback)
   useEffect(() => {
     let activeController = null;
     const loadTopBars = async () => {
@@ -171,18 +129,48 @@ const Header = ({ onMobileMenuToggle }) => {
           setTopBarItems(list);
           setTickerIdx(0);
         }
-      } catch {
-        // Keep current/fallback announcements silently if aborted or backend not yet updated
+      } catch (err) {
+        if (
+          !controller.signal.aborted &&
+          err?.name !== "CanceledError" &&
+          err?.code !== "ERR_CANCELED"
+        ) {
+          setTopBarItems([]);
+          setTickerIdx(0);
+        }
       }
     };
 
     loadTopBars();
     const onUpdated = () => loadTopBars();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") loadTopBars();
+    };
+    const onStorage = (e) => {
+      if (e.key === "stylestore_announcements_updated") loadTopBars();
+    };
+    let channel = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel("stylestore_announcements");
+        channel.onmessage = () => loadTopBars();
+      } catch {
+        channel = null;
+      }
+    }
+
     window.addEventListener("announcements-updated", onUpdated);
+    window.addEventListener("ss:be-reconnected", onUpdated);
     window.addEventListener("focus", onUpdated);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("announcements-updated", onUpdated);
+      window.removeEventListener("ss:be-reconnected", onUpdated);
       window.removeEventListener("focus", onUpdated);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("storage", onStorage);
+      if (channel) channel.close();
       if (activeController) activeController.abort();
     };
   }, []);

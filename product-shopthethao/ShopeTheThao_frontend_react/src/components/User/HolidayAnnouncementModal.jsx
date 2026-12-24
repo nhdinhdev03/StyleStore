@@ -98,8 +98,15 @@ const HolidayAnnouncementModal = () => {
           setOpen(false);
         }
       })
-      .catch(() => {
-        // Silently ignore abort / network / 204 states
+      .catch((err) => {
+        if (
+          !controller.signal.aborted &&
+          err?.name !== "CanceledError" &&
+          err?.code !== "ERR_CANCELED"
+        ) {
+          setAnnouncement(null);
+          setOpen(false);
+        }
       });
   }, []);
 
@@ -116,9 +123,26 @@ const HolidayAnnouncementModal = () => {
       lastVisitPathRef.current = null;
       fetchActiveAnnouncement();
     };
+    const onStorage = (e) => {
+      if (e.key === "stylestore_announcements_updated") onUpdated();
+    };
+    let channel = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel("stylestore_announcements");
+        channel.onmessage = onUpdated;
+      } catch {
+        channel = null;
+      }
+    }
     window.addEventListener("announcements-updated", onUpdated);
+    window.addEventListener("ss:be-reconnected", onUpdated);
+    window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("announcements-updated", onUpdated);
+      window.removeEventListener("ss:be-reconnected", onUpdated);
+      window.removeEventListener("storage", onStorage);
+      if (channel) channel.close();
       if (abortRef.current) {
         abortRef.current.abort();
       }

@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Ensures dbo.Motion_Showcase_Items exists on startup even when Hibernate ddl-auto=none.
- * Intentionally leaves the table empty until Admin pins products so Storefront cleanly
- * falls back to automatic selection with zero stale placeholder IDs.
+ * Intentionally leaves the table empty until Admin pins products; Storefront stays hidden
+ * when 0 items are enabled (zero sample data).
  */
 @Component
 public class MotionShowcaseSchemaInitializer implements ApplicationRunner {

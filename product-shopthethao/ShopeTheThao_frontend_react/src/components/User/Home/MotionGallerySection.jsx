@@ -106,18 +106,24 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
       }
     } catch (err) {
       if (err?.name !== "CanceledError" && err?.code !== "ERR_CANCELED") {
-        setShowcaseStatus((prev) => (prev === "ready" ? prev : "error"));
+        setPinnedConfigs([]);
+        setShowcaseStatus("error");
       }
     }
   }, []);
 
-  // Live Admin-to-Storefront sync: mount + focus + cross-tab BroadcastChannel/storage
+  // Live Admin-to-Storefront sync: mount + focus + visibility + BE reconnect + cross-tab BroadcastChannel/storage
   useEffect(() => {
     const controller = new AbortController();
     loadPinnedConfigs(controller.signal);
 
     const onFocus = () => loadPinnedConfigs();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") loadPinnedConfigs();
+    };
     window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("ss:be-reconnected", onFocus);
 
     const onStorage = (e) => {
       if (e.key === "stylestore_motion_showcase_updated") {
@@ -139,6 +145,8 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     return () => {
       controller.abort();
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("ss:be-reconnected", onFocus);
       window.removeEventListener("storage", onStorage);
       if (channel) channel.close();
     };

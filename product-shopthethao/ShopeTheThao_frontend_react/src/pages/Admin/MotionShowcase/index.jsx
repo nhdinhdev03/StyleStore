@@ -112,6 +112,7 @@ const AdminMotionShowcase = () => {
       const list = await motionShowcaseApi.getAll();
       setItems(list);
     } catch (err) {
+      setItems([]);
       const msg = getFriendlyApiError(err, CONNECTING_MESSAGE);
       setLoadError(msg);
       if (!err?.isNetworkError) {
@@ -124,6 +125,12 @@ const AdminMotionShowcase = () => {
 
   useEffect(() => {
     fetchItems();
+  }, [fetchItems]);
+
+  useEffect(() => {
+    const onReconnected = () => fetchItems();
+    window.addEventListener("ss:be-reconnected", onReconnected);
+    return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [fetchItems]);
 
   const productMap = useMemo(() => {

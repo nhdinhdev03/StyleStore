@@ -9,8 +9,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Ensures dbo.Hero_Slides exists on startup even when Hibernate ddl-auto=none,
- * and seeds the 3 flagship StyleStore campaign slides when empty.
+ * Ensures dbo.Hero_Slides exists on startup even when Hibernate ddl-auto=none.
+ * Intentionally does NOT seed sample slides — all banners are managed by Admin.
  */
 @Component
 public class HeroSlideSchemaInitializer implements ApplicationRunner {
@@ -75,66 +75,7 @@ public class HeroSlideSchemaInitializer implements ApplicationRunner {
                     + "AND object_id = OBJECT_ID('dbo.Hero_Slides')) "
                     + "CREATE INDEX IX_Hero_Slides_Active ON dbo.Hero_Slides (is_active, sort_order ASC, id ASC)");
 
-            Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM dbo.Hero_Slides", Integer.class);
-            if (count != null && count == 0) {
-                jdbcTemplate.update(
-                        "INSERT INTO dbo.Hero_Slides "
-                        + "(name, eyebrow, headline, accent_line, subtitle, image_url, image_alt, "
-                        + "focal_point, text_align, overlay_style, overlay_opacity, accent_color, text_theme, "
-                        + "primary_cta_label, primary_cta_url, secondary_cta_label, secondary_cta_url, "
-                        + "show_spotlight, transition_effect, autoplay_duration_ms, sort_order, is_active) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        "Flagship Hiệu Suất 2026",
-                        "BỘ SƯU TẬP HIỆU SUẤT 2026",
-                        "Chuyển động chuẩn xác.",
-                        "Phong cách bền bỉ.",
-                        "Trang bị chạy bộ, tập luyện và thời trang thể thao tối giản — chất liệu thoáng khí, form chuẩn, sẵn sàng giao nhanh toàn quốc.",
-                        "/images/hero-flagship.jpg",
-                        "Vận động viên trong bộ sưu tập thể thao StyleStore 2026",
-                        "CENTER", "LEFT", "DARK_GRADIENT", 74, "#E12D39", "LIGHT",
-                        "Mua sắm bộ sưu tập", "/products",
-                        "Hàng mới về", "/products?sort=newest",
-                        true, "KEN_BURNS", 6500, 1, true);
-
-                jdbcTemplate.update(
-                        "INSERT INTO dbo.Hero_Slides "
-                        + "(name, eyebrow, headline, accent_line, subtitle, image_url, image_alt, "
-                        + "focal_point, text_align, overlay_style, overlay_opacity, accent_color, text_theme, "
-                        + "primary_cta_label, primary_cta_url, secondary_cta_label, secondary_cta_url, "
-                        + "show_spotlight, transition_effect, autoplay_duration_ms, sort_order, is_active) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        "Urban Running Studio",
-                        "URBAN RUNNING · STUDIO DROP",
-                        "Tối ưu từng bước chạy.",
-                        "Nhẹ nhàng & bứt tốc.",
-                        "Tuyển chọn giày chạy bộ đệm khí, áo Dri-FIT thấm hút tức thì và phụ kiện đồng hành từ phòng tập ra đường phố.",
-                        "https://images.unsplash.com/photo-1552674605-db6ffd4facb5?auto=format&fm=webp&fit=crop&w=1600&q=85",
-                        "Chạy bộ đường phố cùng trang bị hiệu suất StyleStore",
-                        "CENTER", "LEFT", "CRIMSON_GLOW", 72, "#FB7185", "LIGHT",
-                        "Khám phá ngay", "/products?sort=newest",
-                        "Xem ưu đãi", "/products?sort=price-asc",
-                        true, "SLIDE_LEFT", 6500, 2, true);
-
-                jdbcTemplate.update(
-                        "INSERT INTO dbo.Hero_Slides "
-                        + "(name, eyebrow, headline, accent_line, subtitle, image_url, image_alt, "
-                        + "focal_point, text_align, overlay_style, overlay_opacity, accent_color, text_theme, "
-                        + "primary_cta_label, primary_cta_url, secondary_cta_label, secondary_cta_url, "
-                        + "show_spotlight, transition_effect, autoplay_duration_ms, sort_order, is_active) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                        "Training Essentials",
-                        "TRAINING ESSENTIALS",
-                        "Tinh gọn trong thiết kế.",
-                        "Mạnh mẽ khi vận động.",
-                        "Phom dáng hiện đại chuẩn thể hình người Việt — dễ phối đồ hàng ngày, bền màu sau hàng trăm buổi tập.",
-                        "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fm=webp&fit=crop&w=1600&q=85",
-                        "Không gian tập luyện chuyên nghiệp StyleStore Athletic",
-                        "CENTER", "LEFT", "NAVY_BLUE", 74, "#60A5FA", "LIGHT",
-                        "Xem toàn bộ sản phẩm", "/products",
-                        "Về StyleStore", "/about",
-                        true, "ZOOM_OUT", 6500, 3, true);
-                log.info("Seeded 3 default StyleStore Hero Slides into dbo.Hero_Slides.");
-            }
+            log.info("Verified dbo.Hero_Slides schema.");
         } catch (Exception ex) {
             log.warn("Could not auto-initialize dbo.Hero_Slides: {}", ex.getMessage());
         }
