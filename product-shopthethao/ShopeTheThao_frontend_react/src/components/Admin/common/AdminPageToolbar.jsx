@@ -58,7 +58,7 @@ const AdminPageToolbar = ({
         icon={actionIcon}
         disabled={actionDisabled}
         onClick={onAction}
-        className="!h-[38px] !px-3 sm:!px-4 !rounded-md !font-medium !bg-[#18181b] !border-[#18181b] hover:!bg-[#27272a] !text-[#fafafa] shrink-0 whitespace-nowrap !text-[12.5px] sm:!text-[13px] max-w-full overflow-hidden"
+        className="!h-[38px] !px-2.5 sm:!px-4 !rounded-md !font-medium !bg-[#18181b] !border-[#18181b] hover:!bg-[#27272a] !text-[#fafafa] shrink-0 whitespace-nowrap !text-[12px] sm:!text-[13px] !gap-1 sm:!gap-1.5 max-w-full overflow-hidden"
       >
         <span className="truncate">{actionLabel}</span>
       </Button>
@@ -143,7 +143,7 @@ const AdminPageToolbar = ({
                 onClick={() => setFiltersOpen((prev) => !prev)}
                 aria-expanded={filtersOpen}
                 aria-label="Mở hoặc thu gọn bộ lọc"
-                className={`!h-[38px] !px-3 !rounded-md shrink-0 inline-flex items-center gap-1.5 !text-[12.5px] !font-medium ${
+                className={`!h-[38px] !px-2.5 sm:!px-3 !rounded-md shrink-0 inline-flex items-center gap-1 sm:gap-1.5 !text-[12px] sm:!text-[12.5px] !font-medium ${
                   filtersOpen || count > 0
                     ? "!bg-[#18181b] !text-[#fafafa] !border-[#18181b]"
                     : "!bg-white !text-[#09090b] !border-[#e4e4e7]"

@@ -670,31 +670,52 @@ const AdminMotionShowcase = () => {
         ) : (
           <>
             {/* Quick-Delete & Multi-Select Header Bar */}
-            <div className="px-3.5 sm:px-4 py-2.5 bg-[#fafafa] border-b border-[#f4f4f5] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className={`px-3 sm:px-4 py-2.5 bg-[#fafafa] border-b border-[#f4f4f5] gap-2 ${
+                selectedInView.length > 0
+                  ? "flex flex-col sm:flex-row sm:items-center sm:justify-between"
+                  : "flex items-center justify-between"
+              }`}
+            >
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 <Checkbox
                   checked={allVisibleSelected}
                   indeterminate={someVisibleSelected}
                   onChange={(e) => toggleSelectAllVisible(e.target.checked)}
                 >
-                  <span className="text-[12.5px] font-medium text-[#3f3f46]">
-                    {selectedInView.length > 0
-                      ? `Đã chọn ${selectedInView.length} / ${filteredItems.length} mục`
-                      : `Chọn tất cả (${filteredItems.length})`}
+                  <span className="text-[12px] sm:text-[12.5px] font-medium text-[#3f3f46] whitespace-nowrap">
+                    {selectedInView.length > 0 ? (
+                      <>
+                        Đã chọn {selectedInView.length}/{filteredItems.length}
+                        <span className="hidden sm:inline"> mục</span>
+                      </>
+                    ) : (
+                      <>
+                        Chọn tất cả ({filteredItems.length})
+                      </>
+                    )}
                   </span>
                 </Checkbox>
                 {selectedInView.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setSelectedIds([])}
-                    className="text-[12px] font-medium text-[#71717a] hover:text-[#09090b] bg-transparent border-0 p-0 cursor-pointer underline underline-offset-2"
+                    className="ml-auto sm:ml-0 text-[12px] font-medium text-[#71717a] hover:text-[#09090b] bg-transparent border-0 py-1 px-1 cursor-pointer underline underline-offset-2 whitespace-nowrap shrink-0"
                   >
                     Bỏ chọn
                   </button>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <div
+                className={
+                  selectedInView.length > 0 && !allVisibleSelected
+                    ? "grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto"
+                    : selectedInView.length > 0
+                    ? "flex items-center w-full sm:w-auto"
+                    : "flex items-center shrink-0"
+                }
+              >
                 {selectedInView.length > 0 && (
                   <Popconfirm
                     title={`Xóa ${selectedInView.length} mục đã chọn?`}
@@ -708,39 +729,51 @@ const AdminMotionShowcase = () => {
                       danger
                       size="small"
                       loading={bulkDeleting}
-                      icon={<Trash2 className="w-3.5 h-3.5" />}
+                      icon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
+                      className="w-full sm:w-auto !h-[36px] sm:!h-[32px] !px-2.5 !text-[12px] whitespace-nowrap justify-center"
                     >
                       Xóa đã chọn ({selectedInView.length})
                     </Button>
                   </Popconfirm>
                 )}
-                <Popconfirm
-                  title={
-                    isFiltered
-                      ? `Xóa nhanh ${filteredItems.length} mục đang lọc?`
-                      : `Xóa nhanh toàn bộ ${items.length} mục trong Showcase 3D?`
-                  }
-                  description="Sản phẩm gốc trong kho vẫn giữ nguyên — chỉ gỡ khỏi Showcase 3D."
-                  okText="Xóa nhanh"
-                  cancelText="Hủy"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() =>
-                    isFiltered
-                      ? handleBulkDelete(visibleIds, false)
-                      : handleBulkDelete([], true)
-                  }
-                >
-                  <Button
-                    danger
-                    size="small"
-                    loading={bulkDeleting}
-                    icon={<Trash2 className="w-3.5 h-3.5" />}
+                {!allVisibleSelected && (
+                  <Popconfirm
+                    title={
+                      isFiltered
+                        ? `Xóa nhanh ${filteredItems.length} mục đang lọc?`
+                        : `Xóa nhanh toàn bộ ${items.length} mục trong Showcase 3D?`
+                    }
+                    description="Sản phẩm gốc trong kho vẫn giữ nguyên — chỉ gỡ khỏi Showcase 3D."
+                    okText="Xóa nhanh"
+                    cancelText="Hủy"
+                    okButtonProps={{ danger: true }}
+                    onConfirm={() =>
+                      isFiltered
+                        ? handleBulkDelete(visibleIds, false)
+                        : handleBulkDelete([], true)
+                    }
                   >
-                    {isFiltered
-                      ? `Xóa nhanh đang lọc (${filteredItems.length})`
-                      : `Xóa nhanh tất cả (${items.length})`}
-                  </Button>
-                </Popconfirm>
+                    <Button
+                      danger
+                      size="small"
+                      loading={bulkDeleting}
+                      icon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
+                      className="w-full sm:w-auto !h-[36px] sm:!h-[32px] !px-2.5 !text-[12px] whitespace-nowrap justify-center"
+                    >
+                      {isFiltered ? (
+                        <>
+                          <span className="sm:hidden">Xóa lọc ({filteredItems.length})</span>
+                          <span className="hidden sm:inline">Xóa nhanh đang lọc ({filteredItems.length})</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="sm:hidden">Xóa nhanh ({items.length})</span>
+                          <span className="hidden sm:inline">Xóa nhanh tất cả ({items.length})</span>
+                        </>
+                      )}
+                    </Button>
+                  </Popconfirm>
+                )}
               </div>
             </div>
 
@@ -756,7 +789,7 @@ const AdminMotionShowcase = () => {
                 return (
                   <div
                     key={item.id}
-                    className={`p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3.5 transition-colors ${
+                    className={`p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-2.5 sm:gap-3.5 transition-colors ${
                       isChecked
                         ? "bg-[#fef2f2]/40"
                         : item.isActive
@@ -764,165 +797,213 @@ const AdminMotionShowcase = () => {
                         : "bg-[#fafafa]/80 opacity-80"
                     }`}
                   >
-                    {/* Order + Thumbnail + Info */}
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <Checkbox
-                        checked={isChecked}
-                        onChange={() => toggleSelectItem(item.id)}
-                        aria-label={`Chọn ${prod?.name || item.productId}`}
-                      />
-                      <div className="flex flex-col items-center gap-0.5 shrink-0">
-                      <Tooltip title={isFiltered ? "Đặt lại bộ lọc để đổi thứ tự" : "Đưa lên trước"}>
-                        <button
-                          type="button"
-                          disabled={isFiltered || globalIndex <= 0}
-                          onClick={() => handleMove(globalIndex, -1)}
-                          className="w-7 h-6 rounded border border-[#e4e4e7] bg-white text-[#09090b] inline-flex items-center justify-center hover:border-[#18181b] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                          aria-label="Di chuyển lên"
-                        >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                      </Tooltip>
-                      <span className="text-[11px] font-mono font-bold text-[#71717a] tabular-nums">
-                        #{globalIndex + 1}
-                      </span>
-                      <Tooltip title={isFiltered ? "Đặt lại bộ lọc để đổi thứ tự" : "Đưa xuống sau"}>
-                        <button
-                          type="button"
-                          disabled={isFiltered || globalIndex >= items.length - 1}
-                          onClick={() => handleMove(globalIndex, 1)}
-                          className="w-7 h-6 rounded border border-[#e4e4e7] bg-white text-[#09090b] inline-flex items-center justify-center hover:border-[#18181b] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                          aria-label="Di chuyển xuống"
-                        >
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
-                      </Tooltip>
-                    </div>
-
-                    <div className="w-16 h-20 rounded-lg overflow-hidden bg-[#f4f4f5] border border-[#e4e4e7] shrink-0">
-                      {prod ? (
-                        <ProductImage
-                          src={prod.thumbnail || prod.images?.[0]}
-                          alt={prod.name}
-                          className="w-full h-full object-cover object-top"
+                    {/* Order (sm+) + Checkbox + Thumbnail + Info */}
+                    <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+                      <div className="pt-1 sm:pt-0 shrink-0">
+                        <Checkbox
+                          checked={isChecked}
+                          onChange={() => toggleSelectItem(item.id)}
+                          aria-label={`Chọn ${prod?.name || item.productId}`}
                         />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[10px] text-[#94A3B8] font-mono">
-                          N/A
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                        <span className="text-[11px] font-mono font-bold text-[#71717a]">
-                          ID #{item.productId}
+                      </div>
+                      <div className="hidden sm:flex flex-col items-center gap-0.5 shrink-0">
+                        <Tooltip title={isFiltered ? "Đặt lại bộ lọc để đổi thứ tự" : "Đưa lên trước"}>
+                          <button
+                            type="button"
+                            disabled={isFiltered || globalIndex <= 0}
+                            onClick={() => handleMove(globalIndex, -1)}
+                            className="w-7 h-6 rounded border border-[#e4e4e7] bg-white text-[#09090b] inline-flex items-center justify-center hover:border-[#18181b] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                            aria-label="Di chuyển lên"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                        </Tooltip>
+                        <span className="text-[11px] font-mono font-bold text-[#71717a] tabular-nums">
+                          #{globalIndex + 1}
                         </span>
-                        <Tag color={tabInfo.color} className="m-0 text-[11px]">
-                          {tabInfo.short}
-                        </Tag>
-                        <span
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#52525b] px-1.5 py-0.5 rounded bg-[#f4f4f5]"
-                          title="Màu quầng sáng nền khi thẻ nằm giữa"
-                        >
-                          <span
-                            className="w-2 h-2 rounded-full"
-                            style={{ backgroundColor: auraInfo.color }}
-                          />
-                          {item.auraTheme === "AUTO" ? "Ánh sáng tự động" : auraInfo.label}
-                        </span>
-                        {item.customTag && (
-                          <Tag color="geekblue" className="m-0 text-[11px]">
-                            Nhãn: {item.customTag}
-                          </Tag>
-                        )}
+                        <Tooltip title={isFiltered ? "Đặt lại bộ lọc để đổi thứ tự" : "Đưa xuống sau"}>
+                          <button
+                            type="button"
+                            disabled={isFiltered || globalIndex >= items.length - 1}
+                            onClick={() => handleMove(globalIndex, 1)}
+                            className="w-7 h-6 rounded border border-[#e4e4e7] bg-white text-[#09090b] inline-flex items-center justify-center hover:border-[#18181b] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                            aria-label="Di chuyển xuống"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                        </Tooltip>
                       </div>
 
-                      <p className="text-[14px] font-bold text-[#09090b] truncate m-0">
-                        {item.customTitle || prod?.name || `Sản phẩm #${item.productId} (không tồn tại)`}
-                      </p>
-                      {item.customTitle && prod?.name && (
-                        <p className="text-[12px] text-[#71717a] truncate m-0">
-                          Gốc: {prod.name}
-                        </p>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[12px]">
+                      <div className="w-14 h-[70px] sm:w-16 sm:h-20 rounded-lg overflow-hidden bg-[#f4f4f5] border border-[#e4e4e7] shrink-0">
                         {prod ? (
-                          <>
-                            <span className="font-mono font-bold text-[#09090b]">
-                              {formatVND(getDiscountedPrice(prod))}
-                            </span>
-                            <span className="text-[#71717a]">
-                              {[prod.brand, prod.category].filter(Boolean).join(" · ")}
-                            </span>
-                            <span
-                              className={`font-semibold ${
-                                available ? "text-[#047857]" : "text-[#B45309]"
-                              }`}
-                            >
-                              {available ? "Còn hàng" : "Hết hàng / Đang ẩn"}
-                            </span>
-                          </>
+                          <ProductImage
+                            src={prod.thumbnail || prod.images?.[0]}
+                            alt={prod.name}
+                            className="w-full h-full object-cover object-top"
+                          />
                         ) : (
-                          <span className="text-[#B91C1C] font-medium">
-                            Sản phẩm đã bị xóa — hãy gỡ khỏi Showcase
-                          </span>
+                          <div className="w-full h-full flex items-center justify-center text-[10px] text-[#94A3B8] font-mono">
+                            N/A
+                          </div>
                         )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mb-0.5">
+                          <span className="text-[10.5px] sm:text-[11px] font-mono font-bold text-[#71717a]">
+                            #{item.productId}
+                          </span>
+                          <Tag color={tabInfo.color} className="m-0 text-[10.5px] sm:text-[11px]">
+                            {tabInfo.short}
+                          </Tag>
+                          <span
+                            className="inline-flex items-center gap-1 text-[10.5px] sm:text-[11px] font-medium text-[#52525b] px-1.5 py-0.5 rounded bg-[#f4f4f5]"
+                            title="Màu quầng sáng nền khi thẻ nằm giữa"
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: auraInfo.color }}
+                            />
+                            <span className="truncate max-w-[120px] sm:max-w-none">
+                              {item.auraTheme === "AUTO" ? "Ánh sáng tự động" : auraInfo.label}
+                            </span>
+                          </span>
+                          {item.customTag && (
+                            <Tag color="geekblue" className="m-0 text-[10.5px] sm:text-[11px]">
+                              Nhãn: {item.customTag}
+                            </Tag>
+                          )}
+                        </div>
+
+                        <p className="text-[13.5px] sm:text-[14px] font-bold text-[#09090b] leading-snug line-clamp-2 sm:truncate m-0">
+                          {item.customTitle || prod?.name || `Sản phẩm #${item.productId} (không tồn tại)`}
+                        </p>
+                        {item.customTitle && prod?.name && (
+                          <p className="text-[11.5px] sm:text-[12px] text-[#71717a] truncate m-0">
+                            Gốc: {prod.name}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-[11.5px] sm:text-[12px]">
+                          {prod ? (
+                            <>
+                              <span className="font-mono font-bold text-[#09090b]">
+                                {formatVND(getDiscountedPrice(prod))}
+                              </span>
+                              <span className="text-[#71717a] truncate max-w-[160px] sm:max-w-none">
+                                {[prod.brand, prod.category].filter(Boolean).join(" · ")}
+                              </span>
+                              <span
+                                className={`font-semibold ${
+                                  available ? "text-[#047857]" : "text-[#B45309]"
+                                }`}
+                              >
+                                {available ? "Còn hàng" : "Hết hàng / Đang ẩn"}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[#B91C1C] font-medium">
+                              Sản phẩm đã bị xóa — hãy gỡ khỏi Showcase
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Actions (compact 2-tier dock on mobile, single row on sm+/lg+) */}
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-[#f4f4f5]">
+                      {/* Mobile sub-row: horizontal reorder pill + active switch */}
+                      <div className="flex sm:hidden items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-1 bg-[#fafafa] border border-[#e4e4e7] rounded-md px-1 py-0.5">
+                          <button
+                            type="button"
+                            disabled={isFiltered || globalIndex <= 0}
+                            onClick={() => handleMove(globalIndex, -1)}
+                            className="w-7 h-7 rounded bg-white border border-[#e4e4e7] text-[#09090b] inline-flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                            aria-label="Di chuyển lên"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="text-[11px] font-mono font-bold text-[#52525b] tabular-nums min-w-[26px] text-center">
+                            #{globalIndex + 1}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isFiltered || globalIndex >= items.length - 1}
+                            onClick={() => handleMove(globalIndex, 1)}
+                            className="w-7 h-7 rounded bg-white border border-[#e4e4e7] text-[#09090b] inline-flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                            aria-label="Di chuyển xuống"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[12px] font-medium text-[#52525b]">
+                            {item.isActive ? "Hiện" : "Ẩn"}
+                          </span>
+                          <Switch
+                            checked={Boolean(item.isActive)}
+                            onChange={(checked) => handleToggleActive(item, checked)}
+                            size="small"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Controls row: Tab Select + (desktop switch) + Edit + Delete */}
+                      <div className="flex items-center gap-2 w-full sm:w-auto">
+                        <div className="flex-1 min-w-0 sm:flex-none sm:w-[138px]">
+                          <Tooltip title="Đổi nhanh nhóm tab hiển thị">
+                            <Select
+                              size="small"
+                              value={item.tabGroup || "ALL"}
+                              onChange={(val) => handleQuickChangeTab(item, val)}
+                              className="w-full !h-[36px] sm:!h-[32px]"
+                              options={TAB_GROUP_OPTIONS.map((o) => ({
+                                value: o.value,
+                                label: o.short,
+                              }))}
+                            />
+                          </Tooltip>
+                        </div>
+                        <div className="hidden sm:flex items-center gap-1.5 mx-1">
+                          <span className="text-[12px] text-[#71717a]">
+                            {item.isActive ? "Hiện" : "Ẩn"}
+                          </span>
+                          <Switch
+                            checked={Boolean(item.isActive)}
+                            onChange={(checked) => handleToggleActive(item, checked)}
+                            size="small"
+                          />
+                        </div>
+                        <Tooltip title="Tùy chỉnh nhãn / tab / ánh sáng">
+                          <Button
+                            icon={<Pencil className="w-3.5 h-3.5" />}
+                            onClick={() => openEditModal(item)}
+                            className="!h-[36px] sm:!h-[32px] !px-3 shrink-0"
+                          >
+                            Sửa
+                          </Button>
+                        </Tooltip>
+                        <Popconfirm
+                          title="Gỡ khỏi Showcase 3D?"
+                          description="Sản phẩm gốc vẫn giữ nguyên trong kho."
+                          okText="Gỡ bỏ"
+                          cancelText="Hủy"
+                          okButtonProps={{ danger: true }}
+                          onConfirm={() => handleDelete(item.id)}
+                        >
+                          <Button
+                            danger
+                            icon={<Trash2 className="w-3.5 h-3.5" />}
+                            aria-label="Gỡ sản phẩm"
+                            className="!h-[36px] !w-[36px] sm:!h-[32px] sm:!w-[32px] !p-0 shrink-0 inline-flex items-center justify-center"
+                          />
+                        </Popconfirm>
                       </div>
                     </div>
                   </div>
-
-                  {/* Actions */}
-                  <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-[#f4f4f5]">
-                    <Tooltip title="Đổi nhanh nhóm tab hiển thị">
-                      <Select
-                        size="small"
-                        value={item.tabGroup || "ALL"}
-                        onChange={(val) => handleQuickChangeTab(item, val)}
-                        style={{ width: 138 }}
-                        options={TAB_GROUP_OPTIONS.map((o) => ({
-                          value: o.value,
-                          label: o.short,
-                        }))}
-                      />
-                    </Tooltip>
-                    <div className="flex items-center gap-1.5 mx-1">
-                      <span className="text-[12px] text-[#71717a]">
-                        {item.isActive ? "Hiện" : "Ẩn"}
-                      </span>
-                      <Switch
-                        checked={Boolean(item.isActive)}
-                        onChange={(checked) => handleToggleActive(item, checked)}
-                        size="small"
-                      />
-                    </div>
-                    <Tooltip title="Tùy chỉnh nhãn / tab / ánh sáng">
-                      <Button
-                        icon={<Pencil className="w-3.5 h-3.5" />}
-                        onClick={() => openEditModal(item)}
-                      >
-                        Sửa
-                      </Button>
-                    </Tooltip>
-                    <Popconfirm
-                      title="Gỡ khỏi Showcase 3D?"
-                      description="Sản phẩm gốc vẫn giữ nguyên trong kho."
-                      okText="Gỡ bỏ"
-                      cancelText="Hủy"
-                      okButtonProps={{ danger: true }}
-                      onConfirm={() => handleDelete(item.id)}
-                    >
-                      <Button
-                        danger
-                        icon={<Trash2 className="w-3.5 h-3.5" />}
-                        aria-label="Gỡ sản phẩm"
-                      />
-                    </Popconfirm>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
             </div>
           </>
         )}
