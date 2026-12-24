@@ -238,10 +238,21 @@
   }
 }
 
-/* Toolbar filters wrapping */
+/* Toolbar filters wrapping & unified 38px control height across all Admin pages */
 .ss-admin-toolbar-filters > button,
-.ss-admin-toolbar-filters > [role="combobox"] {
-  min-width: 150px;
+.ss-admin-toolbar-filters > [role="combobox"],
+.ss-admin-toolbar-drawer > button,
+.ss-admin-toolbar-drawer > [role="combobox"] {
+  height: 38px !important;
+  min-height: 38px !important;
+}
+
+@media (min-width: 640px) {
+  .ss-admin-toolbar-filters > [role="combobox"] {
+    width: auto !important;
+    min-width: 168px;
+    max-width: 250px;
+  }
 }
 
 .ss-admin-toolbar-drawer > * {

@@ -8,11 +8,11 @@ import {
   Layers,
   Pencil,
   Plus,
-  RefreshCw,
   Search,
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { AdminPageToolbar } from "components/Admin";
 import { Link } from "react-router-dom";
 import motionShowcaseApi, {
   notifyMotionShowcaseUpdated,
@@ -451,33 +451,16 @@ const AdminMotionShowcase = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
             to={ROUTES.HOME}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-[10px] border border-[#e4e4e7] bg-white text-[#09090b] text-[13px] font-semibold hover:border-[#18181b] transition-colors no-underline"
+            className="inline-flex items-center gap-1.5 h-[38px] px-3.5 rounded-md border border-[#e4e4e7] bg-white text-[#09090b] text-[13px] font-medium hover:border-[#18181b] transition-colors no-underline"
           >
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Xem trang chủ</span>
           </Link>
-          <Button
-            icon={<RefreshCw className="w-3.5 h-3.5" />}
-            onClick={() => {
-              fetchItems();
-              refreshCatalog?.();
-            }}
-            loading={loading}
-          >
-            Làm mới
-          </Button>
-          <Button
-            type="primary"
-            icon={<Plus className="w-4 h-4" />}
-            onClick={handleOpenPicker}
-          >
-            Chọn sản phẩm
-          </Button>
         </div>
       </div>
 
@@ -553,62 +536,44 @@ const AdminMotionShowcase = () => {
         )
       )}
 
-      {/* Categorized Tab Bar + Search Toolbar */}
-      <div className="rounded-xl bg-white border border-[#18181b]/[0.08] p-3 sm:p-4 shadow-sm space-y-3">
-        <div
-          role="tablist"
-          aria-label="Phân loại thẻ Showcase 3D"
-          className="flex items-center gap-1.5 overflow-x-auto ss-no-scrollbar pb-0.5"
-        >
-          {[
-            { key: "ALL_VIEW", label: "Tất cả", count: stats.total },
-            { key: "RUNNING", label: "Chạy bộ & Giày", count: stats.running },
-            { key: "APPAREL", label: "Trang phục", count: stats.apparel },
-            { key: "DEALS", label: "Ưu đãi", count: stats.deals },
-            { key: "ALL", label: "Nhóm chung", count: stats.sharedAll },
-            { key: "HIDDEN", label: "Đang tạm ẩn", count: stats.hidden },
-          ].map((tab) => {
-            const active = sectionTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSectionTab(tab.key)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[#18181b] text-white border-[#18181b]"
-                    : "bg-[#fafafa] text-[#52525b] border-[#e4e4e7] hover:border-[#18181b]/40 hover:text-[#09090b]"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`text-[11px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
-                    active ? "bg-white/20 text-white" : "bg-[#e4e4e7] text-[#52525b]"
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-          <Input
-            allowClear
-            prefix={<Search className="w-4 h-4 text-[#71717a]" />}
-            placeholder="Tìm theo tên sản phẩm, mã SP, thương hiệu, nhãn tùy chỉnh..."
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            className="sm:flex-1"
+      {/* Unified Search, Category Filter, Refresh & Primary Action Toolbar */}
+      <AdminPageToolbar
+        className="!mb-0"
+        searchValue={searchText}
+        onSearchChange={setSearchText}
+        searchPlaceholder="Tìm theo tên sản phẩm, mã SP, thương hiệu, nhãn tùy chỉnh..."
+        extra={
+          <Select
+            value={sectionTab}
+            onChange={setSectionTab}
+            aria-label="Phân loại thẻ Showcase 3D"
+            className="w-full sm:w-auto !h-[38px]"
+            options={[
+              { value: "ALL_VIEW", label: `Tất cả (${stats.total})` },
+              { value: "RUNNING", label: `Chạy bộ & Giày (${stats.running})` },
+              { value: "APPAREL", label: `Trang phục (${stats.apparel})` },
+              { value: "DEALS", label: `Ưu đãi (${stats.deals})` },
+              { value: "ALL", label: `Nhóm chung (${stats.sharedAll})` },
+              { value: "HIDDEN", label: `Đang tạm ẩn (${stats.hidden})` },
+            ]}
           />
-          {isFiltered && (
-            <Button onClick={handleResetFilters}>Đặt lại bộ lọc</Button>
-          )}
-        </div>
-      </div>
+        }
+        activeFilterCount={sectionTab !== "ALL_VIEW" ? 1 : 0}
+        onResetFilters={handleResetFilters}
+        resultText={
+          isFiltered
+            ? `Hiển thị ${filteredItems.length} / ${items.length} sản phẩm trong Showcase 3D`
+            : null
+        }
+        onRefresh={() => {
+          fetchItems();
+          refreshCatalog?.();
+        }}
+        refreshLoading={loading}
+        actionLabel="Chọn sản phẩm"
+        actionIcon={<Plus className="w-4 h-4" />}
+        onAction={handleOpenPicker}
+      />
 
       {/* Main List */}
       <div className="rounded-xl bg-white border border-[#18181b]/[0.08] shadow-sm overflow-hidden">

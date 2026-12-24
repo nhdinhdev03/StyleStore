@@ -49,7 +49,7 @@ const AdminPageToolbar = ({
   const hasSort = Array.isArray(sortOptions) && sortOptions.length > 0 && Boolean(onSortChange);
   const hasExtra = Boolean(extra);
   const hasAnyFilterControl = hasExtra || hasSort;
-  const useMobileDrawer = hasExtra;
+  const useMobileDrawer = hasAnyFilterControl;
 
   const actionButton =
     actionLabel && onAction ? (
@@ -82,7 +82,7 @@ const AdminPageToolbar = ({
       onChange={onSortChange}
       placeholder={sortPlaceholder}
       suffixIcon={<ArrowUpDown size={13} className="text-[#71717a]" />}
-      className="w-full sm:w-[170px] !h-[38px]"
+      className="w-full sm:w-auto sm:min-w-[168px] !h-[38px]"
       options={sortOptions}
       aria-label="Sắp xếp danh sách"
     />
@@ -135,10 +135,10 @@ const AdminPageToolbar = ({
           </div>
         )}
 
-        {/* Mobile (<640px) compact controls bar — avoids truncating long Add CTAs on 320px */}
+        {/* Mobile (<640px) compact single-row controls bar */}
         {(hasAnyFilterControl || refreshButton || wrappedAction) && (
-          <div className="flex flex-wrap sm:hidden items-center gap-1.5 w-full min-w-0">
-            {useMobileDrawer ? (
+          <div className="flex flex-nowrap sm:hidden items-center gap-1.5 w-full min-w-0">
+            {useMobileDrawer && (
               <Button
                 onClick={() => setFiltersOpen((prev) => !prev)}
                 aria-expanded={filtersOpen}
@@ -157,19 +157,17 @@ const AdminPageToolbar = ({
                   <ChevronDown size={13} aria-hidden="true" />
                 )}
               </Button>
-            ) : hasSort ? (
-              <div className="flex-1 min-w-[140px]">{sortSelect}</div>
-            ) : null}
+            )}
 
             {refreshButton}
 
             {wrappedAction ? (
-              <div className="flex-1 min-w-[156px] flex justify-end">{wrappedAction}</div>
-            ) : useMobileDrawer && onResetFilters && hasActiveFilters ? (
+              <div className="ml-auto min-w-0 flex justify-end">{wrappedAction}</div>
+            ) : onResetFilters && hasActiveFilters ? (
               <Button
                 icon={<RotateCcw size={13} />}
                 onClick={onResetFilters}
-                className="flex-1 min-w-[120px] !h-[38px] !px-2.5 !rounded-md !font-medium !text-[12.5px] !text-[#b91c1c] !border-[#fecaca] !bg-[#fef2f2] inline-flex items-center justify-center gap-1"
+                className="ml-auto shrink-0 !h-[38px] !px-2.5 !rounded-md !font-medium !text-[12.5px] !text-[#b91c1c] !border-[#fecaca] !bg-[#fef2f2] inline-flex items-center justify-center gap-1"
               >
                 <span className="truncate">Đặt lại{count > 0 ? ` (${count})` : ""}</span>
               </Button>
@@ -181,10 +179,19 @@ const AdminPageToolbar = ({
       {/* Mobile collapsible Filter & Sort Drawer */}
       {useMobileDrawer && filtersOpen && (
         <div className="sm:hidden p-2.5 rounded-lg bg-[#fafafa] border border-[#e4e4e7] flex flex-col gap-2">
-          <div className="ss-admin-toolbar-drawer grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
-            {extra}
-            {sortSelect}
-          </div>
+          {hasExtra ? (
+            <div className="ss-admin-toolbar-drawer grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+              {extra}
+              {sortSelect}
+            </div>
+          ) : (
+            <div className="ss-admin-toolbar-drawer flex flex-col gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-[#71717a]">
+                Sắp xếp danh sách
+              </span>
+              {sortSelect}
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#e4e4e7]">
             {onResetFilters && hasActiveFilters ? (
               <Button
@@ -196,7 +203,7 @@ const AdminPageToolbar = ({
               </Button>
             ) : (
               <span className="text-[11px] text-[#71717a]">
-                Lọc trên toàn bộ dữ liệu hệ thống
+                {hasExtra ? "Lọc trên toàn bộ dữ liệu hệ thống" : "Sắp xếp danh sách hiện tại"}
               </span>
             )}
             <Button
@@ -219,8 +226,8 @@ const AdminPageToolbar = ({
         </div>
       )}
 
-      {/* Summary Bar — Count + quick 1-tap Reset on mobile even while filter drawer is closed */}
-      {(resultText || (hasActiveFilters && onResetFilters)) && (
+      {/* Summary Bar — Count + quick 1-tap Reset on mobile when Row 2 holds primary Add CTA & drawer is closed */}
+      {(resultText || (wrappedAction && !filtersOpen && hasActiveFilters && onResetFilters)) && (
         <div className="flex items-center justify-between gap-2 px-0.5 min-h-[20px]">
           {resultText ? (
             <div className="flex items-center gap-1.5 text-[11.5px] text-[#71717a] min-w-0">
@@ -230,7 +237,7 @@ const AdminPageToolbar = ({
           ) : (
             <span />
           )}
-          {onResetFilters && hasActiveFilters && (
+          {wrappedAction && !filtersOpen && onResetFilters && hasActiveFilters && (
             <button
               type="button"
               onClick={onResetFilters}
