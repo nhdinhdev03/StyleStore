@@ -1,0 +1,8 @@
+{
+  "enabled" : true,
+  "retentionValue" : 30,
+  "retentionUnit" : "DAYS",
+  "cleanupIntervalMinutes" : 60,
+  "scope" : "ALL",
+  "batchSize" : 5000
+}

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { AlertCircle, Inbox, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, Inbox, RefreshCw, RotateCw, ServerOff, WifiOff } from "lucide-react";
 import Button from "./Button";
 import { FullPageBrandLoader } from "./BrandPreloader";
 import {
   CONNECTING_MESSAGE,
   networkStatus,
+  useNetworkStatus,
   getFriendlyApiError,
 } from "utils/networkStatus";
 
@@ -161,6 +162,130 @@ export const StorefrontPageSkeleton = () => (
   </div>
 );
 
+const NetworkErrorFallback = ({ onRetry, className = "" }) => {
+  const { reason, checking, retryInSec, retryStartedAt, retryDurationMs } =
+    useNetworkStatus();
+  const isBrowserOffline = reason === "BROWSER_OFFLINE";
+  const Icon = isBrowserOffline ? WifiOff : ServerOff;
+  const handleRetry = onRetry || (() => networkStatus.probeNow({ force: true }));
+  const fillRef = React.useRef(null);
+
+  useEffect(() => {
+    const el = fillRef.current;
+    if (!el || checking) return undefined;
+    if (!retryStartedAt || !retryDurationMs) {
+      el.style.transform = "scaleX(0)";
+      return undefined;
+    }
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (prefersReduced) {
+      el.style.transform = "scaleX(0.35)";
+      return undefined;
+    }
+    let rafId = null;
+    const tick = () => {
+      const ratio = Math.min(
+        1,
+        Math.max(0, Date.now() - retryStartedAt) / retryDurationMs
+      );
+      if (fillRef.current) {
+        fillRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      }
+      if (ratio < 1) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [checking, retryStartedAt, retryDurationMs]);
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-keep-round="true"
+      className={`flex flex-col items-center justify-center text-center py-12 sm:py-16 px-6 rounded-2xl border border-line bg-surface shadow-ss-xs ${className}`}
+    >
+      <div className="relative mb-6 flex items-center justify-center w-20 h-20">
+        <span
+          data-keep-round="true"
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full border border-[var(--ss-danger-border)]/70 motion-safe:animate-ping opacity-40"
+        />
+        <div
+          data-keep-round="true"
+          className="relative w-14 h-14 rounded-full bg-[var(--ss-danger-bg)] border border-[var(--ss-danger-border)] text-[var(--ss-danger)] flex items-center justify-center"
+          aria-hidden="true"
+        >
+          {checking ? (
+            <RefreshCw className="w-6 h-6 motion-safe:animate-spin" strokeWidth={1.75} />
+          ) : (
+            <Icon className="w-6 h-6" strokeWidth={1.75} />
+          )}
+        </div>
+      </div>
+
+      <h3 className="m-0 text-base sm:text-lg font-display font-bold text-ink tracking-[-0.02em]">
+        {isBrowserOffline ? "Thiết bị đang ngoại tuyến" : "Không thể kết nối máy chủ"}
+      </h3>
+      <p className="mt-2 mb-0 text-xs sm:text-sm text-ink-secondary max-w-md leading-relaxed tabular-nums">
+        {checking
+          ? "Đang gửi tín hiệu kiểm tra kết nối máy chủ..."
+          : retryInSec > 0
+          ? `Hệ thống sẽ tự động kết nối lại sau ${retryInSec} giây.`
+          : "Kết nối đến máy chủ tạm thời bị gián đoạn. Vui lòng thử lại."}
+      </p>
+
+      <div
+        data-keep-round="true"
+        aria-hidden="true"
+        className="mt-5 w-full max-w-[260px] h-[3px] rounded-full bg-surface-muted overflow-hidden"
+      >
+        <div
+          ref={fillRef}
+          data-keep-round="true"
+          className={`h-full w-full origin-left rounded-full ${
+            checking
+              ? "bg-ink/40 motion-safe:animate-pulse"
+              : "bg-[var(--ss-accent)]"
+          }`}
+          style={{ transform: checking ? "scaleX(1)" : "scaleX(0)" }}
+        />
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+        <Button
+          data-keep-round="true"
+          variant="primary"
+          size="sm"
+          disabled={checking}
+          onClick={handleRetry}
+          className="!rounded-full px-5 min-h-[40px]"
+          leftIcon={
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${checking ? "motion-safe:animate-spin" : ""}`}
+            />
+          }
+        >
+          {checking ? "Đang kết nối..." : "Kết nối lại ngay"}
+        </Button>
+        <Button
+          data-keep-round="true"
+          variant="secondary"
+          size="sm"
+          onClick={() => window.location.reload()}
+          className="!rounded-full px-4 min-h-[40px]"
+          leftIcon={<RotateCw className="w-3.5 h-3.5" />}
+        >
+          Tải lại trang
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 export const ErrorState = ({
   title = "",
   description = "",
@@ -176,34 +301,7 @@ export const ErrorState = ({
     );
 
   if (isNetworkErr) {
-    const handleRetry = onRetry || (() => networkStatus.probeNow({ force: true }));
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className={`flex flex-col items-center justify-center text-center py-12 px-6 rounded-[var(--ss-radius-lg,16px)] border border-line bg-surface ${className}`}
-      >
-        <div
-          className="w-11 h-11 rounded-full bg-surface-subtle text-ink flex items-center justify-center mb-3.5"
-          aria-hidden="true"
-        >
-          <Loader2 className="w-5 h-5 animate-spin" />
-        </div>
-        <h3 className="text-sm sm:text-base font-display font-semibold text-ink">
-          {CONNECTING_MESSAGE}
-        </h3>
-        <div className="mt-4">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRetry}
-            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-          >
-            Thử lại
-          </Button>
-        </div>
-      </div>
-    );
+    return <NetworkErrorFallback onRetry={onRetry} className={className} />;
   }
 
   const resolvedTitle = title || "Không thể tải dữ liệu";

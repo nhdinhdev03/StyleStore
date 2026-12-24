@@ -79,7 +79,10 @@ class NetworkStatusStore {
       justReconnected: false,
       lastCheckedAt: null,
       lastLatencyMs: null,
+      disconnectedAt: isBrowserOffline() ? Date.now() : null,
       retryInSec: 0,
+      retryStartedAt: null,
+      retryDurationMs: 0,
       failureCount: 0,
       dismissed: false,
     };
@@ -148,7 +151,11 @@ class NetworkStatusStore {
       BACKOFF_STEPS_SEC.length - 1
     );
     let remaining = BACKOFF_STEPS_SEC[stepIdx];
-    this.emit({ retryInSec: remaining });
+    this.emit({
+      retryInSec: remaining,
+      retryStartedAt: Date.now(),
+      retryDurationMs: remaining * 1000,
+    });
 
     this.countdownTimer = window.setInterval(() => {
       remaining -= 1;
@@ -181,6 +188,9 @@ class NetworkStatusStore {
       justReconnected: false,
       failureCount: nextFailures,
       lastCheckedAt: Date.now(),
+      disconnectedAt: wasOnline
+        ? Date.now()
+        : this.state.disconnectedAt || Date.now(),
       dismissed: wasOnline ? false : this.state.dismissed,
     });
     if (!this.countdownTimer) {
@@ -198,6 +208,9 @@ class NetworkStatusStore {
         message: "",
         checking: false,
         retryInSec: 0,
+        retryStartedAt: null,
+        retryDurationMs: 0,
+        disconnectedAt: null,
         failureCount: 0,
         dismissed: false,
         justReconnected: true,
@@ -250,7 +263,12 @@ class NetworkStatusStore {
       return false;
     }
 
-    this.emit({ checking: true, retryInSec: 0 });
+    this.emit({
+      checking: true,
+      retryInSec: 0,
+      retryStartedAt: null,
+      retryDurationMs: 0,
+    });
     const startedAt = performance.now();
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
