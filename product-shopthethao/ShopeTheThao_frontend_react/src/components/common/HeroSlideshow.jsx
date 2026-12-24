@@ -496,9 +496,10 @@ const HeroSlideshow = ({
                 >
                   {slide.eyebrow && (
                     <span
-                      className={`inline-flex items-center gap-2 w-fit text-[11.5px] sm:text-[12.5px] font-mono font-bold uppercase tracking-[0.2em] ${
+                      className={`ss-hero-stagger inline-flex items-center gap-2 w-fit text-[11.5px] sm:text-[12.5px] font-mono font-bold uppercase tracking-[0.2em] ${
                         isLightTheme ? "text-white/90" : "text-[#0A0A0A]/80"
                       }`}
+                      style={{ "--ss-stagger-idx": 0 }}
                     >
                       <span
                         className="w-4 h-[2px] shrink-0"
@@ -509,10 +510,11 @@ const HeroSlideshow = ({
                   )}
 
                   <h1
-                    className={`ss-athletic-heading font-extrabold leading-[1.02] tracking-[-0.035em] m-0 max-w-full break-words [overflow-wrap:anywhere] ${
+                    className={`ss-hero-stagger ss-athletic-heading font-extrabold leading-[1.02] tracking-[-0.035em] m-0 max-w-full break-words [overflow-wrap:anywhere] ${
                       isLightTheme ? "text-white" : "text-[#0C0D10]"
                     }`}
                     style={{
+                      "--ss-stagger-idx": 1,
                       fontSize: previewMode
                         ? effectiveMobile
                           ? "1.75rem"
@@ -534,13 +536,14 @@ const HeroSlideshow = ({
 
                   {slide.subtitle && (
                     <p
-                      className={`${
+                      className={`ss-hero-stagger ${
                         previewMode
                           ? "text-xs sm:text-[14px] max-w-lg"
                           : "text-sm sm:text-[15px] max-w-lg"
                       } leading-relaxed m-0 ${
                         isLightTheme ? "text-white/85" : "text-[#3F3F46]"
                       }`}
+                      style={{ "--ss-stagger-idx": 2 }}
                     >
                       {slide.subtitle}
                     </p>
@@ -548,13 +551,14 @@ const HeroSlideshow = ({
 
                   {(slide.primaryCtaLabel || slide.secondaryCtaLabel) && (
                     <div
-                      className={`flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 ${
+                      className={`ss-hero-stagger flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 ${
                         isCentered
                           ? "justify-center"
                           : isRight
                           ? "justify-end"
                           : "justify-start"
                       }`}
+                      style={{ "--ss-stagger-idx": 3 }}
                     >
                       {renderCta(
                         slide.primaryCtaLabel,
@@ -575,11 +579,12 @@ const HeroSlideshow = ({
             {/* Right Floating Product Spotlight Card */}
             {spotlightProduct && !isCentered && !effectiveMobile && (
               <div
-                className={
+                className={`ss-hero-stagger ${
                   !effectiveCompact
                     ? "lg:col-span-5 lg:flex lg:justify-end lg:pb-8"
                     : "flex justify-start"
-                }
+                }`}
+                style={{ "--ss-stagger-idx": 4 }}
               >
                 {renderSpotlight()}
               </div>

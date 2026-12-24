@@ -36,6 +36,7 @@ export const BrandLogo = ({
       <img
         src="/logo.png"
         alt="StyleStore"
+        data-brand-logo-mark="true"
         width={48}
         height={48}
         loading="eager"

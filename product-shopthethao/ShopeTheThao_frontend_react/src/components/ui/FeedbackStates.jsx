@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertCircle, Inbox, Loader2, RefreshCw } from "lucide-react";
 import Button from "./Button";
-import { ArchitecturalLoaderView } from "./BrandPreloader";
+import { FullPageBrandLoader } from "./BrandPreloader";
 import {
   CONNECTING_MESSAGE,
   networkStatus,
@@ -307,7 +307,7 @@ export const LoadingState = ({
   }
 
   return (
-    <ArchitecturalLoaderView
+    <FullPageBrandLoader
       progress={progress}
       label={label}
       subtitle={subtitle}

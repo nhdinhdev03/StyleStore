@@ -829,6 +829,7 @@ const Header = ({ onMobileMenuToggle }) => {
             <Link
               to={ROUTES.HOME}
               onClick={handleBrandLogoClick}
+              data-preloader-header-logo="true"
               aria-label="StyleStore - Về trang chủ"
               className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current rounded-[2px]"
             >

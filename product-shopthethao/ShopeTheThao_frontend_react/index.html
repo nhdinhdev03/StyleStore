@@ -18,12 +18,151 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     />
+    <link rel="preload" as="image" href="/logo.png" />
+    <link rel="preload" as="image" href="/images/logo-s-mark.png" />
     <link rel="apple-touch-icon" href="/logo.png" />
     <link rel="manifest" href="/manifest.json" />
     <title>StyleStore | Thời Trang &amp; Hiệu Suất Thể Thao Chính Hãng</title>
+    <style id="ss-preloader-critical">
+      #ss-preloader-boot {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background-color: #0c0d10;
+        pointer-events: auto;
+        opacity: 1;
+        visibility: visible;
+        animation: ssBootFailsafe 0.45s cubic-bezier(0.76, 0, 0.24, 1) 8s forwards;
+      }
+      #ss-preloader-boot .ss-boot-mark {
+        width: 88px;
+        height: 88px;
+        object-fit: contain;
+        opacity: 0;
+        clip-path: inset(100% 0% 0% 0%);
+        transform: translate3d(0, 12px, 0);
+        animation: ssBootMarkReveal 0.64s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
+      }
+      #ss-preloader-boot .ss-boot-name {
+        margin-top: 20px;
+        font-family: "Plus Jakarta Sans", "Be Vietnam Pro", system-ui, sans-serif;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: 0.34em;
+        padding-left: 0.34em;
+        color: #ffffff;
+        opacity: 0;
+        transform: translate3d(0, 8px, 0);
+        animation: ssBootNameReveal 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.32s forwards;
+      }
+      html[data-ss-preloader="skip"] #ss-preloader-boot,
+      html[data-ss-preloader="done"] #ss-preloader-boot,
+      html[data-ss-preloader="quick"] #ss-preloader-boot .ss-boot-mark,
+      html[data-ss-preloader="quick"] #ss-preloader-boot .ss-boot-name {
+        opacity: 0;
+      }
+      html[data-ss-preloader="skip"] #ss-preloader-boot,
+      html[data-ss-preloader="done"] #ss-preloader-boot {
+        display: none !important;
+        pointer-events: none !important;
+      }
+      html[data-ss-preloader="reduced"] #ss-preloader-boot {
+        animation: ssBootFailsafe 0.18s ease 0s forwards;
+      }
+      html[data-ss-preloader="reduced"] #ss-preloader-boot .ss-boot-mark,
+      html[data-ss-preloader="reduced"] #ss-preloader-boot .ss-boot-name {
+        animation: none;
+        opacity: 1;
+        clip-path: none;
+        transform: none;
+      }
+      @keyframes ssBootMarkReveal {
+        to {
+          opacity: 1;
+          clip-path: inset(0% 0% 0% 0%);
+          transform: translate3d(0, 0, 0);
+        }
+      }
+      @keyframes ssBootNameReveal {
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0);
+        }
+      }
+      @keyframes ssBootFailsafe {
+        to {
+          opacity: 0;
+          visibility: hidden;
+          pointer-events: none;
+        }
+      }
+      @media (min-width: 640px) {
+        #ss-preloader-boot .ss-boot-mark {
+          width: 108px;
+          height: 108px;
+        }
+        #ss-preloader-boot .ss-boot-name {
+          font-size: 20px;
+        }
+      }
+    </style>
+    <noscript>
+      <style>
+        #ss-preloader-boot {
+          display: none !important;
+        }
+      </style>
+    </noscript>
+    <script>
+      (function () {
+        try {
+          window.__ssPreloaderStart =
+            typeof performance !== "undefined" && performance.now
+              ? performance.now()
+              : Date.now();
+          var pathname = window.location.pathname || "/";
+          var params = new URLSearchParams(window.location.search || "");
+          var force = params.get("preloader") === "1";
+          var reduced =
+            window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          var skipRoute = pathname.indexOf("/oauth2/redirect") === 0;
+          var seen = false;
+          try {
+            seen = window.sessionStorage.getItem("ss_preloader_seen_v1") === "1";
+          } catch (e) {}
+          var mode = "full";
+          if (skipRoute) {
+            mode = "skip";
+          } else if (reduced) {
+            mode = "reduced";
+          } else if (!force && seen) {
+            mode = "quick";
+          }
+          document.documentElement.setAttribute("data-ss-preloader", mode);
+        } catch (e) {
+          document.documentElement.setAttribute("data-ss-preloader", "skip");
+        }
+      })();
+    </script>
   </head>
   <body>
     <noscript>Vui lòng bật JavaScript để trải nghiệm StyleStore.</noscript>
+    <div id="ss-preloader-boot" aria-hidden="true">
+      <img
+        src="/images/logo-s-mark.png"
+        alt=""
+        class="ss-boot-mark"
+        width="108"
+        height="108"
+        decoding="sync"
+      />
+      <span class="ss-boot-name">STYLESTORE</span>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/index.jsx"></script>
   </body>
