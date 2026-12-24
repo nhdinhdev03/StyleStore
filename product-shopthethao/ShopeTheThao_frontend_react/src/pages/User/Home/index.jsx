@@ -20,7 +20,6 @@ import {
   isProductAvailable,
 } from "context/ShopContext";
 import heroSlidesApi from "api/Admin/HeroSlides/heroSlidesApi";
-import { DEFAULT_HERO_SLIDES } from "constants/heroSlidePresets";
 import HeroSlideshow from "components/common/HeroSlideshow";
 import MotionGallerySection from "components/User/Home/MotionGallerySection";
 import {
@@ -118,6 +117,7 @@ const HomeIndex = () => {
 
   const [heroSlides, setHeroSlides] = useState([]);
   const [heroLoading, setHeroLoading] = useState(true);
+  const [heroError, setHeroError] = useState(null);
   const [activeHeroSlide, setActiveHeroSlide] = useState(null);
   const [selectedCategoryTab, setSelectedCategoryTab] = useState("ALL");
   const [selectedBrandTab, setSelectedBrandTab] = useState("ALL");
@@ -144,24 +144,35 @@ const HomeIndex = () => {
       if (Array.isArray(list)) {
         setHeroSlides(list);
         setActiveHeroSlide(list[0] || null);
+        setHeroError(null);
       }
     } catch (err) {
       if (err?.name !== "CanceledError" && err?.code !== "ERR_CANCELED") {
-        setHeroSlides((prev) => (prev.length > 0 ? prev : DEFAULT_HERO_SLIDES));
-        setActiveHeroSlide((prev) => prev || DEFAULT_HERO_SLIDES[0]);
+        setHeroSlides([]);
+        setActiveHeroSlide(null);
+        setHeroError(err);
       }
     } finally {
       setHeroLoading(false);
     }
   }, []);
 
-  // Live Admin-to-Home DB sync: mount + tab focus + cross-tab BroadcastChannel/storage
+  // Live Admin-to-Home DB sync: mount + tab focus + visibility + BE reconnect + cross-tab BroadcastChannel/storage
   useEffect(() => {
     const controller = new AbortController();
     loadHeroSlides(controller.signal);
 
     const handleFocus = () => loadHeroSlides();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        loadHeroSlides();
+      }
+    };
+    const handleReconnect = () => loadHeroSlides();
+
     window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("ss:be-reconnected", handleReconnect);
 
     const handleStorage = (e) => {
       if (e.key === "stylestore_hero_slides_updated") {
@@ -183,6 +194,8 @@ const HomeIndex = () => {
     return () => {
       controller.abort();
       window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("ss:be-reconnected", handleReconnect);
       window.removeEventListener("storage", handleStorage);
       if (channel) channel.close();
     };
@@ -438,6 +451,14 @@ const HomeIndex = () => {
           products={activeProducts}
           onActiveSlideChange={handleActiveSlideChange}
         />
+      ) : heroError ? (
+        <div className="ss-container pt-20 sm:pt-24 pb-6">
+          <ErrorState
+            error={heroError}
+            onRetry={() => loadHeroSlides()}
+            className="!py-10"
+          />
+        </div>
       ) : null}
 
       {/* ================================================================
@@ -445,7 +466,9 @@ const HomeIndex = () => {
          ================================================================ */}
       <div
         className={`bg-white border-b border-[#0C0D10]/10 ${
-          heroSlides.length === 0 && !heroLoading ? "pt-16 sm:pt-20" : ""
+          heroSlides.length === 0 && !heroLoading && !heroError
+            ? "pt-16 sm:pt-20"
+            : ""
         }`}
         aria-label="Cam kết dịch vụ StyleStore"
       >

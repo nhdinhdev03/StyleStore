@@ -108,16 +108,19 @@ const HeroSlideshow = ({
   useEffect(() => {
     if (slideCount <= 1 || typeof Image === "undefined") return;
     const nextSlide = safeSlides[(safeIndex + 1) % slideCount];
-    const nextRaw =
+    const nextMobile =
       effectiveMobile && nextSlide?.mobileImageUrl
-        ? nextSlide.mobileImageUrl
-        : nextSlide?.imageUrl;
-    const resolved = resolveHeroImageUrl(nextRaw);
+        ? resolveHeroImageUrl(nextSlide.mobileImageUrl)
+        : "";
+    const resolved =
+      nextMobile && !failedUrls[nextMobile]
+        ? nextMobile
+        : resolveHeroImageUrl(nextSlide?.imageUrl);
     if (resolved) {
       const preloader = new Image();
       preloader.src = resolved;
     }
-  }, [safeSlides, safeIndex, slideCount, effectiveMobile]);
+  }, [safeSlides, safeIndex, slideCount, effectiveMobile, failedUrls]);
 
   // Auto-advance timer (keeps running on hover/touch; respects slide count and prefers-reduced-motion)
   useEffect(() => {
@@ -186,11 +189,15 @@ const HeroSlideshow = ({
     return null;
   }
 
-  const rawImage =
+  const mobileResolved =
     effectiveMobile && slide.mobileImageUrl
-      ? slide.mobileImageUrl
-      : slide.imageUrl;
-  const resolvedImage = resolveHeroImageUrl(rawImage);
+      ? resolveHeroImageUrl(slide.mobileImageUrl)
+      : "";
+  const desktopResolved = resolveHeroImageUrl(slide.imageUrl);
+  const resolvedImage =
+    mobileResolved && !failedUrls[mobileResolved]
+      ? mobileResolved
+      : desktopResolved;
   const imageBroken = !resolvedImage || Boolean(failedUrls[resolvedImage]);
 
   const isLightTheme = String(slide.textTheme || "LIGHT").toUpperCase() === "LIGHT";

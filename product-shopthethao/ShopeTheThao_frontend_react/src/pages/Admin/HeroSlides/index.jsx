@@ -63,8 +63,26 @@ import {
   resolveHeroImageUrl,
 } from "constants/heroSlidePresets";
 import { matchesVietnamese } from "utils/vietnameseSearch";
-import { getFriendlyApiError } from "utils/networkStatus";
+import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 import { toast as message } from "components/ui/Toast";
+
+const notifyHeroSlidesChanged = () => {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem("stylestore_hero_slides_updated", String(Date.now()));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      const channel = new BroadcastChannel("stylestore_hero_slides");
+      channel.postMessage({ type: "UPDATED", at: Date.now() });
+      channel.close();
+    } catch {
+      // Ignore unsupported BroadcastChannel errors
+    }
+  }
+};
 
 const { RangePicker } = DatePicker;
 const { TextArea } = Input;
@@ -115,6 +133,7 @@ const AdminHeroSlides = () => {
 
   const [slides, setSlides] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
   const [reordering, setReordering] = useState(false);
@@ -145,7 +164,10 @@ const AdminHeroSlides = () => {
     try {
       const list = await heroSlidesApi.getAll();
       setSlides(list);
+      setFetchError(null);
     } catch (err) {
+      setSlides([]);
+      setFetchError(err);
       if (!err?.isNetworkError) {
         message.error(getFriendlyApiError(err, "Không thể tải danh sách banner slideshow."));
       }
@@ -156,6 +178,12 @@ const AdminHeroSlides = () => {
 
   useEffect(() => {
     fetchSlides();
+  }, [fetchSlides]);
+
+  useEffect(() => {
+    const handleReconnect = () => fetchSlides();
+    window.addEventListener("ss:be-reconnected", handleReconnect);
+    return () => window.removeEventListener("ss:be-reconnected", handleReconnect);
   }, [fetchSlides]);
 
   const stats = useMemo(() => {
@@ -411,6 +439,7 @@ const AdminHeroSlides = () => {
         await heroSlidesApi.create(payload);
         message.success("Đã tạo slide banner mới thành công.");
       }
+      notifyHeroSlidesChanged();
       setModalOpen(false);
       await fetchSlides();
     } catch (err) {
@@ -434,6 +463,7 @@ const AdminHeroSlides = () => {
       setSlides((prev) =>
         prev.map((s) => (s.id === record.id ? { ...s, isActive: checked } : s))
       );
+      notifyHeroSlidesChanged();
       message.success(
         checked ? "Đã bật hiển thị slide trên Trang chủ." : "Đã tạm tắt slide."
       );
@@ -458,6 +488,7 @@ const AdminHeroSlides = () => {
     try {
       const updated = await heroSlidesApi.reorder(nextOrder.map((s) => s.id));
       if (updated.length > 0) setSlides(updated);
+      notifyHeroSlidesChanged();
       message.success("Đã cập nhật thứ tự hiển thị slideshow.");
     } catch {
       message.error("Không thể sắp xếp lại thứ tự slide.");
@@ -470,6 +501,7 @@ const AdminHeroSlides = () => {
   const handleDelete = async (id) => {
     try {
       await heroSlidesApi.delete(id);
+      notifyHeroSlidesChanged();
       message.success("Đã xóa slide banner.");
       await fetchSlides();
     } catch {
@@ -830,7 +862,11 @@ const AdminHeroSlides = () => {
         <AdminMobileList
           items={paginatedData}
           loading={loading}
-          emptyText="Chưa có banner nào. Nhấn 'Thêm slide mới' để tạo slideshow đầu tiên."
+          emptyText={
+            fetchError
+              ? CONNECTING_MESSAGE
+              : "Chưa có banner nào. Nhấn 'Thêm slide mới' để tạo slideshow đầu tiên."
+          }
           hint="Chạm vào slide để xem trước, bật/tắt, đổi thứ tự, sửa hoặc xóa."
           onItemClick={setMobileDetailSlide}
           renderLeading={(record) => {
@@ -878,8 +914,9 @@ const AdminHeroSlides = () => {
             pagination={false}
             scroll={{ x: 1120 }}
             locale={{
-              emptyText:
-                "Chưa có banner nào. Nhấn 'Thêm slide mới' để tạo slideshow đầu tiên.",
+              emptyText: fetchError
+                ? CONNECTING_MESSAGE
+                : "Chưa có banner nào. Nhấn 'Thêm slide mới' để tạo slideshow đầu tiên.",
             }}
           />
         </div>
