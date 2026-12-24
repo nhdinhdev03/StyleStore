@@ -9,6 +9,8 @@ import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
+  ArrowUpRight,
+  Eye,
   Headphones,
   RotateCcw,
   ShieldCheck,
@@ -17,6 +19,8 @@ import {
 import {
   useShop,
   compareByStockFirst,
+  formatVND,
+  getDiscountedPrice,
   isProductAvailable,
 } from "context/ShopContext";
 import heroSlidesApi from "api/Admin/HeroSlides/heroSlidesApi";
@@ -31,6 +35,20 @@ import {
   Button,
 } from "components/ui";
 import QuickView from "components/User/Products/QuickView";
+
+const hasRealProductPhoto = (p) => {
+  const src = String(p?.thumbnail || p?.images?.[0] || "").trim().toLowerCase();
+  return src.length > 4 && !src.includes("logo") && !src.includes("placeholder");
+};
+
+const getProductDiscountPct = (p) => {
+  const sale = getDiscountedPrice(p);
+  const compare = Number(p?.compareAtPrice ?? 0);
+  if (compare > sale && compare > 0) {
+    return Math.round(((compare - sale) / compare) * 100);
+  }
+  return Math.round(Number(p?.discountPercentage ?? p?.discount ?? 0));
+};
 
 const TRUST_HIGHLIGHTS = [
   { icon: Truck, label: "Freeship đơn từ 500K", to: "/policy/shipping" },
@@ -165,10 +183,7 @@ const HomeIndex = () => {
   );
 
   const newestProducts = useMemo(() => {
-    const withRealImage = activeProducts.filter((p) => {
-      const src = String(p?.thumbnail || p?.images?.[0] || "").trim();
-      return src.length > 4 && !src.includes("logo") && !src.includes("placeholder");
-    });
+    const withRealImage = activeProducts.filter(hasRealProductPhoto);
     const source = withRealImage.length >= 4 ? withRealImage : activeProducts;
     return [...source]
       .sort(
@@ -184,85 +199,132 @@ const HomeIndex = () => {
       return acc;
     }, {});
 
+    const pickCategoryImage = (catName) =>
+      activeProducts.find(
+        (p) =>
+          p.category === catName &&
+          isProductAvailable(p) &&
+          hasRealProductPhoto(p),
+      )?.thumbnail ||
+      activeProducts.find(
+        (p) => p.category === catName && hasRealProductPhoto(p),
+      )?.thumbnail ||
+      activeProducts.find(
+        (p) => p.category === catName && isProductAvailable(p),
+      )?.thumbnail ||
+      activeProducts.find((p) => p.category === catName)?.thumbnail ||
+      null;
+
     if (categories.length > 0) {
       const populated = categories
-        .map((cat) => {
-          const sample =
-            activeProducts.find(
-              (p) => p.category === cat.name && isProductAvailable(p),
-            ) || activeProducts.find((p) => p.category === cat.name);
-          return {
-            id: cat.id,
-            name: cat.name,
-            description: cat.description,
-            count: counts[cat.name] || 0,
-            image: sample?.thumbnail || null,
-          };
-        })
+        .map((cat) => ({
+          id: cat.id,
+          name: cat.name,
+          description: cat.description,
+          count: counts[cat.name] || 0,
+          image: pickCategoryImage(cat.name),
+        }))
         .sort((a, b) => b.count - a.count || Number(b.id) - Number(a.id));
       const withProducts = populated.filter((c) => c.count > 0);
-      return (withProducts.length > 0 ? withProducts : populated).slice(0, 4);
+      return withProducts.length > 0 ? withProducts : populated;
     }
 
     return Object.entries(counts)
-      .slice(0, 4)
+      .sort((a, b) => b[1] - a[1])
       .map(([name, count], idx) => ({
         id: idx + 1,
         name,
         description: "",
         count,
-        image:
-          activeProducts.find(
-            (p) => p.category === name && isProductAvailable(p),
-          )?.thumbnail ||
-          activeProducts.find((p) => p.category === name)?.thumbnail ||
-          null,
+        image: pickCategoryImage(name),
       }));
   }, [categories, activeProducts]);
 
   const tabOptions = useMemo(() => {
     const names = Array.from(
-      new Set(activeProducts.map((p) => p.category)),
+      new Set(activeProducts.map((p) => p.category).filter(Boolean)),
     ).slice(0, 4);
     return ["ALL", "NEWEST", ...names];
   }, [activeProducts]);
 
   const showcaseProducts = useMemo(() => {
-    if (selectedCategoryTab === "ALL") {
-      return [...activeProducts].sort(compareByStockFirst).slice(0, 8);
+    let pool = activeProducts;
+    if (selectedCategoryTab !== "ALL" && selectedCategoryTab !== "NEWEST") {
+      pool = activeProducts.filter((p) => p.category === selectedCategoryTab);
     }
-    if (selectedCategoryTab === "NEWEST") {
-      return [...activeProducts]
-        .sort(
-          (a, b) => compareByStockFirst(a, b) || Number(b.id) - Number(a.id),
-        )
-        .slice(0, 8);
-    }
-    return activeProducts
-      .filter((p) => p.category === selectedCategoryTab)
-      .sort(compareByStockFirst)
-      .slice(0, 8);
+    const prioritizePhoto = (a, b) => {
+      const photoDiff = Number(hasRealProductPhoto(b)) - Number(hasRealProductPhoto(a));
+      if (photoDiff !== 0) return photoDiff;
+      const stockDiff = compareByStockFirst(a, b);
+      if (stockDiff !== 0) return stockDiff;
+      return selectedCategoryTab === "NEWEST" ? Number(b.id) - Number(a.id) : 0;
+    };
+    return [...pool].sort(prioritizePhoto).slice(0, 7);
   }, [activeProducts, selectedCategoryTab]);
 
-  const displayBrands = useMemo(() => {
-    if (brands.length > 0) return brands.map((b) => b.name).filter(Boolean);
-    return Array.from(
-      new Set(
-        activeProducts
-          .map((p) => p.brand)
-          .filter((b) => b && b !== "StyleStore"),
-      ),
-    );
+  const featuredLead = showcaseProducts[0] || null;
+  const featuredRest = showcaseProducts.slice(1, 7);
+  const featuredIds = useMemo(
+    () => new Set(showcaseProducts.map((p) => String(p.id))),
+    [showcaseProducts],
+  );
+
+  const brandStats = useMemo(() => {
+    const counts = new Map();
+    activeProducts.forEach((p) => {
+      const key = String(p.brand || "").trim();
+      if (!key) return;
+      counts.set(key.toLowerCase(), {
+        name: key,
+        count: (counts.get(key.toLowerCase())?.count || 0) + 1,
+      });
+    });
+
+    const list =
+      brands.length > 0
+        ? brands
+            .map((b) => {
+              const name = String(b?.name || "").trim();
+              if (!name) return null;
+              return {
+                name,
+                count: counts.get(name.toLowerCase())?.count || 0,
+              };
+            })
+            .filter((b) => b && b.count > 0)
+        : Array.from(counts.values()).filter((b) => b.name !== "StyleStore");
+
+    return list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "vi"));
   }, [brands, activeProducts]);
 
-  const brandShowcaseProducts = useMemo(() => {
-    if (selectedBrandTab === "ALL") return activeProducts.slice(0, 4);
-    return activeProducts
-      .filter(
-        (p) => (p.brand || "").toLowerCase() === selectedBrandTab.toLowerCase(),
-      )
-      .slice(0, 4);
+  const brandScopedProducts = useMemo(() => {
+    if (selectedBrandTab === "ALL") return activeProducts;
+    return activeProducts.filter(
+      (p) => (p.brand || "").toLowerCase() === selectedBrandTab.toLowerCase(),
+    );
   }, [activeProducts, selectedBrandTab]);
+
+  const brandShowcaseProducts = useMemo(() => {
+    const sorted = [...brandScopedProducts].sort((a, b) => {
+      const photoDiff = Number(hasRealProductPhoto(b)) - Number(hasRealProductPhoto(a));
+      if (photoDiff !== 0) return photoDiff;
+      if (selectedBrandTab === "ALL") {
+        const dupDiff =
+          Number(featuredIds.has(String(a.id))) - Number(featuredIds.has(String(b.id)));
+        if (dupDiff !== 0) return dupDiff;
+      }
+      return compareByStockFirst(a, b);
+    });
+    return sorted.slice(0, 4);
+  }, [brandScopedProducts, selectedBrandTab, featuredIds]);
+
+  const brandMetrics = useMemo(() => {
+    const total = brandScopedProducts.length;
+    const inStock = brandScopedProducts.filter(isProductAvailable).length;
+    const onSale = brandScopedProducts.filter((p) => getProductDiscountPct(p) > 0).length;
+    const lead = brandShowcaseProducts[0] || null;
+    return { total, inStock, onSale, lead };
+  }, [brandScopedProducts, brandShowcaseProducts]);
 
   const updateNewDropScroll = useCallback(() => {
     const el = newDropRef.current;
@@ -655,21 +717,121 @@ const HomeIndex = () => {
           />
         ) : (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-              {showcaseProducts.slice(0, 8).map((product, idx) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  priority={idx < 4}
-                  onQuickView={setQuickViewProduct}
-                />
-              ))}
+            {/* Asymmetric 12-col Editorial Layout: 1 Hero Feature Spotlight + 6 Product Matrix */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+              {featuredLead && (() => {
+                const leadPrice = getDiscountedPrice(featuredLead);
+                const leadCompare = Number(featuredLead.compareAtPrice ?? 0);
+                const leadPct = getProductDiscountPct(featuredLead);
+                return (
+                  <article className="lg:col-span-5 group relative flex flex-col justify-between bg-[#0C0D10] text-white border border-[#0C0D10] overflow-hidden min-h-[420px] sm:min-h-[500px] lg:min-h-full">
+                    <Link
+                      to={`/products/${featuredLead.id}`}
+                      className="relative flex-1 min-h-[290px] sm:min-h-[340px] bg-[#EFEFF2] overflow-hidden block"
+                    >
+                      <ProductImage
+                        src={featuredLead.thumbnail || featuredLead.images?.[0]}
+                        alt={featuredLead.name}
+                        loading="eager"
+                        className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]"
+                      />
+                      <div className="absolute inset-x-0 top-0 p-4 flex items-start justify-between gap-2 pointer-events-none">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0C0D10] text-white text-[10.5px] font-mono font-bold uppercase tracking-[0.14em]">
+                          <span className="w-1.5 h-1.5 bg-[#E07A2F]" />
+                          Tiêu điểm · 01
+                        </span>
+                        {leadPct > 0 && (
+                          <span className="px-2.5 py-1 bg-[#C8102E] text-white text-[11px] font-mono font-bold tabular-nums">
+                            -{leadPct}%
+                          </span>
+                        )}
+                      </div>
+                    </Link>
+
+                    <div className="p-5 sm:p-6 flex flex-col gap-3 bg-[#0C0D10] border-t border-white/10">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-white/60">
+                        <span className="truncate">
+                          {featuredLead.brand || "StyleStore"}
+                          {featuredLead.category ? ` · ${featuredLead.category}` : ""}
+                        </span>
+                        <span className="shrink-0 text-[#6EE7B7]">
+                          {isProductAvailable(featuredLead) ? "Sẵn hàng" : "Tạm hết"}
+                        </span>
+                      </div>
+
+                      <Link
+                        to={`/products/${featuredLead.id}`}
+                        className="no-underline text-white hover:text-[#E07A2F] transition-colors"
+                      >
+                        <h3 className="font-display font-extrabold text-[22px] sm:text-[26px] leading-[1.12] tracking-[-0.025em] line-clamp-2 m-0">
+                          {featuredLead.name}
+                        </h3>
+                      </Link>
+
+                      <div className="flex flex-wrap items-baseline gap-2.5 pt-0.5">
+                        <span className="font-mono font-extrabold text-[20px] sm:text-[22px] text-white tabular-nums">
+                          {featuredLead.hasPriceRange
+                            ? `Từ ${formatVND(leadPrice)}`
+                            : formatVND(leadPrice)}
+                        </span>
+                        {leadCompare > leadPrice && (
+                          <span className="font-mono text-xs text-white/45 line-through tabular-nums">
+                            {formatVND(leadCompare)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-2">
+                        <Link
+                          to={`/products/${featuredLead.id}`}
+                          className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-5 bg-white text-[#0C0D10] hover:bg-[#E07A2F] hover:text-white text-[12px] font-bold uppercase tracking-[0.08em] transition-colors no-underline"
+                        >
+                          <span>Xem chi tiết</span>
+                          <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setQuickViewProduct(featuredLead)}
+                          aria-label={`Xem nhanh ${featuredLead.name}`}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 bg-transparent border border-white/25 hover:border-white text-white text-[12px] font-semibold uppercase tracking-[0.06em] transition-colors cursor-pointer shrink-0"
+                        >
+                          <Eye className="w-4 h-4" aria-hidden="true" />
+                          <span className="hidden sm:inline">Nhanh</span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })()}
+
+              <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 content-start">
+                {featuredRest.map((product, idx) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    priority={idx < 3}
+                    onQuickView={setQuickViewProduct}
+                  />
+                ))}
+              </div>
             </div>
 
-            <div className="mt-10 sm:mt-12 flex justify-center">
+            <div className="mt-10 sm:mt-12 flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-[#0C0D10]/10">
+              <p className="text-xs font-mono uppercase tracking-[0.14em] text-[#666A73] m-0 tabular-nums">
+                Đang hiện {showcaseProducts.length} / {activeProducts.length} sản phẩm
+                {selectedCategoryTab !== "ALL" && selectedCategoryTab !== "NEWEST"
+                  ? ` trong ${selectedCategoryTab}`
+                  : ""}
+              </p>
               <Link
-                to="/products"
-                className="group inline-flex items-center gap-2.5 min-h-[48px] px-9 rounded-full border border-[#0C0D10] bg-[#0C0D10] text-white text-[12.5px] font-bold uppercase tracking-[0.1em] hover:bg-[#E07A2F] hover:border-[#E07A2F] transition-colors no-underline"
+                to={
+                  selectedCategoryTab === "ALL"
+                    ? "/products"
+                    : selectedCategoryTab === "NEWEST"
+                      ? "/products?sort=newest"
+                      : `/products?category=${encodeURIComponent(selectedCategoryTab)}`
+                }
+                className="group inline-flex items-center gap-2.5 min-h-[46px] px-8 bg-[#0C0D10] text-white text-[12px] font-bold uppercase tracking-[0.1em] hover:bg-[#C8102E] transition-colors no-underline"
               >
                 <span>Xem tất cả {activeProducts.length} sản phẩm</span>
                 <ArrowRight
@@ -684,74 +846,148 @@ const HomeIndex = () => {
       </section>
 
       {/* ================================================================
-          7. GALLERY LIGHT (#F4F4F6) — LOOKBOOK DANH MỤC & THƯƠNG HIỆU
+          7. OBSIDIAN ASYMMETRIC BENTO — MUA THEO DANH MỤC (BE DATA)
          ================================================================ */}
       {categoryCards.length > 0 && (
         <section
           id="categories-section"
-          className="bg-[#F4F4F6] border-b border-[#0C0D10]/[0.08]"
+          className="bg-[#0B0D12] text-white border-y border-white/10"
         >
           <div className="ss-container py-12 sm:py-16 lg:py-20">
-            <div className="flex items-end justify-between gap-4 mb-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 pb-5 border-b border-white/10">
               <div>
-                <p className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#666A73] m-0">
-                  Lookbook Danh Mục
+                <p className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#E07A2F] m-0">
+                  Category Index · Live Catalog
                 </p>
-                <h2 className="font-display font-extrabold text-[1.9rem] sm:text-[2.6rem] text-[#0C0D10] mt-1.5 m-0 leading-[1.05] tracking-[-0.03em]">
+                <h2 className="font-display font-extrabold text-[1.9rem] sm:text-[2.6rem] text-white mt-1.5 m-0 leading-[1.05] tracking-[-0.03em]">
                   Mua theo danh mục
                 </h2>
               </div>
               <Link
                 to="/products"
-                className="ss-trionn-cta-link text-[#0C0D10] no-underline whitespace-nowrap"
+                className="group inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.1em] text-white/85 hover:text-[#E07A2F] transition-colors no-underline whitespace-nowrap"
               >
-                <span>Tất cả</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Toàn bộ {categoryCards.length} danh mục</span>
+                <ArrowRight
+                  className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {categoryCards.slice(0, 4).map((cat) => (
-                <Link
-                  key={cat.id}
-                  to={`/products?category=${encodeURIComponent(cat.name)}`}
-                  className="group flex flex-col no-underline text-[#0C0D10]"
-                >
-                  <div className="relative aspect-[4/5] w-full rounded-2xl overflow-hidden bg-white ring-1 ring-inset ring-[#0C0D10]/[0.07]">
+            {/* Asymmetric Bento Mosaic: Slot 1 tall hero + Slot 2 wide split + Slots 3-4 twin tiles */}
+            <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 sm:gap-4">
+              {categoryCards.slice(0, 4).map((cat, idx) => {
+                const isLead = idx === 0;
+                const isWide = idx === 1;
+                const layoutCls = isLead
+                  ? "col-span-2 lg:col-span-6 lg:row-span-2 min-h-[300px] sm:min-h-[360px] lg:min-h-[470px]"
+                  : isWide
+                    ? "col-span-2 lg:col-span-6 min-h-[210px] sm:min-h-[230px]"
+                    : "col-span-1 lg:col-span-3 min-h-[210px] sm:min-h-[224px]";
+                return (
+                  <Link
+                    key={cat.id}
+                    to={`/products?category=${encodeURIComponent(cat.name)}`}
+                    className={`group relative flex flex-col justify-between overflow-hidden bg-[#141720] border border-white/12 hover:border-[#E07A2F]/80 transition-colors no-underline text-white ${layoutCls}`}
+                  >
                     {cat.image ? (
                       <ProductImage
                         src={cat.image}
                         alt={cat.name}
-                        className="w-full h-full object-cover object-center group-hover:scale-[1.04] transition-transform duration-slow ease-editorial"
+                        className={`absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.06] ${
+                          isWide ? "object-center" : "object-top"
+                        }`}
                       />
                     ) : (
-                      <div className="w-full h-full bg-[#E2E3E8]" />
+                      <div className="absolute inset-0 bg-[#1B1F2A]" aria-hidden="true" />
                     )}
+                    <div
+                      className="absolute inset-0 pointer-events-none"
+                      style={{
+                        background: isWide
+                          ? "linear-gradient(90deg, rgba(11,13,18,0.92) 0%, rgba(11,13,18,0.58) 54%, rgba(11,13,18,0.22) 100%)"
+                          : "linear-gradient(180deg, rgba(11,13,18,0.34) 0%, rgba(11,13,18,0.18) 38%, rgba(11,13,18,0.92) 100%)",
+                      }}
+                      aria-hidden="true"
+                    />
+
+                    <div className="relative z-10 p-4 sm:p-5 flex items-start justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold tracking-[0.14em] text-white/75 tabular-nums">
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      {cat.count > 0 && (
+                        <span className="px-2.5 py-1 bg-[#0B0D12]/80 border border-white/20 text-white text-[10.5px] font-mono font-bold tabular-nums">
+                          {cat.count} SP
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      className={`relative z-10 p-4 sm:p-6 flex items-end justify-between gap-3 ${
+                        isWide ? "max-w-[76%]" : ""
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <h3
+                          className={`font-display font-extrabold text-white m-0 leading-[1.08] tracking-[-0.025em] group-hover:text-[#E07A2F] transition-colors ${
+                            isLead
+                              ? "text-[26px] sm:text-[34px]"
+                              : isWide
+                                ? "text-[22px] sm:text-[26px]"
+                                : "text-[17px] sm:text-[20px]"
+                          }`}
+                        >
+                          {cat.name}
+                        </h3>
+                        {(isLead || isWide) && cat.description && (
+                          <p className="text-xs sm:text-[13.5px] text-white/75 line-clamp-2 mt-1.5 m-0 max-w-[38ch]">
+                            {cat.description}
+                          </p>
+                        )}
+                      </div>
+                      <span className="w-9 h-9 bg-white text-[#0B0D12] group-hover:bg-[#E07A2F] group-hover:text-white inline-flex items-center justify-center shrink-0 transition-colors">
+                        <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {/* Extra BE categories as interactive index rail */}
+            {categoryCards.length > 4 && (
+              <div className="mt-5 flex items-center gap-2 overflow-x-auto ss-no-scrollbar pb-1">
+                {categoryCards.slice(4, 14).map((cat, idx) => (
+                  <Link
+                    key={`cat-chip-${cat.id}`}
+                    to={`/products?category=${encodeURIComponent(cat.name)}`}
+                    className="inline-flex items-center gap-2 min-h-[38px] px-3.5 bg-white/[0.06] hover:bg-white text-white hover:text-[#0B0D12] border border-white/15 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors no-underline"
+                  >
+                    <span className="font-mono text-[10px] opacity-60 tabular-nums">
+                      {String(idx + 5).padStart(2, "0")}
+                    </span>
+                    <span>{cat.name}</span>
                     {cat.count > 0 && (
-                      <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md text-[#0C0D10] text-[11px] font-mono font-bold tabular-nums shadow-sm">
-                        {cat.count} SP
+                      <span className="font-mono text-[10.5px] opacity-70 tabular-nums">
+                        ({cat.count})
                       </span>
                     )}
-                  </div>
-                  <div className="pt-3 flex flex-col gap-0.5">
-                    <h3 className="text-[15px] font-bold text-[#0C0D10] group-hover:text-[#E07A2F] transition-colors m-0">
-                      {cat.name}
-                    </h3>
-                    <p className="text-[13px] text-[#4A4D55] line-clamp-1 m-0">
-                      {cat.description || "Khám phá bộ sưu tập mới nhất"}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </section>
       )}
 
-      {displayBrands.length > 0 && activeProducts.length > 0 && (
-        <section className="bg-white" aria-label="Thương hiệu phân phối">
+      {/* ================================================================
+          8. WARM STONE SPLIT STAGE — KHÁM PHÁ THEO THƯƠNG HIỆU (DEDUPLICATED)
+         ================================================================ */}
+      {brandStats.length > 0 && activeProducts.length > 0 && (
+        <section className="bg-[#F6F5F2] border-b border-[#0C0D10]/10" aria-label="Thương hiệu phân phối">
           <div className="ss-container py-12 sm:py-16 lg:py-20">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 mb-7 border-b border-[#0C0D10]/10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
               <div>
                 <p className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-[#666A73] m-0">
                   Đối Tác Chính Hãng
@@ -760,72 +996,248 @@ const HomeIndex = () => {
                   Khám phá theo thương hiệu
                 </h2>
               </div>
+              <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#666A73] m-0 tabular-nums">
+                {brandStats.length} thương hiệu đang có hàng
+              </p>
+            </div>
 
-              <div className="flex items-center gap-2 overflow-x-auto ss-no-scrollbar pb-0.5">
-                {["ALL", ...displayBrands.slice(0, 6)].map((brandName) => {
-                  const active = selectedBrandTab === brandName;
+            {/* Interactive Brand Count Rail */}
+            <div className="flex items-center gap-2 overflow-x-auto ss-no-scrollbar pb-5 mb-6 border-b border-[#0C0D10]/12">
+              {[{ name: "ALL", count: activeProducts.length }, ...brandStats.slice(0, 8)].map(
+                ({ name, count }) => {
+                  const active = selectedBrandTab === name;
                   return (
                     <button
-                      key={brandName}
+                      key={name}
                       type="button"
-                      onClick={() => setSelectedBrandTab(brandName)}
-                      className={`px-4 min-h-[38px] rounded-full text-[12px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border transition-colors cursor-pointer ${
+                      onClick={() => setSelectedBrandTab(name)}
+                      className={`inline-flex items-center gap-2 px-4 min-h-[40px] text-[12px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
                         active
                           ? "bg-[#0C0D10] text-white border-[#0C0D10]"
-                          : "bg-white text-[#4A4D55] border-[#0C0D10]/15 hover:border-[#0C0D10] hover:text-[#0C0D10]"
+                          : "bg-white text-[#23262E] border-[#0C0D10]/15 hover:border-[#0C0D10]"
                       }`}
                     >
-                      {brandName === "ALL" ? "Tất cả" : brandName}
+                      <span>{name === "ALL" ? "Tất cả" : name}</span>
+                      <span
+                        className={`font-mono text-[10.5px] tabular-nums ${
+                          active ? "text-white/70" : "text-[#666A73]"
+                        }`}
+                      >
+                        {count}
+                      </span>
                     </button>
+                  );
+                },
+              )}
+            </div>
+
+            {/* Split Brand Stage: Dark Brand Metrics Slab + 4 Horizontal Editorial Product Rows */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+              <div className="lg:col-span-5 bg-[#0C0D10] text-white p-6 sm:p-8 flex flex-col justify-between gap-6 border border-[#0C0D10]">
+                <div>
+                  <span className="text-[10.5px] font-mono font-bold uppercase tracking-[0.18em] text-[#E07A2F]">
+                    {selectedBrandTab === "ALL" ? "Brand Showcase" : "Thương hiệu đang chọn"}
+                  </span>
+                  <h3 className="font-display font-extrabold text-[clamp(2rem,4vw,3rem)] text-white leading-[1.02] tracking-[-0.03em] mt-2.5 m-0 break-words">
+                    {selectedBrandTab === "ALL" ? "Đa Thương Hiệu" : selectedBrandTab}
+                  </h3>
+                  <p className="text-sm text-white/70 leading-relaxed mt-3 mb-0 max-w-[38ch]">
+                    {selectedBrandTab === "ALL"
+                      ? "Chọn từng hãng ở thanh phía trên để xem nhanh số lượng SKU, ưu đãi hiện hành và sản phẩm gợi ý."
+                      : `Tổng hợp các mẫu ${selectedBrandTab} chính hãng đang kinh doanh tại StyleStore.`}
+                  </p>
+                </div>
+
+                {/* Live BE metrics for selected brand */}
+                <div className="grid grid-cols-3 border-y border-white/15 py-4 divide-x divide-white/15">
+                  <div className="pr-3">
+                    <p className="font-mono font-extrabold text-xl sm:text-2xl text-white m-0 tabular-nums leading-none">
+                      {brandMetrics.total}
+                    </p>
+                    <p className="text-[11px] text-white/60 mt-1.5 m-0">Sản phẩm</p>
+                  </div>
+                  <div className="px-3">
+                    <p className="font-mono font-extrabold text-xl sm:text-2xl text-[#6EE7B7] m-0 tabular-nums leading-none">
+                      {brandMetrics.inStock}
+                    </p>
+                    <p className="text-[11px] text-white/60 mt-1.5 m-0">Còn hàng</p>
+                  </div>
+                  <div className="pl-3">
+                    <p className="font-mono font-extrabold text-xl sm:text-2xl text-[#FBBF24] m-0 tabular-nums leading-none">
+                      {brandMetrics.onSale}
+                    </p>
+                    <p className="text-[11px] text-white/60 mt-1.5 m-0">Đang giảm</p>
+                  </div>
+                </div>
+
+                <Link
+                  to={
+                    selectedBrandTab === "ALL"
+                      ? "/products"
+                      : `/products?brand=${encodeURIComponent(selectedBrandTab)}`
+                  }
+                  className="group inline-flex items-center justify-between gap-3 min-h-[46px] px-5 bg-white text-[#0C0D10] hover:bg-[#E07A2F] hover:text-white text-[12px] font-bold uppercase tracking-[0.08em] transition-colors no-underline"
+                >
+                  <span>
+                    {selectedBrandTab === "ALL"
+                      ? "Xem toàn bộ thương hiệu"
+                      : `Khám phá ${selectedBrandTab}`}
+                  </span>
+                  <ArrowRight
+                    className="w-4 h-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </div>
+
+              <div className="lg:col-span-7 flex flex-col gap-3">
+                {brandShowcaseProducts.map((product, idx) => {
+                  const price = getDiscountedPrice(product);
+                  const compare = Number(product.compareAtPrice ?? 0);
+                  const pct = getProductDiscountPct(product);
+                  return (
+                    <article
+                      key={`brand-row-${product.id}`}
+                      className="group flex items-stretch bg-white border border-[#0C0D10]/10 hover:border-[#0C0D10] transition-colors overflow-hidden"
+                    >
+                      <Link
+                        to={`/products/${product.id}`}
+                        className="relative w-24 sm:w-32 shrink-0 bg-[#EFEFF2] overflow-hidden block"
+                      >
+                        <ProductImage
+                          src={product.thumbnail || product.images?.[0]}
+                          alt={product.name}
+                          className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.06]"
+                        />
+                        {pct > 0 && (
+                          <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-[#C8102E] text-white text-[10px] font-mono font-bold tabular-nums">
+                            -{pct}%
+                          </span>
+                        )}
+                      </Link>
+
+                      <div className="flex-1 min-w-0 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.1em] text-[#666A73]">
+                            <span className="tabular-nums">
+                              {String(idx + 1).padStart(2, "0")}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate">
+                              {product.brand || "StyleStore"}
+                              {product.category ? ` / ${product.category}` : ""}
+                            </span>
+                          </div>
+                          <Link
+                            to={`/products/${product.id}`}
+                            className="no-underline text-[#0C0D10] hover:text-[#C8102E] transition-colors block mt-1"
+                          >
+                            <h3 className="text-[14px] sm:text-[15px] font-bold leading-snug line-clamp-1 m-0">
+                              {product.name}
+                            </h3>
+                          </Link>
+                          <div className="flex flex-wrap items-baseline gap-2 mt-1.5">
+                            <span className="font-mono font-extrabold text-[14px] sm:text-[15px] text-[#0C0D10] tabular-nums">
+                              {product.hasPriceRange
+                                ? `Từ ${formatVND(price)}`
+                                : formatVND(price)}
+                            </span>
+                            {compare > price && (
+                              <span className="font-mono text-[11.5px] text-[#C8102E] line-through tabular-nums">
+                                {formatVND(compare)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setQuickViewProduct(product)}
+                            aria-label={`Xem nhanh ${product.name}`}
+                            className="w-9 h-9 inline-flex items-center justify-center bg-[#F6F5F2] hover:bg-[#0C0D10] text-[#0C0D10] hover:text-white border border-[#0C0D10]/15 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <Link
+                            to={`/products/${product.id}`}
+                            aria-label={`Mở chi tiết ${product.name}`}
+                            className="w-9 h-9 inline-flex items-center justify-center bg-[#0C0D10] hover:bg-[#E07A2F] text-white transition-colors no-underline"
+                          >
+                            <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
                   );
                 })}
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              {brandShowcaseProducts.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  onQuickView={setQuickViewProduct}
-                />
-              ))}
             </div>
           </div>
         </section>
       )}
 
       {/* ================================================================
-          9. RECENTLY VIEWED
+          9. COMPACT HORIZONTAL HISTORY STRIP — SẢN PHẨM BẠN VỪA XEM
          ================================================================ */}
       {recentlyViewedProducts.length > 0 && (
-        <section className="ss-container pb-16 pt-12 border-t border-[#0C0D10]/10">
-          <div className="flex items-end justify-between gap-4 mb-6">
-            <div>
-              <p className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#666A73] m-0">
-                Tiếp Tục Xem
-              </p>
-              <h2 className="font-display text-2xl font-extrabold text-[#0C0D10] mt-1 m-0 tracking-[-0.02em]">
-                Sản phẩm bạn vừa xem
-              </h2>
+        <section className="bg-white">
+          <div className="ss-container py-10 sm:py-12">
+            <div className="flex items-end justify-between gap-4 mb-5">
+              <div>
+                <p className="text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#666A73] m-0">
+                  Tiếp Tục Xem
+                </p>
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#0C0D10] mt-1 m-0 tracking-[-0.02em]">
+                  Sản phẩm bạn vừa xem
+                </h2>
+              </div>
+              <Link
+                to="/products"
+                className="ss-trionn-cta-link text-[#0C0D10] no-underline whitespace-nowrap"
+              >
+                <span>Xem thêm</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
             </div>
-            <Link
-              to="/products"
-              className="ss-trionn-cta-link text-[#0C0D10] no-underline"
-            >
-              <span>Xem thêm</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="flex overflow-x-auto snap-x snap-proximity ss-no-scrollbar gap-3 pb-2 md:grid md:grid-cols-4 md:overflow-visible sm:gap-4">
-            {recentlyViewedProducts.slice(0, 4).map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onQuickView={setQuickViewProduct}
-                className="w-[74vw] shrink-0 snap-start md:w-auto"
-              />
-            ))}
+
+            <div className="flex overflow-x-auto snap-x snap-proximity ss-no-scrollbar gap-3 pb-1 md:grid md:grid-cols-2 lg:grid-cols-4 md:overflow-visible">
+              {recentlyViewedProducts.slice(0, 4).map((product) => {
+                const price = getDiscountedPrice(product);
+                return (
+                  <Link
+                    key={`rv-${product.id}`}
+                    to={`/products/${product.id}`}
+                    className="group w-[268px] shrink-0 snap-start md:w-auto flex items-center gap-3 p-2.5 bg-[#FAFAFA] hover:bg-white border border-[#0C0D10]/10 hover:border-[#0C0D10] transition-colors no-underline text-[#0C0D10]"
+                  >
+                    <div className="w-[72px] h-[72px] shrink-0 bg-[#EFEFF2] overflow-hidden">
+                      <ProductImage
+                        src={product.thumbnail || product.images?.[0]}
+                        alt={product.name}
+                        className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.06]"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[10.5px] font-mono uppercase tracking-[0.08em] text-[#666A73] truncate m-0">
+                        {product.brand || product.category || "StyleStore"}
+                      </p>
+                      <p className="text-[13px] font-bold text-[#0C0D10] group-hover:text-[#C8102E] transition-colors line-clamp-1 mt-0.5 m-0">
+                        {product.name}
+                      </p>
+                      <p className="text-[12.5px] font-mono font-extrabold text-[#0C0D10] tabular-nums mt-1 m-0">
+                        {product.hasPriceRange
+                          ? `Từ ${formatVND(price)}`
+                          : formatVND(price)}
+                      </p>
+                    </div>
+                    <ArrowUpRight
+                      className="w-4 h-4 text-[#666A73] group-hover:text-[#0C0D10] shrink-0 transition-colors"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </section>
       )}
