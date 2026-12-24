@@ -755,7 +755,7 @@ const HomeIndex = () => {
               ).slice(0, 6);
 
               return (
-                <article className="group grid grid-cols-1 md:grid-cols-12 bg-[#F6F5F2] border border-[#0C0D10]/12 hover:border-[#0C0D10]/45 transition-colors overflow-hidden">
+                <article className="group grid grid-cols-1 md:grid-cols-12 bg-[#F6F5F2] border border-[#0C0D10]/15 hover:border-[#0C0D10]/45 transition-colors overflow-hidden">
                   <Link
                     to={ROUTES.SHOP.DETAILS(featuredLead.id)}
                     className="md:col-span-5 relative aspect-[4/3] md:aspect-auto md:min-h-[300px] lg:min-h-[340px] bg-[#F5F5F5] overflow-hidden block border-b md:border-b-0 md:border-r border-[#0C0D10]/10"
@@ -955,7 +955,7 @@ const HomeIndex = () => {
                   <Link
                     key={cat.id}
                     to={`/products?category=${encodeURIComponent(cat.name)}`}
-                    className={`group relative flex flex-col justify-between overflow-hidden bg-[#141720] border border-white/12 hover:border-[#E07A2F]/80 transition-colors no-underline text-white ${layoutCls}`}
+                    className={`group relative flex flex-col justify-between overflow-hidden bg-[#141720] border border-white/15 hover:border-[#E07A2F]/80 transition-colors no-underline text-white ${layoutCls}`}
                   >
                     {cat.image ? (
                       <ProductImage
@@ -1068,7 +1068,7 @@ const HomeIndex = () => {
             </div>
 
             {/* Interactive Brand Count Rail */}
-            <div className="flex items-center gap-2 overflow-x-auto ss-no-scrollbar ss-scroll-fade-r pr-8 pb-5 mb-6 border-b border-[#0C0D10]/12">
+            <div className="flex items-center gap-2 overflow-x-auto ss-no-scrollbar ss-scroll-fade-r pr-8 pb-5 mb-6 border-b border-[#0C0D10]/15">
               {[{ name: "ALL", count: activeProducts.length }, ...brandStats.slice(0, 8)].map(
                 ({ name, count }) => {
                   const active = selectedBrandTab === name;

@@ -273,7 +273,7 @@ const HolidayAnnouncementModal = () => {
       {/* Backdrop */}
       <div
         onClick={() => handleClose(false)}
-        className="fixed inset-0 bg-black/72 touch-none"
+        className="fixed inset-0 bg-black/75 touch-none"
         aria-hidden="true"
       />
 

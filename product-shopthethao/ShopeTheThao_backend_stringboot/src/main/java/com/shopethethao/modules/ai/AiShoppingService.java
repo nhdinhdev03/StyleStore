@@ -62,7 +62,7 @@ public class AiShoppingService {
     @Value("${gemini.api.key:}")
     private String geminiApiKey;
 
-    @Value("${gemini.model:gemini-helium}")
+    @Value("${gemini.model:gemini-3.5-flash-lite}")
     private String geminiModel;
 
     @Value("${gemini.api.url:https://generativelanguage.googleapis.com/v1/interactions}")
@@ -85,7 +85,7 @@ public class AiShoppingService {
     }
 
     public String getGeminiModel() {
-        return (geminiModel == null || geminiModel.isBlank()) ? "gemini-helium" : geminiModel.trim();
+        return (geminiModel == null || geminiModel.isBlank()) ? "gemini-3.5-flash-lite" : geminiModel.trim();
     }
 
     @Transactional(readOnly = true)
@@ -494,7 +494,7 @@ public class AiShoppingService {
         body.put("system_instruction", systemInstruction);
         body.put("input", prompt.toString());
         ObjectNode genConfig = objectMapper.createObjectNode();
-        // gemini-helium uses internal thought tokens before emitting text; keep generous budget so replies never truncate mid-word
+        // Generous output budget so reasoning-capable models never truncate Vietnamese comparisons mid-word
         genConfig.put("max_output_tokens", 4096);
         body.set("generation_config", genConfig);
 
