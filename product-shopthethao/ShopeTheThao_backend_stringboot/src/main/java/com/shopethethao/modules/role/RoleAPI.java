@@ -31,6 +31,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -123,18 +124,13 @@ public class RoleAPI {
 
             String userId = getCurrentUserId();
             if (userId != null) {
-                String logMessage = String.format("""
-                        Tạo vai trò mới - Chi tiết:
-                        - Người thực hiện Admin: %s
-                        - ID: %d
-                        - Tên vai trò: %s
-                        - Mô tả: %s
-                        - Thời gian tạo: %s""",
-                        userId,
-                        savedRole.getId(),
-                        savedRole.getName(),
-                        savedRole.getDescription(),
-                        java.time.LocalDateTime.now());
+                String logMessage = AuditLogBuilder.format(
+                        "Tạo vai trò phân quyền mới #" + savedRole.getId() + ": " + savedRole.getName(),
+                        "Phân quyền hệ thống",
+                        "Thêm mới",
+                        "#" + savedRole.getId() + " — " + savedRole.getName(),
+                        List.of(AuditLogBuilder.kv("Mô tả", savedRole.getDescription())),
+                        null);
                 userHistoryService.logUserAction(userId, UserActionType.CREATE_ROLE, logMessage,
                         request.getRemoteAddr(), request.getHeader("User-Agent"));
             }
@@ -175,18 +171,13 @@ public class RoleAPI {
 
             String userId = getCurrentUserId();
             if (userId != null) {
-                String logMessage = String.format("""
-                        Cập nhật vai trò - Chi tiết:
-                        - Người thực hiện Admin: %s
-                        - ID: %d
-                        - Tên vai trò: %s -> %s
-                        - Mô tả: %s -> %s
-                        - Thời gian cập nhật: %s""",
-                        userId,
-                        id,
-                        oldName, updatedRole.getName(),
-                        oldDescription, updatedRole.getDescription(),
-                        java.time.LocalDateTime.now());
+                String logMessage = AuditLogBuilder.format(
+                        "Cập nhật vai trò phân quyền #" + id + " (" + updatedRole.getName() + ")",
+                        "Phân quyền hệ thống",
+                        "Chỉnh sửa",
+                        "#" + id + " — " + updatedRole.getName(),
+                        null,
+                        List.of(AuditLogBuilder.diff("Mô tả vai trò", oldDescription, updatedRole.getDescription())));
 
                 userHistoryService.logUserAction(userId, UserActionType.UPDATE_ROLE, logMessage,
                         request.getRemoteAddr(), request.getHeader("User-Agent"));
@@ -217,19 +208,13 @@ public class RoleAPI {
                             .body("Không thể xóa vai trò đang được gán cho tài khoản. Vui lòng gỡ phân quyền trước.");
                 }
                 String userId = getCurrentUserId();
-                String logMessage = String.format("""
-                        Xóa vai trò - Chi tiết:
-                        - Người thực hiện xóa Admin: %s
-                        - ID: %d
-                        - Tên vai trò: %s
-                        - Mô tả: %s
-                        - Thời gian xóa: %s""",
-                        userId,
-                        id,
-                        roleToDelete.getName(),
-                        roleToDelete.getDescription(),
-                        java.time.LocalDateTime.now(),
-                        request.getRemoteAddr());
+                String logMessage = AuditLogBuilder.format(
+                        "Xóa vai trò #" + id + ": " + roleToDelete.getName(),
+                        "Phân quyền hệ thống",
+                        "Xóa vĩnh viễn",
+                        "#" + id + " — " + roleToDelete.getName(),
+                        List.of(AuditLogBuilder.kv("Mô tả", roleToDelete.getDescription())),
+                        null);
 
                 roleDAO.deleteById(id);
 

@@ -34,6 +34,9 @@ import com.shopethethao.auth.security.AuthRateLimitService;
 import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
 import com.shopethethao.modules.invoices.InvoiceDAO;
 import com.shopethethao.modules.invoices.InvoiceStatus;
+import com.shopethethao.modules.userHistory.UserActionType;
+import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -55,6 +58,14 @@ public class VoucherAPI {
 
     @Autowired(required = false)
     private AuthRateLimitService authRateLimitService;
+
+    @Autowired(required = false)
+    private UserHistoryService userHistoryService;
+
+    @Autowired(required = false)
+    private HttpServletRequest httpRequest;
+
+    private static final String AUDIT_PAGE = "Mã giảm giá (Voucher)";
 
     public static LocalDateTime nowVn() {
         return LocalDateTime.now(VN_ZONE);
@@ -152,7 +163,24 @@ public class VoucherAPI {
         }
         voucher.setId(null);
         voucher.setUsedCount(0);
-        return ResponseEntity.status(HttpStatus.CREATED).body(voucherDAO.save(voucher));
+        Voucher saved = voucherDAO.save(voucher);
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.CREATE_VOUCHER,
+                "Tạo mã giảm giá mới " + saved.getCode(),
+                AUDIT_PAGE,
+                "Thêm mới",
+                "#" + saved.getId() + " — " + saved.getCode(),
+                List.of(
+                        AuditLogBuilder.kv("Loại giảm", saved.getDiscountType()),
+                        AuditLogBuilder.kv("Mức giảm", "PERCENT".equals(saved.getDiscountType())
+                                ? saved.getDiscountValue() + "%"
+                                : AuditLogBuilder.formatMoney(saved.getDiscountValue())),
+                        AuditLogBuilder.kv("Đơn tối thiểu", AuditLogBuilder.formatMoney(saved.getMinOrderAmount())),
+                        AuditLogBuilder.kv("Giới hạn lượt", saved.getUsageLimit() != null ? saved.getUsageLimit() : "Không giới hạn")),
+                null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
     @PutMapping("/{id}")
@@ -172,6 +200,16 @@ public class VoucherAPI {
                     .body(new MessageResponse("Mã giảm giá '" + incoming.getCode() + "' đã tồn tại!"));
         }
 
+        List<String> diffs = new java.util.ArrayList<>();
+        if (AuditLogBuilder.differs(existing.getCode(), incoming.getCode())) diffs.add(AuditLogBuilder.diff("Mã voucher", existing.getCode(), incoming.getCode()));
+        if (AuditLogBuilder.differs(existing.getDiscountType(), incoming.getDiscountType())) diffs.add(AuditLogBuilder.diff("Loại giảm", existing.getDiscountType(), incoming.getDiscountType()));
+        if (AuditLogBuilder.differs(existing.getDiscountValue(), incoming.getDiscountValue())) diffs.add(AuditLogBuilder.diff("Giá trị giảm", existing.getDiscountValue(), incoming.getDiscountValue()));
+        if (AuditLogBuilder.differs(existing.getMaxDiscount(), incoming.getMaxDiscount())) diffs.add(AuditLogBuilder.diff("Giảm tối đa", existing.getMaxDiscount(), incoming.getMaxDiscount()));
+        if (AuditLogBuilder.differs(existing.getMinOrderAmount(), incoming.getMinOrderAmount())) diffs.add(AuditLogBuilder.diff("Đơn tối thiểu", AuditLogBuilder.formatMoney(existing.getMinOrderAmount()), AuditLogBuilder.formatMoney(incoming.getMinOrderAmount())));
+        if (AuditLogBuilder.differs(existing.getUsageLimit(), incoming.getUsageLimit())) diffs.add(AuditLogBuilder.diff("Giới hạn lượt", existing.getUsageLimit(), incoming.getUsageLimit()));
+        if (AuditLogBuilder.differs(existing.getStartsAt(), incoming.getStartsAt())) diffs.add(AuditLogBuilder.diff("Bắt đầu", existing.getStartsAt(), incoming.getStartsAt()));
+        if (AuditLogBuilder.differs(existing.getEndsAt(), incoming.getEndsAt())) diffs.add(AuditLogBuilder.diff("Kết thúc", existing.getEndsAt(), incoming.getEndsAt()));
+
         existing.setCode(incoming.getCode());
         existing.setDiscountType(incoming.getDiscountType());
         existing.setDiscountValue(incoming.getDiscountValue());
@@ -180,18 +218,41 @@ public class VoucherAPI {
         existing.setUsageLimit(incoming.getUsageLimit());
         existing.setStartsAt(incoming.getStartsAt());
         existing.setEndsAt(incoming.getEndsAt());
-        return ResponseEntity.ok(voucherDAO.save(existing));
+        Voucher saved = voucherDAO.save(existing);
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_VOUCHER,
+                "Cập nhật mã giảm giá #" + saved.getId() + " (" + saved.getCode() + ")",
+                AUDIT_PAGE,
+                "Chỉnh sửa",
+                "#" + saved.getId() + " — " + saved.getCode(),
+                null,
+                diffs);
+        return ResponseEntity.ok(saved);
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> delete(@PathVariable Integer id) {
-        if (!voucherDAO.existsById(id)) {
+        Voucher existing = voucherDAO.findById(id).orElse(null);
+        if (existing == null && !voucherDAO.existsById(id)) {
             return ResponseEntity.notFound().build();
         }
+        String voucherCode = existing != null ? existing.getCode() : ("#" + id);
         try {
             voucherDAO.deleteById(id);
             voucherDAO.flush();
+            AuditLogBuilder.logSafely(
+                    userHistoryService,
+                    httpRequest,
+                    UserActionType.DELETE_VOUCHER,
+                    "Xóa mã giảm giá #" + id + " (" + voucherCode + ")",
+                    AUDIT_PAGE,
+                    "Xóa vĩnh viễn",
+                    "#" + id + " — " + voucherCode,
+                    null,
+                    null);
             return ResponseEntity.ok(new MessageResponse("Đã xóa mã giảm giá."));
         } catch (DataIntegrityViolationException ex) {
             return ResponseEntity.status(HttpStatus.CONFLICT)

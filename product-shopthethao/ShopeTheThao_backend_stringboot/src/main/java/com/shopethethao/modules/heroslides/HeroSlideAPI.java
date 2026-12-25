@@ -26,7 +26,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
+import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.StorefrontCacheService;
+import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/hero-slides")
@@ -46,6 +51,14 @@ public class HeroSlideAPI {
 
     @Autowired(required = false)
     private StorefrontCacheService storefrontCacheService;
+
+    @Autowired(required = false)
+    private UserHistoryService userHistoryService;
+
+    @Autowired(required = false)
+    private HttpServletRequest httpRequest;
+
+    private static final String AUDIT_PAGE = "Slideshow Banner Trang chủ";
 
     private void evictHeroSlidesCache() {
         if (storefrontCacheService != null) {
@@ -85,6 +98,19 @@ public class HeroSlideAPI {
         payload.setId(null);
         HeroSlide saved = heroSlideDAO.save(payload);
         evictHeroSlidesCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.CREATE_HERO_SLIDE,
+                "Thêm slide banner trang chủ #" + saved.getId() + ": " + saved.getName(),
+                AUDIT_PAGE,
+                "Thêm mới",
+                "#" + saved.getId() + " — " + saved.getName(),
+                List.of(
+                        AuditLogBuilder.kv("Tiêu đề", saved.getHeadline()),
+                        AuditLogBuilder.kv("Trạng thái", Boolean.TRUE.equals(saved.getIsActive()) ? "Đang bật" : "Đang ẩn"),
+                        AuditLogBuilder.kv("Thứ tự", saved.getSortOrder())),
+                null);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -98,6 +124,17 @@ public class HeroSlideAPI {
         if (error != null) {
             return ResponseEntity.badRequest().body(new MessageResponse(error));
         }
+
+        List<String> diffs = new java.util.ArrayList<>();
+        if (AuditLogBuilder.differs(existing.getName(), incoming.getName())) diffs.add(AuditLogBuilder.diff("Tên quản trị", existing.getName(), incoming.getName()));
+        if (AuditLogBuilder.differs(existing.getHeadline(), incoming.getHeadline())) diffs.add(AuditLogBuilder.diff("Tiêu đề chính", existing.getHeadline(), incoming.getHeadline()));
+        if (AuditLogBuilder.differs(existing.getAccentLine(), incoming.getAccentLine())) diffs.add(AuditLogBuilder.diff("Dòng nhấn", existing.getAccentLine(), incoming.getAccentLine()));
+        if (AuditLogBuilder.differs(existing.getImageUrl(), incoming.getImageUrl())) diffs.add(AuditLogBuilder.diff("Ảnh nền desktop", existing.getImageUrl(), incoming.getImageUrl()));
+        if (AuditLogBuilder.differs(existing.getMobileImageUrl(), incoming.getMobileImageUrl())) diffs.add(AuditLogBuilder.diff("Ảnh nền mobile", existing.getMobileImageUrl(), incoming.getMobileImageUrl()));
+        if (AuditLogBuilder.differs(existing.getTransitionEffect(), incoming.getTransitionEffect())) diffs.add(AuditLogBuilder.diff("Hiệu ứng chuyển cảnh", existing.getTransitionEffect(), incoming.getTransitionEffect()));
+        if (AuditLogBuilder.differs(existing.getAccentColor(), incoming.getAccentColor())) diffs.add(AuditLogBuilder.diff("Màu nhấn", existing.getAccentColor(), incoming.getAccentColor()));
+        if (AuditLogBuilder.differs(existing.getSortOrder(), incoming.getSortOrder())) diffs.add(AuditLogBuilder.diff("Thứ tự", existing.getSortOrder(), incoming.getSortOrder()));
+        if (AuditLogBuilder.differs(existing.getIsActive(), incoming.getIsActive())) diffs.add(AuditLogBuilder.diff("Hiển thị", Boolean.TRUE.equals(existing.getIsActive()) ? "Đang bật" : "Đang ẩn", Boolean.TRUE.equals(incoming.getIsActive()) ? "Đang bật" : "Đang ẩn"));
 
         existing.setName(incoming.getName());
         existing.setEyebrow(incoming.getEyebrow());
@@ -128,6 +165,16 @@ public class HeroSlideAPI {
 
         HeroSlide saved = heroSlideDAO.save(existing);
         evictHeroSlidesCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_HERO_SLIDE,
+                "Cập nhật slide banner #" + saved.getId() + ": " + saved.getName(),
+                AUDIT_PAGE,
+                "Chỉnh sửa",
+                "#" + saved.getId() + " — " + saved.getName(),
+                null,
+                diffs.isEmpty() ? List.of(AuditLogBuilder.diff("Cập nhật nội dung", "Giữ nguyên cấu hình", "Đã lưu")) : diffs);
         return ResponseEntity.ok(saved);
     }
 
@@ -139,10 +186,21 @@ public class HeroSlideAPI {
         if (existing == null) {
             return ResponseEntity.notFound().build();
         }
-        boolean nextState = active != null ? active : !Boolean.TRUE.equals(existing.getIsActive());
+        boolean wasActive = Boolean.TRUE.equals(existing.getIsActive());
+        boolean nextState = active != null ? active : !wasActive;
         existing.setIsActive(nextState);
         HeroSlide saved = heroSlideDAO.save(existing);
         evictHeroSlidesCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_HERO_SLIDE,
+                (nextState ? "Bật hiển thị" : "Ẩn") + " slide banner #" + saved.getId() + ": " + saved.getName(),
+                AUDIT_PAGE,
+                "Bật / Tắt hiển thị",
+                "#" + saved.getId() + " — " + saved.getName(),
+                null,
+                List.of(AuditLogBuilder.diff("Trạng thái hiển thị", wasActive ? "Đang bật" : "Đang ẩn", nextState ? "Đang bật" : "Đang ẩn")));
         return ResponseEntity.ok(saved);
     }
 
@@ -163,16 +221,37 @@ public class HeroSlideAPI {
             }
         }
         evictHeroSlidesCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_HERO_SLIDE,
+                "Sắp xếp lại thứ tự " + orderedIds.size() + " slide banner",
+                AUDIT_PAGE,
+                "Sắp xếp thứ tự",
+                "Danh sách ID: " + orderedIds,
+                null,
+                null);
         return ResponseEntity.ok(heroSlideDAO.findAllByOrderBySortOrderAscIdAsc());
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Integer id) {
-        if (!heroSlideDAO.existsById(id)) {
+        HeroSlide existing = heroSlideDAO.findById(id).orElse(null);
+        if (existing == null) {
             return ResponseEntity.notFound().build();
         }
         heroSlideDAO.deleteById(id);
         evictHeroSlidesCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.DELETE_HERO_SLIDE,
+                "Xóa vĩnh viễn slide banner #" + id + ": " + existing.getName(),
+                AUDIT_PAGE,
+                "Xóa vĩnh viễn",
+                "#" + id + " — " + existing.getName(),
+                List.of(AuditLogBuilder.kv("Tiêu đề", existing.getHeadline())),
+                null);
         return ResponseEntity.ok(new MessageResponse("Đã xóa slide banner thành công."));
     }
 

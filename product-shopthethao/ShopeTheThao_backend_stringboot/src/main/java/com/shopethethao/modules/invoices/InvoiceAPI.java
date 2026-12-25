@@ -45,6 +45,7 @@ import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.OrderCheckoutService;
 import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -92,17 +93,24 @@ public class InvoiceAPI {
         }
         InvoiceAllDTO created = orderCheckoutService.createOrderIdempotent(currentUserId, request, idempotencyKey);
         catalogCacheService.evict();
-        String orderNote = String.format(
-                "Đặt đơn hàng mới #%d — Tổng tiền: %s₫ — Thanh toán: %s",
-                created != null ? created.getId() : 0,
-                created != null && created.getTotalAmount() != null ? created.getTotalAmount().toPlainString() : "0",
-                created != null && created.getPaymentMethod() != null ? created.getPaymentMethod() : "COD");
-        userHistoryService.logUserActionSafely(
+        String totalFmt = created != null && created.getTotalAmount() != null
+                ? AuditLogBuilder.formatMoney(created.getTotalAmount())
+                : "0₫";
+        String paymentFmt = created != null && created.getPaymentMethod() != null ? created.getPaymentMethod() : "COD";
+        AuditLogBuilder.logSafely(
+                userHistoryService,
                 currentUserId,
+                httpRequest,
                 UserActionType.CREATE_ORDER,
-                orderNote,
-                httpRequest.getRemoteAddr(),
-                httpRequest.getHeader("User-Agent"),
+                "Đặt đơn hàng mới #" + (created != null ? created.getId() : 0) + " — Tổng tiền: " + totalFmt + " — Thanh toán: " + paymentFmt,
+                "Đơn hàng",
+                "Tạo đơn hàng",
+                "Đơn hàng #" + (created != null ? created.getId() : 0),
+                List.of(
+                        AuditLogBuilder.kv("Tổng tiền", totalFmt),
+                        AuditLogBuilder.kv("Thanh toán", paymentFmt),
+                        AuditLogBuilder.kv("Người nhận", created != null ? created.getRecipientName() : "")),
+                null,
                 1);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
@@ -380,6 +388,10 @@ public class InvoiceAPI {
                     .body(new MessageResponse("Vui lòng đăng nhập."));
         }
 
+        Optional<Invoice> beforeOpt = invoiceDAO.findById(id);
+        String oldStatus = beforeOpt.map(i -> i.getStatus() != null ? i.getStatus().name() : "UNKNOWN").orElse("UNKNOWN");
+        String customerLabel = beforeOpt.map(i -> i.getRecipientName() != null ? i.getRecipientName() : "").orElse("");
+
         orderCheckoutService.updateInvoiceStatus(id, request, currentUserId, isStaffOrAdmin());
         catalogCacheService.evict();
         UserActionType actionType = request != null && request.getStatus() == InvoiceStatus.CANCELLED
@@ -388,12 +400,26 @@ public class InvoiceAPI {
         String statusLabel = request != null && request.getStatus() != null
                 ? request.getStatus().name()
                 : "UNKNOWN";
-        userHistoryService.logUserActionSafely(
+        List<String> meta = new ArrayList<>();
+        if (!customerLabel.isBlank()) {
+            meta.add(AuditLogBuilder.kv("Khách hàng", customerLabel));
+        }
+        if (request != null && request.getNote() != null && !request.getNote().trim().isEmpty()) {
+            meta.add(AuditLogBuilder.kv("Ghi chú", request.getNote().trim()));
+        }
+        AuditLogBuilder.logSafely(
+                userHistoryService,
                 currentUserId,
+                httpRequest,
                 actionType,
-                String.format("Cập nhật đơn hàng #%d sang trạng thái %s", id, statusLabel),
-                httpRequest.getRemoteAddr(),
-                httpRequest.getHeader("User-Agent"),
+                String.format("%s đơn hàng #%d (%s -> %s)",
+                        actionType == UserActionType.CANCEL_ORDER ? "Hủy" : "Cập nhật trạng thái",
+                        id, oldStatus, statusLabel),
+                "Quản lý đơn hàng",
+                actionType == UserActionType.CANCEL_ORDER ? "Hủy đơn hàng" : "Cập nhật trạng thái",
+                "Đơn hàng #" + id,
+                meta,
+                List.of(AuditLogBuilder.diff("Trạng thái đơn", oldStatus, statusLabel)),
                 1);
         return ResponseEntity.ok(new MessageResponse("Cập nhật trạng thái hóa đơn thành công."));
     }

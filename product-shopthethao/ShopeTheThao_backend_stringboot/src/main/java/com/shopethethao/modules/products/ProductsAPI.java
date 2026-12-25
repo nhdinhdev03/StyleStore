@@ -59,6 +59,7 @@ import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.ProductService;
 import com.shopethethao.service.StorefrontCacheService;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.SlugUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -438,9 +439,17 @@ public class ProductsAPI {
             }
 
             safeLogUserAction(userId, UserActionType.CREATE_PRODUCT,
-                    String.format("ADMIN đã tạo sản phẩm mới #%d: %s (Giá từ %,.0f đ, Tổng tồn: %d)",
-                            savedProduct.getId(), savedProduct.getName(),
-                            savedProduct.getPrice().doubleValue(), savedProduct.getQuantity()));
+                    AuditLogBuilder.format(
+                            "Tạo sản phẩm mới #" + savedProduct.getId() + ": " + savedProduct.getName(),
+                            "Sản phẩm",
+                            "Thêm mới",
+                            "#" + savedProduct.getId() + " — " + savedProduct.getName(),
+                            List.of(
+                                    AuditLogBuilder.kv("Danh mục", savedProduct.getCategorie() != null ? savedProduct.getCategorie().getName() : "N/A"),
+                                    AuditLogBuilder.kv("Thương hiệu", savedProduct.getBrand() != null ? savedProduct.getBrand().getName() : "Không"),
+                                    AuditLogBuilder.kv("Giá từ", AuditLogBuilder.formatMoney(savedProduct.getPrice())),
+                                    AuditLogBuilder.kv("Số biến thể", (savedProduct.getSizes() != null ? savedProduct.getSizes().size() : 0) + " size · Tổng tồn " + savedProduct.getQuantity())),
+                            null));
 
             return ResponseEntity.ok(savedProduct);
         } catch (Exception e) {
@@ -470,9 +479,22 @@ public class ProductsAPI {
                 return new ResponseEntity<>("Sản phẩm không tồn tại!", HttpStatus.NOT_FOUND);
             }
             Product oldProduct = existingProductOpt.get();
+            List<String> productDiffs = new ArrayList<>();
+            String oldName = oldProduct.getName();
+            String oldDesc = oldProduct.getDescription();
+            String oldStatus = oldProduct.getProductStatus();
+            String oldCategoryName = oldProduct.getCategorie() != null ? oldProduct.getCategorie().getName() : "Trống";
+            String oldBrandName = oldProduct.getBrand() != null ? oldProduct.getBrand().getName() : "Không có";
+            int oldImageCount = oldProduct.getImages() != null ? oldProduct.getImages().size() : 0;
 
             String nextName = product.getName().trim();
-            boolean nameChanged = !Objects.equals(oldProduct.getName(), nextName);
+            boolean nameChanged = !Objects.equals(oldName, nextName);
+            if (nameChanged) {
+                productDiffs.add(AuditLogBuilder.diff("Tên sản phẩm", oldName, nextName));
+            }
+            if (AuditLogBuilder.differs(oldDesc, product.getDescription())) {
+                productDiffs.add(AuditLogBuilder.diff("Mô tả", oldDesc, product.getDescription()));
+            }
             oldProduct.setName(nextName);
             oldProduct.setDescription(product.getDescription());
 
@@ -480,14 +502,27 @@ public class ProductsAPI {
                 oldProduct.setSlug(generateUniqueSlug(product.getSlug(), nextName, id));
             }
             if (product.getProductStatus() != null && !product.getProductStatus().trim().isEmpty()) {
+                if (AuditLogBuilder.differs(oldStatus, product.getProductStatus())) {
+                    productDiffs.add(AuditLogBuilder.diff("Trạng thái", oldStatus, product.getProductStatus()));
+                }
                 oldProduct.setProductStatus(product.getProductStatus());
             }
 
             if (product.getCategorie() != null && product.getCategorie().getId() != null) {
-                categorieDAO.findById(product.getCategorie().getId()).ifPresent(oldProduct::setCategorie);
+                categorieDAO.findById(product.getCategorie().getId()).ifPresent(newCat -> {
+                    if (AuditLogBuilder.differs(oldCategoryName, newCat.getName())) {
+                        productDiffs.add(AuditLogBuilder.diff("Danh mục", oldCategoryName, newCat.getName()));
+                    }
+                    oldProduct.setCategorie(newCat);
+                });
             }
             if (product.getBrand() != null && product.getBrand().getId() != null) {
-                brandDAO.findById(product.getBrand().getId()).ifPresent(oldProduct::setBrand);
+                brandDAO.findById(product.getBrand().getId()).ifPresent(newBrand -> {
+                    if (AuditLogBuilder.differs(oldBrandName, newBrand.getName())) {
+                        productDiffs.add(AuditLogBuilder.diff("Thương hiệu", oldBrandName, newBrand.getName()));
+                    }
+                    oldProduct.setBrand(newBrand);
+                });
             } else if (product.getBrand() == null) {
                 // Keep existing brand unless explicitly cleared with id = 0
             }
@@ -498,6 +533,9 @@ public class ProductsAPI {
                     if (img == null || img.getImageUrl() == null || img.getImageUrl().trim().isEmpty()) {
                         return new ResponseEntity<>("URL hình ảnh không hợp lệ!", HttpStatus.BAD_REQUEST);
                     }
+                }
+                if (oldImageCount != product.getImages().size()) {
+                    productDiffs.add(AuditLogBuilder.diff("Số hình ảnh", oldImageCount + " ảnh", product.getImages().size() + " ảnh"));
                 }
                 oldProduct.getImages().clear();
                 productsDAO.flush();
@@ -573,7 +611,9 @@ public class ProductsAPI {
 
                 if (matched != null) {
                     matchedExistingIds.add(matched.getId());
-                    int qtyDiff = safeQty - matched.getQuantity();
+                    BigDecimal oldVarPrice = matched.getPrice();
+                    int oldVarQty = matched.getQuantity();
+                    int qtyDiff = safeQty - oldVarQty;
                     matched.setSize(sizeEntity);
                     matched.setColor(colorEntity);
                     matched.setPrice(resolvedPrice);
@@ -589,6 +629,15 @@ public class ProductsAPI {
                                 matched.getId(), reservedSkus));
                     } else {
                         reservedSkus.add(matched.getSku());
+                    }
+
+                    String varLabel = "Size " + sizeEntity.getName() + (colorEntity != null ? "/" + colorEntity.getName() : "");
+                    if (oldVarPrice == null || oldVarPrice.compareTo(resolvedPrice) != 0) {
+                        productDiffs.add(AuditLogBuilder.diff("Giá (" + varLabel + ")",
+                                AuditLogBuilder.formatMoney(oldVarPrice), AuditLogBuilder.formatMoney(resolvedPrice)));
+                    }
+                    if (qtyDiff != 0) {
+                        productDiffs.add(AuditLogBuilder.diff("Tồn kho (" + varLabel + ")", oldVarQty, safeQty));
                     }
 
                     if (qtyDiff != 0) {
@@ -631,15 +680,25 @@ public class ProductsAPI {
 
             for (ProductSize newVar : toAdd) {
                 oldProduct.addSize(newVar);
+                String varLabel = (newVar.getSize() != null ? newVar.getSize().getName() : "?")
+                        + (newVar.getColor() != null ? "/" + newVar.getColor().getName() : "");
+                productDiffs.add(AuditLogBuilder.diff("Thêm biến thể " + varLabel, "Chưa có",
+                        AuditLogBuilder.formatMoney(newVar.getPrice()) + " · Tồn " + newVar.getQuantity()));
             }
 
             Product updatedProduct = productsDAO.save(oldProduct);
             catalogCacheService.evict();
 
             safeLogUserAction(userId, UserActionType.UPDATE_PRODUCT,
-                    String.format("ADMIN đã cập nhật sản phẩm #%d: %s (Giá từ %,.0f đ, Tổng tồn: %d)",
-                            updatedProduct.getId(), updatedProduct.getName(),
-                            updatedProduct.getPrice().doubleValue(), updatedProduct.getQuantity()));
+                    AuditLogBuilder.format(
+                            "Cập nhật sản phẩm #" + updatedProduct.getId() + ": " + updatedProduct.getName(),
+                            "Sản phẩm",
+                            "Chỉnh sửa",
+                            "#" + updatedProduct.getId() + " — " + updatedProduct.getName(),
+                            List.of(
+                                    AuditLogBuilder.kv("Giá hiện tại", AuditLogBuilder.formatMoney(updatedProduct.getPrice())),
+                                    AuditLogBuilder.kv("Tổng tồn kho", updatedProduct.getQuantity())),
+                            productDiffs));
 
             return ResponseEntity.ok(updatedProduct);
         } catch (Exception e) {
@@ -663,8 +722,8 @@ public class ProductsAPI {
         }
 
         String userId = getCurrentUserId();
-        product.setPreviousStatus(
-                product.getProductStatus() != null ? product.getProductStatus() : "ACTIVE");
+        String prevStatus = product.getProductStatus() != null ? product.getProductStatus() : "ACTIVE";
+        product.setPreviousStatus(prevStatus);
         product.setProductStatus("ARCHIVED");
         product.setDeletedAt(LocalDateTime.now());
         product.setDeletedBy(userId);
@@ -672,8 +731,13 @@ public class ProductsAPI {
         catalogCacheService.evict();
 
         safeLogUserAction(userId, UserActionType.DELETE_PRODUCT,
-                String.format("ADMIN đã chuyển sản phẩm #%d (%s) vào Thùng rác (trạng thái trước: %s).",
-                        product.getId(), product.getName(), product.getPreviousStatus()));
+                AuditLogBuilder.format(
+                        "Xóa sản phẩm #" + product.getId() + " (" + product.getName() + ") vào Thùng rác",
+                        "Sản phẩm",
+                        "Xóa vào Thùng rác",
+                        "#" + product.getId() + " — " + product.getName(),
+                        null,
+                        List.of(AuditLogBuilder.diff("Trạng thái", prevStatus, "ARCHIVED"))));
         boolean isAdmin = SecurityContextHolder.getContext().getAuthentication() != null
                 && SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
                         .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));

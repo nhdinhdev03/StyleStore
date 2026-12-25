@@ -26,7 +26,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
 import com.shopethethao.modules.products.ProductsDAO;
+import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.StorefrontCacheService;
+import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/motion-showcase")
@@ -43,6 +48,14 @@ public class MotionShowcaseAPI {
 
     @Autowired(required = false)
     private StorefrontCacheService storefrontCacheService;
+
+    @Autowired(required = false)
+    private UserHistoryService userHistoryService;
+
+    @Autowired(required = false)
+    private HttpServletRequest httpRequest;
+
+    private static final String AUDIT_PAGE = "Showcase 3D Trang chủ";
 
     private void evictMotionShowcaseCache() {
         if (storefrontCacheService != null) {
@@ -81,6 +94,18 @@ public class MotionShowcaseAPI {
         }
         MotionShowcaseItem saved = motionShowcaseDAO.save(payload);
         evictMotionShowcaseCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.CREATE_MOTION_SHOWCASE,
+                "Ghim sản phẩm #" + saved.getProductId() + " lên Showcase 3D",
+                AUDIT_PAGE,
+                "Thêm mới",
+                "Showcase #" + saved.getId() + " (SP #" + saved.getProductId() + ")",
+                List.of(
+                        AuditLogBuilder.kv("Nhóm tab", saved.getTabGroup()),
+                        AuditLogBuilder.kv("Hiệu ứng ánh sáng", saved.getAuraTheme())),
+                null);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -131,6 +156,19 @@ public class MotionShowcaseAPI {
         }
 
         evictMotionShowcaseCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.CREATE_MOTION_SHOWCASE,
+                "Ghim hàng loạt " + created.size() + " sản phẩm lên Showcase 3D",
+                AUDIT_PAGE,
+                "Thêm hàng loạt",
+                created.size() + " sản phẩm",
+                List.of(
+                        AuditLogBuilder.kv("Nhóm tab", tabGroup),
+                        AuditLogBuilder.kv("Ánh sáng", auraTheme),
+                        AuditLogBuilder.kv("Mã sản phẩm", uniqueIds)),
+                null);
         return ResponseEntity.ok(Map.of(
                 "addedCount", created.size(),
                 "items", motionShowcaseDAO.findAllByOrderBySortOrderAscIdAsc()
@@ -148,6 +186,15 @@ public class MotionShowcaseAPI {
             return ResponseEntity.badRequest().body(new MessageResponse(error));
         }
 
+        List<String> diffs = new java.util.ArrayList<>();
+        if (AuditLogBuilder.differs(existing.getProductId(), incoming.getProductId())) diffs.add(AuditLogBuilder.diff("Mã sản phẩm", existing.getProductId(), incoming.getProductId()));
+        if (AuditLogBuilder.differs(existing.getTabGroup(), incoming.getTabGroup())) diffs.add(AuditLogBuilder.diff("Nhóm tab", existing.getTabGroup(), incoming.getTabGroup()));
+        if (AuditLogBuilder.differs(existing.getCustomTag(), incoming.getCustomTag())) diffs.add(AuditLogBuilder.diff("Nhãn hiển thị", existing.getCustomTag(), incoming.getCustomTag()));
+        if (AuditLogBuilder.differs(existing.getCustomTitle(), incoming.getCustomTitle())) diffs.add(AuditLogBuilder.diff("Tiêu đề tùy chỉnh", existing.getCustomTitle(), incoming.getCustomTitle()));
+        if (AuditLogBuilder.differs(existing.getAuraTheme(), incoming.getAuraTheme())) diffs.add(AuditLogBuilder.diff("Ánh sáng 3D", existing.getAuraTheme(), incoming.getAuraTheme()));
+        if (AuditLogBuilder.differs(existing.getSortOrder(), incoming.getSortOrder())) diffs.add(AuditLogBuilder.diff("Thứ tự", existing.getSortOrder(), incoming.getSortOrder()));
+        if (AuditLogBuilder.differs(existing.getIsActive(), incoming.getIsActive())) diffs.add(AuditLogBuilder.diff("Hiển thị", Boolean.TRUE.equals(existing.getIsActive()) ? "Đang hiện" : "Đang ẩn", Boolean.TRUE.equals(incoming.getIsActive()) ? "Đang hiện" : "Đang ẩn"));
+
         existing.setProductId(incoming.getProductId());
         existing.setTabGroup(incoming.getTabGroup());
         existing.setCustomTag(incoming.getCustomTag());
@@ -158,6 +205,16 @@ public class MotionShowcaseAPI {
 
         MotionShowcaseItem saved = motionShowcaseDAO.save(existing);
         evictMotionShowcaseCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_MOTION_SHOWCASE,
+                "Cập nhật Showcase 3D #" + saved.getId() + " (SP #" + saved.getProductId() + ")",
+                AUDIT_PAGE,
+                "Chỉnh sửa",
+                "Showcase #" + saved.getId() + " (SP #" + saved.getProductId() + ")",
+                null,
+                diffs);
         return ResponseEntity.ok(saved);
     }
 
@@ -169,10 +226,21 @@ public class MotionShowcaseAPI {
         if (existing == null) {
             return ResponseEntity.notFound().build();
         }
-        boolean nextState = active != null ? active : !Boolean.TRUE.equals(existing.getIsActive());
+        boolean wasActive = Boolean.TRUE.equals(existing.getIsActive());
+        boolean nextState = active != null ? active : !wasActive;
         existing.setIsActive(nextState);
         MotionShowcaseItem saved = motionShowcaseDAO.save(existing);
         evictMotionShowcaseCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_MOTION_SHOWCASE,
+                (nextState ? "Hiện" : "Ẩn") + " sản phẩm Showcase 3D #" + saved.getId() + " (SP #" + saved.getProductId() + ")",
+                AUDIT_PAGE,
+                "Bật / Tắt hiển thị",
+                "Showcase #" + saved.getId() + " (SP #" + saved.getProductId() + ")",
+                null,
+                List.of(AuditLogBuilder.diff("Hiển thị", wasActive ? "Đang hiện" : "Đang ẩn", nextState ? "Đang hiện" : "Đang ẩn")));
         return ResponseEntity.ok(saved);
     }
 
@@ -193,17 +261,38 @@ public class MotionShowcaseAPI {
             }
         }
         evictMotionShowcaseCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_MOTION_SHOWCASE,
+                "Sắp xếp lại thứ tự " + orderedIds.size() + " mục Showcase 3D",
+                AUDIT_PAGE,
+                "Sắp xếp thứ tự",
+                "Danh sách ID: " + orderedIds,
+                null,
+                null);
         return ResponseEntity.ok(motionShowcaseDAO.findAllByOrderBySortOrderAscIdAsc());
     }
 
     @DeleteMapping("/{id}")
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> delete(@PathVariable Integer id) {
-        if (!motionShowcaseDAO.existsById(id)) {
+        MotionShowcaseItem existing = motionShowcaseDAO.findById(id).orElse(null);
+        if (existing == null) {
             return ResponseEntity.notFound().build();
         }
         motionShowcaseDAO.deleteById(id);
         evictMotionShowcaseCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.DELETE_MOTION_SHOWCASE,
+                "Gỡ sản phẩm #" + existing.getProductId() + " khỏi Showcase 3D",
+                AUDIT_PAGE,
+                "Xóa khỏi Showcase",
+                "Showcase #" + id + " (SP #" + existing.getProductId() + ")",
+                null,
+                null);
         return ResponseEntity.ok(new MessageResponse("Đã gỡ sản phẩm khỏi Showcase 3D."));
     }
 
@@ -218,6 +307,16 @@ public class MotionShowcaseAPI {
                 motionShowcaseDAO.deleteAll();
             }
             evictMotionShowcaseCache();
+            AuditLogBuilder.logSafely(
+                    userHistoryService,
+                    httpRequest,
+                    UserActionType.DELETE_MOTION_SHOWCASE,
+                    "Xóa nhanh toàn bộ " + count + " mục khỏi Showcase 3D",
+                    AUDIT_PAGE,
+                    "Xóa toàn bộ",
+                    count + " mục Showcase 3D",
+                    null,
+                    null);
             return ResponseEntity.ok(Map.of(
                     "deletedCount", count,
                     "items", List.of()
@@ -262,6 +361,16 @@ public class MotionShowcaseAPI {
         }
 
         evictMotionShowcaseCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.DELETE_MOTION_SHOWCASE,
+                "Gỡ hàng loạt " + deletedCount + " mục khỏi Showcase 3D",
+                AUDIT_PAGE,
+                "Xóa hàng loạt",
+                "Mã mục: " + uniqueIds,
+                null,
+                null);
         return ResponseEntity.ok(Map.of(
                 "deletedCount", deletedCount,
                 "items", remaining

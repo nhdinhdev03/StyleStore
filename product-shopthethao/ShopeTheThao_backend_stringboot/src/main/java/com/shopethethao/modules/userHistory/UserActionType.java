@@ -75,6 +75,18 @@ public enum UserActionType {
     UPDATE_VOUCHER, // Cập nhật mã giảm giá
     DELETE_VOUCHER, // Xóa mã giảm giá
 
+    CREATE_HERO_SLIDE, // Thêm slide banner trang chủ
+    UPDATE_HERO_SLIDE, // Cập nhật slide banner trang chủ
+    DELETE_HERO_SLIDE, // Xóa slide banner trang chủ
+
+    CREATE_ANNOUNCEMENT, // Thêm thông báo / dịp lễ
+    UPDATE_ANNOUNCEMENT, // Cập nhật thông báo / dịp lễ
+    DELETE_ANNOUNCEMENT, // Xóa thông báo / dịp lễ
+
+    CREATE_MOTION_SHOWCASE, // Ghim sản phẩm Showcase 3D
+    UPDATE_MOTION_SHOWCASE, // Cập nhật Showcase 3D
+    DELETE_MOTION_SHOWCASE, // Gỡ sản phẩm khỏi Showcase 3D
+
     // --- Customer Engagement & Misc ---
     CREATE_COMMENT, // Gửi bình luận / đánh giá
     UPDATE_COMMENT, // Cập nhật bình luận

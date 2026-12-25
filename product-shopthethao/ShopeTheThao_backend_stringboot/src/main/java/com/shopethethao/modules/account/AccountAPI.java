@@ -52,6 +52,7 @@ import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.modules.verification.Verifications;
 import com.shopethethao.modules.verification.VerificationsDAO;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.TokenHashUtil;
 
 import jakarta.transaction.Transactional;
@@ -416,31 +417,23 @@ public class AccountAPI {
             verifications.setExpiresAt(LocalDateTime.now().plusYears(10));
             verifications.setUsedAt(LocalDateTime.now());
             verificationDAO.save(verifications);
-            // Create detailed log message
-            StringBuilder rolesStr = new StringBuilder();
-            account.getRoles().forEach(role -> rolesStr.append("\n  - ").append(role.getName()));
+            String rolesJoined = account.getRoles().stream()
+                    .map(r -> r.getName().name())
+                    .collect(java.util.stream.Collectors.joining(", "));
+            String logMessage = AuditLogBuilder.format(
+                    getActorRoleLabel() + ": " + getCurrentUserId() + " đã tạo tài khoản khách hàng #" + account.getId(),
+                    "Quản lý khách hàng",
+                    "Thêm mới",
+                    "#" + account.getId() + " — " + (account.getFullname() != null ? account.getFullname() : account.getId()),
+                    List.of(
+                            AuditLogBuilder.kv("Họ tên", account.getFullname()),
+                            AuditLogBuilder.kv("Email", account.getEmail()),
+                            AuditLogBuilder.kv("SĐT", account.getPhone()),
+                            AuditLogBuilder.kv("Vai trò", rolesJoined),
+                            AuditLogBuilder.kv("Trạng thái", account.getStatus() == 1 ? "Hoạt động" : "Khóa"),
+                            AuditLogBuilder.kv("Địa chỉ", account.getAddress() != null ? account.getAddress() : "Chưa cập nhật")),
+                    null);
 
-            String logMessage = String.format("""
-                    %s: %s đã tạo tài khoản mới
-                    Chi tiết:
-                    - ID: %s
-                    - Họ tên: %s
-                    - Email: %s
-                    - Số điện thoại: %s
-                    - Vai trò: %s
-                    - Trạng thái: %s
-                    - Địa chỉ: %s""",
-                    getActorRoleLabel(),
-                    getCurrentUserId(),
-                    account.getId(),
-                    account.getFullname(),
-                    account.getEmail(),
-                    account.getPhone(),
-                    rolesStr.toString(),
-                    account.getStatus() == 1 ? "Hoạt động" : "Khóa",
-                    account.getAddress() != null ? account.getAddress() : "Chưa cập nhật");
-
-            // Log the action
             userHistoryService.logUserAction(
                     getCurrentUserId(),
                     UserActionType.CREATE_ACCOUNT,
@@ -526,15 +519,31 @@ public class AccountAPI {
                 }
             }
 
+            if (AuditLogBuilder.differs(account.getAddress(), updatedAccount.getAddress())) {
+                changes.add(AuditLogBuilder.diff("Địa chỉ", account.getAddress(), updatedAccount.getAddress()));
+            }
+            if (AuditLogBuilder.differs(account.getBirthday(), updatedAccount.getBirthday())) {
+                changes.add(AuditLogBuilder.diff("Ngày sinh", account.getBirthday(), updatedAccount.getBirthday()));
+            }
+            if (AuditLogBuilder.differs(account.getGender(), updatedAccount.getGender())) {
+                changes.add(AuditLogBuilder.diff("Giới tính", account.getGender(), updatedAccount.getGender()));
+            }
             account.setAddress(updatedAccount.getAddress());
             account.setBirthday(updatedAccount.getBirthday());
             account.setGender(updatedAccount.getGender());
             account.setImage(updatedAccount.getImage());
             if (updatedAccount.getVerified() != null) {
+                if (AuditLogBuilder.differs(account.getVerified(), updatedAccount.getVerified())) {
+                    changes.add(AuditLogBuilder.diff("Xác minh Email", account.getVerified(), updatedAccount.getVerified()));
+                }
                 account.setVerified(updatedAccount.getVerified());
             }
             if (isStrictAdmin) {
-                account.setPoints(Math.max(0, updatedAccount.getPoints()));
+                int nextPoints = Math.max(0, updatedAccount.getPoints());
+                if (account.getPoints() != nextPoints) {
+                    changes.add(AuditLogBuilder.diff("Điểm tích lũy", account.getPoints(), nextPoints));
+                }
+                account.setPoints(nextPoints);
             }
 
             if (updatedAccount.getPassword() != null && !updatedAccount.getPassword().isEmpty()) {
@@ -567,14 +576,13 @@ public class AccountAPI {
                 }
             }
 
-            String logMessage = String.format("""
-                    %s: %s đã cập nhật tài khoản #%s
-                    Chi tiết thay đổi:
-                    %s""",
-                    getActorRoleLabel(),
-                    currentUserId,
-                    id,
-                    changes.isEmpty() ? "Không có thay đổi" : String.join("\n", changes));
+            String logMessage = AuditLogBuilder.format(
+                    getActorRoleLabel() + ": " + currentUserId + " đã cập nhật tài khoản #" + id,
+                    "Quản lý khách hàng",
+                    "Chỉnh sửa",
+                    "#" + id + " — " + (account.getFullname() != null ? account.getFullname() : id),
+                    null,
+                    changes);
 
             userHistoryService.logUserAction(
                     currentUserId,
@@ -617,19 +625,15 @@ public class AccountAPI {
             }
             accountService.deleteAccount(id, currentUserId);
 
-            String logMessage = String.format("""
-                    %s: %s đã chuyển tài khoản vào Thùng rác
-                    Chi tiết tài khoản:
-                    - ID: %s
-                    - Họ tên: %s
-                    - Email: %s
-                    - Số điện thoại: %s""",
-                    getActorRoleLabel(),
-                    currentUserId,
-                    existingAccount.getId(),
-                    existingAccount.getFullname(),
-                    existingAccount.getEmail(),
-                    existingAccount.getPhone());
+            String logMessage = AuditLogBuilder.format(
+                    getActorRoleLabel() + ": " + currentUserId + " đã chuyển tài khoản #" + existingAccount.getId() + " vào Thùng rác",
+                    "Quản lý khách hàng",
+                    "Xóa vào Thùng rác",
+                    "#" + existingAccount.getId() + " — " + (existingAccount.getFullname() != null ? existingAccount.getFullname() : existingAccount.getId()),
+                    List.of(
+                            AuditLogBuilder.kv("Email", existingAccount.getEmail()),
+                            AuditLogBuilder.kv("SĐT", existingAccount.getPhone())),
+                    null);
 
             userHistoryService.logUserAction(
                     currentUserId,

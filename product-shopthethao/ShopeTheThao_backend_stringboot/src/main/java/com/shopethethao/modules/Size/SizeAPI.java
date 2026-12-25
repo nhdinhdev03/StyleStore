@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.service.AdminLogService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -120,16 +121,13 @@ public class SizeAPI {
 
             Size savedSize = sizeDAO.save(size);
 
-            String logMessage = String.format("""
-                Thêm kích thước - %s
-                Chi tiết:
-                - Mã: %d
-                - Tên kích thước: %s
-                - Thứ tự sắp xếp: %d""",
-                    authentication.getName(),
-                    savedSize.getId(),
-                    savedSize.getName(),
-                    savedSize.getSortOrder());
+            String logMessage = AuditLogBuilder.format(
+                    "Thêm kích cỡ mới #" + savedSize.getId() + ": " + savedSize.getName(),
+                    "Kích cỡ",
+                    "Thêm mới",
+                    "#" + savedSize.getId() + " — " + savedSize.getName(),
+                    List.of(AuditLogBuilder.kv("Thứ tự sắp xếp", savedSize.getSortOrder())),
+                    null);
 
             adminLogService.logAdminAction(authentication.getName(), request, logMessage, "SIZE");
 
@@ -192,12 +190,13 @@ public class SizeAPI {
 
             if (!changes.isEmpty()) {
                 Size updatedSize = sizeDAO.save(existingSize);
-                String changeLog = String.format("""
-                    Cập nhật kích thước - %s
-                    Chi tiết thay đổi:
-                    %s""",
-                        authentication.getName(),
-                        String.join(System.lineSeparator(), changes));
+                String changeLog = AuditLogBuilder.format(
+                        "Cập nhật kích cỡ #" + id + ": " + updatedSize.getName(),
+                        "Kích cỡ",
+                        "Chỉnh sửa",
+                        "#" + id + " — " + updatedSize.getName(),
+                        null,
+                        changes);
 
                 adminLogService.logAdminAction(authentication.getName(), request, changeLog, "SIZE");
 
@@ -240,12 +239,13 @@ public class SizeAPI {
             size.setDeletedBy(authentication.getName());
             sizeDAO.save(size);
 
-            String logMessage = String.format("""
-                Chuyển kích thước vào Thùng rác - %s
-                Chi tiết:
-                - Mã: %d
-                - Tên kích thước: %s""",
-                    authentication.getName(), id, size.getName());
+            String logMessage = AuditLogBuilder.format(
+                    "Xóa kích cỡ #" + id + " (" + size.getName() + ") vào Thùng rác",
+                    "Kích cỡ",
+                    "Xóa vào Thùng rác",
+                    "#" + id + " — " + size.getName(),
+                    null,
+                    null);
             adminLogService.logAdminAction(authentication.getName(), request, logMessage, "SIZE");
 
             boolean isAdmin = authentication != null && authentication.getAuthorities().stream()

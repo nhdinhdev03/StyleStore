@@ -33,6 +33,7 @@ import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.service.AdminLogService;
 import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.StorefrontCacheService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
 import com.shopethethao.utils.SlugUtil;
 
@@ -163,15 +164,15 @@ public class CategorieAPI {
             Categorie savedCategory = dao.save(category);
             evictCategoryCaches();
 
-            // Create detailed log message with admin info
-            String logMessage = String.format("""
-                    ADMIN: %s đã thêm danh mục mới
-                    Chi tiết:
-                    - Tên danh mục: %s
-                    - Mô tả: %s""",
-                    authentication.getName(),
-                    savedCategory.getName(),
-                    savedCategory.getDescription() != null ? savedCategory.getDescription() : "Không có");
+            String logMessage = AuditLogBuilder.format(
+                    "Thêm danh mục mới #" + savedCategory.getId() + ": " + savedCategory.getName(),
+                    "Danh mục sản phẩm",
+                    "Thêm mới",
+                    "#" + savedCategory.getId() + " — " + savedCategory.getName(),
+                    List.of(
+                            AuditLogBuilder.kv("Slug", savedCategory.getSlug()),
+                            AuditLogBuilder.kv("Mô tả", savedCategory.getDescription() != null ? savedCategory.getDescription() : "Không có")),
+                    null);
 
             // Log user action
             adminLogService.logAdminAction(
@@ -256,14 +257,13 @@ public class CategorieAPI {
                 Categorie updatedCategory = dao.save(existingCategory);
                 evictCategoryCaches();
 
-                // Create detailed change log
-                String changeLog = String.format("""
-                        ADMIN: %s đã cập nhật danh mục #%d%n
-                        Chi tiết thay đổi:%n
-                        %s""",
-                        authentication.getName(),
-                        id,
-                        String.join(System.lineSeparator(), changes));
+                String changeLog = AuditLogBuilder.format(
+                        "Cập nhật danh mục #" + id + ": " + updatedCategory.getName(),
+                        "Danh mục sản phẩm",
+                        "Chỉnh sửa",
+                        "#" + id + " — " + updatedCategory.getName(),
+                        null,
+                        changes);
 
                 // Log the admin action
                 adminLogService.logAdminAction(
@@ -318,15 +318,13 @@ public class CategorieAPI {
             dao.save(cat);
             evictCategoryCaches();
 
-            // Create detailed log message
-            String logMessage = String.format("""
-                    ADMIN: %s đã chuyển danh mục vào Thùng rác
-                    Chi tiết:
-                    - ID: %d
-                    - Tên danh mục: %s""",
-                    authentication.getName(),
-                    id,
-                    categoryName);
+            String logMessage = AuditLogBuilder.format(
+                    "Xóa danh mục #" + id + " (" + categoryName + ") vào Thùng rác",
+                    "Danh mục sản phẩm",
+                    "Xóa vào Thùng rác",
+                    "#" + id + " — " + categoryName,
+                    null,
+                    null);
 
             adminLogService.logAdminAction(
                     authentication.getName(),

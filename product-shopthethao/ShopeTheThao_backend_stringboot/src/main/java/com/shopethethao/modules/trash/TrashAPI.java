@@ -54,6 +54,7 @@ import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.StorefrontCacheService;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.persistence.EntityManager;
@@ -506,12 +507,17 @@ public class TrashAPI {
             }
 
             if (actor != null && userHistoryService != null) {
-                userHistoryService.logUserActionSafely(
+                AuditLogBuilder.logSafely(
+                        userHistoryService,
                         actor,
+                        request,
                         UserActionType.RESTORE_DATA,
                         "Khôi phục từ Thùng rác: " + restoredLabel,
-                        request != null ? request.getRemoteAddr() : null,
-                        request != null ? request.getHeader("User-Agent") : null,
+                        "Thùng rác hệ thống",
+                        "Khôi phục",
+                        restoredLabel,
+                        List.of(AuditLogBuilder.kv("Phân hệ", mod)),
+                        null,
                         1);
             }
 
@@ -682,12 +688,17 @@ public class TrashAPI {
             }
 
             if (actor != null && userHistoryService != null) {
-                userHistoryService.logUserActionSafely(
+                AuditLogBuilder.logSafely(
+                        userHistoryService,
                         actor,
+                        request,
                         UserActionType.PERMANENT_DELETE_DATA,
                         "Xóa vĩnh viễn khỏi Thùng rác: " + deletedLabel,
-                        clientIp,
-                        userAgent,
+                        "Thùng rác hệ thống",
+                        "Xóa vĩnh viễn",
+                        deletedLabel,
+                        List.of(AuditLogBuilder.kv("Phân hệ", mod)),
+                        null,
                         1);
             }
 

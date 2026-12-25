@@ -111,6 +111,7 @@ const NotificationDropdown = () => {
   const [unreadAdminCount, setUnreadAdminCount] = useState(0);
   const [activeTabKey, setActiveTabKey] = useState("1");
   const [viewMode, setViewMode] = useState("unread"); // "unread" | "all"
+  const [opFilter, setOpFilter] = useState("ALL");
   const [selectedNotification, setSelectedNotification] = useState(null);
   const [detailModalVisible, setDetailModalVisible] = useState(false);
 
@@ -343,7 +344,7 @@ const NotificationDropdown = () => {
               const latestSummary = buildReadableActivitySummary(newItems[0]);
               message.info(
                 newItems.length === 1
-                  ? `${latestSummary.actorName}: ${latestSummary.headline}`
+                  ? `[${latestSummary.roleMeta.label}] ${latestSummary.actorName} · ${latestSummary.opMeta.shortLabel} @ ${latestSummary.pageLabel}: ${latestSummary.headline}`
                   : `Có ${newItems.length} hoạt động quản trị mới`
               );
             }
@@ -442,6 +443,7 @@ const NotificationDropdown = () => {
     const isUnread = item.readStatus === 0;
     const isFailed = item.status !== 1;
     const DeviceIcon = summary.deviceType === "mobile" ? Smartphone : Monitor;
+    const isAuth = isAuthActionType(item.actionType);
 
     return (
       <div
@@ -472,11 +474,21 @@ const NotificationDropdown = () => {
           </div>
 
           <div className="notif-badges-row">
+            <span className={`notif-op-pill border ${summary.opMeta.badgeClass}`}>
+              {summary.opMeta.shortLabel}
+            </span>
+            {!isAuth && (
+              <span className="notif-page-pill" title={summary.pageLabel}>
+                {summary.pageLabel}
+              </span>
+            )}
             <span className={`notif-role-pill border ${summary.roleMeta.pillClass}`}>
               {summary.roleMeta.label}
             </span>
-            {!isAuthActionType(item.actionType) && (
-              <span className="notif-meta-pill">{summary.actorName}</span>
+            {!isAuth && (
+              <span className="notif-meta-pill" title={summary.actorName}>
+                {summary.actorName}
+              </span>
             )}
             {summary.method && (
               <span className="notif-meta-pill">{summary.method}</span>
@@ -488,9 +500,19 @@ const NotificationDropdown = () => {
             )}
           </div>
 
+          {summary.diffPreview && (
+            <div className="notif-diff-chip" title={summary.diffPreview}>
+              {summary.diffPreview}
+            </div>
+          )}
+
           <div className="notif-desc">
             <DeviceIcon size={11} className="shrink-0 opacity-70" aria-hidden="true" />
-            <span className="truncate">{summary.detailLine}</span>
+            <span className="truncate">
+              {summary.diffPreview
+                ? `${summary.actorName} · ${summary.deviceLabel} · IP ${summary.ipLabel}`
+                : summary.detailLine}
+            </span>
           </div>
         </div>
 
@@ -506,10 +528,15 @@ const NotificationDropdown = () => {
     : "Phạm vi: Tài khoản của bạn & Khách hàng";
 
   const renderFeedPane = (items, unreadCount, type, heading) => {
-    const visibleItems =
+    const baseItems =
       viewMode === "unread"
         ? items.filter((i) => i.readStatus === 0)
-        : items.slice(0, 25);
+        : items;
+
+    const visibleItems =
+      type === "admin" && opFilter !== "ALL"
+        ? baseItems.filter((i) => buildReadableActivitySummary(i).opType === opFilter).slice(0, 25)
+        : baseItems.slice(0, 25);
 
     const isLoadingPane = loading && items.length === 0;
 
@@ -549,8 +576,27 @@ const NotificationDropdown = () => {
             onClick={() => setViewMode("all")}
             className={`notif-filter-pill ${viewMode === "all" ? "active" : ""}`}
           >
-            Tất cả gần đây ({items.length})
+            Tất cả ({items.length})
           </button>
+          {type === "admin" && (
+            <div className="flex items-center gap-1 ml-auto flex-wrap">
+              {[
+                { key: "ALL", label: "Mọi loại" },
+                { key: "CREATE", label: "Thêm" },
+                { key: "UPDATE", label: "Sửa" },
+                { key: "DELETE", label: "Xóa" },
+              ].map((op) => (
+                <button
+                  key={op.key}
+                  type="button"
+                  onClick={() => setOpFilter(op.key)}
+                  className={`notif-filter-pill ${opFilter === op.key ? "active" : ""}`}
+                >
+                  {op.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {isLoadingPane ? (

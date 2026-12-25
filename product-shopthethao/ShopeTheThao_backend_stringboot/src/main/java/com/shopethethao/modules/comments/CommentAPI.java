@@ -29,8 +29,13 @@ import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
 import com.shopethethao.modules.products.Product;
 import com.shopethethao.modules.products.ProductsDAO;
+import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.StorefrontCacheService;
+import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/comment")
@@ -50,6 +55,14 @@ public class CommentAPI {
 
     @Autowired(required = false)
     private CatalogCacheService catalogCacheService;
+
+    @Autowired(required = false)
+    private UserHistoryService userHistoryService;
+
+    @Autowired(required = false)
+    private HttpServletRequest httpRequest;
+
+    private static final String AUDIT_PAGE = "Bình luận & Đánh giá";
 
     private void evictCommentCaches(Integer productId) {
         if (storefrontCacheService != null) {
@@ -145,6 +158,18 @@ public class CommentAPI {
 
         Comment saved = commentDAO.save(comment);
         evictCommentCaches(product.getId());
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.CREATE_COMMENT,
+                "Gửi bình luận cho sản phẩm #" + product.getId() + ": " + product.getName(),
+                AUDIT_PAGE,
+                "Thêm mới",
+                "SP #" + product.getId() + " — " + product.getName(),
+                List.of(
+                        AuditLogBuilder.kv("Đánh giá", rating != null ? rating + " sao" : "Không đánh giá"),
+                        AuditLogBuilder.kv("Nội dung", content)),
+                null);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -198,6 +223,16 @@ public class CommentAPI {
 
         Comment saved = commentDAO.save(reply);
         evictCommentCaches(reply.getProduct() != null ? reply.getProduct().getId() : null);
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_COMMENT,
+                "Phản hồi bình luận #" + rootParentId + " (SP #" + (reply.getProduct() != null ? reply.getProduct().getId() : "N/A") + ")",
+                AUDIT_PAGE,
+                "Phản hồi",
+                "Bình luận #" + rootParentId,
+                List.of(AuditLogBuilder.kv("Nội dung phản hồi", content)),
+                null);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -230,9 +265,20 @@ public class CommentAPI {
 
         Comment existing = commentDAO.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy bình luận."));
+        String oldContent = existing.getContent();
         existing.setContent(content);
         Comment saved = commentDAO.save(existing);
         evictCommentCaches(saved.getProduct() != null ? saved.getProduct().getId() : null);
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_COMMENT,
+                "Chỉnh sửa nội dung bình luận #" + id,
+                AUDIT_PAGE,
+                "Chỉnh sửa",
+                "Bình luận #" + id,
+                null,
+                List.of(AuditLogBuilder.diff("Nội dung", oldContent, content)));
         return ResponseEntity.ok(saved);
     }
 
@@ -241,9 +287,20 @@ public class CommentAPI {
     public ResponseEntity<?> toggleVisibility(@PathVariable Integer id) {
         Comment comment = commentDAO.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy bình luận."));
-        comment.setIsHidden(!Boolean.TRUE.equals(comment.getIsHidden()));
+        boolean wasHidden = Boolean.TRUE.equals(comment.getIsHidden());
+        comment.setIsHidden(!wasHidden);
         Comment saved = commentDAO.save(comment);
         evictCommentCaches(saved.getProduct() != null ? saved.getProduct().getId() : null);
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_COMMENT,
+                (wasHidden ? "Hiện" : "Ẩn") + " bình luận #" + id,
+                AUDIT_PAGE,
+                "Bật / Tắt hiển thị",
+                "Bình luận #" + id + (saved.getProduct() != null ? " (SP #" + saved.getProduct().getId() + ")" : ""),
+                null,
+                List.of(AuditLogBuilder.diff("Hiển thị", wasHidden ? "Đang ẩn" : "Đang hiện", wasHidden ? "Đang hiện" : "Đang ẩn")));
         return ResponseEntity.ok(saved);
     }
 
@@ -275,6 +332,16 @@ public class CommentAPI {
         comment.setDeletedBy(auth.getName());
         commentDAO.save(comment);
         evictCommentCaches(comment.getProduct() != null ? comment.getProduct().getId() : null);
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.DELETE_COMMENT,
+                "Xóa bình luận #" + id,
+                AUDIT_PAGE,
+                "Xóa vào Thùng rác",
+                "Bình luận #" + id + (comment.getProduct() != null ? " (SP #" + comment.getProduct().getId() + ")" : ""),
+                List.of(AuditLogBuilder.kv("Nội dung", comment.getContent())),
+                null);
         boolean isStrictAdmin = auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
         return ResponseEntity.ok(new MessageResponse(isStrictAdmin

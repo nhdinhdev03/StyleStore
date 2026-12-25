@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.service.AdminLogService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -145,18 +146,16 @@ public class SupplierAPI {
 
             Supplier savedSupplier = supplierDao.save(freshSupplier);
             
-            String logMessage = String.format("""
-                    Thêm nhà cung cấp mới:
-                    - Mã: %d
-                    - Tên nhà cung cấp: %s
-                    - Số điện thoại: %s
-                    - Email: %s
-                    - Địa chỉ: %s""",
-                    savedSupplier.getId(),
-                    savedSupplier.getName(),
-                    savedSupplier.getPhoneNumber(),
-                    savedSupplier.getEmail() != null ? savedSupplier.getEmail() : "Không có",
-                    savedSupplier.getAddress() != null ? savedSupplier.getAddress() : "Không có");
+            String logMessage = AuditLogBuilder.format(
+                    "Thêm nhà cung cấp mới #" + savedSupplier.getId() + ": " + savedSupplier.getName(),
+                    "Nhà cung cấp",
+                    "Thêm mới",
+                    "#" + savedSupplier.getId() + " — " + savedSupplier.getName(),
+                    List.of(
+                            AuditLogBuilder.kv("SĐT", savedSupplier.getPhoneNumber()),
+                            AuditLogBuilder.kv("Email", savedSupplier.getEmail() != null ? savedSupplier.getEmail() : "Không có"),
+                            AuditLogBuilder.kv("Địa chỉ", savedSupplier.getAddress() != null ? savedSupplier.getAddress() : "Không có")),
+                    null);
 
             adminLogService.logAdminAction(
                 authentication.getName(),
@@ -248,11 +247,13 @@ public class SupplierAPI {
             if (!changes.isEmpty()) {
                 Supplier updatedSupplier = supplierDao.save(existingSupplier);
 
-                String changeLog = String.format("""
-                    Cập nhật nhà cung cấp #%d:
-                    %s""",
-                    id,
-                    String.join(System.lineSeparator(), changes));
+                String changeLog = AuditLogBuilder.format(
+                        "Cập nhật nhà cung cấp #" + id + ": " + updatedSupplier.getName(),
+                        "Nhà cung cấp",
+                        "Chỉnh sửa",
+                        "#" + id + " — " + updatedSupplier.getName(),
+                        null,
+                        changes);
 
                 adminLogService.logAdminAction(
                     authentication.getName(),
@@ -309,18 +310,15 @@ public class SupplierAPI {
             supplier.setDeletedBy(authentication.getName());
             supplierDao.save(supplier);
 
-            String logMessage = String.format("""
-                Chuyển nhà cung cấp vào Thùng rác:
-                - Mã: %d
-                - Tên nhà cung cấp: %s
-                - Số điện thoại: %s
-                - Email: %s
-                - Địa chỉ: %s""",
-                id,
-                supplier.getName(),
-                supplier.getPhoneNumber(),
-                supplier.getEmail() != null ? supplier.getEmail() : "Không có",
-                supplier.getAddress() != null ? supplier.getAddress() : "Không có");
+            String logMessage = AuditLogBuilder.format(
+                    "Xóa nhà cung cấp #" + id + " (" + supplier.getName() + ") vào Thùng rác",
+                    "Nhà cung cấp",
+                    "Xóa vào Thùng rác",
+                    "#" + id + " — " + supplier.getName(),
+                    List.of(
+                            AuditLogBuilder.kv("SĐT", supplier.getPhoneNumber()),
+                            AuditLogBuilder.kv("Email", supplier.getEmail() != null ? supplier.getEmail() : "Không có")),
+                    null);
 
             adminLogService.logAdminAction(
                 authentication.getName(),

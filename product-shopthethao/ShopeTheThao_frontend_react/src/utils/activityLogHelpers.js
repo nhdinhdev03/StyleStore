@@ -1,4 +1,8 @@
-import { getActionMeta, isAuthActionType } from "pages/Admin/UserHistory/actionMeta";
+import {
+  getActionMeta,
+  getOperationMeta,
+  isAuthActionType,
+} from "pages/Admin/UserHistory/actionMeta";
 
 const ORDER_ACTION_TYPES = new Set([
   "CREATE_ORDER",
@@ -266,9 +270,28 @@ export const formatRelativeTimeVi = (dateString) => {
   }
 };
 
+const stripOuterQuotes = (v) => {
+  const s = String(v ?? "").trim();
+  if (s.length >= 2 && s.startsWith("'") && s.endsWith("'")) {
+    return s.slice(1, -1);
+  }
+  return s;
+};
+
+const tryParseDiffPair = (field, rawValue) => {
+  if (!rawValue) return null;
+  const arrowMatch = rawValue.match(/^(.+?)\s*(?:->|→)\s*(.+)$/);
+  if (!arrowMatch) return null;
+  return {
+    field: field.trim(),
+    before: stripOuterQuotes(arrowMatch[1]),
+    after: stripOuterQuotes(arrowMatch[2]),
+  };
+};
+
 export const parseLogSegments = (note) => {
   if (!note || typeof note !== "string") {
-    return { headline: "", keyValues: [], lines: [] };
+    return { headline: "", keyValues: [], changes: [], lines: [] };
   }
 
   const formatted = formatCurrencyInText(note).trim();
@@ -284,67 +307,135 @@ export const parseLogSegments = (note) => {
       .filter(Boolean);
     const headline = parts[0] || "";
     const keyValues = [];
+    const changes = [];
     const extraLines = [];
 
     parts.slice(1).forEach((part) => {
       const colonIdx = part.indexOf(":");
       if (colonIdx > 0 && colonIdx < 32) {
-        keyValues.push({
-          label: part.slice(0, colonIdx).trim(),
-          value: part.slice(colonIdx + 1).trim(),
-        });
+        const label = part.slice(0, colonIdx).trim();
+        const value = part.slice(colonIdx + 1).trim();
+        const diff = tryParseDiffPair(label, value);
+        if (diff) changes.push(diff);
+        else keyValues.push({ label, value });
       } else {
         extraLines.push(part);
       }
     });
 
-    return { headline, keyValues, lines: extraLines };
+    return { headline, keyValues, changes, lines: extraLines };
   }
 
   const keyValues = [];
+  const changes = [];
   const lines = [];
   let headline = "";
+  let pendingField = null;
+  let pendingOld = null;
 
   rawLines.forEach((line, idx) => {
-    if (line.startsWith("- ")) {
+    // Nested old/new format: "- Tên danh mục:" followed by "+ Cũ: ..." and "+ Mới: ..."
+    if (line.startsWith("+ ")) {
       const body = line.slice(2).trim();
       const colonIdx = body.indexOf(":");
-      if (colonIdx > 0 && colonIdx < 32) {
-        keyValues.push({
-          label: body.slice(0, colonIdx).trim(),
-          value: body.slice(colonIdx + 1).trim(),
-        });
+      if (colonIdx > 0 && colonIdx < 36) {
+        const label = body.slice(0, colonIdx).trim();
+        const value = body.slice(colonIdx + 1).trim();
+        const lowLabel = label.toLowerCase();
+        if (lowLabel === "cũ" && pendingField) {
+          pendingOld = stripOuterQuotes(value);
+          return;
+        }
+        if (lowLabel === "mới" && pendingField) {
+          changes.push({
+            field: pendingField,
+            before: pendingOld ?? "Trống",
+            after: stripOuterQuotes(value),
+          });
+          pendingField = null;
+          pendingOld = null;
+          return;
+        }
+        const diff = tryParseDiffPair(label, value);
+        if (diff) {
+          changes.push(diff);
+          return;
+        }
+        keyValues.push({ label, value: stripOuterQuotes(value) });
+        return;
+      }
+      lines.push(body);
+      return;
+    }
+
+    if (line.startsWith("- ")) {
+      pendingField = null;
+      pendingOld = null;
+      const body = line.slice(2).trim();
+      const colonIdx = body.indexOf(":");
+      if (colonIdx > 0 && colonIdx < 40) {
+        const label = body.slice(0, colonIdx).trim();
+        const value = body.slice(colonIdx + 1).trim();
+        const low = label.toLowerCase();
+
+        if (!value && low !== "thuộc tính thay đổi") {
+          pendingField = label;
+          return;
+        }
+        if (low === "thuộc tính thay đổi") {
+          return;
+        }
+        const diff = tryParseDiffPair(label, value);
+        if (diff) {
+          changes.push(diff);
+        } else {
+          keyValues.push({ label, value });
+        }
       } else {
         lines.push(body);
       }
-    } else if (idx === 0) {
+      return;
+    }
+
+    if (idx === 0) {
       headline = line;
     } else if (!/^Chi tiết.*:?$/i.test(line)) {
       lines.push(line);
     }
   });
 
-  return { headline, keyValues, lines };
+  return { headline, keyValues, changes, lines };
 };
 
 const REDUNDANT_AUTH_KEYS = new Set(["id", "họ tên", "vai trò", "thời gian"]);
+const STRUCTURAL_META_KEYS = new Set(["trang", "thao tác", "đối tượng"]);
 
 /**
- * Builds clean, realistic, human-readable summary fields for Notification cards,
- * Activity Log table rows, and Dashboard feed items.
+ * Builds rich, structured, human-readable summary fields for Notification cards,
+ * Activity Log table rows, and Detail Modals (who, action op, page, target, and attribute diffs).
  */
 export const buildReadableActivitySummary = (item) => {
   if (!item) {
     return {
       actorName: "Hệ thống",
       actionLabel: "Hoạt động",
+      actionColor: "default",
+      opType: "SYSTEM",
+      opMeta: getOperationMeta("SYSTEM"),
+      pageLabel: "Hệ thống",
+      targetLabel: "",
+      route: null,
       headline: "Hoạt động hệ thống",
       detailLine: "",
+      diffPreview: "",
       method: "",
+      changes: [],
       highlights: [],
       deviceLabel: "Không xác định",
+      deviceType: "desktop",
       ipLabel: "Không rõ IP",
       roleMeta: ROLE_BADGE_MAP.USER,
+      parsed: { headline: "", keyValues: [], changes: [], lines: [] },
     };
   }
 
@@ -361,11 +452,27 @@ export const buildReadableActivitySummary = (item) => {
   });
 
   const method = kvMap.get("phương thức") || "";
-  const reason = kvMap.get("lý do") || "";
+  const reason = kvMap.get("lý do") || kvMap.get("lý do khóa") || "";
   const isAuth = isAuthActionType(item.actionType);
 
+  let pageLabel = kvMap.get("trang") || actionMeta.modulePage || "Hệ thống";
+  let opLabelOverride = kvMap.get("thao tác") || "";
+  const targetLabel = kvMap.get("đối tượng") || "";
+
+  let opType = actionMeta.op || "SYSTEM";
+  const noteLower = String(item.note || "").toLowerCase();
+  if (opType === "SYSTEM") {
+    if (opLabelOverride.toLowerCase().includes("xóa") || noteLower.includes("xóa") || noteLower.includes("thùng rác")) opType = "DELETE";
+    else if (opLabelOverride.toLowerCase().includes("thêm") || opLabelOverride.toLowerCase().includes("tạo") || noteLower.includes("thêm mới") || noteLower.includes("tạo mới")) opType = "CREATE";
+    else if (opLabelOverride.toLowerCase().includes("khôi phục") || noteLower.includes("khôi phục")) opType = "RESTORE";
+    else if (opLabelOverride.toLowerCase().includes("sửa") || opLabelOverride.toLowerCase().includes("cập nhật") || noteLower.includes("cập nhật") || parsed.changes.length > 0) opType = "UPDATE";
+  }
+  const opMeta = {
+    ...getOperationMeta(opType),
+    ...(opLabelOverride ? { label: opLabelOverride } : {}),
+  };
+
   let headline = parsed.headline || actionMeta.label;
-  // Clean up technical inline "(PUT /api/...)" from legacy interceptor logs
   headline = headline.replace(/\s*\((?:GET|POST|PUT|PATCH|DELETE)\s+\/api\/[^)]+\)/i, "").trim();
 
   if (isAuth) {
@@ -397,12 +504,22 @@ export const buildReadableActivitySummary = (item) => {
     }
   }
 
-  // Pick meaningful non-redundant key-value highlights
   const highlights = parsed.keyValues.filter(({ label }) => {
     const low = label.toLowerCase();
     if (isAuth && REDUNDANT_AUTH_KEYS.has(low)) return false;
+    if (STRUCTURAL_META_KEYS.has(low)) return false;
     return true;
   });
+
+  const changes = parsed.changes || [];
+  let diffPreview = "";
+  if (changes.length > 0) {
+    const first = changes[0];
+    diffPreview = `${first.field}: ${first.before} → ${first.after}`;
+    if (changes.length > 1) {
+      diffPreview += ` (+${changes.length - 1} thuộc tính)`;
+    }
+  }
 
   let detailLine = "";
   if (isAuth) {
@@ -410,28 +527,38 @@ export const buildReadableActivitySummary = (item) => {
     if (reason && !headline.includes(reason)) parts.push(`Lý do: ${reason}`);
     if (item.userEmail) parts.push(item.userEmail);
     parts.push(device.label);
-    if (item.ipAddress) parts.push(`IP ${formatIpDisplay(item.ipAddress)}`);
+    if (item.ipAddress) parts.push(`IP ${ipLabel}`);
     detailLine = parts.filter(Boolean).join(" · ");
   } else {
-    const summaryParts = highlights
-      .slice(0, 2)
-      .map((kv) => `${kv.label}: ${kv.value}`);
-    if (summaryParts.length > 0) {
-      detailLine = summaryParts.join(" · ");
+    const summaryParts = [];
+    if (diffPreview) {
+      summaryParts.push(diffPreview);
+    } else if (highlights.length > 0) {
+      summaryParts.push(
+        ...highlights.slice(0, 2).map((kv) => `${kv.label}: ${kv.value}`)
+      );
+    } else if (targetLabel) {
+      summaryParts.push(targetLabel);
     } else if (parsed.lines.length > 0) {
-      detailLine = parsed.lines[0];
-    } else {
-      detailLine = `${actorName} · ${device.label} · IP ${ipLabel}`;
+      summaryParts.push(parsed.lines[0]);
     }
+    detailLine = summaryParts.filter(Boolean).join(" · ") || `${actorName} · ${device.label} · IP ${ipLabel}`;
   }
 
   return {
     actorName,
     actionLabel: actionMeta.label,
     actionColor: actionMeta.color,
+    opType,
+    opMeta,
+    pageLabel,
+    targetLabel,
+    route: actionMeta.route || null,
     headline,
     detailLine,
+    diffPreview,
     method,
+    changes,
     highlights,
     deviceLabel: device.label,
     deviceType: device.deviceType,

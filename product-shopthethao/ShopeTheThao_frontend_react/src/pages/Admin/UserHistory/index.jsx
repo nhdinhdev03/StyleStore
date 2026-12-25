@@ -34,6 +34,7 @@ import useClientPagination from "hooks/useClientPagination";
 import {
   ACTION_META,
   AUTH_ACTION_KEYS,
+  OPERATION_FILTER_OPTIONS,
   getActionMeta,
   isAuthActionType,
 } from "./actionMeta";
@@ -67,6 +68,8 @@ const UserHistory = () => {
   const [activeTab, setActiveTab] = useState(isAdmin ? "all" : "auth");
   const [searchText, setSearchText] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
+  const [opFilter, setOpFilter] = useState("ALL");
+  const [pageFilter, setPageFilter] = useState("ALL");
   const [actionFilter, setActionFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [readFilter, setReadFilter] = useState("ALL");
@@ -213,8 +216,25 @@ const UserHistory = () => {
     ];
   }, [isAdmin, activeTab]);
 
+  // Page/Module options derived from visible histories
+  const pageFilterOptions = useMemo(() => {
+    const pages = new Set();
+    histories.forEach((h) => {
+      const p = buildReadableActivitySummary(h).pageLabel;
+      if (p) pages.add(p);
+    });
+    return [
+      { value: "ALL", label: "Mọi trang / phân hệ" },
+      ...Array.from(pages)
+        .sort((a, b) => a.localeCompare(b, "vi"))
+        .map((p) => ({ value: p, label: p })),
+    ];
+  }, [histories]);
+
   const activeFilterCount =
     (roleFilter !== "ALL" ? 1 : 0) +
+    (opFilter !== "ALL" ? 1 : 0) +
+    (pageFilter !== "ALL" ? 1 : 0) +
     (actionFilter !== "ALL" ? 1 : 0) +
     (statusFilter !== "ALL" ? 1 : 0) +
     (readFilter !== "ALL" ? 1 : 0) +
@@ -233,6 +253,18 @@ const UserHistory = () => {
       if (roleFilter !== "ALL") {
         const recordRoleCode = normalizeRoleCode(item.highestRole || item.userRole);
         if (recordRoleCode !== roleFilter) return false;
+      }
+
+      const summary =
+        opFilter !== "ALL" || pageFilter !== "ALL" || query
+          ? buildReadableActivitySummary(item)
+          : null;
+
+      if (opFilter !== "ALL" && summary?.opType !== opFilter) {
+        return false;
+      }
+      if (pageFilter !== "ALL" && summary?.pageLabel !== pageFilter) {
+        return false;
       }
 
       if (actionFilter !== "ALL" && item.actionType !== actionFilter) {
@@ -258,6 +290,10 @@ const UserHistory = () => {
           roleMeta.fullLabel,
           item.actionType,
           meta.label,
+          summary?.opMeta?.label,
+          summary?.pageLabel,
+          summary?.targetLabel,
+          summary?.diffPreview,
           item.note,
           item.deviceInfo,
           item.ipAddress
@@ -292,6 +328,8 @@ const UserHistory = () => {
     isAdmin,
     activeTab,
     roleFilter,
+    opFilter,
+    pageFilter,
     actionFilter,
     statusFilter,
     readFilter,
@@ -365,40 +403,56 @@ const UserHistory = () => {
       },
     },
     {
-      title: "Hành động",
+      title: "Thao tác & Trang",
       dataIndex: "actionType",
       key: "actionType",
-      width: 180,
+      width: 215,
       render: (text, record) => {
         const meta = getActionMeta(text);
         const summary = buildReadableActivitySummary(record);
         return (
-          <Space direction="vertical" size={3}>
-            <Tag color={meta.color} style={{ fontWeight: 600, margin: 0 }}>
-              {meta.label}
-            </Tag>
-            {summary.method && (
-              <span className="text-[11px] text-ink-muted">{summary.method}</span>
-            )}
-          </Space>
+          <div className="flex flex-col gap-1 items-start">
+            <div className="flex items-center gap-1 flex-wrap">
+              <span className={`inline-flex items-center border px-1.5 py-0.5 text-[10.5px] font-semibold ${summary.opMeta.badgeClass}`}>
+                {summary.opMeta.label}
+              </span>
+              <Tag color={meta.color} style={{ fontWeight: 600, margin: 0, fontSize: 11 }}>
+                {meta.label}
+              </Tag>
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] text-ink-secondary">
+              <span className="px-1.5 py-0.5 bg-zinc-100 border border-zinc-200 text-zinc-800 font-medium text-[10.5px]">
+                {summary.pageLabel}
+              </span>
+              {summary.method && (
+                <span className="text-[11px] text-ink-muted">{summary.method}</span>
+              )}
+            </div>
+          </div>
         );
       },
     },
     {
-      title: "Chi tiết hoạt động",
+      title: "Chi tiết & Thuộc tính thay đổi",
       dataIndex: "note",
       key: "note",
-      width: 310,
+      width: 340,
       render: (_, record) => {
         const summary = buildReadableActivitySummary(record);
         return (
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="text-xs font-medium text-ink line-clamp-1">
+          <div className="flex flex-col gap-1 min-w-0">
+            <span className="text-xs font-semibold text-ink line-clamp-1">
               {summary.headline}
             </span>
-            <span className="text-[11px] text-ink-secondary line-clamp-1">
-              {summary.detailLine}
-            </span>
+            {summary.diffPreview ? (
+              <span className="inline-flex items-center px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium truncate">
+                {summary.diffPreview}
+              </span>
+            ) : (
+              <span className="text-[11px] text-ink-secondary line-clamp-1">
+                {summary.detailLine}
+              </span>
+            )}
           </div>
         );
       },
@@ -625,7 +679,7 @@ const UserHistory = () => {
           extra={
             <>
               <Select
-                className="w-full sm:w-[165px] !h-[40px]"
+                className="w-full sm:w-[155px] !h-[40px]"
                 value={roleFilter}
                 options={roleFilterOptions}
                 onChange={(val) => {
@@ -633,8 +687,32 @@ const UserHistory = () => {
                   setCurrentPage(1);
                 }}
               />
+              {isAdmin && (
+                <Select
+                  className="w-full sm:w-[150px] !h-[40px]"
+                  value={opFilter}
+                  options={OPERATION_FILTER_OPTIONS}
+                  onChange={(val) => {
+                    setOpFilter(val);
+                    setCurrentPage(1);
+                  }}
+                />
+              )}
+              {isAdmin && (
+                <Select
+                  className="w-full sm:w-[175px] !h-[40px]"
+                  value={pageFilter}
+                  options={pageFilterOptions}
+                  onChange={(val) => {
+                    setPageFilter(val);
+                    setCurrentPage(1);
+                  }}
+                  showSearch
+                  optionFilterProp="label"
+                />
+              )}
               <Select
-                className="w-full sm:w-[185px] !h-[40px]"
+                className="w-full sm:w-[180px] !h-[40px]"
                 value={actionFilter}
                 options={actionOptions}
                 onChange={(val) => {
@@ -697,6 +775,8 @@ const UserHistory = () => {
           onResetFilters={() => {
             setSearchText("");
             setRoleFilter("ALL");
+            setOpFilter("ALL");
+            setPageFilter("ALL");
             setActionFilter("ALL");
             setStatusFilter("ALL");
             setReadFilter("ALL");
@@ -749,8 +829,15 @@ const UserHistory = () => {
             }
             renderMeta={(record) => {
               const meta = getActionMeta(record.actionType);
+              const summary = buildReadableActivitySummary(record);
               return (
                 <>
+                  <Tag color={summary.opMeta.tagColor} className="!m-0 !text-[10.5px]">
+                    {summary.opMeta.shortLabel}
+                  </Tag>
+                  <Tag color="default" className="!m-0 !text-[10.5px]">
+                    {summary.pageLabel}
+                  </Tag>
                   <Tag color={meta.color} className="!m-0 !text-[10.5px]">
                     {meta.label}
                   </Tag>

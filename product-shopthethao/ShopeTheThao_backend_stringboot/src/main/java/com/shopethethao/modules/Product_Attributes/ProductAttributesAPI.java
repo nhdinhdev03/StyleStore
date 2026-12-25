@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.service.AdminLogService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -137,13 +138,13 @@ public class ProductAttributesAPI {
 
             ProductAttributes savedAttribute = productAttributesDAO.save(attribute);
 
-            // Create detailed log message
-            String logMessage = String.format("""
-                    ADMIN: %s đã thêm thuộc tính mới
-                    Chi tiết:
-                    - Tên thuộc tính: %s""",
-                    authentication.getName(),
-                    savedAttribute.getName());
+            String logMessage = AuditLogBuilder.format(
+                    "Thêm thuộc tính sản phẩm mới #" + savedAttribute.getId() + ": " + savedAttribute.getName(),
+                    "Thuộc tính sản phẩm",
+                    "Thêm mới",
+                    "#" + savedAttribute.getId() + " — " + savedAttribute.getName(),
+                    null,
+                    null);
 
             adminLogService.logAdminAction(
                 authentication.getName(),
@@ -192,13 +193,13 @@ public class ProductAttributesAPI {
             if (!changes.isEmpty()) {
                 ProductAttributes updatedAttribute = productAttributesDAO.save(existingAttribute);
 
-                String changeLog = String.format("""
-                        ADMIN: %s đã cập nhật thuộc tính #%d%n
-                        Chi tiết thay đổi:%n
-                        %s""",
-                        authentication.getName(),
-                        id,
-                        String.join(System.lineSeparator(), changes));
+                String changeLog = AuditLogBuilder.format(
+                        "Cập nhật thuộc tính sản phẩm #" + id + ": " + updatedAttribute.getName(),
+                        "Thuộc tính sản phẩm",
+                        "Chỉnh sửa",
+                        "#" + id + " — " + updatedAttribute.getName(),
+                        null,
+                        changes);
 
                 adminLogService.logAdminAction(
                     authentication.getName(),
@@ -246,15 +247,13 @@ public class ProductAttributesAPI {
                         attribute.setDeletedBy(authentication.getName());
                         productAttributesDAO.save(attribute);
 
-                        // Create detailed log message
-                        String logMessage = String.format("""
-                                ADMIN: %s đã chuyển thuộc tính vào Thùng rác
-                                Chi tiết:
-                                - ID: %d
-                                - Tên thuộc tính: %s""",
-                                authentication.getName(),
-                                id,
-                                attributeName);
+                        String logMessage = AuditLogBuilder.format(
+                                "Xóa thuộc tính sản phẩm #" + id + " (" + attributeName + ") vào Thùng rác",
+                                "Thuộc tính sản phẩm",
+                                "Xóa vào Thùng rác",
+                                "#" + id + " — " + attributeName,
+                                null,
+                                null);
 
                         adminLogService.logAdminAction(
                             authentication.getName(),

@@ -28,7 +28,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
+import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.StorefrontCacheService;
+import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/announcements")
@@ -84,6 +89,14 @@ public class SiteAnnouncementAPI {
 
     @Autowired(required = false)
     private StorefrontCacheService storefrontCacheService;
+
+    @Autowired(required = false)
+    private UserHistoryService userHistoryService;
+
+    @Autowired(required = false)
+    private HttpServletRequest httpRequest;
+
+    private static final String AUDIT_PAGE = "Thông báo & Dịp lễ";
 
     private void evictAnnouncementsCache() {
         if (storefrontCacheService != null) {
@@ -169,6 +182,20 @@ public class SiteAnnouncementAPI {
         payload.setId(null);
         SiteAnnouncement saved = announcementDAO.save(payload);
         evictAnnouncementsCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.CREATE_ANNOUNCEMENT,
+                "Tạo thông báo mới #" + saved.getId() + ": " + saved.getName(),
+                AUDIT_PAGE,
+                "Thêm mới",
+                "#" + saved.getId() + " — " + saved.getName(),
+                List.of(
+                        AuditLogBuilder.kv("Vị trí", saved.getDisplayType()),
+                        AuditLogBuilder.kv("Tiêu đề", saved.getTitle()),
+                        AuditLogBuilder.kv("Chế độ", saved.getRenderMode()),
+                        AuditLogBuilder.kv("Trạng thái", Boolean.TRUE.equals(saved.getIsActive()) ? "Đang bật" : "Đang tắt")),
+                null);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -189,6 +216,16 @@ public class SiteAnnouncementAPI {
         if (error != null) {
             return ResponseEntity.badRequest().body(new MessageResponse(error));
         }
+
+        List<String> diffs = new java.util.ArrayList<>();
+        if (AuditLogBuilder.differs(existing.getName(), incoming.getName())) diffs.add(AuditLogBuilder.diff("Tên chiến dịch", existing.getName(), incoming.getName()));
+        if (AuditLogBuilder.differs(existing.getDisplayType(), incoming.getDisplayType())) diffs.add(AuditLogBuilder.diff("Vị trí hiển thị", existing.getDisplayType(), incoming.getDisplayType()));
+        if (AuditLogBuilder.differs(existing.getRenderMode(), incoming.getRenderMode())) diffs.add(AuditLogBuilder.diff("Chế độ hiển thị", existing.getRenderMode(), incoming.getRenderMode()));
+        if (AuditLogBuilder.differs(existing.getTitle(), incoming.getTitle())) diffs.add(AuditLogBuilder.diff("Tiêu đề", existing.getTitle(), incoming.getTitle()));
+        if (AuditLogBuilder.differs(existing.getThemePreset(), incoming.getThemePreset())) diffs.add(AuditLogBuilder.diff("Giao diện dịp lễ", existing.getThemePreset(), incoming.getThemePreset()));
+        if (AuditLogBuilder.differs(existing.getDisplayScope(), incoming.getDisplayScope())) diffs.add(AuditLogBuilder.diff("Phạm vi hiển thị", existing.getDisplayScope(), incoming.getDisplayScope()));
+        if (AuditLogBuilder.differs(existing.getPriority(), incoming.getPriority())) diffs.add(AuditLogBuilder.diff("Độ ưu tiên", existing.getPriority(), incoming.getPriority()));
+        if (AuditLogBuilder.differs(existing.getIsActive(), incoming.getIsActive())) diffs.add(AuditLogBuilder.diff("Trạng thái", Boolean.TRUE.equals(existing.getIsActive()) ? "Đang bật" : "Đang tắt", Boolean.TRUE.equals(incoming.getIsActive()) ? "Đang bật" : "Đang tắt"));
 
         existing.setName(incoming.getName());
         existing.setDisplayType(incoming.getDisplayType());
@@ -219,6 +256,16 @@ public class SiteAnnouncementAPI {
         existing.setEndsAt(incoming.getEndsAt());
         SiteAnnouncement saved = announcementDAO.save(existing);
         evictAnnouncementsCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_ANNOUNCEMENT,
+                "Cập nhật thông báo #" + saved.getId() + ": " + saved.getName(),
+                AUDIT_PAGE,
+                "Chỉnh sửa",
+                "#" + saved.getId() + " — " + saved.getName(),
+                List.of(AuditLogBuilder.kv("Vị trí", saved.getDisplayType())),
+                diffs.isEmpty() ? List.of(AuditLogBuilder.diff("Nội dung chi tiết", "Đã cập nhật", saved.getTitle())) : diffs);
         return ResponseEntity.ok(saved);
     }
 
@@ -236,21 +283,43 @@ public class SiteAnnouncementAPI {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse("Chỉ ADMIN mới có quyền bật/tắt thông báo chế độ Code tùy chỉnh."));
         }
-        boolean nextState = active != null ? active : !Boolean.TRUE.equals(existing.getIsActive());
+        boolean wasActive = Boolean.TRUE.equals(existing.getIsActive());
+        boolean nextState = active != null ? active : !wasActive;
         existing.setIsActive(nextState);
         SiteAnnouncement saved = announcementDAO.save(existing);
         evictAnnouncementsCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.UPDATE_ANNOUNCEMENT,
+                (nextState ? "Bật" : "Tắt") + " thông báo #" + saved.getId() + ": " + saved.getName(),
+                AUDIT_PAGE,
+                "Bật / Tắt trạng thái",
+                "#" + saved.getId() + " — " + saved.getName(),
+                List.of(AuditLogBuilder.kv("Vị trí", saved.getDisplayType())),
+                List.of(AuditLogBuilder.diff("Trạng thái", wasActive ? "Đang bật" : "Đang tắt", nextState ? "Đang bật" : "Đang tắt")));
         return ResponseEntity.ok(saved);
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> delete(@PathVariable Integer id) {
-        if (!announcementDAO.existsById(id)) {
+        SiteAnnouncement existing = announcementDAO.findById(id).orElse(null);
+        if (existing == null) {
             return ResponseEntity.notFound().build();
         }
         announcementDAO.deleteById(id);
         evictAnnouncementsCache();
+        AuditLogBuilder.logSafely(
+                userHistoryService,
+                httpRequest,
+                UserActionType.DELETE_ANNOUNCEMENT,
+                "Xóa thông báo #" + id + ": " + existing.getName(),
+                AUDIT_PAGE,
+                "Xóa vĩnh viễn",
+                "#" + id + " — " + existing.getName(),
+                List.of(AuditLogBuilder.kv("Vị trí", existing.getDisplayType())),
+                null);
         return ResponseEntity.ok(new MessageResponse("Đã xóa thông báo sự kiện."));
     }
 

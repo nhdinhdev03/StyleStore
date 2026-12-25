@@ -34,6 +34,7 @@ import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.service.AdminLogService;
 import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.StorefrontCacheService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -166,18 +167,16 @@ public class BrandAPI {
             Brand savedBrand = brandsDAO.save(brand);
             evictBrandCaches();
 
-            String logMessage = String.format("""
-                    Thêm thương hiệu mới:
-                    - Mã: %d
-                    - Tên thương hiệu: %s
-                    - Số điện thoại: %s
-                    - Email: %s
-                    - Địa chỉ: %s""",
-                    savedBrand.getId(),
-                    savedBrand.getName(),
-                    savedBrand.getPhoneNumber(),
-                    savedBrand.getEmail() != null ? savedBrand.getEmail() : "Không có",
-                    savedBrand.getAddress() != null ? savedBrand.getAddress() : "Không có");
+            String logMessage = AuditLogBuilder.format(
+                    "Thêm thương hiệu mới #" + savedBrand.getId() + ": " + savedBrand.getName(),
+                    "Thương hiệu",
+                    "Thêm mới",
+                    "#" + savedBrand.getId() + " — " + savedBrand.getName(),
+                    List.of(
+                            AuditLogBuilder.kv("SĐT", savedBrand.getPhoneNumber()),
+                            AuditLogBuilder.kv("Email", savedBrand.getEmail() != null ? savedBrand.getEmail() : "Không có"),
+                            AuditLogBuilder.kv("Địa chỉ", savedBrand.getAddress() != null ? savedBrand.getAddress() : "Không có")),
+                    null);
 
             adminLogService.logAdminAction(
                     authentication.getName(),
@@ -249,11 +248,13 @@ public class BrandAPI {
                 Brand updatedBrand = brandsDAO.save(existingBrand);
                 evictBrandCaches();
 
-                String changeLog = String.format("""
-                        Cập nhật thương hiệu #%d:
-                        %s""",
-                        id,
-                        String.join(System.lineSeparator(), changes));
+                String changeLog = AuditLogBuilder.format(
+                        "Cập nhật thương hiệu #" + id + ": " + updatedBrand.getName(),
+                        "Thương hiệu",
+                        "Chỉnh sửa",
+                        "#" + id + " — " + updatedBrand.getName(),
+                        null,
+                        changes);
 
                 adminLogService.logAdminAction(
                         authentication.getName(),
@@ -311,18 +312,15 @@ public class BrandAPI {
             brandsDAO.save(brand);
             evictBrandCaches();
 
-            String logMessage = String.format("""
-                    Chuyển thương hiệu vào Thùng rác:
-                    - Mã: %d
-                    - Tên thương hiệu: %s
-                    - Số điện thoại: %s
-                    - Email: %s
-                    - Địa chỉ: %s""",
-                    id,
-                    brand.getName(),
-                    brand.getPhoneNumber(),
-                    brand.getEmail() != null ? brand.getEmail() : "Không có",
-                    brand.getAddress() != null ? brand.getAddress() : "Không có");
+            String logMessage = AuditLogBuilder.format(
+                    "Chuyển thương hiệu #" + id + " (" + brand.getName() + ") vào Thùng rác",
+                    "Thương hiệu",
+                    "Xóa vào Thùng rác",
+                    "#" + id + " — " + brand.getName(),
+                    List.of(
+                            AuditLogBuilder.kv("SĐT", brand.getPhoneNumber()),
+                            AuditLogBuilder.kv("Email", brand.getEmail() != null ? brand.getEmail() : "Không có")),
+                    null);
 
             adminLogService.logAdminAction(
                     authentication.getName(),

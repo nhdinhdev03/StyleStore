@@ -37,6 +37,7 @@ import com.shopethethao.modules.account.AccountDAO;
 import com.shopethethao.modules.role.ERole;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -243,15 +244,17 @@ public class LockReasonsAPI {
             lockReasonRepository.save(lockReason);
 
             if (currentUserId != null) {
-                userHistoryService.logUserActionSafely(
+                AuditLogBuilder.logSafely(
+                        userHistoryService,
                         currentUserId,
+                        request,
                         UserActionType.LOCK_ACCOUNT,
-                        String.format("Khóa tài khoản #%s (%s) — Lý do: %s",
-                                account.getId(),
-                                account.getFullname() != null ? account.getFullname() : account.getId(),
-                                reason),
-                        request.getRemoteAddr(),
-                        request.getHeader("User-Agent"),
+                        "Khóa tài khoản #" + account.getId() + " (" + (account.getFullname() != null ? account.getFullname() : account.getId()) + ")",
+                        "Quản lý tài khoản",
+                        "Khóa tài khoản",
+                        "#" + account.getId() + " — " + (account.getFullname() != null ? account.getFullname() : account.getId()),
+                        List.of(AuditLogBuilder.kv("Lý do khóa", reason)),
+                        List.of(AuditLogBuilder.diff("Trạng thái", "Hoạt động", "Bị khóa")),
                         1);
             }
 
@@ -293,14 +296,17 @@ public class LockReasonsAPI {
 
             String currentUserId = getCurrentUserId();
             if (currentUserId != null) {
-                userHistoryService.logUserActionSafely(
+                AuditLogBuilder.logSafely(
+                        userHistoryService,
                         currentUserId,
+                        request,
                         UserActionType.UNLOCK_ACCOUNT,
-                        String.format("Mở khóa tài khoản #%s (%s)",
-                                account.getId(),
-                                account.getFullname() != null ? account.getFullname() : account.getId()),
-                        request.getRemoteAddr(),
-                        request.getHeader("User-Agent"),
+                        "Mở khóa tài khoản #" + account.getId() + " (" + (account.getFullname() != null ? account.getFullname() : account.getId()) + ")",
+                        "Tài khoản bị khóa",
+                        "Mở khóa tài khoản",
+                        "#" + account.getId() + " — " + (account.getFullname() != null ? account.getFullname() : account.getId()),
+                        null,
+                        List.of(AuditLogBuilder.diff("Trạng thái", "Bị khóa", "Hoạt động")),
                         1);
             }
 

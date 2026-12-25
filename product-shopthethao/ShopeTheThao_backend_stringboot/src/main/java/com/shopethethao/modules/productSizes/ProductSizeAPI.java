@@ -24,8 +24,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
+import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.CatalogCacheService;
+import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.SlugUtil;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping({"/api/productsizes", "/api/product-variants"})
@@ -36,6 +41,14 @@ public class ProductSizeAPI {
 
     @Autowired
     private CatalogCacheService catalogCacheService;
+
+    @Autowired(required = false)
+    private UserHistoryService userHistoryService;
+
+    @Autowired(required = false)
+    private HttpServletRequest httpRequest;
+
+    private static final String AUDIT_PAGE = "Biến thể & Tồn kho";
 
     @GetMapping("/get/all")
     public ResponseEntity<List<ProductSize>> findAll() {
@@ -99,6 +112,20 @@ public class ProductSizeAPI {
             }
             ProductSize savedSize = productSizeDao.save(productSize);
             catalogCacheService.evict();
+            AuditLogBuilder.logSafely(
+                    userHistoryService,
+                    httpRequest,
+                    UserActionType.CREATE_PRODUCTSIZE,
+                    "Thêm biến thể SKU " + savedSize.getSku(),
+                    AUDIT_PAGE,
+                    "Thêm mới",
+                    "SKU " + savedSize.getSku() + (savedSize.getProduct() != null ? " (SP #" + savedSize.getProduct().getId() + ")" : ""),
+                    List.of(
+                            AuditLogBuilder.kv("Size", savedSize.getSize() != null ? savedSize.getSize().getName() : "N/A"),
+                            AuditLogBuilder.kv("Màu", savedSize.getColor() != null ? savedSize.getColor().getName() : "Không"),
+                            AuditLogBuilder.kv("Giá bán", AuditLogBuilder.formatMoney(savedSize.getPrice())),
+                            AuditLogBuilder.kv("Tồn kho", savedSize.getQuantity())),
+                    null);
             return ResponseEntity.status(HttpStatus.CREATED).body(savedSize);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
@@ -122,6 +149,16 @@ public class ProductSizeAPI {
             variant.setDeletedBy(actor);
             productSizeDao.save(variant);
             catalogCacheService.evict();
+            AuditLogBuilder.logSafely(
+                    userHistoryService,
+                    httpRequest,
+                    UserActionType.DELETE_PRODUCTSIZE,
+                    "Xóa biến thể #" + id + " (" + variant.getSku() + ")",
+                    AUDIT_PAGE,
+                    "Xóa vào Thùng rác",
+                    "SKU " + variant.getSku(),
+                    List.of(AuditLogBuilder.kv("Tồn kho cuối", variant.getQuantity())),
+                    null);
             return ResponseEntity.noContent().build();
         }
         return ResponseEntity.notFound().build();

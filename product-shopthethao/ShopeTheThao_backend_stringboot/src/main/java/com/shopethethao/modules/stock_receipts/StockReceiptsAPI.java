@@ -58,6 +58,7 @@ import com.shopethethao.modules.suppliers.SupplierDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -357,12 +358,16 @@ public class StockReceiptsAPI {
             List<ReceiptProduct> receiptProducts = new ArrayList<>();
             StringBuilder logMessage = new StringBuilder();
             logMessage.append(String.format("""
-                    ADMIN: %s đã tạo phiếu nhập kho #%d
-                    - Nhà cung cấp: %s
+                    Tạo phiếu nhập kho #%d (NCC: %s)
+                    Chi tiết:
+                    - Trang: Phiếu nhập kho
+                    - Thao tác: Thêm mới
+                    - Đối tượng: Phiếu nhập #%d — %s
                     - Ngày nhập: %s
-                    Danh sách SKU nhập:
+                    - Danh sách SKU nhập:
                     """,
-                    authentication.getName(),
+                    savedStockReceipt.getId(),
+                    supplier.getName(),
                     savedStockReceipt.getId(),
                     supplier.getName(),
                     receiptTime.toLocalDate()));
@@ -545,7 +550,7 @@ public class StockReceiptsAPI {
             userHistoryService.logUserAction(
                     authentication.getName(),
                     UserActionType.UPDATE_STOCK_RECEIPT,
-                    "ADMIN " + authentication.getName() + " đã cập nhật phiếu nhập kho #" + id + "\n" + productDetailsLog,
+                    "Cập nhật phiếu nhập kho #" + id + "\nChi tiết:\n- Trang: Phiếu nhập kho\n- Thao tác: Chỉnh sửa\n- Đối tượng: Phiếu nhập #" + id + "\n" + productDetailsLog,
                     getClientIp(httpRequest),
                     getClientInfo(httpRequest));
 
@@ -611,8 +616,13 @@ public class StockReceiptsAPI {
             userHistoryService.logUserAction(
                     authentication.getName(),
                     UserActionType.DELETE_STOCK_RECEIPT,
-                    String.format("ADMIN: %s đã chuyển phiếu nhập kho #%d (NCC: %s) vào Thùng rác",
-                            authentication.getName(), id, supplierName),
+                    AuditLogBuilder.format(
+                            "Xóa phiếu nhập kho #" + id + " (NCC: " + supplierName + ") vào Thùng rác",
+                            "Phiếu nhập kho",
+                            "Xóa vào Thùng rác",
+                            "Phiếu nhập #" + id + " — " + supplierName,
+                            null,
+                            null),
                     getClientIp(httpRequest),
                     getClientInfo(httpRequest));
 
