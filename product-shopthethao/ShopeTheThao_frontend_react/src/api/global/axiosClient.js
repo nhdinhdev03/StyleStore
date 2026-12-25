@@ -42,6 +42,7 @@ const clearLocalAuthAndNotify = (error, shouldNotifyExpired) => {
   localStorage.removeItem("refreshToken");
   localStorage.removeItem("user");
   localStorage.removeItem("roles");
+  window.dispatchEvent(new Event("ss:auth-cleared"));
   window.dispatchEvent(new Event("auth-change"));
   if (shouldNotifyExpired && hadToken) {
     window.dispatchEvent(
@@ -80,6 +81,10 @@ const requestRefreshedAccessToken = () => {
       const formatted = raw.startsWith("Bearer ") ? raw : `Bearer ${raw}`;
       localStorage.setItem("token", formatted);
       localStorage.removeItem("refreshToken");
+      localStorage.removeItem("roles");
+      window.dispatchEvent(
+        new CustomEvent("ss:token-refreshed", { detail: { token: formatted } })
+      );
       window.dispatchEvent(new Event("auth-change"));
       return formatted;
     })

@@ -1,5 +1,13 @@
 import axiosClient from "api/global/axiosClient";
 import { normalizeRoleName } from "utils/roleManager";
+import {
+  clearVerifiedSession,
+  getVerifiedRoles,
+  getVerifiedUser,
+  setVerifiedSession,
+  syncVerifiedTokenAfterRefresh,
+  updateVerifiedUser,
+} from "utils/authSessionStore";
 
 const AUTH_STORAGE_KEYS = ["token", "refreshToken", "user", "roles"];
 
@@ -17,7 +25,7 @@ const clearAuthStorageOnly = () => {
   } catch {
     // Ignore storage enumeration issues
   }
-  window.dispatchEvent(new Event("auth-change"));
+  clearVerifiedSession({ emit: true });
 };
 
 export const parseJwtPayload = (rawToken) => {
@@ -97,24 +105,26 @@ const persistAuthSession = (data) => {
     gender: data.gender,
     birthday: data.birthday,
     address: data.address,
-    roles: data.roles,
     hasPassword: data.hasPassword !== false,
     authProvider: data.authProvider || "LOCAL",
   };
 
   localStorage.setItem("token", token);
-  // Refresh token is managed strictly via HttpOnly cookie (ss_refresh_token) on /api/auth
+  // Refresh token lives in HttpOnly cookie; user profile & roles live strictly in verified JS memory
   localStorage.removeItem("refreshToken");
-  localStorage.setItem("user", JSON.stringify(userData));
-  localStorage.setItem("roles", JSON.stringify(data.roles));
-  window.dispatchEvent(new Event("auth-change"));
+  localStorage.removeItem("roles");
+  localStorage.removeItem("user");
+
+  const sessionState = setVerifiedSession(token, userData, data.roles);
+  const verifiedRoles = [...sessionState.roles];
+  const userWithVerifiedRoles = { ...userData, roles: verifiedRoles };
 
   return {
     success: true,
     token,
-    data: userData,
-    user: userData,
-    roles: data.roles,
+    data: userWithVerifiedRoles,
+    user: userWithVerifiedRoles,
+    roles: verifiedRoles,
     authProvider: userData.authProvider,
     isNewUser: Boolean(data.isNewUser),
   };
@@ -199,9 +209,6 @@ const authApi = {
   signup: async (values) => {
     const response = await axiosClient.post(endpoints.signup, values);
     const { data } = response;
-    if (data?.user) {
-      localStorage.setItem("user", JSON.stringify(data.user));
-    }
     if (values?.id || values?.email) {
       localStorage.setItem(
         "pendingVerification",
@@ -232,15 +239,10 @@ const authApi = {
         ? response.data.token
         : `Bearer ${response.data.token}`;
       localStorage.setItem("token", nextToken);
+      syncVerifiedTokenAfterRefresh(nextToken);
     }
     if (response?.data?.hasPassword) {
-      const current = safeParseJSON(localStorage.getItem("user"), null);
-      if (current) {
-        localStorage.setItem(
-          "user",
-          JSON.stringify({ ...current, hasPassword: true })
-        );
-      }
+      updateVerifiedUser({ hasPassword: true });
     }
     window.dispatchEvent(new Event("auth-change"));
     return response.data;
@@ -286,23 +288,25 @@ const authApi = {
   },
 
   getUserData() {
+    const token = this.getToken();
+    const verifiedRoles = [...getVerifiedRoles()];
+    const rawUser = this.getUser();
+    const user = rawUser ? { ...rawUser, roles: verifiedRoles } : null;
     return {
-      token: this.getToken(),
-      user: safeParseJSON(localStorage.getItem("user"), null),
-      roles: safeParseJSON(localStorage.getItem("roles"), []),
+      token,
+      user,
+      roles: verifiedRoles,
     };
   },
 
   getUser() {
-    return safeParseJSON(localStorage.getItem("user"), null);
+    const verified = getVerifiedUser();
+    return verified ? { ...verified } : null;
   },
 
   updateStoredUser(partialUser) {
-    const current = this.getUser() || {};
-    const merged = { ...current, ...partialUser };
-    localStorage.setItem("user", JSON.stringify(merged));
-    window.dispatchEvent(new Event("auth-change"));
-    return merged;
+    const updated = updateVerifiedUser(partialUser);
+    return updated ? { ...updated } : null;
   },
 
   logout() {
@@ -340,9 +344,8 @@ const authApi = {
 
   hasRole(role) {
     const target = normalizeRoleName(role);
-    const { roles, user } = this.getUserData();
-    const combined = Array.isArray(roles) && roles.length > 0 ? roles : user?.roles || [];
-    return combined.some((r) => normalizeRoleName(r) === target);
+    const verifiedRoles = getVerifiedRoles();
+    return verifiedRoles.some((r) => normalizeRoleName(r) === target);
   },
 };
 

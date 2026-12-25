@@ -195,7 +195,7 @@ function PublicRouteGuard({
   requiresAuth,
 }) {
   const LayoutWrapper = Layout || LayoutPageDefault;
-  const hasValidAuth = authApi.isAuthenticated() && Boolean(authApi.getUser());
+  const hasValidAuth = authApi.isAuthenticated();
 
   if (requiresUnverified && hasValidAuth) {
     return <Navigate to="/" replace />;

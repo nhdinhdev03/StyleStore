@@ -7,6 +7,7 @@ import {
   ROLE_ALLOWED_ADMIN_ROUTES,
   ROLE_ALLOWED_ACTIONS,
 } from "../hooks/roles";
+import { getVerifiedRoles } from "./authSessionStore";
 
 export const normalizeRoleName = (rawRole) => {
   if (!rawRole) return "";
@@ -43,22 +44,12 @@ export const getLoginMessage = (roles) => {
   return ROLE_MESSAGES[highestRole] || "Đăng nhập thành công!";
 };
 
+/**
+ * Returns ONLY server-verified roles kept in private JS memory (authSessionStore).
+ * Never reads localStorage["roles"] or localStorage["user"].roles so DevTools edits cannot spoof UI roles.
+ */
 export const getStoredRoles = () => {
-  try {
-    const raw = localStorage.getItem("roles");
-    if (raw && raw !== "undefined" && raw !== "null") {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-    const rawUser = localStorage.getItem("user");
-    if (rawUser && rawUser !== "undefined" && rawUser !== "null") {
-      const parsedUser = JSON.parse(rawUser);
-      if (Array.isArray(parsedUser?.roles)) return parsedUser.roles;
-    }
-  } catch {
-    // Ignore storage parse error
-  }
-  return [];
+  return [...getVerifiedRoles()];
 };
 
 export const isStrictAdmin = (userRoles) => {

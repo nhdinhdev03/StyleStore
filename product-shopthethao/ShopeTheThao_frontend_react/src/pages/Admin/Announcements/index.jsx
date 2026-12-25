@@ -50,6 +50,7 @@ import {
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
+import { useAuth } from "hooks/useAuth";
 import { toast as message } from "components/ui/Toast";
 
 const notifyAnnouncementsChanged = () => {
@@ -176,7 +177,8 @@ const AdminAnnouncements = () => {
     return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [fetchAnnouncements]);
 
-  const isAdmin = useMemo(() => isStrictAdmin(getStoredRoles()), []);
+  const { roles: verifiedRoles } = useAuth();
+  const isAdmin = useMemo(() => isStrictAdmin(verifiedRoles), [verifiedRoles]);
 
   const stats = useMemo(() => {
     let live = 0;

@@ -1,31 +1,39 @@
 import { useState, useCallback, useEffect } from "react";
 import authApi from "api/Admin/Auth/auth";
-import axiosClient from "api/global/axiosClient";
-
-let profileSyncInFlight = null;
-let lastSyncedToken = null;
+import {
+  ensureSessionVerified,
+  getSessionVerificationStatus,
+  getVerifiedRoles,
+  isSessionVerifiedForCurrentToken,
+} from "utils/authSessionStore";
 
 const readNormalizedAuthState = () => {
   const authenticated = authApi.isAuthenticated();
   if (!authenticated) {
-    return { authenticated: false, user: null, roles: [] };
+    return {
+      authenticated: false,
+      authVerified: false,
+      verificationStatus: "unauthenticated",
+      user: null,
+      roles: [],
+    };
   }
 
-  const { user: rawUser, roles: storedRoles } = authApi.getUserData();
-  const roles =
-    Array.isArray(storedRoles) && storedRoles.length > 0
-      ? storedRoles
-      : Array.isArray(rawUser?.roles)
-      ? rawUser.roles
-      : [];
-
+  const roles = [...getVerifiedRoles()];
+  const rawUser = authApi.getUser();
   const user = rawUser
     ? { ...rawUser, roles }
     : roles.length > 0
     ? { roles }
     : null;
 
-  return { authenticated, user, roles };
+  return {
+    authenticated,
+    authVerified: isSessionVerifiedForCurrentToken(),
+    verificationStatus: getSessionVerificationStatus(),
+    user,
+    roles,
+  };
 };
 
 export const useAuth = () => {
@@ -45,56 +53,20 @@ export const useAuth = () => {
     };
   }, []);
 
-  // Hydrate latest avatar & profile fields from /accounts/me once per token
+  // Hydrate server-authoritative profile & roles from GET /api/accounts/me once per token
   useEffect(() => {
     if (!authState.authenticated) {
-      lastSyncedToken = null;
       return;
     }
-    const token = authApi.getToken();
-    if (!token || lastSyncedToken === token || profileSyncInFlight) return;
-
-    profileSyncInFlight = axiosClient
-      .get("/accounts/me")
-      .then((res) => {
-        const me = res?.data;
-        if (me && typeof me === "object") {
-          lastSyncedToken = token;
-          const serverRoles = Array.isArray(me.roles)
-            ? me.roles
-                .map((r) => (typeof r === "string" ? r : r?.name))
-                .filter(Boolean)
-            : null;
-          if (serverRoles && serverRoles.length > 0) {
-            localStorage.setItem("roles", JSON.stringify(serverRoles));
-          }
-          authApi.updateStoredUser({
-            id: me.id ?? authState.user?.id,
-            fullname: me.fullname ?? authState.user?.fullname,
-            email: me.email ?? authState.user?.email,
-            phone: me.phone ?? authState.user?.phone,
-            address: me.address ?? authState.user?.address,
-            birthday: me.birthday ?? authState.user?.birthday,
-            gender: me.gender ?? authState.user?.gender,
-            image: me.image ?? authState.user?.image,
-            hasPassword: me.hasPassword !== false,
-            ...(serverRoles && serverRoles.length > 0 ? { roles: serverRoles } : {}),
-          });
-        }
-      })
-      .catch(() => {
-        // Keep cached user from login payload if /accounts/me is temporarily unavailable
-      })
-      .finally(() => {
-        profileSyncInFlight = null;
-      });
-  }, [authState.authenticated, authState.user?.id]);
+    if (!isSessionVerifiedForCurrentToken()) {
+      ensureSessionVerified();
+    }
+  }, [authState.authenticated, authState.authVerified]);
 
   const login = useCallback(async (credentials) => {
     try {
       setLoading(true);
       setError(null);
-      lastSyncedToken = null;
       const result = await authApi.login(credentials);
       setAuthState(readNormalizedAuthState());
       return result;
@@ -107,9 +79,14 @@ export const useAuth = () => {
   }, []);
 
   const logout = useCallback(async () => {
-    lastSyncedToken = null;
     await authApi.logout();
-    setAuthState({ authenticated: false, user: null, roles: [] });
+    setAuthState({
+      authenticated: false,
+      authVerified: false,
+      verificationStatus: "unauthenticated",
+      user: null,
+      roles: [],
+    });
   }, []);
 
   const hasRole = useCallback((role) => authApi.hasRole(role), []);
@@ -124,6 +101,8 @@ export const useAuth = () => {
     user: authState.user,
     roles: authState.roles,
     isAuthenticated: authState.authenticated,
+    authVerified: authState.authVerified,
+    verificationStatus: authState.verificationStatus,
     hasRole,
     getUserData,
   };

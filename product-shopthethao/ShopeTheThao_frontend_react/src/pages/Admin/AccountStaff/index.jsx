@@ -26,6 +26,7 @@ import {
 } from "components/Admin/Accounts/AccountStatusBadges";
 import { ADMIN_ROUTES } from "constants/routeConstants";
 import { getRoleMeta, ADMIN_ACTIONS } from "hooks/roles";
+import { useAuth } from "hooks/useAuth";
 import { getStoredRoles, isStrictAdmin, canPerformAction } from "utils/roleManager";
 import ErrorBoundary from "components/ErrorBoundary";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
@@ -71,19 +72,9 @@ const AccountStaff = () => {
   const [roleLoading, setRoleLoading] = useState(false);
   const [previewImageSrc, setPreviewImageSrc] = useState("");
 
-  const isAdmin = useMemo(() => isStrictAdmin(getStoredRoles()), []);
-  const currentUserId = useMemo(() => {
-    try {
-      const raw = localStorage.getItem("user");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return parsed?.id || parsed?.username || null;
-      }
-    } catch {
-      // Ignore parse error
-    }
-    return null;
-  }, []);
+  const { roles: verifiedRoles, user: verifiedUser } = useAuth();
+  const isAdmin = useMemo(() => isStrictAdmin(verifiedRoles), [verifiedRoles]);
+  const currentUserId = verifiedUser?.id || verifiedUser?.username || null;
 
   const totalPages = useMemo(() => {
     return pagination.totalItems > 0
