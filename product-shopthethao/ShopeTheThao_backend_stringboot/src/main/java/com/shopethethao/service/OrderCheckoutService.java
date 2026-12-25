@@ -50,6 +50,9 @@ import com.shopethethao.modules.invoices.InvoiceDAO;
 import com.shopethethao.modules.invoices.InvoiceStatus;
 import com.shopethethao.modules.invoices.InvoiceStatusHistory;
 import com.shopethethao.modules.invoices.InvoiceStatusHistoryDAO;
+import com.shopethethao.modules.payments.Payment;
+import com.shopethethao.modules.payments.PaymentService;
+import com.shopethethao.modules.payments.PaymentSummaryDTO;
 import com.shopethethao.modules.productSizes.ProductSize;
 import com.shopethethao.modules.productSizes.ProductSizeDAO;
 import com.shopethethao.modules.product_Images.ProductImages;
@@ -103,6 +106,9 @@ public class OrderCheckoutService {
 
     @Autowired(required = false)
     private EmailUtil emailUtil;
+
+    @Autowired(required = false)
+    private PaymentService paymentService;
 
     public InvoiceAllDTO createOrderIdempotent(String userId, CreateInvoiceRequest request, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.trim().isEmpty()) {
@@ -282,6 +288,10 @@ public class OrderCheckoutService {
         String finalNote = buildNoteWithCoupon(request.getNote(), request.getCouponCode(), discount);
         String canonicalPaymentMethod = normalizePaymentMethod(request.getPaymentMethod());
 
+        if (paymentService != null) {
+            paymentService.validateOnlineMethodAvailability(canonicalPaymentMethod);
+        }
+
         Invoice invoice = new Invoice();
         invoice.setUser(customer);
         invoice.setIdempotencyKey(idempotencyUuid != null ? idempotencyUuid : UUID.randomUUID());
@@ -340,7 +350,16 @@ public class OrderCheckoutService {
             statusHistoryDAO.save(hist);
         }
 
-        return mapInvoiceToDetailDTO(savedInvoice, savedDetails);
+        Payment initialPayment = null;
+        if (paymentService != null) {
+            initialPayment = paymentService.createInitialPayment(savedInvoice, canonicalPaymentMethod, userId);
+        }
+
+        InvoiceAllDTO dto = mapInvoiceToDetailDTO(savedInvoice, savedDetails);
+        if (initialPayment != null && paymentService != null) {
+            dto.setPayment(paymentService.toSummaryDTO(initialPayment, savedInvoice));
+        }
+        return dto;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -371,6 +390,11 @@ public class OrderCheckoutService {
                     || targetStatus != InvoiceStatus.CANCELLED) {
                 throw new AccessDeniedException("Khách hàng chỉ có thể hủy đơn hàng khi chưa giao vận.");
             }
+            if (!"COD".equalsIgnoreCase(invoice.getPrimaryPaymentMethod())
+                    && "PAID".equalsIgnoreCase(invoice.getPrimaryPaymentStatus())) {
+                throw new IllegalStateException(
+                        "Đơn hàng đã thanh toán trực tuyến. Vui lòng liên hệ CSKH 1900 6868 để được hỗ trợ hủy và hoàn tiền.");
+            }
         }
 
         if (!isValidStatusTransition(currentStatus, targetStatus)) {
@@ -396,6 +420,12 @@ public class OrderCheckoutService {
             cancelReasonText = cancelReason.getReason();
             restoreStockAndVoucherForReversedInvoice(invoice, "CANCEL");
             updatePaymentStatusOnOrderEvent(invoice, "FAILED");
+            if (paymentService != null) {
+                paymentService.cancelOpenPaymentsForInvoice(
+                        invoice.getId(),
+                        "Đơn hàng đã hủy: " + cancelReasonText,
+                        currentUserId);
+            }
         } else if (targetStatus == InvoiceStatus.RETURNED) {
             restoreStockAndVoucherForReversedInvoice(invoice, "RETURN");
             updatePaymentStatusOnOrderEvent(invoice, "REFUNDED");
@@ -462,6 +492,13 @@ public class OrderCheckoutService {
         dto.setTotalAmount(invoice.getTotalAmount());
         dto.setPaymentMethod(invoice.getPrimaryPaymentMethod());
         dto.setPaymentStatus(invoice.getPrimaryPaymentStatus());
+        dto.setPaidAt(invoice.getPaidAt());
+        if (paymentService != null && invoice.getId() != null) {
+            PaymentSummaryDTO latestPay = paymentService.getLatestSummaryOptional(invoice.getId());
+            if (latestPay != null) {
+                dto.setPayment(latestPay);
+            }
+        }
         if (invoice.getVoucher() != null) {
             dto.setVoucherCode(invoice.getVoucher().getCode());
         }
@@ -617,12 +654,15 @@ public class OrderCheckoutService {
     private void updatePaymentStatusOnOrderEvent(Invoice invoice, String targetPayStatus) {
         if (invoice == null) return;
         String current = invoice.getPrimaryPaymentStatus();
+        boolean isCod = "COD".equalsIgnoreCase(invoice.getPrimaryPaymentMethod());
         if ("FAILED".equals(targetPayStatus)) {
             if ("PENDING".equalsIgnoreCase(current) || "UNPAID".equalsIgnoreCase(current)) {
                 invoice.setPaymentStatus("FAILED");
             }
         } else if ("PAID".equals(targetPayStatus)) {
-            if ("PENDING".equalsIgnoreCase(current) || "UNPAID".equalsIgnoreCase(current)) {
+            // Only COD orders transition UNPAID -> PAID upon delivery.
+            // Online orders MUST be verified strictly via payment gateway webhook / reconciliation API.
+            if (isCod && ("PENDING".equalsIgnoreCase(current) || "UNPAID".equalsIgnoreCase(current))) {
                 invoice.setPaymentStatus("PAID");
                 invoice.setPaidAt(LocalDateTime.now());
             }
@@ -703,10 +743,12 @@ public class OrderCheckoutService {
         if (u.contains("CARD") || u.contains("VISA") || u.contains("THẺ") || u.contains("THE")) {
             return "CARD";
         }
+        if (u.contains("PAYOS")) return "PAYOS";
         if (u.contains("MOMO")) return "MOMO";
-        if (u.contains("VNPAY") || u.contains("QR")) return "VNPAY";
+        if (u.contains("VNPAY")) return "VNPAY";
         if (u.contains("ZALO")) return "ZALOPAY";
-        if (u.contains("BANK") || u.contains("CHUYỂN KHOẢN") || u.contains("CHUYEN KHOAN")) {
+        if (u.contains("SEPAY") || u.contains("VIETQR") || u.contains("QR")
+                || u.contains("BANK") || u.contains("CHUYỂN KHOẢN") || u.contains("CHUYEN KHOAN")) {
             return "BANK_TRANSFER";
         }
         return "COD";

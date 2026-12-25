@@ -22,6 +22,7 @@ public class InvoiceListDTO {
     private BigDecimal totalAmount;
     private String paymentMethod;
     private String paymentStatus;
+    private LocalDateTime paidAt;
     private String customerName;
     private String cancelReason;
 }

@@ -9,15 +9,19 @@ const { Title, Text } = Typography;
 
 const STATUS_META = {
   PENDING: { label: "Chờ xác nhận", color: "gold" },
+  CONFIRMED: { label: "Đã xác nhận", color: "cyan" },
   SHIPPING: { label: "Đang giao hàng", color: "blue" },
   DELIVERED: { label: "Đã giao hàng", color: "green" },
   CANCELLED: { label: "Đã hủy", color: "red" },
+  RETURNED: { label: "Đã hoàn trả", color: "default" },
 };
 
 const PAYMENT_STATUS_META = {
   PAID: { label: "Đã thanh toán", color: "green" },
-  PENDING: { label: "Chưa thanh toán", color: "orange" },
+  UNPAID: { label: "Thu khi giao (COD)", color: "gold" },
+  PENDING: { label: "Chờ thanh toán", color: "orange" },
   FAILED: { label: "Thanh toán thất bại", color: "red" },
+  EXPIRED: { label: "Hết hạn thanh toán", color: "volcano" },
   REFUNDED: { label: "Đã hoàn tiền", color: "purple" },
 };
 

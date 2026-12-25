@@ -200,9 +200,14 @@ public class WebSecurityConfig {
                         "/api/cancel-reason/**",
                         "/api/upload/**").permitAll();
 
-                // Public feedback submission & AI shopping assistant
+                // Public feedback submission, AI shopping assistant, payment capabilities & signed gateway webhooks
                 auth.requestMatchers(HttpMethod.POST, "/api/feedback/submit", "/api/ai/chat").permitAll();
-                auth.requestMatchers(HttpMethod.GET, "/api/ai/status").permitAll();
+                auth.requestMatchers(HttpMethod.GET, "/api/ai/status", "/api/payments/config").permitAll();
+                // Gateway webhooks are fail-closed via HMAC-SHA256 / API Key inside SePayPaymentProvider
+                auth.requestMatchers(HttpMethod.POST, "/api/payments/webhook/**").permitAll();
+                auth.requestMatchers(HttpMethod.POST, "/api/payments/admin/*/reconcile", "/api/payments/admin/*/refund").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers("/api/payments/admin/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
+                auth.requestMatchers("/api/payments/**").authenticated();
 
                 // VULN-C01 FIX: Explicitly lock /api/invoice/get/all BEFORE customer /api/invoice/get/{id}
                 auth.requestMatchers(HttpMethod.GET, "/api/invoice/get/all").hasAnyRole("ADMIN", "MANAGER", "STAFF");

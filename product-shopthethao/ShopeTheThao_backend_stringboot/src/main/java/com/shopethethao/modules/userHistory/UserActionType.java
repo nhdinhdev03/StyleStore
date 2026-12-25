@@ -29,6 +29,9 @@ public enum UserActionType {
     CREATE_ORDER, // Đặt đơn hàng mới
     UPDATE_ORDER_STATUS, // Cập nhật trạng thái đơn hàng
     CANCEL_ORDER, // Hủy đơn hàng
+    PAYMENT_CONFIRMED, // Xác nhận thanh toán trực tuyến
+    PAYMENT_RECONCILED, // Đối soát thanh toán
+    PAYMENT_REFUNDED, // Hoàn tiền thanh toán
 
     // --- Catalog & Inventory Operations ---
     CREATE_PRODUCT, // Thêm sản phẩm mới

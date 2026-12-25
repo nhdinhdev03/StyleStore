@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { History, Search, ArrowUpDown, Lock, RotateCcw, Eye, X } from "lucide-react";
+import { History, Search, ArrowUpDown, Lock, RotateCcw, Eye, X, QrCode } from "lucide-react";
 import { toast as message } from "components/ui/Toast";
 import axiosClient from "api/global/axiosClient";
 import { useShop, formatVND } from "context/ShopContext";
@@ -315,17 +315,47 @@ const Ordershistory = () => {
                 </div>
 
                 <div className="bg-white border border-[#E5E5E5] divide-y divide-[#E5E5E5]">
-                  {monthList.map((order) => (
+                  {monthList.map((order) => {
+                    const numericId = Number(String(order.invoiceId || order.id).replace("#", ""));
+                    const statusUpper = String(order.status || "").toUpperCase();
+                    const payMethod = String(order.paymentMethod || "COD").toUpperCase();
+                    const payStatus = String(order.paymentStatus || "").toUpperCase();
+                    const isOnline = payMethod !== "COD";
+                    const isPaid = payStatus === "PAID";
+                    const needsOnlinePay =
+                      isOnline &&
+                      !isPaid &&
+                      payStatus !== "REFUNDED" &&
+                      !["CANCELLED", "RETURNED", "DELIVERED"].includes(statusUpper);
+
+                    return (
                     <div
                       key={order.invoiceId || order.id}
                       className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors"
                     >
                       <div className="flex flex-col gap-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-[15px] font-mono font-extrabold text-[#0A0A0A]">
                             {order.invoiceId || `#${order.id}`}
                           </span>
                           <StatusBadge status={order.status} size="xs" />
+                          {isOnline && (
+                            <StatusBadge
+                              status={isPaid ? "PAID" : payStatus || "PENDING"}
+                              label={
+                                isPaid
+                                  ? "Đã thanh toán"
+                                  : payStatus === "EXPIRED"
+                                    ? "Hết hạn TT"
+                                    : payStatus === "REFUNDED"
+                                      ? "Đã hoàn tiền"
+                                      : payStatus === "FAILED"
+                                        ? "TT thất bại"
+                                        : "Chờ thanh toán"
+                              }
+                              size="xs"
+                            />
+                          )}
                           <span className="text-xs font-mono text-[#71717A] tabular-nums">
                             {order.orderDate
                               ? new Date(order.orderDate).toLocaleString("vi-VN")
@@ -337,10 +367,21 @@ const Ordershistory = () => {
                         </p>
                       </div>
 
-                      <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#F0F0F0] shrink-0">
-                        <span className="text-base font-mono font-extrabold text-[#0A0A0A] tabular-nums ss-price">
+                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#F0F0F0] shrink-0">
+                        <span className="text-base font-mono font-extrabold text-[#0A0A0A] tabular-nums ss-price mr-1">
                           {formatVND(order.totalAmount)}
                         </span>
+                        {needsOnlinePay && Number.isFinite(numericId) && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => navigate(ROUTES.USER.PAYMENT(numericId))}
+                            leftIcon={<QrCode className="w-3.5 h-3.5" />}
+                            className="!rounded-[2px] !bg-[#C8102E] hover:!bg-[#A00D25] uppercase tracking-[0.04em]"
+                          >
+                            Thanh toán
+                          </Button>
+                        )}
                         <Button
                           variant="secondary"
                           size="sm"
@@ -352,7 +393,8 @@ const Ordershistory = () => {
                         </Button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             ))}

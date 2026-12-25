@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.shopethethao.modules.payments.PaymentSummaryDTO;
 import lombok.Data;
 
 @Data
@@ -22,6 +23,8 @@ public class InvoiceAllDTO {
     private BigDecimal totalAmount;
     private String paymentMethod;
     private String paymentStatus;
+    private LocalDateTime paidAt;
+    private PaymentSummaryDTO payment;
     private String userId;
     private String Fullnames;
     private String cancelReason;

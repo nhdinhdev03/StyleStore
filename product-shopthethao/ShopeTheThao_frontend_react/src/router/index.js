@@ -14,6 +14,7 @@ const Products = lazy(() => import("../pages/User/Products"));
 const Seefulldetails = lazy(() => import("../pages/User/Seefulldetails"));
 const Wishlist = lazy(() => import("../pages/User/wishlist"));
 const Checkout = lazy(() => import("../pages/User/Checkout"));
+const PaymentPage = lazy(() => import("../pages/User/Payment"));
 const Ordershistory = lazy(() => import("../pages/User/Ordershistory"));
 const Cart = lazy(() => import("../pages/User/Cart"));
 const UserProfile = lazy(() => import("../pages/User/UserProfile"));
@@ -91,6 +92,16 @@ export const publicRoutes = [
   { path: ROUTES.USER.WISHLIST, component: Wishlist, layout: LayoutPageDefaultUser },
   { path: ROUTES.USER.CART, component: Cart, layout: LayoutPageDefaultUser },
   { path: ROUTES.USER.CHECKOUT, component: Checkout, layout: LayoutPageDefaultUser },
+  {
+    path: ROUTES.USER.PAYMENT_RETURN,
+    component: PaymentPage,
+    layout: LayoutPageDefaultUser,
+  },
+  {
+    path: ROUTES.USER.PAYMENT_PATTERN,
+    component: PaymentPage,
+    layout: LayoutPageDefaultUser,
+  },
   {
     path: ROUTES.USER.PROFILE,
     component: UserProfile,

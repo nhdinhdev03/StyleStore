@@ -535,25 +535,100 @@ public class EmailUtil {
     return switch (method.trim().toUpperCase(Locale.ROOT)) {
       case "COD" -> "Thanh toán khi nhận hàng (COD)";
       case "CARD" -> "Thẻ tín dụng / Ghi nợ";
+      case "PAYOS" -> "Chuyển khoản VietQR (payOS)";
       case "VNPAY" -> "Ví điện tử & Chuyển khoản VNPay QR";
       case "MOMO" -> "Ví điện tử MoMo";
       case "ZALOPAY" -> "Ví điện tử ZaloPay";
-      case "BANK_TRANSFER" -> "Chuyển khoản ngân hàng";
+      case "BANK_TRANSFER" -> "Chuyển khoản ngân hàng VietQR";
       default -> escapeHtml(method);
     };
   }
 
   private static String formatPaymentStatusLabel(String status) {
     if (status == null || status.isBlank()) {
-      return "Chờ thanh toán khi nhận hàng";
+      return "Chờ thanh toán";
     }
     return switch (status.trim().toUpperCase(Locale.ROOT)) {
       case "PAID" -> "Đã thanh toán";
-      case "PENDING" -> "Thanh toán khi nhận hàng";
-      case "CANCELLED" -> "Đã hủy";
+      case "UNPAID" -> "Thanh toán khi nhận hàng";
+      case "PENDING" -> "Chờ thanh toán trực tuyến";
+      case "FAILED", "CANCELLED" -> "Thanh toán thất bại / Đã hủy";
+      case "EXPIRED" -> "Hết hạn thanh toán";
       case "REFUNDED" -> "Đã hoàn tiền";
       default -> escapeHtml(status);
     };
+  }
+
+  public void sendPaymentConfirmedEmail(String to, InvoiceAllDTO order, String paymentCode, String referenceCode)
+      throws MessagingException {
+    if (to == null || to.isBlank() || order == null) {
+      return;
+    }
+    String orderCode = order.getId() != null ? String.format("#INV-%05d", order.getId()) : "Mới";
+    String paidAtStr = ZonedDateTime.now(VIETNAM_ZONE).format(DATE_TIME_FMT) + " (GMT+7)";
+    String recipientName = escapeHtml(
+        order.getRecipientName() != null && !order.getRecipientName().isBlank()
+            ? order.getRecipientName()
+            : "Quý khách");
+    String refDisplay = escapeHtml(referenceCode != null && !referenceCode.isBlank() ? referenceCode : "Đang đối chiếu");
+    String trackUrl = getFrontendBaseUrl() + "/account/orders";
+    String bodyHtml = String.format("""
+        <p style="margin:0 0 10px 0;font-size:14.5px;color:#0A0A0A;">Xin chào <strong>%s</strong>,</p>
+        <p style="margin:0 0 18px 0;font-size:14px;line-height:1.65;color:#374151;">
+          <strong>StyleStore Vietnam</strong> đã nhận được khoản thanh toán cho đơn hàng <strong>%s</strong>. Đơn hàng của bạn đã tự động chuyển sang trạng thái <strong>Đã xác nhận</strong> để chuẩn bị xuất kho.
+        </p>
+        <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F0FDF4;border:1px solid #BBF7D0;margin:0 0 20px 0;">
+          <tr>
+            <td style="padding:16px 18px;">
+              <table role="presentation" width="100%%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="padding:4px 0;font-size:12px;color:#065F46;font-weight:600;">Mã đơn hàng</td>
+                  <td style="padding:4px 0;font-size:13.5px;color:#064E3B;font-weight:800;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:12px;color:#065F46;font-weight:600;">Mã thanh toán</td>
+                  <td style="padding:4px 0;font-size:13px;color:#064E3B;font-weight:700;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:12px;color:#065F46;font-weight:600;">Mã tham chiếu NH</td>
+                  <td style="padding:4px 0;font-size:13px;color:#064E3B;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:4px 0;font-size:12px;color:#065F46;font-weight:600;">Thời gian ghi nhận</td>
+                  <td style="padding:4px 0;font-size:13px;color:#064E3B;text-align:right;">%s</td>
+                </tr>
+                <tr>
+                  <td style="padding:8px 0 0 0;border-top:1px solid #A7F3D0;font-size:12.5px;color:#065F46;font-weight:700;">Số tiền đã nhận</td>
+                  <td style="padding:8px 0 0 0;border-top:1px solid #A7F3D0;font-size:18px;color:#047857;font-weight:800;text-align:right;">%s₫</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" cellpadding="0" cellspacing="0">
+          <tr>
+            <td>
+              <a href="%s" style="display:inline-block;background-color:#0A0A0A;color:#FFFFFF;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:12px 22px;text-decoration:none;">
+                Theo dõi đơn hàng &rarr;
+              </a>
+            </td>
+          </tr>
+        </table>
+        """,
+        recipientName,
+        escapeHtml(orderCode),
+        escapeHtml(orderCode),
+        escapeHtml(paymentCode != null ? paymentCode : "—"),
+        refDisplay,
+        paidAtStr,
+        formatVnd(order.getTotalAmount()),
+        escapeHtml(trackUrl));
+    String html = wrapBrandEmailLayout(
+        "XÁC NHẬN THANH TOÁN",
+        "Thanh toán đơn hàng " + orderCode + " thành công",
+        "StyleStore đã xác nhận nhận đủ " + formatVnd(order.getTotalAmount()) + "₫ cho đơn " + orderCode,
+        bodyHtml);
+    sendEmail(to.trim(), "[StyleStore] Xác nhận thanh toán thành công " + orderCode, html);
   }
 
   private static String renderPaymentStatusBadge(String status, String label) {

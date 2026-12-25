@@ -101,6 +101,11 @@ const ORDER_STATUS_MAP = {
   LOCKED: { label: "Đã khóa", tone: "danger", Icon: XCircle },
   VERIFIED: { label: "Đã xác thực", tone: "success", Icon: CheckCircle2 },
   UNVERIFIED: { label: "Chưa xác thực", tone: "warning", Icon: Info },
+  PAID: { label: "Đã thanh toán", tone: "success", Icon: CheckCircle2 },
+  UNPAID: { label: "Chưa thanh toán", tone: "neutral", Icon: Clock },
+  FAILED: { label: "Thanh toán thất bại", tone: "danger", Icon: XCircle },
+  EXPIRED: { label: "Hết hạn thanh toán", tone: "danger", Icon: Clock },
+  REFUNDED: { label: "Đã hoàn tiền", tone: "info", Icon: Info },
 };
 
 export const StatusBadge = ({ status, label, size = "sm", className = "" }) => {

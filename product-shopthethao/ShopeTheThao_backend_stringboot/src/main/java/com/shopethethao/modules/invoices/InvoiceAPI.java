@@ -368,6 +368,7 @@ public class InvoiceAPI {
         dto.setTotalAmount(invoice.getTotalAmount());
         dto.setPaymentMethod(invoice.getPrimaryPaymentMethod());
         dto.setPaymentStatus(invoice.getPrimaryPaymentStatus());
+        dto.setPaidAt(invoice.getPaidAt());
         dto.setStatus(invoice.getStatus().toString());
         dto.setCustomerName(invoice.getRecipientName() != null && !invoice.getRecipientName().isEmpty()
                 ? invoice.getRecipientName()

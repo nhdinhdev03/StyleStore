@@ -43,6 +43,9 @@ export const ROUTES = {
     ORDERHISTORY: "/account/order-history",
     CART: "/cart",
     CHECKOUT: "/checkout",
+    PAYMENT: (invoiceId) => `/payment/${encodeURIComponent(String(invoiceId ?? ""))}`,
+    PAYMENT_PATTERN: "/payment/:invoiceId",
+    PAYMENT_RETURN: "/payment/return",
     ORDERS: "/account/orders",
   },
   AUTH: {

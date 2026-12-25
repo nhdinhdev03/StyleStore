@@ -7,6 +7,7 @@ import {
   XCircle,
   MapPin,
   CreditCard,
+  QrCode,
   RotateCcw,
   Eye,
   Lock,
@@ -421,8 +422,18 @@ function Checkorders() {
           <div className="flex flex-col gap-4">
             {filteredOrders.map((order) => {
               const orderCode = order.invoiceId || `#${order.id}`;
+              const numericId = Number(String(order.invoiceId || order.id).replace("#", ""));
               const statusUpper = String(order.status || "").toUpperCase();
-              const canCancel = statusUpper === "PENDING";
+              const payMethod = String(order.paymentMethod || "COD").toUpperCase();
+              const payStatus = String(order.paymentStatus || "").toUpperCase();
+              const isOnline = payMethod !== "COD";
+              const isPaid = payStatus === "PAID";
+              const needsOnlinePay =
+                isOnline &&
+                !isPaid &&
+                payStatus !== "REFUNDED" &&
+                !["CANCELLED", "RETURNED", "DELIVERED"].includes(statusUpper);
+              const canCancel = statusUpper === "PENDING" && !(isOnline && isPaid);
 
               return (
                 <article
@@ -430,11 +441,28 @@ function Checkorders() {
                   className="bg-white border border-[#E5E5E5] hover:border-[#0A0A0A]/40 transition-colors p-4 sm:p-5 flex flex-col gap-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#F0F0F0]">
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[15px] font-mono font-extrabold text-[#0A0A0A] tracking-[0.02em]">
                         {orderCode}
                       </span>
                       <StatusBadge status={order.status} />
+                      {isOnline && (
+                        <StatusBadge
+                          status={isPaid ? "PAID" : payStatus || "PENDING"}
+                          label={
+                            isPaid
+                              ? "Đã thanh toán"
+                              : payStatus === "EXPIRED"
+                                ? "Hết hạn TT"
+                                : payStatus === "REFUNDED"
+                                  ? "Đã hoàn tiền"
+                                  : payStatus === "FAILED"
+                                    ? "TT thất bại"
+                                    : "Chờ thanh toán"
+                          }
+                          size="xs"
+                        />
+                      )}
                     </div>
                     <span className="text-xs font-mono text-[#71717A] tabular-nums">
                       {order.orderDate
@@ -470,7 +498,18 @@ function Checkorders() {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {needsOnlinePay && Number.isFinite(numericId) && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => navigate(ROUTES.USER.PAYMENT(numericId))}
+                            leftIcon={<QrCode className="w-3.5 h-3.5" />}
+                            className="!rounded-[2px] !bg-[#C8102E] hover:!bg-[#A00D25] uppercase tracking-[0.04em]"
+                          >
+                            Thanh toán
+                          </Button>
+                        )}
                         <Button
                           variant="secondary"
                           size="sm"
@@ -550,10 +589,11 @@ function Checkorders() {
                   Ghi chú / Thanh toán
                 </p>
                 <p className="text-[#0A0A0A] m-0">{selectedOrder.note || "Không có ghi chú"}</p>
-                {selectedOrder.detailedInvoices?.[0]?.paymentMethod && (
+                {(selectedOrder.paymentMethod || selectedOrder.detailedInvoices?.[0]?.paymentMethod) && (
                   <p className="text-xs text-[#525252] mt-1 inline-flex items-center gap-1.5 m-0">
                     <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
-                    {selectedOrder.detailedInvoices[0].paymentMethod}
+                    {selectedOrder.paymentMethod || selectedOrder.detailedInvoices[0].paymentMethod}
+                    {selectedOrder.paymentStatus ? ` · ${selectedOrder.paymentStatus}` : ""}
                   </p>
                 )}
               </div>

@@ -22,6 +22,7 @@ import {
 import { StatusBadge } from "components/ui";
 import { formatVND } from "context/ShopContext";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
+import AdminPaymentPanel from "components/Admin/Invoices/AdminPaymentPanel";
 
 import { User as UserOutlined, Calendar as CalendarOutlined, Tag as TagOutlined, ShoppingBag as ShoppingOutlined } from "lucide-react";
 
@@ -73,11 +74,17 @@ const renderPaymentMeta = (record) => {
   const method = String(record?.paymentMethod || "COD").toUpperCase();
   const status = String(record?.paymentStatus || "").toUpperCase();
   const isCod = method === "COD" || method === "TIỀN MẶT" || method === "CASH";
-  const isPaid =
-    status === "PAID" ||
-    status === "COMPLETED" ||
-    status === "SUCCESS" ||
-    status === "ĐÃ THANH TOÁN";
+  const statusMetaMap = {
+    PAID: { label: "Đã thanh toán", dot: "bg-[#10B981]", text: "text-[#047857]" },
+    COMPLETED: { label: "Đã thanh toán", dot: "bg-[#10B981]", text: "text-[#047857]" },
+    SUCCESS: { label: "Đã thanh toán", dot: "bg-[#10B981]", text: "text-[#047857]" },
+    REFUNDED: { label: "Đã hoàn tiền", dot: "bg-[#7C3AED]", text: "text-[#6D28D9]" },
+    FAILED: { label: "Thất bại / Hủy", dot: "bg-[#DC2626]", text: "text-[#B91C1C]" },
+    EXPIRED: { label: "Hết hạn TT", dot: "bg-[#EA580C]", text: "text-[#C2410C]" },
+    PENDING: { label: isCod ? "Thu khi giao" : "Chờ chuyển khoản", dot: "bg-[#D97706]", text: "text-[#B45309]" },
+    UNPAID: { label: isCod ? "Thu khi giao" : "Chưa thanh toán", dot: "bg-[#94A3B8]", text: "text-[#71717a]" },
+  };
+  const statusMeta = statusMetaMap[status] || statusMetaMap.UNPAID;
 
   return (
     <div className="flex flex-col gap-1 items-start">
@@ -89,19 +96,13 @@ const renderPaymentMeta = (record) => {
         }`}
       >
         {isCod ? <Banknote size={12} /> : <CreditCard size={12} />}
-        {isCod ? "COD" : record?.paymentMethod || "Online"}
+        {isCod ? "COD" : record?.paymentMethod === "BANK_TRANSFER" ? "VietQR" : record?.paymentMethod || "Online"}
       </span>
       <span
-        className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-          isPaid ? "text-[#047857]" : "text-[#71717a]"
-        }`}
+        className={`inline-flex items-center gap-1 text-[11px] font-medium ${statusMeta.text}`}
       >
-        <span
-          className={`w-1.5 h-1.5 rounded-full ${
-            isPaid ? "bg-[#10B981]" : "bg-[#94A3B8]"
-          }`}
-        />
-        {isPaid ? "Đã thanh toán" : isCod ? "Thu khi giao" : "Chưa thanh toán"}
+        <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
+        {statusMeta.label}
       </span>
     </div>
   );
@@ -1672,6 +1673,28 @@ const Invoices = () => {
                     </Table.Summary.Row>
                   </Table.Summary>
                 )}
+              />
+            </Card>
+          </Col>
+
+          <Col span={24}>
+            <Card
+              title={
+                <>
+                  <CreditCard size={15} /> Lịch sử thanh toán &amp; Đối soát
+                </>
+              }
+              variant="borderless"
+              className="invoice-card"
+            >
+              <AdminPaymentPanel
+                invoiceId={invoiceDetails.id}
+                onPaymentUpdated={() => {
+                  refreshStatusCounts();
+                  if (invoiceDetails.id) {
+                    DetailedInvoices(invoiceDetails.id);
+                  }
+                }}
               />
             </Card>
           </Col>

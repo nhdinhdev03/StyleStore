@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Banknote,
-  CreditCard,
   QrCode,
   ShieldCheck,
   ArrowLeft,
@@ -22,6 +21,7 @@ import { useAuth } from "hooks/useAuth";
 import authApi from "api/Admin/Auth/auth";
 import axiosClient from "api/global/axiosClient";
 import locationApi from "api/service/locationApi";
+import paymentApi from "api/service/paymentApi";
 import { toast } from "components/ui/Toast";
 import { ROUTES } from "constants/routeConstants";
 import {
@@ -42,24 +42,13 @@ import {
   VietnamAddressPicker,
 } from "components/ui";
 
-const PAYMENT_OPTIONS = [
+const DEFAULT_PAYMENT_OPTIONS = [
   {
     value: "cod",
     label: "Thanh toán khi nhận hàng (COD)",
     description: "Kiểm tra gói hàng và thanh toán tiền mặt trực tiếp cho đơn vị vận chuyển.",
     icon: <Banknote className="w-4 h-4" />,
-  },
-  {
-    value: "card_sandbox",
-    label: "Thẻ tín dụng / Ghi nợ (Sandbox thử nghiệm)",
-    description: "Mô phỏng cổng thanh toán Visa / Mastercard / JCB — không trừ tiền thật.",
-    icon: <CreditCard className="w-4 h-4" />,
-  },
-  {
-    value: "qr_sandbox",
-    label: "Ví điện tử & Chuyển khoản QR (Sandbox thử nghiệm)",
-    description: "Mô phỏng thanh toán MoMo / VNPay QR — an toàn trong môi trường kiểm thử.",
-    icon: <QrCode className="w-4 h-4" />,
+    enabled: true,
   },
 ];
 
@@ -155,6 +144,47 @@ const Checkout = () => {
   const [submitError, setSubmitError] = useState(null);
   const [createdOrder, setCreatedOrder] = useState(null);
   const [profileSynced, setProfileSynced] = useState(false);
+  const [paymentOptions, setPaymentOptions] = useState(DEFAULT_PAYMENT_OPTIONS);
+  const [paymentConfigMeta, setPaymentConfigMeta] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    paymentApi
+      .getConfig()
+      .then((cfg) => {
+        if (!active || !cfg || !Array.isArray(cfg.methods)) return;
+        setPaymentConfigMeta(cfg);
+        const mapped = cfg.methods.map((m) => ({
+          value: m.code,
+          label: m.label,
+          description: m.enabled ? m.description : (m.unavailableReason || m.description),
+          icon: m.code === "cod" ? <Banknote className="w-4 h-4" /> : <QrCode className="w-4 h-4" />,
+          badge: m.sandbox
+            ? "Sandbox"
+            : m.enabled && m.code !== "cod"
+              ? "Tự động 24/7"
+              : !m.enabled
+                ? "Tạm khóa"
+                : null,
+          disabled: !m.enabled,
+        }));
+        setPaymentOptions(mapped);
+        setFormData((prev) => {
+          const current = mapped.find((opt) => opt.value === prev.paymentMethod);
+          if (!current || current.disabled) {
+            return { ...prev, paymentMethod: "cod" };
+          }
+          return prev;
+        });
+      })
+      .catch(() => {
+        // Safe fallback: keep COD available even if payment config call fails transiently
+        if (active) setPaymentOptions(DEFAULT_PAYMENT_OPTIONS);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const idempotencyKeyRef = useRef(generateIdempotencyKey());
   const errorSummaryRef = useRef(null);
@@ -527,7 +557,7 @@ const Checkout = () => {
     try {
       const cleanPhone = formData.phone.replace(/[\s\-().]/g, "");
       const cleanStreet = cleanAddressStreet(formData.address);
-      const chosenPayment = PAYMENT_OPTIONS.find(
+      const chosenPayment = paymentOptions.find(
         (p) => p.value === formData.paymentMethod
       );
 
@@ -583,10 +613,18 @@ const Checkout = () => {
           note: formData.note,
         });
       }
-      setCreatedOrder(response);
-      window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
       // Generate fresh idempotency key for any subsequent order
       idempotencyKeyRef.current = generateIdempotencyKey();
+
+      // Redirect online payment orders straight to server-authoritative Payment Page (VietQR / Status)
+      const createdPayMethod = String(response?.paymentMethod || "").toUpperCase();
+      if (createdPayMethod && createdPayMethod !== "COD" && response?.id) {
+        navigate(ROUTES.USER.PAYMENT(response.id), { replace: true });
+        return;
+      }
+
+      setCreatedOrder(response);
+      window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
     } catch (err) {
       const serverMsg =
         err?.response?.data?.message ||
@@ -1024,14 +1062,25 @@ const Checkout = () => {
 
             {/* Payment Method */}
             <section className="p-5 sm:p-7 bg-white border border-[#E5E5E5] flex flex-col gap-4">
-              <h2 className="ss-athletic-heading text-xl font-extrabold text-[#0A0A0A] m-0 leading-none">
-                3. Phương Thức Thanh Toán
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="ss-athletic-heading text-xl font-extrabold text-[#0A0A0A] m-0 leading-none">
+                  3. Phương Thức Thanh Toán
+                </h2>
+                {paymentConfigMeta?.expiryMinutes > 0 && formData.paymentMethod !== "cod" && (
+                  <span className="text-[11px] font-mono font-semibold text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-0.5">
+                    Giữ đơn {paymentConfigMeta.expiryMinutes} phút để quét QR
+                  </span>
+                )}
+              </div>
               <RadioGroup
                 name="paymentMethod"
                 value={formData.paymentMethod}
-                onChange={(val) => handleFieldChange("paymentMethod", val)}
-                options={PAYMENT_OPTIONS}
+                onChange={(val) => {
+                  const found = paymentOptions.find((o) => o.value === val);
+                  if (found?.disabled) return;
+                  handleFieldChange("paymentMethod", val);
+                }}
+                options={paymentOptions}
               />
             </section>
           </div>
