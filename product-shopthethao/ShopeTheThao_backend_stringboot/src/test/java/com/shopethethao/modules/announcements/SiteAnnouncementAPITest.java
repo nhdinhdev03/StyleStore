@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,6 +16,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @ExtendWith(MockitoExtension.class)
 class SiteAnnouncementAPITest {
@@ -24,6 +28,17 @@ class SiteAnnouncementAPITest {
 
     @InjectMocks
     private SiteAnnouncementAPI api;
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void authenticateAs(String role) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "tester", null, List.of(new SimpleGrantedAuthority(role))));
+    }
 
     @Test
     void sanitizeCustomHtmlAndJs_stripsDangerousEmbedsAndEscapesScriptClosing() {
@@ -48,6 +63,7 @@ class SiteAnnouncementAPITest {
 
     @Test
     void create_validatesScheduleAndCustomCodeRequirements() {
+        authenticateAs("ROLE_ADMIN");
         LocalDateTime now = SiteAnnouncementAPI.nowVn();
 
         SiteAnnouncement badDates = new SiteAnnouncement();
@@ -118,6 +134,7 @@ class SiteAnnouncementAPITest {
 
     @Test
     void create_autoSplitsPastedFullHtmlDocumentIntoHtmlCssAndJs() {
+        authenticateAs("ROLE_ADMIN");
         String fullHtmlDoc = "<!DOCTYPE html><html lang=\"vi\"><head><title>Tet 2027</title>"
                 + "<style>:root { --gold: #f5d076; } .card { color: var(--gold); }</style>"
                 + "</head><body><div class=\"card\"><button id=\"btn-close\">&times;</button><h1>Chuc Mung Nam Moi</h1></div>"

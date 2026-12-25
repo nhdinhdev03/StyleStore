@@ -60,6 +60,14 @@ export const useAuth = () => {
         const me = res?.data;
         if (me && typeof me === "object") {
           lastSyncedToken = token;
+          const serverRoles = Array.isArray(me.roles)
+            ? me.roles
+                .map((r) => (typeof r === "string" ? r : r?.name))
+                .filter(Boolean)
+            : null;
+          if (serverRoles && serverRoles.length > 0) {
+            localStorage.setItem("roles", JSON.stringify(serverRoles));
+          }
           authApi.updateStoredUser({
             id: me.id ?? authState.user?.id,
             fullname: me.fullname ?? authState.user?.fullname,
@@ -70,6 +78,7 @@ export const useAuth = () => {
             gender: me.gender ?? authState.user?.gender,
             image: me.image ?? authState.user?.image,
             hasPassword: me.hasPassword !== false,
+            ...(serverRoles && serverRoles.length > 0 ? { roles: serverRoles } : {}),
           });
         }
       })

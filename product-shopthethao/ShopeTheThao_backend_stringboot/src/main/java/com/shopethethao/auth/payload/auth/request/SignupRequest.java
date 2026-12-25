@@ -1,7 +1,5 @@
 package com.shopethethao.auth.payload.auth.request;
 
-import java.util.Set;
-
 import com.shopethethao.modules.account.Gender;
 
 import jakarta.validation.constraints.Email;
@@ -16,29 +14,25 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SignupRequest {
     @NotBlank
+    @Size(min = 3, max = 50)
     private String id;
 
     @NotBlank
-    @Size(max = 50)
+    @Size(max = 100)
     @Email
     private String email;
 
     @NotBlank
-    @Size(max = 50)
+    @Size(max = 100)
     private String fullname;
 
-    private Set<String> role;
-
     @NotBlank
-    @Size(min = 8, max = 40)
+    @Size(min = 8, max = 72)
     private String password;
 
-    private Gender gender; 
+    private Gender gender;
 
     @NotBlank
     @Size(min = 10, max = 15)
     private String phone;
-
-
-    
 }

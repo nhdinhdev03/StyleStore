@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
+import com.shopethethao.auth.security.token.SseStreamTicketStore;
+import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
 import com.shopethethao.dto.UserHistoryDTO;
 import com.shopethethao.service.UserHistoryCleanupService;
 import com.shopethethao.service.UserHistorySSEService;
@@ -41,15 +43,50 @@ public class UserHistoryAPI {
     private final UserHistoryService userHistoryService;
     private final UserHistorySSEService sseService;
     private final UserHistoryCleanupService cleanupService;
+    private final SseStreamTicketStore sseStreamTicketStore;
 
     @Autowired
     public UserHistoryAPI(
             UserHistoryService userHistoryService,
             UserHistorySSEService sseService,
-            UserHistoryCleanupService cleanupService) {
+            UserHistoryCleanupService cleanupService,
+            SseStreamTicketStore sseStreamTicketStore) {
         this.userHistoryService = userHistoryService;
         this.sseService = sseService;
         this.cleanupService = cleanupService;
+        this.sseStreamTicketStore = sseStreamTicketStore;
+    }
+
+    /**
+     * VULN-H17 FIX: Issues a short-lived (30s), single-use, stream-scoped opaque ticket
+     * via Authorization header so EventSource never sends full-privilege JWTs in URL query strings.
+     */
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
+    @PostMapping("/stream-ticket")
+    public ResponseEntity<?> issueStreamTicket(@RequestBody(required = false) Map<String, String> payload) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof UserDetailsImpl userDetails)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new MessageResponse("Vui lòng đăng nhập."));
+        }
+        String rawStream = payload != null ? payload.getOrDefault("stream", "AUTH") : "AUTH";
+        String streamType = "ADMIN".equalsIgnoreCase(rawStream) ? "ADMIN" : "AUTH";
+        if ("ADMIN".equals(streamType)) {
+            boolean isAdmin = auth.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            if (!isAdmin) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Chỉ ADMIN mới có quyền đăng ký luồng nhật ký quản trị."));
+            }
+        }
+        String ticket = sseStreamTicketStore.issueTicket(
+                userDetails.getId(),
+                streamType,
+                userDetails.getTokenVersion());
+        return ResponseEntity.ok(Map.of(
+                "ticket", ticket,
+                "stream", streamType,
+                "ttlSeconds", SseStreamTicketStore.TICKET_TTL_SECONDS));
     }
 
     private UserHistoryService.ViewerContext resolveViewer() {
@@ -66,6 +103,7 @@ public class UserHistoryAPI {
      * - MANAGER: lịch sử đăng nhập/đăng xuất của cá nhân, STAFF và USER (ẩn ADMIN & thao tác hệ thống).
      * - STAFF: lịch sử đăng nhập/đăng xuất của cá nhân và USER (ẩn ADMIN, MANAGER, STAFF khác & thao tác hệ thống).
      */
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     @GetMapping("/get/all")
     public ResponseEntity<List<UserHistoryDTO>> findAll() {
         try {
@@ -76,6 +114,7 @@ public class UserHistoryAPI {
         }
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     @GetMapping("/{historyId:\\d+}")
     public ResponseEntity<?> getById(@PathVariable Long historyId) {
         try {
@@ -83,8 +122,8 @@ public class UserHistoryAPI {
             return dtoOpt.<ResponseEntity<?>>map(ResponseEntity::ok)
                     .orElseGet(() -> ResponseEntity.notFound().build());
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(new MessageResponse(e.getMessage()));
+            // Return uniform 404 to prevent ID existence oracle for privileged logs
+            return ResponseEntity.notFound().build();
         } catch (Exception e) {
             logger.error("Error fetching history {}: {}", historyId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -97,6 +136,7 @@ public class UserHistoryAPI {
         return completed;
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     @GetMapping(path = "/stream/auth-activities", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamAuthActivities(HttpServletRequest request) {
         String clientIp = request.getRemoteAddr();
@@ -126,9 +166,10 @@ public class UserHistoryAPI {
     @GetMapping(path = "/stream/admin-activities", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamAdminActivities(HttpServletRequest request) {
         String clientIp = request.getRemoteAddr();
-        logger.info("New admin activities SSE connection from: {}", clientIp);
+        UserHistoryService.ViewerContext viewer = resolveViewer();
+        logger.info("New admin activities SSE connection from: {} (user={})", clientIp, viewer.userId());
 
-        SseEmitter emitter = sseService.createAdminEmitter();
+        SseEmitter emitter = sseService.createAdminEmitter(viewer.userId());
         if (emitter == null) {
             logger.debug("Failed to create admin emitter for {}, client may have disconnected", clientIp);
             return completedEmptyEmitter();
@@ -146,6 +187,7 @@ public class UserHistoryAPI {
         return emitter;
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     @GetMapping("/auth-activities")
     public ResponseEntity<?> getAuthActivities() {
         try {
@@ -171,20 +213,21 @@ public class UserHistoryAPI {
         }
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     @PostMapping("/{historyId:\\d+}/mark-as-read")
     public ResponseEntity<?> markAsRead(@PathVariable Long historyId) {
         try {
             boolean success = userHistoryService.markAsRead(historyId, resolveViewer());
             return success ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
         } catch (AccessDeniedException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(new MessageResponse(e.getMessage()));
+            return ResponseEntity.notFound().build();
         } catch (Exception e) {
             logger.error("Error marking history {} as read: {}", historyId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     @PostMapping("/mark-all-auth-as-read")
     public ResponseEntity<?> markAllAuthAsRead() {
         try {
@@ -208,6 +251,7 @@ public class UserHistoryAPI {
         }
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     @GetMapping("/unread-count")
     public ResponseEntity<?> getUnreadCount() {
         try {
@@ -248,9 +292,21 @@ public class UserHistoryAPI {
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/retention")
     public ResponseEntity<?> updateRetentionPolicy(
-            @RequestBody UserHistoryCleanupService.RetentionPolicy policy) {
+            @RequestBody UserHistoryCleanupService.RetentionPolicy policy,
+            HttpServletRequest request) {
         try {
-            return ResponseEntity.ok(cleanupService.updatePolicy(policy));
+            var updated = cleanupService.updatePolicy(policy);
+            UserHistoryService.ViewerContext viewer = resolveViewer();
+            if (viewer.userId() != null) {
+                userHistoryService.logUserActionSafely(
+                        viewer.userId(),
+                        UserActionType.ADMIN_ACTION,
+                        "ADMIN cập nhật chính sách tự động dọn nhật ký hoạt động",
+                        request.getRemoteAddr(),
+                        request.getHeader("User-Agent"),
+                        1);
+            }
+            return ResponseEntity.ok(updated);
         } catch (Exception e) {
             logger.error("Error updating retention policy: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -274,9 +330,21 @@ public class UserHistoryAPI {
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/retention/cleanup-now")
     public ResponseEntity<?> cleanupNow(
-            @RequestBody(required = false) UserHistoryCleanupService.RetentionPolicy policy) {
+            @RequestBody(required = false) UserHistoryCleanupService.RetentionPolicy policy,
+            HttpServletRequest request) {
         try {
-            return ResponseEntity.ok(cleanupService.cleanupNow(policy));
+            var result = cleanupService.cleanupNow(policy);
+            UserHistoryService.ViewerContext viewer = resolveViewer();
+            if (viewer.userId() != null) {
+                userHistoryService.logUserActionSafely(
+                        viewer.userId(),
+                        UserActionType.ADMIN_ACTION,
+                        "ADMIN thực hiện dọn thủ công nhật ký hoạt động (retention cleanup-now)",
+                        request.getRemoteAddr(),
+                        request.getHeader("User-Agent"),
+                        1);
+            }
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
             logger.error("Error running manual activity log cleanup: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

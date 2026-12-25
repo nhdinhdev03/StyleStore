@@ -150,6 +150,10 @@ public class UserHistoryService {
         if (history == null) {
             return ROLE_LEVEL_USER;
         }
+        // Prefer immutable actorRoleLevel captured at write time (prevents fullname regex spoofing)
+        if (history.getActorRoleLevel() != null && history.getActorRoleLevel() > 0) {
+            return history.getActorRoleLevel();
+        }
         int accountLevel = ROLE_LEVEL_USER;
         Account acc = history.getAccount();
         if (acc != null && acc.getRoles() != null && !acc.getRoles().isEmpty()) {
@@ -159,8 +163,8 @@ public class UserHistoryService {
                 }
             }
         }
-        int noteLevel = resolveNoteRoleLevel(history.getNote());
-        return Math.max(accountLevel, noteLevel);
+        // Legacy pre-v2 rows (actorRoleLevel == null): fall back to note role label for historical demoted-admin safety
+        return Math.max(accountLevel, resolveNoteRoleLevel(history.getNote()));
     }
 
     /**
@@ -176,8 +180,8 @@ public class UserHistoryService {
         if (viewer.isAdmin()) {
             return true;
         }
-        // Non-admin roles can NEVER view system/operational actions
-        if (history.getActionType() != null && !history.getActionType().isAuthAction()) {
+        // Fail-closed: non-admin roles can ONLY view explicit auth actions
+        if (history.getActionType() == null || !history.getActionType().isAuthAction()) {
             return false;
         }
 
@@ -219,7 +223,7 @@ public class UserHistoryService {
         UserActionType safeAction = actionType != null ? actionType : UserActionType.SYSTEM_ACTION;
 
         try {
-            Optional<Account> accountOpt = accountDAO.findById(userId.trim());
+            Optional<Account> accountOpt = accountDAO.findByIdWithRoles(userId.trim());
             if (accountOpt.isEmpty()) {
                 log.warn("Skipped user action logging - userId: {} not found", userId);
                 return;
@@ -275,6 +279,15 @@ public class UserHistoryService {
         history.setHistoryDateTime(LocalDateTime.now());
         history.setStatus(status);
         history.setReadStatus(0);
+        int level = ROLE_LEVEL_USER;
+        if (account != null && account.getRoles() != null) {
+            for (Role role : account.getRoles()) {
+                if (role != null && role.getName() != null) {
+                    level = Math.max(level, resolveRoleLevel(role.getName().name()));
+                }
+            }
+        }
+        history.setActorRoleLevel(level);
         return history;
     }
 
@@ -298,14 +311,19 @@ public class UserHistoryService {
         }
         try {
             if (actionType.isAuthAction()) {
-                List<UserHistory> rawAuth = userHistoryDAO.findByActionTypeInWithAccountOrderByDateDesc(
-                        UserActionType.AUTH_ACTION_TYPES);
+                // VULN-M05 FIX: Bounded ID pagination instead of full-table scan on every login/failed-login
+                List<Long> latestIds = userHistoryDAO.findLatestIdsByActionTypeIn(
+                        UserActionType.AUTH_ACTION_TYPES,
+                        PageRequest.of(0, MAX_STREAM_ITEMS * 3));
+                List<UserHistory> rawAuth = latestIds.isEmpty()
+                        ? Collections.emptyList()
+                        : userHistoryDAO.findByIdsWithAccountOrderByDateDesc(latestIds);
                 sseService.notifyAuthActivityPerSubscriber(sub -> {
                     ViewerContext viewer = new ViewerContext(sub.viewerUserId(), sub.viewerRoleLevel());
                     List<UserHistoryDTO> scoped = rawAuth.stream()
                             .filter(h -> canViewerSee(h, viewer))
                             .limit(MAX_STREAM_ITEMS)
-                            .map(this::convertToDTO)
+                            .map(h -> convertToDTO(h, viewer))
                             .collect(Collectors.toList());
                     return Collections.singletonMap("content", scoped);
                 });
@@ -344,7 +362,7 @@ public class UserHistoryService {
         return userHistoryDAO.findByIdsWithAccountOrderByDateDesc(ids).stream()
                 .filter(h -> canViewerSee(h, viewer))
                 .limit(MAX_LIST_ITEMS)
-                .map(this::convertToDTO)
+                .map(h -> convertToDTO(h, viewer))
                 .collect(Collectors.toList());
     }
 
@@ -367,7 +385,7 @@ public class UserHistoryService {
             throw new AccessDeniedException(
                     "Bạn không có quyền xem bản ghi nhật ký này theo cấp bậc vai trò hiện tại.");
         }
-        return Optional.of(convertToDTO(history));
+        return Optional.of(convertToDTO(history, viewer));
     }
 
     @Transactional(readOnly = true)
@@ -391,7 +409,7 @@ public class UserHistoryService {
                     .stream()
                     .filter(h -> canViewerSee(h, viewer))
                     .limit(MAX_STREAM_ITEMS)
-                    .map(this::convertToDTO)
+                    .map(h -> convertToDTO(h, viewer))
                     .collect(Collectors.toList());
         } catch (Exception e) {
             log.error("Error fetching latest auth activities: {}", e.getMessage());
@@ -588,18 +606,26 @@ public class UserHistoryService {
     }
 
     private UserHistoryDTO convertToDTO(UserHistory history) {
+        return convertToDTO(history, null);
+    }
+
+    private UserHistoryDTO convertToDTO(UserHistory history, ViewerContext viewer) {
         if (history == null) {
             return null;
         }
+        boolean maskCustomerPii = viewer != null
+                && viewer.roleLevel() < ROLE_LEVEL_MANAGER
+                && (viewer.userId() == null || !viewer.userId().equalsIgnoreCase(history.getUserId()));
+
         UserHistoryDTO dto = new UserHistoryDTO();
         dto.setIdHistory(history.getIdHistory());
         dto.setUserId(history.getUserId());
         dto.setUsername(history.getUsername());
         Account acc = history.getAccount();
         if (acc != null) {
-            dto.setUserEmail(acc.getEmail());
+            dto.setUserEmail(maskCustomerPii ? maskEmail(acc.getEmail()) : acc.getEmail());
             dto.setUserAvatar(acc.getImage());
-            dto.setUserPhone(acc.getPhone());
+            dto.setUserPhone(maskCustomerPii ? maskPhone(acc.getPhone()) : acc.getPhone());
             dto.setHighestRole(resolveHighestRoleName(acc));
         } else {
             dto.setHighestRole("USER");
@@ -608,11 +634,23 @@ public class UserHistoryService {
         dto.setRoleLevel(resolveRecordRoleLevel(history));
         dto.setActionType(history.getActionType());
         dto.setNote(history.getNote());
-        dto.setIpAddress(history.getIpAddress());
+        dto.setIpAddress(maskCustomerPii ? "***" : history.getIpAddress());
         dto.setDeviceInfo(history.getDeviceInfo());
         dto.setHistoryDateTime(history.getHistoryDateTime());
         dto.setStatus(history.getStatus());
         dto.setReadStatus(history.getReadStatus());
         return dto;
+    }
+
+    private String maskEmail(String email) {
+        if (email == null || !email.contains("@")) return "***";
+        int at = email.indexOf('@');
+        if (at <= 2) return "***" + email.substring(at);
+        return email.substring(0, 2) + "***" + email.substring(at);
+    }
+
+    private String maskPhone(String phone) {
+        if (phone == null || phone.length() < 4) return "***";
+        return "******" + phone.substring(phone.length() - 4);
     }
 }

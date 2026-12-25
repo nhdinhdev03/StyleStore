@@ -266,10 +266,12 @@ public class HeroSlideAPI {
     }
 
     private boolean isSafeNavigationUrl(String value) {
-        String lower = value.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("javascript:") || lower.startsWith("vbscript:") || lower.startsWith("data:")) {
+        String cleaned = value.replaceAll("[\\x00-\\x1F\\x7F]", "").trim();
+        String lower = cleaned.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("javascript:") || lower.startsWith("vbscript:") || lower.startsWith("data:")
+                || cleaned.startsWith("//") || cleaned.contains("\\")) {
             return false;
         }
-        return value.startsWith("/") || lower.startsWith("http://") || lower.startsWith("https://");
+        return cleaned.startsWith("/") || lower.startsWith("http://") || lower.startsWith("https://");
     }
 }

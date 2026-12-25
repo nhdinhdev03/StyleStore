@@ -81,7 +81,7 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
                 .httpOnly(true)
                 .secure(isSecureRequest(request))
                 .sameSite("Lax")
-                .path("/")
+                .path("/login/oauth2/code")
                 .maxAge(COOKIE_EXPIRE_SECONDS)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
@@ -105,7 +105,7 @@ public class HttpCookieOAuth2AuthorizationRequestRepository
                 .httpOnly(true)
                 .secure(isSecureRequest(request))
                 .sameSite("Lax")
-                .path("/")
+                .path("/login/oauth2/code")
                 .maxAge(0)
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cleared.toString());

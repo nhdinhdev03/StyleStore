@@ -1,3 +1,10 @@
 # https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /login
+Disallow: /register
+Disallow: /forgotpassword
+Disallow: /verify-otp
+Disallow: /oauth2
+Disallow: /auth
+Disallow: /403

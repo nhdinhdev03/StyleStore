@@ -31,7 +31,8 @@ public class OAuth2AuthCodeStore {
         }
         evictExpired();
         if (store.size() >= MAX_PENDING_CODES) {
-            store.clear();
+            // Reject new issuance instead of wiping valid users' in-flight OAuth2 handoffs
+            throw new IllegalStateException("Hệ thống đang xử lý quá nhiều phiên đăng nhập Google. Vui lòng thử lại sau giây lát.");
         }
         byte[] bytes = new byte[CODE_BYTE_LENGTH];
         secureRandom.nextBytes(bytes);

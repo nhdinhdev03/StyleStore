@@ -17,30 +17,39 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.shopethethao.auth.otp.util.AccountLockedException;
 import com.shopethethao.auth.security.jwt.filter.AuthTokenFilter;
 import com.shopethethao.auth.security.jwt.handler.AuthEntryPointJwt;
-import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
-import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
-import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
-import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
-import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import com.shopethethao.auth.security.oauth2google.CustomOAuth2UserService;
+import com.shopethethao.auth.security.oauth2google.GoogleAuthService;
 import com.shopethethao.auth.security.oauth2google.HttpCookieOAuth2AuthorizationRequestRepository;
 import com.shopethethao.auth.security.oauth2google.OAuth2AuthenticationFailureHandler;
 import com.shopethethao.auth.security.oauth2google.OAuth2AuthenticationSuccessHandler;
+import com.shopethethao.auth.security.oauth2google.VerifiedGoogleUser;
 import com.shopethethao.auth.security.user.service.UserDetailsServiceImpl;
 
 @Configuration
 @EnableMethodSecurity
 public class WebSecurityConfig {
 
-    private final OAuth2AuthenticationSuccessHandler OAuth2AuthenticationSuccessHandler;
+    private final OAuth2AuthenticationSuccessHandler oauth2AuthenticationSuccessHandler;
     private final CustomOAuth2UserService customOAuth2UserService;
 
     @Autowired
@@ -55,13 +64,16 @@ public class WebSecurityConfig {
     @Autowired
     private OAuth2AuthenticationFailureHandler oauth2AuthenticationFailureHandler;
 
+    @Autowired
+    private GoogleAuthService googleAuthService;
+
     @Autowired(required = false)
     private ClientRegistrationRepository clientRegistrationRepository;
 
-    WebSecurityConfig(CustomOAuth2UserService customOAuth2UserService, 
-                     OAuth2AuthenticationSuccessHandler OAuth2AuthenticationSuccessHandler) {
+    WebSecurityConfig(CustomOAuth2UserService customOAuth2UserService,
+            OAuth2AuthenticationSuccessHandler oauth2AuthenticationSuccessHandler) {
         this.customOAuth2UserService = customOAuth2UserService;
-        this.OAuth2AuthenticationSuccessHandler = OAuth2AuthenticationSuccessHandler;
+        this.oauth2AuthenticationSuccessHandler = oauth2AuthenticationSuccessHandler;
     }
 
     @Bean
@@ -87,6 +99,42 @@ public class WebSecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    @Bean
+    public OAuth2UserService<OidcUserRequest, OidcUser> customOidcUserService() {
+        OidcUserService delegate = new OidcUserService();
+        return userRequest -> {
+            OidcUser oidcUser = delegate.loadUser(userRequest);
+            String sub = oidcUser.getSubject();
+            String email = oidcUser.getEmail();
+            Boolean emailVerified = oidcUser.getEmailVerified();
+            if (sub == null || sub.isBlank() || email == null || email.isBlank()) {
+                throw new OAuth2AuthenticationException(
+                        new OAuth2Error("invalid_user_info", "Google không cung cấp đầy đủ thông tin tài khoản.", null));
+            }
+            if (!Boolean.TRUE.equals(emailVerified)) {
+                throw new OAuth2AuthenticationException(
+                        new OAuth2Error("unverified_email", "Email Google chưa được xác minh.", null));
+            }
+            try {
+                googleAuthService.authenticateOrRegister(new VerifiedGoogleUser(
+                        sub.trim(),
+                        email.trim().toLowerCase(),
+                        oidcUser.getFullName(),
+                        oidcUser.getPicture(),
+                        true));
+                return oidcUser;
+            } catch (AccountLockedException ex) {
+                throw new OAuth2AuthenticationException(
+                        new OAuth2Error(ex.getCode() != null ? ex.getCode() : "account_locked", ex.getMessage(), null),
+                        ex);
+            } catch (IllegalStateException ex) {
+                throw new OAuth2AuthenticationException(
+                        new OAuth2Error("google_email_conflict", ex.getMessage(), null),
+                        ex);
+            }
+        };
+    }
+
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://192.168.1.69:3000,http://192.168.1.21:3000,capacitor://localhost,ionic://localhost}")
     private String allowedOriginsProperty;
 
@@ -96,7 +144,14 @@ public class WebSecurityConfig {
             .csrf(csrf -> csrf.disable())
             .headers(headers -> headers
                 .frameOptions(frame -> frame.deny())
+                .contentTypeOptions(cto -> {})
+                .httpStrictTransportSecurity(hsts -> hsts
+                    .includeSubDomains(true)
+                    .maxAgeInSeconds(31536000))
+                .contentSecurityPolicy(csp -> csp
+                    .policyDirectives("default-src 'none'; frame-ancestors 'none'"))
                 .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy", "camera=(), microphone=(), geolocation=()"))
                 .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Opener-Policy", "same-origin-allow-popups")))
             .exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -123,7 +178,7 @@ public class WebSecurityConfig {
                         "/api/auth/logout").permitAll();
                 auth.requestMatchers("/api/auth/change-password").authenticated();
 
-                // Public read-only storefront catalog, locations, vouchers, colors, comments, cancel reasons, and uploaded images
+                // Public read-only storefront catalog, locations, vouchers validate, colors, comments, cancel reasons, and uploaded images
                 auth.requestMatchers(HttpMethod.GET,
                         "/api/products", "/api/products/**",
                         "/api/categories", "/api/categories/**",
@@ -149,40 +204,74 @@ public class WebSecurityConfig {
                 auth.requestMatchers(HttpMethod.POST, "/api/feedback/submit", "/api/ai/chat").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/ai/status").permitAll();
 
-                // Authenticated customer + staff endpoints (fine-grained ownership checked in controllers)
-                auth.requestMatchers("/api/accounts/me", "/api/account-addresses/**", "/users/me").authenticated();
-                auth.requestMatchers(HttpMethod.POST, "/api/comment/*/reply").hasAnyRole("ADMIN", "MANAGER");
-                auth.requestMatchers(HttpMethod.POST, "/api/upload/from-url").hasAnyRole("ADMIN", "MANAGER", "STAFF");
-                auth.requestMatchers(HttpMethod.POST, "/api/invoice", "/api/comment", "/api/upload", "/api/upload/**").authenticated();
-                auth.requestMatchers(HttpMethod.GET, "/api/invoice/my-orders", "/api/invoice/get/**").authenticated();
-                auth.requestMatchers(HttpMethod.PUT, "/api/invoice/*/status", "/api/upload/**").authenticated();
-                auth.requestMatchers(HttpMethod.DELETE, "/api/comment/**", "/api/upload/**").authenticated();
+                // VULN-C01 FIX: Explicitly lock /api/invoice/get/all BEFORE customer /api/invoice/get/{id}
+                auth.requestMatchers(HttpMethod.GET, "/api/invoice/get/all").hasAnyRole("ADMIN", "MANAGER", "STAFF");
 
-                // Strict ADMIN-only endpoints: detailed operation logs, Trash, Roles management, OTP Verifications, Vouchers, Staff role assignment & Staff deletion
+                // VULN-H08 FIX: Restrict /api/accounts/me strictly to GET/PUT (blocks DELETE /api/accounts/me) and /users/me to GET
+                auth.requestMatchers(HttpMethod.GET, "/api/accounts/me", "/users/me").authenticated();
+                auth.requestMatchers(HttpMethod.PUT, "/api/accounts/me").authenticated();
+                auth.requestMatchers("/api/account-addresses/**").authenticated();
+
+                // VULN-C02 FIX: Only ADMIN/MANAGER/STAFF can overwrite, delete, or URL-fetch server images
+                auth.requestMatchers(HttpMethod.POST, "/api/upload/from-url").hasAnyRole("ADMIN", "MANAGER", "STAFF");
+                auth.requestMatchers(HttpMethod.PUT, "/api/upload/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
+                auth.requestMatchers(HttpMethod.DELETE, "/api/upload/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
+
+                // Authenticated customer + staff endpoints (fine-grained ownership checked in controllers)
+                auth.requestMatchers(HttpMethod.POST, "/api/comment/*/reply").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers(HttpMethod.POST, "/api/invoice", "/api/comment", "/api/upload").authenticated();
+                auth.requestMatchers(HttpMethod.GET, "/api/invoice/my-orders", "/api/invoice/get/{id:[0-9]+}").authenticated();
+                auth.requestMatchers(HttpMethod.PUT, "/api/invoice/{id:[0-9]+}/status").authenticated();
+                auth.requestMatchers(HttpMethod.DELETE, "/api/comment/**").authenticated();
+
+                // Strict ADMIN-only endpoints: detailed operation logs, retention, Trash, Roles management, OTP Verifications, Vouchers, Staff role assignment & Staff deletion, Actuator
                 auth.requestMatchers(
                         "/api/userhistory-sse/admin-activities",
                         "/api/userhistory-sse/stream/admin-activities",
                         "/api/userhistory-sse/mark-all-admin-as-read",
                         "/api/userhistory-sse/status",
+                        "/api/userhistory-sse/retention",
+                        "/api/userhistory-sse/retention/**",
+                        "/api/trash",
                         "/api/trash/**",
                         "/api/vouchers",
                         "/api/vouchers/**",
                         "/api/accountStaff/*/roles",
                         "/api/accountRole/**",
-                        "/api/verifications/**").hasRole("ADMIN");
+                        "/api/verifications",
+                        "/api/verifications/**",
+                        "/actuator/**").hasRole("ADMIN");
                 auth.requestMatchers(HttpMethod.DELETE, "/api/accountStaff/**").hasRole("ADMIN");
                 auth.requestMatchers(HttpMethod.POST, "/api/role", "/api/role/**").hasRole("ADMIN");
                 auth.requestMatchers(HttpMethod.PUT, "/api/role/**").hasRole("ADMIN");
                 auth.requestMatchers(HttpMethod.DELETE, "/api/role/**").hasRole("ADMIN");
 
-                // ADMIN & MANAGER only: read roles, manage customers/staff/locks, mutate catalog/suppliers/vouchers, edit/delete stock receipts, moderate comments
+                // ADMIN & MANAGER only: read roles, manage customers/staff/locks, edit/delete stock receipts, moderate comments, delete catalog & storefront content
                 auth.requestMatchers(HttpMethod.GET, "/api/role", "/api/role/**").hasAnyRole("ADMIN", "MANAGER");
                 auth.requestMatchers(
                         "/api/accounts/**",
                         "/api/accountStaff/**",
                         "/api/lockreasons/**").hasAnyRole("ADMIN", "MANAGER");
-                // ADMIN & MANAGER only: edit stock receipts, moderate comments
                 auth.requestMatchers(HttpMethod.PUT, "/api/comment/**", "/api/stockReceipts/**", "/api/receiptproduct/**").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers(HttpMethod.POST, "/api/motion-showcase/bulk-delete").hasAnyRole("ADMIN", "MANAGER");
+                auth.requestMatchers(HttpMethod.DELETE,
+                        "/api/products/**",
+                        "/api/categories/**",
+                        "/api/brands/**",
+                        "/api/size/**",
+                        "/api/colors/**",
+                        "/api/productsizes/**",
+                        "/api/product-variants/**",
+                        "/api/productattributes/**",
+                        "/api/productattributemappings/**",
+                        "/api/productimages/**",
+                        "/api/suppliers/**",
+                        "/api/stockReceipts/**",
+                        "/api/receiptproduct/**",
+                        "/api/announcements/**",
+                        "/api/hero-slides/**",
+                        "/api/motion-showcase/**").hasAnyRole("ADMIN", "MANAGER");
+
                 // ADMIN, MANAGER & STAFF: create/edit catalog products, categories, brands, sizes, attributes, images, suppliers
                 auth.requestMatchers(HttpMethod.POST,
                         "/api/products", "/api/products/**",
@@ -208,22 +297,8 @@ public class WebSecurityConfig {
                         "/api/productattributemappings/**",
                         "/api/productimages/**",
                         "/api/suppliers/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");
-                auth.requestMatchers(HttpMethod.DELETE,
-                        "/api/products/**",
-                        "/api/categories/**",
-                        "/api/brands/**",
-                        "/api/size/**",
-                        "/api/colors/**",
-                        "/api/productsizes/**",
-                        "/api/product-variants/**",
-                        "/api/productattributes/**",
-                        "/api/productattributemappings/**",
-                        "/api/productimages/**",
-                        "/api/suppliers/**",
-                        "/api/stockReceipts/**",
-                        "/api/receiptproduct/**").hasAnyRole("ADMIN", "MANAGER");
 
-                // ADMIN / MANAGER / STAFF operational endpoints: orders, invoices, announcements, create/view stock receipts, read suppliers, auth login history
+                // ADMIN / MANAGER / STAFF operational endpoints: orders, invoices, announcements (non-delete), hero slides (non-delete), showcase (non-delete), create/view stock receipts, read suppliers, auth login history & SSE tickets
                 auth.requestMatchers(
                         "/api/invoice/**",
                         "/api/detailedInvoices/**",
@@ -256,8 +331,9 @@ public class WebSecurityConfig {
                     }
                 });
                 oauth2.userInfoEndpoint(userInfo -> userInfo
-                        .userService(customOAuth2UserService));
-                oauth2.successHandler(OAuth2AuthenticationSuccessHandler);
+                        .userService(customOAuth2UserService)
+                        .oidcUserService(customOidcUserService()));
+                oauth2.successHandler(oauth2AuthenticationSuccessHandler);
                 oauth2.failureHandler(oauth2AuthenticationFailureHandler);
             });
 
@@ -270,19 +346,19 @@ public class WebSecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        
+
         List<String> origins = Arrays.stream(allowedOriginsProperty.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toList());
         config.setAllowedOrigins(origins);
-        
+
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Idempotency-Key", "X-Human-Verification", "Accept", "Origin", "X-Requested-With"));
         config.setExposedHeaders(Arrays.asList("Authorization", "Content-Disposition"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
-    
+
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;

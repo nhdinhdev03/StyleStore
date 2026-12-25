@@ -16,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,9 +30,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
+import com.shopethethao.auth.security.AuthRateLimitService;
 import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
 import com.shopethethao.modules.invoices.InvoiceDAO;
 import com.shopethethao.modules.invoices.InvoiceStatus;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/vouchers")
@@ -49,6 +53,9 @@ public class VoucherAPI {
     @Autowired(required = false)
     private InvoiceDAO invoiceDAO;
 
+    @Autowired(required = false)
+    private AuthRateLimitService authRateLimitService;
+
     public static LocalDateTime nowVn() {
         return LocalDateTime.now(VN_ZONE);
     }
@@ -58,10 +65,22 @@ public class VoucherAPI {
         return ResponseEntity.ok(voucherDAO.findActiveVouchers(nowVn()));
     }
 
+    public ResponseEntity<?> validateVoucher(String code, BigDecimal subtotal) {
+        return validateVoucher(code, subtotal, null);
+    }
+
     @GetMapping("/validate")
     public ResponseEntity<?> validateVoucher(
             @RequestParam("code") String code,
-            @RequestParam(value = "subtotal", defaultValue = "0") BigDecimal subtotal) {
+            @RequestParam(value = "subtotal", defaultValue = "0") BigDecimal subtotal,
+            HttpServletRequest request) {
+        if (authRateLimitService != null) {
+            String clientIp = request != null ? request.getRemoteAddr() : "unknown";
+            if (!authRateLimitService.allowRequest("voucher-validate", clientIp, 20, 60_000L)) {
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .body(new MessageResponse("Bạn đã kiểm tra mã giảm giá quá nhiều lần. Vui lòng thử lại sau 1 phút."));
+            }
+        }
         if (code == null || code.trim().isEmpty()) {
             return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập mã giảm giá."));
         }
@@ -107,8 +126,6 @@ public class VoucherAPI {
         result.put("discountValue", voucher.getDiscountValue());
         result.put("maxDiscount", voucher.getMaxDiscount());
         result.put("minOrderAmount", voucher.getMinOrderAmount());
-        result.put("usageLimit", voucher.getUsageLimit());
-        result.put("usedCount", voucher.getUsedCount());
         result.put("startsAt", voucher.getStartsAt());
         result.put("endsAt", voucher.getEndsAt());
         result.put("discountAmount", discount);
@@ -117,11 +134,13 @@ public class VoucherAPI {
     }
 
     @GetMapping("/get/all")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<Voucher>> findAll() {
         return ResponseEntity.ok(voucherDAO.findAll(Sort.by(Sort.Order.desc("id"))));
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> create(@RequestBody Voucher voucher) {
         String validationError = normalizeAndValidatePayload(voucher, null);
         if (validationError != null) {
@@ -137,6 +156,7 @@ public class VoucherAPI {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> update(@PathVariable Integer id, @RequestBody Voucher incoming) {
         Voucher existing = voucherDAO.findById(id).orElse(null);
         if (existing == null) {
@@ -164,6 +184,7 @@ public class VoucherAPI {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> delete(@PathVariable Integer id) {
         if (!voucherDAO.existsById(id)) {
             return ResponseEntity.notFound().build();
@@ -209,8 +230,8 @@ public class VoucherAPI {
 
         if ("AMOUNT".equals(type)) {
             payload.setMaxDiscount(null);
-        } else if (payload.getMaxDiscount() != null && payload.getMaxDiscount().compareTo(BigDecimal.ZERO) < 0) {
-            return "Mức giảm tối đa không được âm.";
+        } else if (payload.getMaxDiscount() != null && payload.getMaxDiscount().compareTo(BigDecimal.ZERO) <= 0) {
+            return "Mức giảm tối đa phải lớn hơn 0 (hoặc để trống nếu không giới hạn).";
         }
 
         if (payload.getMinOrderAmount() == null) {

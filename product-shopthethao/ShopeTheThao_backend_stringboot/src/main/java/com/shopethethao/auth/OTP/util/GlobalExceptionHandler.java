@@ -38,7 +38,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<MessageResponse> handleAccountLocked(AccountLockedException ex) {
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
-                .body(new MessageResponse(ex.getMessage()));
+                .body(new MessageResponse(ex.getMessage(), ex.getCode()));
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
@@ -98,7 +98,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<MessageResponse> handleResponseStatus(ResponseStatusException ex) {
         return ResponseEntity
                 .status(ex.getStatusCode())
-                .body(new MessageResponse(ex.getReason() != null ? ex.getReason() : ex.getMessage()));
+                .body(new MessageResponse(ex.getReason() != null ? ex.getReason() : "Yêu cầu không hợp lệ."));
     }
 
     @ExceptionHandler({AsyncRequestNotUsableException.class, AsyncRequestTimeoutException.class})

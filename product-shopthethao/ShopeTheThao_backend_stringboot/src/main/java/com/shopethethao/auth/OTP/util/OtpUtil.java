@@ -1,20 +1,16 @@
 package com.shopethethao.auth.otp.util;
 
-import java.util.Random;
+import java.security.SecureRandom;
 
 import org.springframework.stereotype.Component;
 
 @Component
 public class OtpUtil {
 
-  public String generateOtp() {
-    Random random = new Random();
-    int randomNumber = random.nextInt(999999);
-    String output = Integer.toString(randomNumber);
+  private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-    while (output.length() < 6) {
-      output = "0" + output;
-    }
-    return output;
+  public String generateOtp() {
+    int randomNumber = SECURE_RANDOM.nextInt(1_000_000);
+    return String.format("%06d", randomNumber);
   }
 }

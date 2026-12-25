@@ -27,7 +27,13 @@ public class EmailConfig {
     javaMailSender.setPassword(mailPassword);
 
     Properties props = javaMailSender.getJavaMailProperties();
+    props.put("mail.transport.protocol", "smtp");
+    props.put("mail.smtp.auth", "true");
     props.put("mail.smtp.starttls.enable", "true");
+    props.put("mail.smtp.starttls.required", "true");
+    props.put("mail.smtp.connectiontimeout", "5000");
+    props.put("mail.smtp.timeout", "5000");
+    props.put("mail.smtp.writetimeout", "5000");
     return javaMailSender;
   }
 }

@@ -125,6 +125,10 @@ public class Account {
     @Column(nullable = false)
     private int points = 0;
 
+    @JsonIgnore
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
+
     @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @JsonManagedReference("account-addresses")
     private List<AccountAddress> addresses = new ArrayList<>();

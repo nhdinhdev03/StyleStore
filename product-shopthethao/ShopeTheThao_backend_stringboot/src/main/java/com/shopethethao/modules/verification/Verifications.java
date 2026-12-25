@@ -28,6 +28,7 @@ public class Verifications {
 
     public static final String PURPOSE_VERIFY_EMAIL = "VERIFY_EMAIL";
     public static final String PURPOSE_RESET_PASSWORD = "RESET_PASSWORD";
+    public static final String PURPOSE_LOGIN_OTP = "LOGIN_OTP";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

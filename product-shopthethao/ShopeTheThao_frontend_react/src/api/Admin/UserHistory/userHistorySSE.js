@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "config/env";
+import axiosClient from "api/global/axiosClient";
 
 class UserHistorySSEService {
   constructor() {
@@ -119,21 +120,26 @@ class UserHistorySSEService {
     };
   }
 
-  buildStreamUrl(streamPath) {
+  async requestStreamTicket(streamType) {
+    const res = await axiosClient.post("/userhistory-sse/stream-ticket", {
+      stream: streamType,
+    });
+    const ticket = res?.data?.ticket;
+    if (!ticket) {
+      throw new Error("Missing SSE stream ticket");
+    }
+    return ticket;
+  }
+
+  buildTicketStreamUrl(streamPath, ticket) {
     const cleanBase = API_BASE_URL.replace(/\/+$/, "");
     const url = new URL(`${cleanBase}/userhistory-sse/stream/${streamPath}`);
-    const token = localStorage.getItem("token");
-    if (token && token !== "undefined" && token !== "null") {
-      const rawToken = token.replace(/^Bearer\s+/i, "").trim();
-      if (rawToken) {
-        url.searchParams.append("token", rawToken);
-      }
-    }
+    url.searchParams.append("ticket", ticket);
     url.searchParams.append("t", Date.now());
     return url.toString();
   }
 
-  connectToAuthStream() {
+  async connectToAuthStream() {
     if (
       this.isAuthConnecting ||
       typeof EventSource === "undefined" ||
@@ -144,8 +150,13 @@ class UserHistorySSEService {
     this.isAuthConnecting = true;
 
     try {
+      const ticket = await this.requestStreamTicket("AUTH");
+      if (this.callbacks.auth.length === 0) {
+        this.isAuthConnecting = false;
+        return;
+      }
       this.authEventSource = new EventSource(
-        this.buildStreamUrl("auth-activities")
+        this.buildTicketStreamUrl("auth-activities", ticket)
       );
 
       this.authEventSource.onopen = () => {
@@ -171,12 +182,16 @@ class UserHistorySSEService {
       this.authEventSource.onerror = () => {
         this.handleReconnect("auth", () => this.connectToAuthStream());
       };
-    } catch {
+    } catch (err) {
       this.isAuthConnecting = false;
+      const status = err?.response?.status;
+      if (status !== 401 && status !== 403) {
+        this.handleReconnect("auth", () => this.connectToAuthStream());
+      }
     }
   }
 
-  connectToAdminStream() {
+  async connectToAdminStream() {
     if (
       this.isAdminConnecting ||
       typeof EventSource === "undefined" ||
@@ -187,8 +202,13 @@ class UserHistorySSEService {
     this.isAdminConnecting = true;
 
     try {
+      const ticket = await this.requestStreamTicket("ADMIN");
+      if (this.callbacks.admin.length === 0) {
+        this.isAdminConnecting = false;
+        return;
+      }
       this.adminEventSource = new EventSource(
-        this.buildStreamUrl("admin-activities")
+        this.buildTicketStreamUrl("admin-activities", ticket)
       );
 
       this.adminEventSource.onopen = () => {
@@ -214,8 +234,12 @@ class UserHistorySSEService {
       this.adminEventSource.onerror = () => {
         this.handleReconnect("admin", () => this.connectToAdminStream());
       };
-    } catch {
+    } catch (err) {
       this.isAdminConnecting = false;
+      const status = err?.response?.status;
+      if (status !== 401 && status !== 403) {
+        this.handleReconnect("admin", () => this.connectToAdminStream());
+      }
     }
   }
 

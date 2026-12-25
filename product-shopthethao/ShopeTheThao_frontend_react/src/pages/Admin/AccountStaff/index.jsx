@@ -69,6 +69,7 @@ const AccountStaff = () => {
   const [lockLoading, setLockLoading] = useState(false);
   const [roleTarget, setRoleTarget] = useState(null);
   const [roleLoading, setRoleLoading] = useState(false);
+  const [previewImageSrc, setPreviewImageSrc] = useState("");
 
   const isAdmin = useMemo(() => isStrictAdmin(getStoredRoles()), []);
   const currentUserId = useMemo(() => {
@@ -241,17 +242,16 @@ const AccountStaff = () => {
 
   const onPreview = async (file) => {
     let src = file.url;
-    if (!src) {
+    if (!src && file.originFileObj) {
       src = await new Promise((resolve) => {
         const reader = new FileReader();
         reader.readAsDataURL(file.originFileObj);
         reader.onload = () => resolve(reader.result);
       });
     }
-    const image = new Image();
-    image.src = src;
-    const imgWindow = window.open(src);
-    imgWindow?.document.write(image.outerHTML);
+    if (typeof src === "string" && src.trim()) {
+      setPreviewImageSrc(src);
+    }
   };
 
   const handleEditData = (record) => {
@@ -910,6 +910,22 @@ const AccountStaff = () => {
             }
             deleteTitle={`Xóa nhân viên "${mobileDetailStaff?.fullname || mobileDetailStaff?.id}"?`}
           />
+
+          <Modal
+            open={Boolean(previewImageSrc)}
+            title="Xem trước ảnh nhân sự"
+            footer={null}
+            onCancel={() => setPreviewImageSrc("")}
+            centered
+          >
+            {previewImageSrc && (
+              <img
+                src={previewImageSrc}
+                alt="Xem trước ảnh nhân sự"
+                className="w-full max-h-[70vh] object-contain rounded-lg"
+              />
+            )}
+          </Modal>
 
           <AdminPaginationBar
             totalPages={totalPages}

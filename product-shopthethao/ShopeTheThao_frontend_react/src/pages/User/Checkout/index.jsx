@@ -269,7 +269,7 @@ const Checkout = () => {
     if (!isAuthenticated) return;
     let active = true;
 
-    const cachedUser = user || authApi.getUserData();
+    const cachedUser = user || authApi.getUser();
     if (cachedUser) {
       const savedPrefs = readShippingPrefs(cachedUser.id);
       setFormData((prev) => ({
@@ -377,7 +377,7 @@ const Checkout = () => {
   const handleSelectSavedAddress = (addr) => {
     setSelectedAddressId(addr.id);
     dirtyFieldsRef.current.clear();
-    applySavedAddressToForm(addr, user || authApi.getUserData(), true);
+    applySavedAddressToForm(addr, user || authApi.getUser(), true);
     const isIncomplete =
       addr.needsLocationUpdate ||
       isPlaceholderAddressPart(addr.province) ||

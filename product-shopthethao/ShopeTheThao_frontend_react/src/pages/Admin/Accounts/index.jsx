@@ -57,6 +57,7 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   const [sortBy, setSortBy] = useState("DEFAULT");
   const [lockTarget, setLockTarget] = useState(null);
   const [lockLoading, setLockLoading] = useState(false);
+  const [previewImageSrc, setPreviewImageSrc] = useState("");
 
   useEffect(() => {
     return () => {
@@ -166,17 +167,16 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
   };
   const onPreview = async (file) => {
     let src = file.url;
-    if (!src) {
+    if (!src && file.originFileObj) {
       src = await new Promise((resolve) => {
         const reader = new FileReader();
         reader.readAsDataURL(file.originFileObj);
         reader.onload = () => resolve(reader.result);
       });
     }
-    const image = new Image();
-    image.src = src;
-    const imgWindow = window.open(src);
-    imgWindow?.document.write(image.outerHTML);
+    if (typeof src === "string" && src.trim()) {
+      setPreviewImageSrc(src);
+    }
   };
 
   const handleResetForm = () => {
@@ -733,6 +733,22 @@ const [workSomeThing, setWorkSomeThing] = useState(false);
           onDelete={mobileDetailAccount ? () => handleDelete(mobileDetailAccount.id) : null}
           deleteTitle={`Xóa tài khoản "${mobileDetailAccount?.fullname || mobileDetailAccount?.id}"?`}
         />
+
+        <Modal
+          open={Boolean(previewImageSrc)}
+          title="Xem trước ảnh đại diện"
+          footer={null}
+          onCancel={() => setPreviewImageSrc("")}
+          centered
+        >
+          {previewImageSrc && (
+            <img
+              src={previewImageSrc}
+              alt="Xem trước ảnh đại diện"
+              className="w-full max-h-[70vh] object-contain rounded-lg"
+            />
+          )}
+        </Modal>
 
         <AdminPaginationBar
           totalPages={totalPages}

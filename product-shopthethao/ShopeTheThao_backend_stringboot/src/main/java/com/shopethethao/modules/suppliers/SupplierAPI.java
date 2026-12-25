@@ -17,6 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,6 +49,7 @@ public class SupplierAPI {
 
     // Fetch all suppliers without pagination
     @GetMapping("/get/all")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<List<Supplier>> findAll() {
         List<Supplier> suppliers = supplierDao.findByDeletedAtIsNull();
         return ResponseEntity.ok(suppliers);
@@ -55,17 +57,20 @@ public class SupplierAPI {
 
     // Fetch suppliers with pagination and search
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<?> findAll(
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit,
             @RequestParam("search") Optional<String> search) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
-                return new ResponseEntity<>("Trang không tồn tại", HttpStatus.NOT_FOUND);
+            int pageNum = pageNo.orElse(1);
+            if (pageNum < 1) {
+                return new ResponseEntity<>("Trang không hợp lệ", HttpStatus.BAD_REQUEST);
             }
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
 
             Sort sort = Sort.by(Sort.Order.desc("id"));
-            Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
+            Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
             
             Page<Supplier> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
@@ -98,6 +103,7 @@ public class SupplierAPI {
 
     // Add a new supplier
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<?> createSupplier(@RequestBody Supplier supplier, 
             Authentication authentication,
             HttpServletRequest request) {
@@ -127,7 +133,17 @@ public class SupplierAPI {
                 return new ResponseEntity<>("Nhà cung cấp '" + supplier.getName() + "' đã tồn tại!", HttpStatus.CONFLICT);
             }
 
-            Supplier savedSupplier = supplierDao.save(supplier);
+            // VULN-H05/H11 FIX: Construct fresh entity (id=null, deletedAt=null, deletedBy=null) to prevent STAFF merge/soft-delete bypass
+            Supplier freshSupplier = new Supplier();
+            freshSupplier.setName(supplier.getName());
+            freshSupplier.setPhoneNumber(supplier.getPhoneNumber());
+            freshSupplier.setEmail(supplier.getEmail());
+            freshSupplier.setAddress(supplier.getAddress());
+            freshSupplier.setDeletedAt(null);
+            freshSupplier.setDeletedBy(null);
+            freshSupplier.setPreviousStatus(null);
+
+            Supplier savedSupplier = supplierDao.save(freshSupplier);
             
             String logMessage = String.format("""
                     Thêm nhà cung cấp mới:
@@ -156,18 +172,14 @@ public class SupplierAPI {
             
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            String errorMessage = "Không thể tạo nhà cung cấp: " + e.getMessage();
-            adminLogService.logAdminAction(
-                authentication.getName(), 
-                request, 
-                "LỖI: " + errorMessage,
-                "SUPPLIER");
-            return new ResponseEntity<>(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
+            logger.error("Failed to create supplier", e);
+            return new ResponseEntity<>("Không thể tạo nhà cung cấp lúc này.", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     // Update an existing supplier
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<?> updateSupplier(
             @PathVariable("id") Integer id,
             @RequestBody Supplier supplier, 
@@ -175,8 +187,8 @@ public class SupplierAPI {
             HttpServletRequest request) {
         try {
             Optional<Supplier> optionalSupplier = supplierDao.findById(id);
-            if (optionalSupplier.isEmpty()) {
-                String errorMessage = String.format("Nhà cung cấp #%d không tồn tại!", id);
+            if (optionalSupplier.isEmpty() || optionalSupplier.get().getDeletedAt() != null) {
+                String errorMessage = String.format("Nhà cung cấp #%d không tồn tại hoặc đã bị xóa!", id);
                 adminLogService.logAdminAction(
                     authentication.getName(), 
                     request, 

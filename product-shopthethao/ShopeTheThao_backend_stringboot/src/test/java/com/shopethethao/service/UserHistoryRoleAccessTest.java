@@ -160,9 +160,15 @@ class UserHistoryRoleAccessTest {
     @Test
     void getAllHistories_filtersByRoleHierarchyAndEnrichesDto() {
         List<UserHistory> allAuth = List.of(adminLogin, managerLogin, staffLogin, staff2Login, customerLogin);
-        when(userHistoryDAO.findByActionTypeInWithAccountOrderByDateDesc(UserActionType.AUTH_ACTION_TYPES))
+        List<Long> authIds = List.of(1L, 2L, 4L, 5L, 6L);
+        List<Long> allIds = List.of(1L, 2L, 4L, 6L, 7L);
+        when(userHistoryDAO.findLatestIdsByActionTypeIn(eq(UserActionType.AUTH_ACTION_TYPES), any()))
+                .thenReturn(authIds);
+        when(userHistoryDAO.findByIdsWithAccountOrderByDateDesc(authIds))
                 .thenReturn(allAuth);
-        when(userHistoryDAO.findAllWithAccountOrderByDateDesc())
+        when(userHistoryDAO.findLatestIds(any()))
+                .thenReturn(allIds);
+        when(userHistoryDAO.findByIdsWithAccountOrderByDateDesc(allIds))
                 .thenReturn(List.of(adminLogin, managerLogin, staffLogin, customerLogin, productUpdateRecord));
 
         ViewerContext staffViewer = new ViewerContext("U6", UserHistoryService.ROLE_LEVEL_STAFF);

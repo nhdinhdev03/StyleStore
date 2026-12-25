@@ -25,7 +25,7 @@ public class CancelReasonAPI {
             return ResponseEntity.ok(reasons);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Error fetching cancel reasons: " + e.getMessage());
+                    .body("Không thể tải danh sách lý do hủy đơn lúc này.");
         }
     }
 

@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -42,7 +43,16 @@ public class CommentAPI {
 
     @GetMapping("/get/all")
     public ResponseEntity<List<Comment>> findAll() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean canSeeHidden = auth != null && auth.isAuthenticated() && auth.getAuthorities() != null
+                && auth.getAuthorities().stream().anyMatch(a ->
+                        "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_MANAGER".equals(a.getAuthority()));
         List<Comment> comments = commentDAO.findByDeletedAtIsNull(Sort.by(Sort.Order.desc("id")));
+        if (!canSeeHidden) {
+            comments = comments.stream()
+                    .filter(c -> !Boolean.TRUE.equals(c.getIsHidden()))
+                    .toList();
+        }
         return ResponseEntity.ok(comments);
     }
 
@@ -89,6 +99,7 @@ public class CommentAPI {
         }
 
         Product product = productsDAO.findById(productId)
+                .filter(p -> p.getDeletedAt() == null && Boolean.TRUE.equals(p.getStatus()))
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy sản phẩm."));
         Account account = accountDAO.findById(auth.getName())
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy tài khoản."));
@@ -107,6 +118,7 @@ public class CommentAPI {
     }
 
     @PostMapping("/{parentId}/reply")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> replyToComment(
             @PathVariable Integer parentId,
             @RequestBody Map<String, Object> body) {
@@ -158,6 +170,7 @@ public class CommentAPI {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> updateCommentContent(
             @PathVariable Integer id,
             @RequestBody Map<String, Object> body) {
@@ -190,6 +203,7 @@ public class CommentAPI {
     }
 
     @PutMapping("/{id}/toggle-visibility")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> toggleVisibility(@PathVariable Integer id) {
         Comment comment = commentDAO.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy bình luận."));
@@ -198,6 +212,7 @@ public class CommentAPI {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> deleteComment(@PathVariable Integer id) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {

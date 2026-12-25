@@ -6,6 +6,7 @@ import {
 } from "constants/announcementPresets";
 import { BrandLogo } from "components/ui";
 import { resolveProductImage } from "components/ui/ProductImage";
+import { sanitizeCtaUrl } from "utils/urlSanitizer";
 
 const PARTICLE_SEEDS = [
   { left: "6%", delay: "0s", duration: "6.8s", size: 10, alt: false },
@@ -68,7 +69,7 @@ const buildCustomSrcDoc = (customHtml, customCss, customJs, isFullViewport = fal
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <base target="_top" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src https: http: data: blob:; media-src https: http:; connect-src 'none'; form-action 'none'; base-uri 'none';" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -358,10 +359,8 @@ const AnnouncementStage = ({
       }
 
       if (CTA_MESSAGE_TYPES.has(msgType)) {
-        const targetUrl =
-          (isObj && (data.url || data.payload?.url)) ||
-          announcement?.ctaUrl ||
-          "/products";
+        // Never trust arbitrary URLs sent via postMessage from sandboxed custom HTML/JS
+        const targetUrl = sanitizeCtaUrl(announcement?.ctaUrl || "/products", "/products");
         onCtaClick?.(targetUrl);
         return;
       }
@@ -431,7 +430,7 @@ const AnnouncementStage = ({
             title={announcement?.title || announcement?.name || "Thông báo StyleStore"}
             srcDoc={customSrcDoc}
             allowTransparency="true"
-            sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
+            sandbox="allow-scripts allow-popups"
             className="w-full h-full border-0 block bg-transparent"
           />
         </div>
@@ -445,7 +444,7 @@ const AnnouncementStage = ({
           title={announcement?.title || announcement?.name || "Thông báo StyleStore"}
           srcDoc={customSrcDoc}
           allowTransparency="true"
-          sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
+          sandbox="allow-scripts allow-popups"
           className="w-full border-0 block bg-transparent transition-[height] duration-200"
           style={{ height: `${dynamicHeight}px` }}
         />
@@ -574,7 +573,7 @@ const AnnouncementStage = ({
         {announcement?.ctaLabel && (
           <button
             type="button"
-            onClick={() => onCtaClick?.(announcement.ctaUrl || "/products")}
+            onClick={() => onCtaClick?.(sanitizeCtaUrl(announcement.ctaUrl || "/products", "/products"))}
             className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 sm:px-8 py-2.5 rounded-full text-sm sm:text-base font-bold border-0 shadow-lg transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
             style={{
               background: theme.ctaBg,

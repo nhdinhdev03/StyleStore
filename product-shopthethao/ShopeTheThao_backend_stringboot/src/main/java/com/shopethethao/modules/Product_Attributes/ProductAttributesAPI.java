@@ -57,11 +57,13 @@ public class ProductAttributesAPI {
             @RequestParam("limit") Optional<Integer> limit,
             @RequestParam("search") Optional<String> search) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
-                return new ResponseEntity<>("Trang không tồn tại", HttpStatus.NOT_FOUND);
+            int pageNum = pageNo.orElse(1);
+            if (pageNum < 1) {
+                return new ResponseEntity<>("Trang không tồn tại", HttpStatus.BAD_REQUEST);
             }
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
             Sort sort = Sort.by(Sort.Order.desc("id"));
-            Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
+            Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
             
             Page<ProductAttributes> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
@@ -90,17 +92,23 @@ public class ProductAttributesAPI {
     // ✅ Lấy chi tiết một thuộc tính theo ID
     @GetMapping("/{id}")
     public ResponseEntity<ProductAttributes> getAttributeById(@PathVariable Integer id) {
-        Optional<ProductAttributes> attribute = productAttributesDAO.findById(id);
+        Optional<ProductAttributes> attribute = productAttributesDAO.findById(id)
+                .filter(a -> a.getDeletedAt() == null);
         return attribute.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     // ✅ Thêm một thuộc tính mới
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<?> addAttribute(
             @RequestBody ProductAttributes attribute,
             Authentication authentication,
             HttpServletRequest request) {
         try {
+            attribute.setId(null);
+            attribute.setDeletedAt(null);
+            attribute.setDeletedBy(null);
+            attribute.setPreviousStatus(null);
             // Validate name
             if (attribute.getName() == null || attribute.getName().trim().isEmpty()) {
                 String errorMessage = "Tên thuộc tính không được để trống!";

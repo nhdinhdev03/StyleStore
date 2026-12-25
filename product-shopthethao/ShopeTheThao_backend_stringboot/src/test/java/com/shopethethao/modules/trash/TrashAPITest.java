@@ -126,7 +126,7 @@ class TrashAPITest {
         receipt.setDeletedBy("admin1");
         receipt.setReceiptProducts(List.of(rp));
 
-        when(stockReceiptsDAO.findById(8)).thenReturn(Optional.of(receipt));
+        when(stockReceiptsDAO.findByIdForUpdate(8)).thenReturn(Optional.of(receipt));
         when(productSizeDAO.findByIdForUpdate(7)).thenReturn(Optional.of(variant));
 
         ResponseEntity<?> res = trashAPI.restoreItem("STOCK_RECEIPTS", "8", null);

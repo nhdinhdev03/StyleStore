@@ -34,17 +34,28 @@ export const TURNSTILE_SITE_KEY =
   (import.meta.env.VITE_TURNSTILE_SITE_KEY || "").trim();
 
 export const getUploadImageUrl = (imageName, fallback = "") => {
-  if (!imageName) return fallback;
+  if (!imageName || typeof imageName !== "string") return fallback;
+  const trimmed = imageName.replace(/[\u0000-\u001F\u007F]/g, "").trim();
+  if (!trimmed) return fallback;
+  const lower = trimmed.toLowerCase();
+  // Reject unsafe URI schemes from persisted DB values
   if (
-    imageName.startsWith("http://") ||
-    imageName.startsWith("https://") ||
-    imageName.startsWith("data:") ||
-    imageName.startsWith("blob:")
+    lower.startsWith("javascript:") ||
+    lower.startsWith("vbscript:") ||
+    lower.startsWith("data:") ||
+    trimmed.startsWith("//")
   ) {
-    return imageName;
+    return fallback;
+  }
+  if (
+    lower.startsWith("http://") ||
+    lower.startsWith("https://") ||
+    lower.startsWith("blob:")
+  ) {
+    return trimmed;
   }
   const cleanBase = API_BASE_URL.replace(/\/+$/, "");
-  const cleanName = imageName.replace(/^\/+/, "");
+  const cleanName = trimmed.replace(/^\/+/, "");
   const encodedName = cleanName
     .split("/")
     .map((seg) => encodeURIComponent(seg))

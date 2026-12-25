@@ -55,12 +55,14 @@ public class SizeAPI {
             @RequestParam("limit") Optional<Integer> limit,
             @RequestParam(value = "search", required = false) String search) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
-                return new ResponseEntity<>("Page not found", HttpStatus.NOT_FOUND);
+            int pageNum = pageNo.orElse(1);
+            if (pageNum < 1) {
+                return new ResponseEntity<>("Page not found", HttpStatus.BAD_REQUEST);
             }
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
 
             Sort sort = Sort.by(Sort.Order.asc("sortOrder"), Sort.Order.asc("id"));
-            Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
+            Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
             Page<Size> page;
 
             if (search != null && !search.trim().isEmpty()) {
@@ -88,11 +90,16 @@ public class SizeAPI {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<?> addSize(
             @RequestBody Size size,
             Authentication authentication,
             HttpServletRequest request) {
         try {
+            size.setId(null);
+            size.setDeletedAt(null);
+            size.setDeletedBy(null);
+            size.setPreviousStatus(null);
             if (size.getName() == null || size.getName().trim().isEmpty()) {
                 String errorMessage = "Tên size không được để trống!";
                 adminLogService.logAdminAction(authentication.getName(), request, "THÊM THẤT BẠI: " + errorMessage, "SIZE");

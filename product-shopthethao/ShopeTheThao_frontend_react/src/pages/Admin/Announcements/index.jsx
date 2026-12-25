@@ -49,6 +49,7 @@ import {
 } from "constants/announcementPresets";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
+import { getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { toast as message } from "components/ui/Toast";
 
 const notifyAnnouncementsChanged = () => {
@@ -174,6 +175,8 @@ const AdminAnnouncements = () => {
     window.addEventListener("ss:be-reconnected", onReconnected);
     return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [fetchAnnouncements]);
+
+  const isAdmin = useMemo(() => isStrictAdmin(getStoredRoles()), []);
 
   const stats = useMemo(() => {
     let live = 0;
@@ -1487,18 +1490,20 @@ ${js.trim() ? `<script>\n${js}\n</script>` : ""}
                     buttonStyle="solid"
                     className="w-full !flex flex-col sm:flex-row"
                   >
-                    <Radio.Button value="TEMPLATE" className="w-full sm:w-1/2 text-center !h-auto !py-1.5">
+                    <Radio.Button value="TEMPLATE" className={isAdmin ? "w-full sm:w-1/2 text-center !h-auto !py-1.5" : "w-full text-center !h-auto !py-1.5"}>
                       <span className="inline-flex items-center justify-center gap-1.5">
                         <LayoutTemplate className="w-3.5 h-3.5 shrink-0" />
                         <span>Mẫu dịp lễ trực quan</span>
                       </span>
                     </Radio.Button>
-                    <Radio.Button value="CUSTOM_CODE" className="w-full sm:w-1/2 text-center !h-auto !py-1.5">
-                      <span className="inline-flex items-center justify-center gap-1.5">
-                        <Code2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>Import Code HTML · CSS · JS</span>
-                      </span>
-                    </Radio.Button>
+                    {isAdmin && (
+                      <Radio.Button value="CUSTOM_CODE" className="w-full sm:w-1/2 text-center !h-auto !py-1.5">
+                        <span className="inline-flex items-center justify-center gap-1.5">
+                          <Code2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Import Code HTML · CSS · JS</span>
+                        </span>
+                      </Radio.Button>
+                    )}
                   </Radio.Group>
                 </Form.Item>
 

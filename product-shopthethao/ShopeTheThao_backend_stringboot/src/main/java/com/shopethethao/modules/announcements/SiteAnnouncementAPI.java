@@ -11,6 +11,9 @@ import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -95,13 +98,26 @@ public class SiteAnnouncementAPI {
         return ResponseEntity.ok(activeList != null ? activeList : List.of());
     }
 
+    private boolean isCurrentUserStrictAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities() != null
+                && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
+
     @GetMapping("/get/all")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<List<SiteAnnouncement>> getAll() {
         return ResponseEntity.ok(announcementDAO.findAllByOrderByIsActiveDescPriorityDescIdDesc());
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<?> create(@RequestBody SiteAnnouncement payload) {
+        if (payload != null && "CUSTOM_CODE".equalsIgnoreCase(String.valueOf(payload.getRenderMode()).trim())
+                && !isCurrentUserStrictAdmin()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Chỉ ADMIN mới có quyền tạo thông báo chế độ Code tùy chỉnh (HTML/CSS/JS)."));
+        }
         String error = normalizeAndValidate(payload);
         if (error != null) {
             return ResponseEntity.badRequest().body(new MessageResponse(error));
@@ -112,10 +128,17 @@ public class SiteAnnouncementAPI {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<?> update(@PathVariable Integer id, @RequestBody SiteAnnouncement incoming) {
         SiteAnnouncement existing = announcementDAO.findById(id).orElse(null);
         if (existing == null) {
             return ResponseEntity.notFound().build();
+        }
+        boolean touchesCustomCode = "CUSTOM_CODE".equalsIgnoreCase(String.valueOf(existing.getRenderMode()).trim())
+                || (incoming != null && "CUSTOM_CODE".equalsIgnoreCase(String.valueOf(incoming.getRenderMode()).trim()));
+        if (touchesCustomCode && !isCurrentUserStrictAdmin()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Chỉ ADMIN mới có quyền chỉnh sửa thông báo chế độ Code tùy chỉnh (HTML/CSS/JS)."));
         }
         String error = normalizeAndValidate(incoming);
         if (error != null) {
@@ -153,6 +176,7 @@ public class SiteAnnouncementAPI {
     }
 
     @PatchMapping("/{id}/toggle")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<?> toggleActive(
             @PathVariable Integer id,
             @RequestParam(value = "active", required = false) Boolean active) {
@@ -160,12 +184,18 @@ public class SiteAnnouncementAPI {
         if (existing == null) {
             return ResponseEntity.notFound().build();
         }
+        if ("CUSTOM_CODE".equalsIgnoreCase(String.valueOf(existing.getRenderMode()).trim())
+                && !isCurrentUserStrictAdmin()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Chỉ ADMIN mới có quyền bật/tắt thông báo chế độ Code tùy chỉnh."));
+        }
         boolean nextState = active != null ? active : !Boolean.TRUE.equals(existing.getIsActive());
         existing.setIsActive(nextState);
         return ResponseEntity.ok(announcementDAO.save(existing));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> delete(@PathVariable Integer id) {
         if (!announcementDAO.existsById(id)) {
             return ResponseEntity.notFound().build();
@@ -305,10 +335,14 @@ public class SiteAnnouncementAPI {
         }
 
         if (payload.getCtaUrl() != null) {
-            String trimmedUrl = payload.getCtaUrl().trim();
-            String lowerUrl = trimmedUrl.toLowerCase(Locale.ROOT);
-            if (lowerUrl.startsWith("javascript:") || lowerUrl.startsWith("vbscript:") || lowerUrl.startsWith("data:")) {
-                return "Đường dẫn nút CTA không hợp lệ.";
+            String trimmedUrl = payload.getCtaUrl().replaceAll("[\\x00-\\x1F\\x7F]", "").trim();
+            if (!trimmedUrl.isEmpty()) {
+                String lowerUrl = trimmedUrl.toLowerCase(Locale.ROOT);
+                boolean isSafeRelative = trimmedUrl.startsWith("/") && !trimmedUrl.startsWith("//") && !trimmedUrl.contains("\\");
+                boolean isSafeHttp = lowerUrl.startsWith("http://") || lowerUrl.startsWith("https://");
+                if (!isSafeRelative && !isSafeHttp) {
+                    return "Đường dẫn nút CTA không hợp lệ (chỉ chấp nhận đường dẫn nội bộ '/' hoặc https://).";
+                }
             }
             payload.setCtaUrl(trimmedUrl.isEmpty() ? null : trimmedUrl);
         }
@@ -326,7 +360,14 @@ public class SiteAnnouncementAPI {
             payload.setCtaLabel(c.isEmpty() ? null : c);
         }
         if (payload.getImageUrl() != null) {
-            String img = payload.getImageUrl().trim();
+            String img = payload.getImageUrl().replaceAll("[\\x00-\\x1F\\x7F]", "").trim();
+            if (!img.isEmpty()) {
+                String lowerImg = img.toLowerCase(Locale.ROOT);
+                if (lowerImg.startsWith("javascript:") || lowerImg.startsWith("vbscript:") || lowerImg.startsWith("data:")
+                        || img.contains("..")) {
+                    return "Đường dẫn hình ảnh không hợp lệ.";
+                }
+            }
             payload.setImageUrl(img.isEmpty() ? null : img);
         }
         if (payload.getPriority() == null) {
@@ -485,7 +526,7 @@ public class SiteAnnouncementAPI {
             return "";
         }
         String cleaned = CSS_EXPRESSION.matcher(rawCss).replaceAll("/* blocked */");
-        return cleaned.replace("</style", "<\\/style").trim();
+        return cleaned.replaceAll("(?i)</style", "<\\\\/style").trim();
     }
 
     public static String sanitizeHexColor(String raw) {

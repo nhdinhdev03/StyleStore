@@ -6,6 +6,7 @@ import java.util.concurrent.CompletableFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,9 @@ public class ProductEmailService {
     @Autowired
     private EmailUtil emailUtil;
 
+    @Value("${app.mail.support-inbox:}")
+    private String supportInbox;
+
     @Async("asyncExecutor")
     @Transactional(readOnly = true)
     public void notifyUsersAboutNewProduct(Product product) {
@@ -43,8 +47,10 @@ public class ProductEmailService {
             Product freshProduct = productsDAO.findById(product.getId())
                     .orElseThrow(() -> new RuntimeException("Product not found"));
 
-            // Send to admin first
-            sendEmailWithRetry("nhdinhpc03@gmail.com", freshProduct);
+            // Send to configured support/admin inbox if provided
+            if (supportInbox != null && !supportInbox.isBlank()) {
+                sendEmailWithRetry(supportInbox.trim(), freshProduct);
+            }
 
             // Get active users in batches to avoid memory issues
             int offset = 0;

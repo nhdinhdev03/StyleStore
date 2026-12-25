@@ -76,7 +76,8 @@ CREATE TABLE [dbo].[Accounts] (
     [previous_status] NVARCHAR(30) NULL,
     [google_id] NVARCHAR(255) NULL,
     [auth_provider] NVARCHAR(30) NOT NULL CONSTRAINT [DF_Accounts_AuthProvider] DEFAULT (N'LOCAL'),
-    [last_login] DATETIME2(7) NULL
+    [last_login] DATETIME2(7) NULL,
+    [token_version] INT NOT NULL CONSTRAINT [DF_Accounts_TokenVersion] DEFAULT ((0))
 );
 GO
 
@@ -314,7 +315,9 @@ CREATE TABLE [dbo].[RefreshToken] (
     [user_id] NVARCHAR(100) NOT NULL,
     [token_hash] VARBINARY(32) NOT NULL,
     [expiry_date] DATETIME2(0) NOT NULL,
-    [revoked_at] DATETIME2(0) NULL
+    [revoked_at] DATETIME2(0) NULL,
+    [token_family] VARCHAR(64) NULL,
+    [replaced_by_hash] VARBINARY(32) NULL
 );
 GO
 
@@ -435,7 +438,8 @@ CREATE TABLE [dbo].[UserHistory] (
     [deviceInfo] NVARCHAR(200) NULL,
     [status] INT NOT NULL CONSTRAINT [DF__UserHisto__statu__7B264821] DEFAULT ((1)),
     [read_status] INT NOT NULL CONSTRAINT [DF__UserHisto__read___7C1A6C5A] DEFAULT ((0)),
-    [history_datetime] DATETIME2(0) NOT NULL CONSTRAINT [DF__UserHisto__histo__7D0E9093] DEFAULT (sysutcdatetime())
+    [history_datetime] DATETIME2(0) NOT NULL CONSTRAINT [DF__UserHisto__histo__7D0E9093] DEFAULT (sysutcdatetime()),
+    [actor_role_level] TINYINT NULL
 );
 GO
 
@@ -620,8 +624,8 @@ ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announ
 ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_Size];
 ALTER TABLE [dbo].[Site_Announcements] WITH CHECK ADD CONSTRAINT [CK_Site_Announcements_Time] CHECK ([starts_at] IS NULL OR [ends_at] IS NULL OR [ends_at]>[starts_at]);
 ALTER TABLE [dbo].[Site_Announcements] CHECK CONSTRAINT [CK_Site_Announcements_Time];
-ALTER TABLE [dbo].[Verification] WITH CHECK ADD CONSTRAINT [CK__Verificat__purpo__6383C8BA] CHECK ([purpose]='RESET_PASSWORD' OR [purpose]='VERIFY_EMAIL');
-ALTER TABLE [dbo].[Verification] CHECK CONSTRAINT [CK__Verificat__purpo__6383C8BA];
+ALTER TABLE [dbo].[Verification] WITH CHECK ADD CONSTRAINT [CK_Verification_Purpose] CHECK ([purpose]='LOGIN_OTP' OR [purpose]='RESET_PASSWORD' OR [purpose]='VERIFY_EMAIL');
+ALTER TABLE [dbo].[Verification] CHECK CONSTRAINT [CK_Verification_Purpose];
 ALTER TABLE [dbo].[Vouchers] WITH CHECK ADD CONSTRAINT [CK__Vouchers__discou__2A164134] CHECK ([discount_type]='AMOUNT' OR [discount_type]='PERCENT');
 ALTER TABLE [dbo].[Vouchers] CHECK CONSTRAINT [CK__Vouchers__discou__2A164134];
 ALTER TABLE [dbo].[Vouchers] WITH CHECK ADD CONSTRAINT [CK__Vouchers__discou__2B0A656D] CHECK ([discount_value]>(0));
@@ -1014,8 +1018,8 @@ BEGIN
             @discount,
             @shipping_fee,
             @normalized_method,
-            CASE WHEN @normalized_method = 'COD' THEN 'UNPAID' ELSE 'PAID' END,
-            CASE WHEN @normalized_method = 'COD' THEN NULL ELSE SYSUTCDATETIME() END
+            CASE WHEN @normalized_method = 'COD' THEN 'UNPAID' ELSE 'PENDING' END,
+            NULL
         );
 
         SET @invoice_id = SCOPE_IDENTITY();

@@ -54,7 +54,7 @@ public class GoogleAuthService {
             return new GoogleAuthResult(saved, false);
         }
 
-        // 2. Existing account with same verified email -> safe account linking
+        // 2. Existing account with same verified email -> hardened linking (prevents Pre-ATO & privileged takeover)
         Optional<Account> byEmail = accountDAO.findByEmailWithRoles(email);
         if (byEmail.isPresent()) {
             Account existing = byEmail.get();
@@ -65,10 +65,32 @@ public class GoogleAuthService {
                         "Email này đã được liên kết với một tài khoản Google khác.");
             }
             assertAccountUsable(existing);
+
+            // Prevent silent OAuth auto-linking onto privileged accounts (ADMIN / MANAGER / STAFF)
+            if (isPrivilegedAccount(existing)) {
+                throw new IllegalStateException(
+                        "Tài khoản quản trị/nhân viên phải đăng nhập bằng mật khẩu chính thức và không tự động liên kết Google.");
+            }
+
+            // VULN-H04 Pre-ATO mitigation: if the matching local account was NEVER verified,
+            // wipe any attacker-planted local password & profile data before activating via Google.
+            if (!Boolean.TRUE.equals(existing.getVerified())) {
+                existing.setPassword(Account.OAUTH_ONLY_PASSWORD_PREFIX + UUID.randomUUID());
+                existing.setAuthProvider("GOOGLE");
+                if (verified.fullName() != null && !verified.fullName().isBlank()) {
+                    existing.setFullname(truncate(verified.fullName(), 100));
+                }
+                if (verified.avatarUrl() != null && !verified.avatarUrl().isBlank()) {
+                    existing.setImage(truncate(verified.avatarUrl(), 1000));
+                }
+                existing.setPhone(null);
+            } else {
+                existing.setAuthProvider(existing.getHasPassword() ? "LOCAL_GOOGLE" : "GOOGLE");
+                fillMissingProfileFields(existing, verified);
+            }
+
             existing.setGoogleId(googleId);
             existing.setVerified(true);
-            existing.setAuthProvider(existing.getHasPassword() ? "LOCAL_GOOGLE" : "GOOGLE");
-            fillMissingProfileFields(existing, verified);
             existing.setLastLogin(LocalDateTime.now());
             existing.setUpdatedDate(new Date());
             Account saved = accountDAO.save(existing);
@@ -83,16 +105,38 @@ public class GoogleAuthService {
             logger.info("Registered new Google account: {}", saved.getId());
             return new GoogleAuthResult(saved, true);
         } catch (DataIntegrityViolationException ex) {
-            // Concurrent first-login race condition: re-fetch existing record
-            Optional<Account> raceMatch = accountDAO.findByGoogleIdWithRoles(googleId)
-                    .or(() -> accountDAO.findByEmailWithRoles(email));
+            // Concurrent first-login race condition: re-fetch ONLY matching googleId or safe unlinked account
+            Optional<Account> raceMatch = accountDAO.findByGoogleIdWithRoles(googleId);
             if (raceMatch.isPresent()) {
                 Account existing = raceMatch.get();
                 assertAccountUsable(existing);
                 return new GoogleAuthResult(existing, false);
             }
+            Optional<Account> emailMatch = accountDAO.findByEmailWithRoles(email);
+            if (emailMatch.isPresent()) {
+                Account existing = emailMatch.get();
+                if (existing.getGoogleId() != null && !existing.getGoogleId().equals(googleId)) {
+                    throw new IllegalStateException("Email này đã được liên kết với một tài khoản Google khác.");
+                }
+                if (isPrivilegedAccount(existing)) {
+                    throw new IllegalStateException("Tài khoản quản trị/nhân viên không hỗ trợ tự động liên kết Google.");
+                }
+                assertAccountUsable(existing);
+                return new GoogleAuthResult(existing, false);
+            }
             throw ex;
         }
+    }
+
+    private boolean isPrivilegedAccount(Account account) {
+        if (account == null || account.getRoles() == null) {
+            return false;
+        }
+        return account.getRoles().stream().anyMatch(r -> {
+            if (r == null || r.getName() == null) return false;
+            ERole name = r.getName();
+            return name == ERole.ADMIN || name == ERole.MANAGER || name == ERole.STAFF;
+        });
     }
 
     private void assertAccountUsable(Account account) {

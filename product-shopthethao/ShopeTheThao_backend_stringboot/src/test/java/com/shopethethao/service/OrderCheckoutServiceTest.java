@@ -99,17 +99,45 @@ class OrderCheckoutServiceTest {
 
     @Test
     void calculateServerVoucherDiscount_validatesCodesAndThresholds() {
-        assertEquals(new BigDecimal("100000"),
-                checkoutService.calculateServerVoucherDiscount("SPORT10", new BigDecimal("1000000")));
-        assertEquals(new BigDecimal("300000"),
-                checkoutService.calculateServerVoucherDiscount("STYLESTORE15", new BigDecimal("2000000")));
-        assertEquals(new BigDecimal("800000"),
-                checkoutService.calculateServerVoucherDiscount("RUN20", new BigDecimal("4000000")));
+        VoucherDAO voucherDAOMock = mock(VoucherDAO.class);
+        ReflectionTestUtils.setField(checkoutService, "voucherDAO", voucherDAOMock);
+        try {
+            LocalDateTime now = VoucherAPI.nowVn();
+            Voucher sport10 = buildPercentVoucher(1, "SPORT10", 10, 500000, 300000, now);
+            Voucher style15 = buildPercentVoucher(2, "STYLESTORE15", 15, 1500000, 500000, now);
+            Voucher run20 = buildPercentVoucher(3, "RUN20", 20, 3000000, 1000000, now);
+            when(voucherDAOMock.findByCodeIgnoreCase("SPORT10")).thenReturn(Optional.of(sport10));
+            when(voucherDAOMock.findByCodeIgnoreCase("STYLESTORE15")).thenReturn(Optional.of(style15));
+            when(voucherDAOMock.findByCodeIgnoreCase("RUN20")).thenReturn(Optional.of(run20));
+            when(voucherDAOMock.findByCodeIgnoreCase("FAKE99")).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () ->
-                checkoutService.calculateServerVoucherDiscount("SPORT10", new BigDecimal("300000")));
-        assertThrows(IllegalArgumentException.class, () ->
-                checkoutService.calculateServerVoucherDiscount("FAKE99", new BigDecimal("5000000")));
+            assertEquals(new BigDecimal("100000"),
+                    checkoutService.calculateServerVoucherDiscount("SPORT10", new BigDecimal("1000000")));
+            assertEquals(new BigDecimal("300000"),
+                    checkoutService.calculateServerVoucherDiscount("STYLESTORE15", new BigDecimal("2000000")));
+            assertEquals(new BigDecimal("800000"),
+                    checkoutService.calculateServerVoucherDiscount("RUN20", new BigDecimal("4000000")));
+
+            assertThrows(IllegalArgumentException.class, () ->
+                    checkoutService.calculateServerVoucherDiscount("SPORT10", new BigDecimal("300000")));
+            assertThrows(IllegalArgumentException.class, () ->
+                    checkoutService.calculateServerVoucherDiscount("FAKE99", new BigDecimal("5000000")));
+        } finally {
+            ReflectionTestUtils.setField(checkoutService, "voucherDAO", null);
+        }
+    }
+
+    private Voucher buildPercentVoucher(int id, String code, int pct, int minOrder, int maxDisc, LocalDateTime now) {
+        Voucher v = new Voucher();
+        v.setId(id);
+        v.setCode(code);
+        v.setDiscountType("PERCENT");
+        v.setDiscountValue(BigDecimal.valueOf(pct));
+        v.setMinOrderAmount(BigDecimal.valueOf(minOrder));
+        v.setMaxDiscount(BigDecimal.valueOf(maxDisc));
+        v.setStartsAt(now.minusDays(1));
+        v.setEndsAt(now.plusDays(10));
+        return v;
     }
 
     @Test
@@ -126,36 +154,44 @@ class OrderCheckoutServiceTest {
 
     @Test
     void createOrderIdempotent_reusesResultAndPreventsDuplicateOrders() throws Exception {
-        CreateInvoiceRequest req = buildRequest(1, 1, 2, "SPORT10");
-        when(transactionTemplate.execute(any())).thenAnswer(inv -> {
-            @SuppressWarnings("unchecked")
-            TransactionCallback<InvoiceAllDTO> cb = inv.getArgument(0);
-            return cb.doInTransaction(null);
-        });
-        when(accountDAO.findById("user1")).thenReturn(Optional.of(activeCustomer));
-        when(productSizeDAO.findByProductIdAndSizeIdForUpdate(1, 1)).thenReturn(Optional.of(shoeSize42));
-        when(invoiceDAO.save(any(Invoice.class))).thenAnswer(inv -> {
-            Invoice i = inv.getArgument(0);
-            i.setId(99);
-            return i;
-        });
-        when(detailedInvoicesDAO.save(any(DetailedInvoices.class))).thenAnswer(inv -> {
-            DetailedInvoices d = inv.getArgument(0);
-            d.setId(501);
-            return d;
-        });
+        VoucherDAO voucherDAOMock = mock(VoucherDAO.class);
+        ReflectionTestUtils.setField(checkoutService, "voucherDAO", voucherDAOMock);
+        try {
+            Voucher sport10 = buildPercentVoucher(1, "SPORT10", 10, 500000, 300000, VoucherAPI.nowVn());
+            CreateInvoiceRequest req = buildRequest(1, 1, 2, "SPORT10");
+            when(transactionTemplate.execute(any())).thenAnswer(inv -> {
+                @SuppressWarnings("unchecked")
+                TransactionCallback<InvoiceAllDTO> cb = inv.getArgument(0);
+                return cb.doInTransaction(null);
+            });
+            when(accountDAO.findById("user1")).thenReturn(Optional.of(activeCustomer));
+            when(productSizeDAO.findByProductIdAndSizeIdForUpdate(1, 1)).thenReturn(Optional.of(shoeSize42));
+            when(voucherDAOMock.findByCodeForUpdate("SPORT10")).thenReturn(Optional.of(sport10));
+            when(invoiceDAO.save(any(Invoice.class))).thenAnswer(inv -> {
+                Invoice i = inv.getArgument(0);
+                i.setId(99);
+                return i;
+            });
+            when(detailedInvoicesDAO.save(any(DetailedInvoices.class))).thenAnswer(inv -> {
+                DetailedInvoices d = inv.getArgument(0);
+                d.setId(501);
+                return d;
+            });
 
-        InvoiceAllDTO first = checkoutService.createOrderIdempotent("user1", req, "idem-key-1");
-        InvoiceAllDTO second = checkoutService.createOrderIdempotent("user1", req, "idem-key-1");
+            InvoiceAllDTO first = checkoutService.createOrderIdempotent("user1", req, "idem-key-1");
+            InvoiceAllDTO second = checkoutService.createOrderIdempotent("user1", req, "idem-key-1");
 
-        assertEquals(99, first.getId());
-        assertEquals(99, second.getId());
-        // 2 * 1,000,000 = 2,000,000; SPORT10 (-10% = -200,000); free ship => 1,800,000.00
-        assertEquals(new BigDecimal("1800000.00"), first.getTotalAmount());
-        assertEquals(3, shoeSize42.getQuantity());
-        verify(invoiceDAO, times(1)).save(any(Invoice.class));
-        verify(emailUtil, timeout(2000).times(1))
-                .sendOrderConfirmationEmail(eq("customer@stylestore.vn"), any(InvoiceAllDTO.class));
+            assertEquals(99, first.getId());
+            assertEquals(99, second.getId());
+            // 2 * 1,000,000 = 2,000,000; SPORT10 (-10% = -200,000); free ship => 1,800,000.00
+            assertEquals(new BigDecimal("1800000.00"), first.getTotalAmount());
+            assertEquals(3, shoeSize42.getQuantity());
+            verify(invoiceDAO, times(1)).save(any(Invoice.class));
+            verify(emailUtil, timeout(2000).times(1))
+                    .sendOrderConfirmationEmail(eq("customer@stylestore.vn"), any(InvoiceAllDTO.class));
+        } finally {
+            ReflectionTestUtils.setField(checkoutService, "voucherDAO", null);
+        }
     }
 
     @Test
@@ -169,7 +205,7 @@ class OrderCheckoutServiceTest {
         req.setStatus(InvoiceStatus.CANCELLED);
         req.setCancelReasonId(1);
 
-        when(invoiceDAO.findById(77)).thenReturn(Optional.of(invoice));
+        when(invoiceDAO.findByIdForUpdate(77)).thenReturn(Optional.of(invoice));
 
         assertThrows(AccessDeniedException.class,
                 () -> checkoutService.updateInvoiceStatus(77, req, "otherUser", false));
@@ -198,7 +234,7 @@ class OrderCheckoutServiceTest {
         req.setStatus(InvoiceStatus.CANCELLED);
         req.setCancelReasonId(1);
 
-        when(invoiceDAO.findById(88)).thenReturn(Optional.of(invoice));
+        when(invoiceDAO.findByIdForUpdate(88)).thenReturn(Optional.of(invoice));
         when(cancelReasonDAO.findById(1)).thenReturn(Optional.of(reason));
         when(detailedInvoicesDAO.findByInvoiceId(88)).thenReturn(Collections.singletonList(line));
         when(productSizeDAO.findByIdForUpdate(10)).thenReturn(Optional.of(shoeSize42));

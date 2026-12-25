@@ -83,6 +83,11 @@ public class VnLocationService {
             return Collections.emptyList();
         }
         String cleanCode = provinceCode.trim();
+        // VULN-M07 FIX: Validate provinceCode exists before querying/caching to prevent unbounded cache OOM DoS
+        ensureProvincesLoaded();
+        if (provinceByCode == null || !provinceByCode.containsKey(cleanCode)) {
+            return Collections.emptyList();
+        }
         List<VnWard> wards = wardsByProvinceCache.computeIfAbsent(cleanCode, code -> {
             List<VnWard> fetched = wardDAO.findByProvinceCodeOrderByCodeAsc(code);
             return sortWardsVietnamese(fetched);

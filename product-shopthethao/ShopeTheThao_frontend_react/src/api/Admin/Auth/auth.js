@@ -5,6 +5,18 @@ const AUTH_STORAGE_KEYS = ["token", "refreshToken", "user", "roles"];
 
 const clearAuthStorageOnly = () => {
   AUTH_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("ss_checkout_")) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Ignore storage enumeration issues
+  }
   window.dispatchEvent(new Event("auth-change"));
 };
 
@@ -36,7 +48,7 @@ export const getTokenExpiryMs = (rawToken) => {
 
 export const isTokenExpired = (rawToken, bufferMs = 0) => {
   const expMs = getTokenExpiryMs(rawToken);
-  if (expMs === null) return false;
+  if (expMs === null) return true;
   return Date.now() >= expMs - bufferMs;
 };
 
@@ -91,9 +103,8 @@ const persistAuthSession = (data) => {
   };
 
   localStorage.setItem("token", token);
-  if (data.refreshToken) {
-    localStorage.setItem("refreshToken", data.refreshToken);
-  }
+  // Refresh token is managed strictly via HttpOnly cookie (ss_refresh_token) on /api/auth
+  localStorage.removeItem("refreshToken");
   localStorage.setItem("user", JSON.stringify(userData));
   localStorage.setItem("roles", JSON.stringify(data.roles));
   window.dispatchEvent(new Event("auth-change"));
@@ -185,42 +196,6 @@ const authApi = {
     return data;
   },
 
-  processOAuth2Login: function (token, refreshToken, userData) {
-    try {
-      if (!token || !userData) {
-        throw new Error("Dữ liệu đăng nhập OAuth2 không hợp lệ");
-      }
-
-      const formattedToken = token.startsWith("Bearer ")
-        ? token
-        : `Bearer ${token}`;
-      localStorage.setItem("token", formattedToken);
-
-      if (refreshToken) {
-        localStorage.setItem("refreshToken", refreshToken);
-      }
-
-      localStorage.setItem("user", JSON.stringify(userData));
-
-      if (userData.roles) {
-        localStorage.setItem("roles", JSON.stringify(userData.roles));
-      }
-
-      window.dispatchEvent(new Event("auth-change"));
-
-      return {
-        success: true,
-        token: formattedToken,
-        data: userData,
-        roles: userData.roles || [],
-      };
-    } catch (error) {
-      console.error("OAuth2 login processing error:", error);
-      clearAuthStorageOnly();
-      throw error;
-    }
-  },
-
   signup: async (values) => {
     const response = await axiosClient.post(endpoints.signup, values);
     const { data } = response;
@@ -252,6 +227,12 @@ const authApi = {
       newPassword: values.newPassword,
       confirmNewPassword: values.confirmNewPassword || values.newPassword,
     });
+    if (response?.data?.token) {
+      const nextToken = response.data.token.startsWith("Bearer ")
+        ? response.data.token
+        : `Bearer ${response.data.token}`;
+      localStorage.setItem("token", nextToken);
+    }
     if (response?.data?.hasPassword) {
       const current = safeParseJSON(localStorage.getItem("user"), null);
       if (current) {
@@ -259,9 +240,9 @@ const authApi = {
           "user",
           JSON.stringify({ ...current, hasPassword: true })
         );
-        window.dispatchEvent(new Event("auth-change"));
       }
     }
+    window.dispatchEvent(new Event("auth-change"));
     return response.data;
   },
 
@@ -331,21 +312,18 @@ const authApi = {
       // Ignore if GIS is not loaded
     }
 
-    const token = this.getToken();
-
-    if (!token) {
-      clearAuthStorageOnly();
-      return Promise.resolve({ message: "Đăng xuất thành công" });
-    }
+    const rawToken = localStorage.getItem("token");
+    const headers =
+      rawToken && rawToken !== "undefined" && rawToken !== "null"
+        ? {
+            Authorization: rawToken.startsWith("Bearer ")
+              ? rawToken
+              : `Bearer ${rawToken}`,
+          }
+        : {};
 
     return axiosClient
-      .post(
-        endpoints.logout,
-        {},
-        {
-          headers: { Authorization: token },
-        }
-      )
+      .post(endpoints.logout, {}, { headers })
       .then((response) => {
         clearAuthStorageOnly();
         return response.data;

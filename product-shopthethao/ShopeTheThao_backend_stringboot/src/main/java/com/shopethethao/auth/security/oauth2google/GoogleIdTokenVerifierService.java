@@ -1,8 +1,15 @@
 package com.shopethethao.auth.security.oauth2google;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.shopethethao.utils.TokenHashUtil;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,7 +38,9 @@ public class GoogleIdTokenVerifierService {
             "https://accounts.google.com",
             "accounts.google.com");
 
+    private static final int MAX_REPLAY_ENTRIES = 10_000;
     private final String googleClientId;
+    private final ConcurrentHashMap<String, Long> consumedTokenHashes = new ConcurrentHashMap<>();
     private volatile JwtDecoder jwtDecoder;
 
     @Autowired
@@ -103,12 +112,40 @@ public class GoogleIdTokenVerifierService {
         String name = jwt.getClaimAsString("name");
         String picture = jwt.getClaimAsString("picture");
 
+        // Anti-replay: reject reuse of an already-consumed Google ID token during its validity window
+        String replayKey = jwt.getId() != null && !jwt.getId().isBlank()
+                ? "jti:" + jwt.getId()
+                : "h:" + Base64.getUrlEncoder().withoutPadding().encodeToString(TokenHashUtil.sha256(idToken.trim()));
+        long expMs = jwt.getExpiresAt() != null
+                ? jwt.getExpiresAt().toEpochMilli()
+                : Instant.now().plusSeconds(3600).toEpochMilli();
+        pruneConsumedTokens();
+        if (consumedTokenHashes.putIfAbsent(replayKey, expMs) != null) {
+            logger.warn("Rejected replayed Google ID token");
+            throw new InvalidCredentialsException("Mã xác thực Google đã được sử dụng. Vui lòng đăng nhập lại.");
+        }
+
         return new VerifiedGoogleUser(
                 sub.trim(),
                 email.trim().toLowerCase(),
                 name != null ? name.trim() : null,
                 picture != null ? picture.trim() : null,
                 true);
+    }
+
+    private void pruneConsumedTokens() {
+        long now = System.currentTimeMillis();
+        if (consumedTokenHashes.size() >= MAX_REPLAY_ENTRIES) {
+            consumedTokenHashes.entrySet().removeIf(e -> e.getValue() < now);
+            if (consumedTokenHashes.size() >= MAX_REPLAY_ENTRIES) {
+                Iterator<Map.Entry<String, Long>> it = consumedTokenHashes.entrySet().iterator();
+                int drop = MAX_REPLAY_ENTRIES / 5;
+                while (it.hasNext() && drop-- > 0) {
+                    it.next();
+                    it.remove();
+                }
+            }
+        }
     }
 
     protected JwtDecoder getOrBuildDecoder() {

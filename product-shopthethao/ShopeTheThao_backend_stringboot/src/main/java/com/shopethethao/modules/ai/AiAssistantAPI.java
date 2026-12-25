@@ -1,8 +1,8 @@
 package com.shopethethao.modules.ai;
 
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,21 +11,24 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.shopethethao.auth.security.AuthRateLimitService;
+
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/ai")
 public class AiAssistantAPI {
 
-    private static final int MAX_REQUESTS_PER_MINUTE = 25;
+    private static final int MAX_REQUESTS_PER_MINUTE = 20;
     private static final long WINDOW_MS = 60_000L;
-    private static final int CLEANUP_THRESHOLD = 200;
 
     private final AiShoppingService aiShoppingService;
-    private final ConcurrentHashMap<String, RateWindow> rateWindows = new ConcurrentHashMap<>();
+    private final AuthRateLimitService rateLimitService;
 
-    public AiAssistantAPI(AiShoppingService aiShoppingService) {
+    @Autowired
+    public AiAssistantAPI(AiShoppingService aiShoppingService, AuthRateLimitService rateLimitService) {
         this.aiShoppingService = aiShoppingService;
+        this.rateLimitService = rateLimitService;
     }
 
     @GetMapping("/status")
@@ -35,45 +38,13 @@ public class AiAssistantAPI {
 
     @PostMapping("/chat")
     public ResponseEntity<?> chat(@RequestBody(required = false) AiChatRequest request, HttpServletRequest httpReq) {
-        String ip = resolveClientIp(httpReq);
-        if (!allowRequest(ip)) {
+        // VULN-H15 FIX: Use real socket address (bounded map) instead of client-spoofable X-Forwarded-For
+        String ip = (httpReq != null && httpReq.getRemoteAddr() != null) ? httpReq.getRemoteAddr() : "unknown";
+        if (!rateLimitService.allowRequest("ai-chat", ip, MAX_REQUESTS_PER_MINUTE, WINDOW_MS)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(Map.of("message", "Bạn gửi tin nhắn quá nhanh. Vui lòng thử lại sau ít giây."));
         }
         AiChatResponse response = aiShoppingService.chat(request != null ? request : new AiChatRequest());
         return ResponseEntity.ok(response);
-    }
-
-    private boolean allowRequest(String ip) {
-        long now = System.currentTimeMillis();
-        if (rateWindows.size() > CLEANUP_THRESHOLD) {
-            rateWindows.entrySet().removeIf(e -> now - e.getValue().windowStart > WINDOW_MS * 2);
-        }
-        RateWindow win = rateWindows.compute(ip, (k, existing) -> {
-            if (existing == null || now - existing.windowStart > WINDOW_MS) {
-                return new RateWindow(now, 1);
-            }
-            existing.count++;
-            return existing;
-        });
-        return win.count <= MAX_REQUESTS_PER_MINUTE;
-    }
-
-    private String resolveClientIp(HttpServletRequest req) {
-        String fwd = req.getHeader("X-Forwarded-For");
-        if (fwd != null && !fwd.isBlank()) {
-            return fwd.split(",")[0].trim();
-        }
-        return req.getRemoteAddr() != null ? req.getRemoteAddr() : "unknown";
-    }
-
-    private static class RateWindow {
-        final long windowStart;
-        int count;
-
-        RateWindow(long windowStart, int count) {
-            this.windowStart = windowStart;
-            this.count = count;
-        }
     }
 }

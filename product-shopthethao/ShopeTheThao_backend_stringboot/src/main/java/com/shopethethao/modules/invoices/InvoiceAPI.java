@@ -18,9 +18,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
+import com.shopethethao.auth.security.AuthRateLimitService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -69,7 +71,11 @@ public class InvoiceAPI {
     @Autowired
     private CatalogCacheService catalogCacheService;
 
+    @Autowired(required = false)
+    private AuthRateLimitService rateLimitService;
+
     @PostMapping
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> createInvoice(
             @Valid @RequestBody CreateInvoiceRequest request,
             @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey,
@@ -78,6 +84,11 @@ public class InvoiceAPI {
         if (currentUserId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new MessageResponse("Vui lòng đăng nhập để đặt hàng."));
+        }
+        if (rateLimitService != null && !isStaffOrAdmin()
+                && !rateLimitService.allowRequest("checkout-user", currentUserId, 10, 10 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Bạn đã đặt quá nhiều đơn hàng trong thời gian ngắn. Vui lòng thử lại sau ít phút."));
         }
         InvoiceAllDTO created = orderCheckoutService.createOrderIdempotent(currentUserId, request, idempotencyKey);
         catalogCacheService.evict();
@@ -111,12 +122,20 @@ public class InvoiceAPI {
     }
 
     @GetMapping("/get/all")
-    public ResponseEntity<List<Invoice>> findAll() {
-        List<Invoice> invoices = invoiceDAO.findAll(Sort.by(Sort.Order.desc("id")));
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<InvoiceListDTO>> findAll() {
+        List<InvoiceListDTO> invoices = invoiceDAO.findAll(PageRequest.of(0, 500, Sort.by(Sort.Order.desc("id"))))
+                .getContent()
+                .stream()
+                .map(this::convertToListDTO)
+                .collect(Collectors.toList());
         return ResponseEntity.ok(invoices);
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> findAll(@RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit) {
         int pageNum = pageNo.orElse(1);
@@ -130,8 +149,8 @@ public class InvoiceAPI {
         Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
         Page<Invoice> page = invoiceDAO.findAll(pageable);
 
-        ResponseDTO<Invoice> responseDTO = new ResponseDTO<>();
-        responseDTO.setData(page.getContent());
+        ResponseDTO<InvoiceListDTO> responseDTO = new ResponseDTO<>();
+        responseDTO.setData(page.getContent().stream().map(this::convertToListDTO).collect(Collectors.toList()));
         responseDTO.setTotalItems(page.getTotalElements());
         responseDTO.setTotalPages(page.getTotalPages());
 
@@ -139,13 +158,15 @@ public class InvoiceAPI {
     }
 
     @GetMapping("/get/{id}")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> findById(@PathVariable Integer id) {
-        Invoice invoice = invoiceDAO.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hóa đơn với ID: " + id));
+        Invoice invoice = invoiceDAO.findById(id).orElse(null);
 
         String currentUserId = getAuthenticatedUserId();
-        if (!isStaffOrAdmin() && (invoice.getUser() == null || !invoice.getUser().getId().equals(currentUserId))) {
-            throw new AccessDeniedException("Bạn không có quyền xem đơn hàng này.");
+        boolean allowed = invoice != null && (isStaffOrAdmin()
+                || (invoice.getUser() != null && invoice.getUser().getId().equals(currentUserId)));
+        if (!allowed) {
+            throw new NoSuchElementException("Không tìm thấy hóa đơn.");
         }
 
         List<DetailedInvoices> details = detailedInvoicesDAO.findByInvoiceId(invoice.getId());
@@ -154,6 +175,7 @@ public class InvoiceAPI {
     }
 
     @GetMapping("/counts")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<Map<String, Long>> getStatusCounts() {
         Pageable one = PageRequest.of(0, 1);
         Map<String, Long> counts = new LinkedHashMap<>();
@@ -346,6 +368,7 @@ public class InvoiceAPI {
     }
 
     @PutMapping("/{id}/status")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> updateInvoiceStatus(
             @PathVariable Integer id,
             @RequestBody UpdateStatusRequest request,
@@ -391,8 +414,7 @@ public class InvoiceAPI {
             String role = a.getAuthority();
             return "ROLE_ADMIN".equals(role)
                     || "ROLE_MANAGER".equals(role)
-                    || "ROLE_STAFF".equals(role)
-                    || "ROLE_SUPPLIER".equals(role);
+                    || "ROLE_STAFF".equals(role);
         });
     }
 }

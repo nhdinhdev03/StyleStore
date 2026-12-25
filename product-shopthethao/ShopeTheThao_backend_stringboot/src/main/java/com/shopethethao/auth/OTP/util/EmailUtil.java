@@ -33,25 +33,25 @@ public class EmailUtil {
   public enum OtpEmailType {
     REGISTER(
         "ĐĂNG KÝ TÀI KHOẢN",
-        "[StyleStore] Mã xác thực đăng ký tài khoản: %s",
+        "[StyleStore] Mã xác thực đăng ký tài khoản",
         "Hoàn tất đăng ký tài khoản StyleStore",
         "Xác thực email & kích hoạt tài khoản mới",
         "Cảm ơn bạn đã lựa chọn StyleStore. Vui lòng nhập mã xác thực 6 chữ số bên dưới để hoàn tất đăng ký và truy cập ngay vào cửa hàng."),
     LOGIN(
         "ĐĂNG NHẬP NHANH OTP",
-        "[StyleStore] Mã đăng nhập nhanh: %s",
+        "[StyleStore] Mã đăng nhập nhanh StyleStore",
         "Xác nhận đăng nhập tài khoản",
         "Đăng nhập nhanh không cần mật khẩu qua Email OTP",
         "Chúng tôi nhận được yêu cầu đăng nhập nhanh vào tài khoản StyleStore gắn với địa chỉ email này. Vui lòng nhập mã xác thực bên dưới để tiếp tục."),
     RESET_PASSWORD(
         "KHÔI PHỤC MẬT KHẨU",
-        "[StyleStore] Mã xác thực đặt lại mật khẩu: %s",
+        "[StyleStore] Yêu cầu đặt lại mật khẩu tài khoản",
         "Yêu cầu đặt lại mật khẩu",
         "Xác thực khôi phục & đặt lại mật khẩu",
         "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản StyleStore của bạn. Vui lòng sử dụng mã OTP bên dưới để thiết lập mật khẩu mới."),
     VERIFY(
         "XÁC THỰC TÀI KHOẢN",
-        "[StyleStore] Mã xác thực tài khoản (OTP): %s",
+        "[StyleStore] Mã xác thực bảo mật tài khoản",
         "Mã xác thực OTP mới của bạn",
         "Xác thực bảo mật tài khoản StyleStore",
         "Dưới đây là mã xác thực OTP mới được cấp cho tài khoản StyleStore của bạn. Vui lòng nhập mã này trên trang xác thực.");
@@ -75,7 +75,8 @@ public class EmailUtil {
     }
 
     public String formatSubject(String otp) {
-      return String.format(subjectPattern, otp);
+      // Never embed plaintext OTP codes inside email subject headers
+      return subjectPattern;
     }
 
     public String getHeading() {
@@ -93,7 +94,7 @@ public class EmailUtil {
 
   private final JavaMailSender javaMailSender;
 
-  @Value("${spring.mail.username:nhdinhpc03@gmail.com}")
+  @Value("${spring.mail.username:}")
   private String senderEmail;
 
   @Value("${app.frontend.url:http://localhost:3000}")
@@ -187,7 +188,7 @@ public class EmailUtil {
     if (clean.startsWith("[")) {
       int closeIdx = clean.indexOf(']');
       if (closeIdx > 1 && closeIdx <= 60) {
-        String topic = clean.substring(1, closeIdx).trim();
+        String topic = clean.substring(1, closeIdx).replaceAll("[\\r\\n]+", " ").trim();
         String body = clean.substring(closeIdx + 1).trim();
         if (!topic.isEmpty() && !body.isEmpty()) {
           return new String[] { topic, body };

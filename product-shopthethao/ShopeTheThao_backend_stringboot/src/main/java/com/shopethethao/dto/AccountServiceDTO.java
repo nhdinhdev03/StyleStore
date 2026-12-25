@@ -6,8 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.shopethethao.auth.security.token.RefreshTokenService;
-import com.shopethethao.auth.security.token.TokenManager;
+import com.shopethethao.auth.security.token.SessionRevocationService;
 import com.shopethethao.modules.account.AccountDAO;
 
 @Service
@@ -17,10 +16,7 @@ public class AccountServiceDTO {
     private AccountDAO accountDao;
 
     @Autowired
-    private TokenManager tokenManager;
-
-    @Autowired
-    private RefreshTokenService refreshTokenService;
+    private SessionRevocationService sessionRevocationService;
 
     @Transactional
     public void deleteAccount(String id) {
@@ -42,12 +38,8 @@ public class AccountServiceDTO {
                 acc.setDeletedBy(deletedBy);
                 accountDao.save(acc);
             }
-            try {
-                tokenManager.removeAllTokensForUser(id);
-                refreshTokenService.deleteByAccountId(id);
-            } catch (Exception ignored) {
-                // Keep soft-delete atomic even if in-memory token cleanup throws
-            }
+            // Immediately revoke JWTs (token_version++), RefreshTokens, SSE tickets, and live SSE streams
+            sessionRevocationService.revokeAllSessions(id);
         });
     }
 }

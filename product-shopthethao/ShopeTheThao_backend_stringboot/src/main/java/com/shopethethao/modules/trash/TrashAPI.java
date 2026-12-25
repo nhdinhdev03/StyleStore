@@ -62,6 +62,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
 @RequestMapping("/api/trash")
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
 public class TrashAPI {
 
     private static final Set<String> VALID_PRODUCT_STATUSES = Set.of("ACTIVE", "DRAFT", "ARCHIVED");
@@ -318,7 +319,7 @@ public class TrashAPI {
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Lỗi khi tải dữ liệu Thùng rác: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể tải dữ liệu Thùng rác lúc này."));
         }
     }
 
@@ -464,17 +465,20 @@ public class TrashAPI {
                     restoredLabel = "Bình luận #" + cm.getId();
                 }
                 case "STOCK_RECEIPTS" -> {
-                    Optional<StockReceipt> opt = stockReceiptsDAO.findById(Integer.valueOf(id));
+                    Optional<StockReceipt> opt = stockReceiptsDAO.findByIdForUpdate(Integer.valueOf(id));
                     if (opt.isEmpty() || opt.get().getDeletedAt() == null) {
                         return notFoundInTrash();
                     }
                     StockReceipt sr = opt.get();
                     if (sr.getReceiptProducts() != null) {
-                        for (ReceiptProduct rp : sr.getReceiptProducts()) {
+                        List<ReceiptProduct> sortedRps = new ArrayList<>(sr.getReceiptProducts());
+                        sortedRps.sort(Comparator.comparing(rp -> rp.getVariant() != null && rp.getVariant().getId() != null
+                                ? rp.getVariant().getId() : Integer.MAX_VALUE));
+                        for (ReceiptProduct rp : sortedRps) {
                             if (rp.getVariant() == null) continue;
                             ProductSize lockedVar = productSizeDAO.findByIdForUpdate(rp.getVariant().getId())
                                     .orElse(rp.getVariant());
-                            lockedVar.setQuantity(lockedVar.getQuantity() + rp.getQuantity());
+                            lockedVar.setQuantity(Math.addExact(lockedVar.getQuantity(), rp.getQuantity()));
                             productSizeDAO.save(lockedVar);
                         }
                     }
@@ -490,7 +494,9 @@ public class TrashAPI {
                 }
             }
 
-            catalogCacheService.evict();
+            if (catalogCacheService != null) {
+                catalogCacheService.evict();
+            }
 
             if (actor != null && userHistoryService != null) {
                 userHistoryService.logUserActionSafely(
@@ -507,7 +513,7 @@ public class TrashAPI {
             return ResponseEntity.badRequest().body(new MessageResponse("Mã bản ghi không hợp lệ."));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Lỗi khi khôi phục dữ liệu: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể khôi phục dữ liệu lúc này."));
         }
     }
 
@@ -539,7 +545,9 @@ public class TrashAPI {
                     String blockedMsg = "Không thể xóa vĩnh viễn tài khoản #" + id
                             + " vì đang liên kết với: " + String.join(", ", blockers)
                             + ". Vui lòng giữ trong Thùng rác hoặc khóa tài khoản để bảo toàn dữ liệu.";
-                    catalogCacheService.evict();
+                    if (catalogCacheService != null) {
+                catalogCacheService.evict();
+            }
 
             if (actor != null && userHistoryService != null) {
                         userHistoryService.logUserActionSafely(
@@ -659,7 +667,9 @@ public class TrashAPI {
                 return notFoundInTrash();
             }
 
-            catalogCacheService.evict();
+            if (catalogCacheService != null) {
+                catalogCacheService.evict();
+            }
 
             if (actor != null && userHistoryService != null) {
                 userHistoryService.logUserActionSafely(

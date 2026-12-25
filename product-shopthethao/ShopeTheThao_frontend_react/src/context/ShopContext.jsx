@@ -19,35 +19,8 @@ const STORAGE_KEYS = {
   RECENTLY_VIEWED: "stylestore_recent_viewed_v2",
 };
 
-export const VALID_COUPONS = {
-  SPORT10: {
-    code: "SPORT10",
-    discountType: "PERCENT",
-    percent: 10,
-    value: 10,
-    minOrder: 500000,
-    maxDiscount: 300000,
-    label: "Giảm 10% (tối đa 300.000₫) cho đơn từ 500.000₫",
-  },
-  STYLESTORE15: {
-    code: "STYLESTORE15",
-    discountType: "PERCENT",
-    percent: 15,
-    value: 15,
-    minOrder: 1500000,
-    maxDiscount: 500000,
-    label: "Giảm 15% (tối đa 500.000₫) cho đơn từ 1.500.000₫",
-  },
-  RUN20: {
-    code: "RUN20",
-    discountType: "PERCENT",
-    percent: 20,
-    value: 20,
-    minOrder: 3000000,
-    maxDiscount: 1000000,
-    label: "Giảm 20% (tối đa 1.000.000₫) cho đơn từ 3.000.000₫",
-  },
-};
+// Vouchers are validated strictly against the backend (/api/vouchers/validate); never trust client-side coupons.
+export const VALID_COUPONS = {};
 
 export const FREE_SHIPPING_THRESHOLD = 500000;
 export const STANDARD_SHIPPING_FEE = 30000;

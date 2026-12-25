@@ -33,6 +33,7 @@ public class UserDetailsImpl implements UserDetails {
     private Integer status;
     private Boolean verified;
     private boolean deleted;
+    private int tokenVersion;
 
     private Collection<? extends GrantedAuthority> authorities;
 
@@ -77,6 +78,7 @@ public class UserDetailsImpl implements UserDetails {
                 account.getVerified(),
                 authorities);
         userDetails.setDeleted(account.getDeletedAt() != null);
+        userDetails.setTokenVersion(account.getTokenVersion() != null ? account.getTokenVersion() : 0);
         return userDetails;
     }
 
@@ -92,7 +94,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isAccountNonLocked() {
-        return !deleted && (status == null || (status != 0 && status != 2));
+        return !deleted && Integer.valueOf(1).equals(status);
     }
 
     public boolean isAccountRestricted() {
@@ -106,7 +108,7 @@ public class UserDetailsImpl implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return verified == null || Boolean.TRUE.equals(verified);
+        return Boolean.TRUE.equals(verified);
     }
 
     @Override

@@ -2,6 +2,9 @@ package com.shopethethao.modules.role;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -47,22 +50,29 @@ public class RoleAPI {
         return ResponseEntity.badRequest().body(e.getMessage());
     }
 
+    private static final Set<ERole> PROTECTED_CORE_ROLES = Set.of(
+            ERole.ADMIN, ERole.MANAGER, ERole.STAFF, ERole.USER);
+
     @GetMapping("/get/all")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<Role>> findAll() {
         List<Role> roles = roleDAO.findByNameNotOrderByIdDesc(ERole.ADMIN);
         return ResponseEntity.ok(roles);
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> findAll(@RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
-                return new ResponseEntity<>("Không tìm thấy trang", HttpStatus.NOT_FOUND);
+            int pageNum = pageNo.orElse(1);
+            if (pageNum < 1) {
+                return new ResponseEntity<>("Không tìm thấy trang", HttpStatus.BAD_REQUEST);
             }
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
 
             Sort sort = Sort.by(Sort.Order.desc("id"));
-            Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
+            Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
             Page<Role> page = roleDAO.findByNameNot(ERole.ADMIN, pageable);
 
             ResponseDTO<Role> responseDTO = new ResponseDTO<>();
@@ -91,6 +101,7 @@ public class RoleAPI {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> post(@RequestBody Role role, HttpServletRequest request) {
         try {
             validateRole(role);
@@ -104,7 +115,11 @@ public class RoleAPI {
                 throw new RoleValidationException("Vai trò đã tồn tại!");
             }
 
-            Role savedRole = roleDAO.save(role);
+            // VULN-H08 FIX: Always construct a brand-new entity (id=null) to prevent merge() overwrite of ADMIN role
+            Role newRole = new Role();
+            newRole.setName(role.getName());
+            newRole.setDescription(role.getDescription().trim());
+            Role savedRole = roleDAO.save(newRole);
 
             String userId = getCurrentUserId();
             if (userId != null) {
@@ -134,6 +149,7 @@ public class RoleAPI {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody Role role, HttpServletRequest request) {
         try {
             validateRole(role);
@@ -146,18 +162,15 @@ public class RoleAPI {
                         .body("Quyền tối cao ADMIN được bảo vệ và không thể chỉnh sửa.");
             }
 
-            Optional<Role> duplicateRoleOpt = roleDAO.findByName(role.getName());
-            if (duplicateRoleOpt.isPresent() && !duplicateRoleOpt.get().getId().equals(id)) {
-                throw new RoleValidationException("Vai trò này đã tồn tại!");
+            // Keep Role.name immutable once created so live Accounts_Roles mappings cannot be silently remapped
+            if (existingRole.getName() != role.getName()) {
+                throw new RoleValidationException("Không thể đổi mã vai trò đã tồn tại; chỉ cho phép cập nhật mô tả.");
             }
 
-            // Store old values before update
             String oldName = existingRole.getName().toString();
             String oldDescription = existingRole.getDescription();
 
-            // Update values
-            existingRole.setName(role.getName());
-            existingRole.setDescription(role.getDescription());
+            existingRole.setDescription(role.getDescription().trim());
             Role updatedRole = roleDAO.save(existingRole);
 
             String userId = getCurrentUserId();
@@ -189,14 +202,19 @@ public class RoleAPI {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteSize(@PathVariable("id") Long id, HttpServletRequest request) {
         try {
             Optional<Role> existingRole = roleDAO.findById(id);
             if (existingRole.isPresent()) {
                 Role roleToDelete = existingRole.get();
-                if (roleToDelete.getName() == ERole.ADMIN) {
+                if (PROTECTED_CORE_ROLES.contains(roleToDelete.getName())) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                            .body("Quyền tối cao ADMIN được bảo vệ và không thể xóa.");
+                            .body("Vai trò hệ thống cốt lõi (" + roleToDelete.getName() + ") được bảo vệ và không thể xóa.");
+                }
+                if (roleToDelete.getAccountRoles() != null && !roleToDelete.getAccountRoles().isEmpty()) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body("Không thể xóa vai trò đang được gán cho tài khoản. Vui lòng gỡ phân quyền trước.");
                 }
                 String userId = getCurrentUserId();
                 String logMessage = String.format("""

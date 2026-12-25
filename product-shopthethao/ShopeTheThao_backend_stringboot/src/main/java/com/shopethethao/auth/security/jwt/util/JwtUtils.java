@@ -3,8 +3,9 @@ package com.shopethethao.auth.security.jwt.util;
 import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
@@ -18,7 +19,10 @@ import org.springframework.stereotype.Component;
 import com.shopethethao.auth.security.oauth2google.OAuth2UserPrincipal;
 import com.shopethethao.auth.security.token.TokenManager;
 import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
+import com.shopethethao.modules.account.Account;
+import com.shopethethao.modules.account.AccountDAO;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
@@ -32,186 +36,271 @@ import jakarta.servlet.http.HttpServletRequest;
 public class JwtUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(JwtUtils.class);
+    private static final int MAX_REVOKED_JTIS = 20_000;
 
-    @Value("${bezkoder.app.jwtSecret}")
+    @Value("${bezkoder.app.jwtSecret:}")
     private String jwtSecret;
 
-    @Value("${bezkoder.app.jwtExpirationMs}")
+    @Value("${bezkoder.app.jwtExpirationMs:1800000}")
     private int jwtExpirationMs;
 
-    @Value("${bezkoder.app.jwtClockSkew:60}")
+    @Value("${bezkoder.app.jwtClockSkew:30}")
     private long clockSkewSeconds;
+
+    @Value("${app.security.jwt-issuer:stylestore-vn}")
+    private String jwtIssuer;
+
+    @Value("${app.security.jwt-audience:stylestore-api}")
+    private String jwtAudience;
 
     @Autowired
     private TokenManager tokenManager;
 
-    private final Set<String> revokedTokens = ConcurrentHashMap.newKeySet();
+    @Autowired(required = false)
+    private AccountDAO accountDAO;
+
+    // Bounded JTI -> expirationTimeMs revocation table (auto-pruned)
+    private final ConcurrentHashMap<String, Long> revokedJtis = new ConcurrentHashMap<>();
 
     @PostConstruct
     public void init() {
-        logger.info("Khởi tạo JwtUtils và kiểm tra khóa bí mật");
+        logger.info("Khởi tạo JwtUtils và xác thực khóa ký JWT");
         validateSecretKey(jwtSecret);
-        logger.info("JWT token expiration configured: {} ms", jwtExpirationMs);
+        logger.info("JWT configured: expiration={} ms, issuer={}, audience={}", jwtExpirationMs, jwtIssuer, jwtAudience);
     }
 
     public void revokeToken(String token) {
-        if (token != null && !token.isBlank()) {
-            revokedTokens.add(token);
+        if (token == null || token.isBlank()) {
+            return;
+        }
+        try {
+            Claims claims = parseClaimsAllowExpired(token);
+            String jti = claims != null ? claims.getId() : null;
+            long expMs = (claims != null && claims.getExpiration() != null)
+                    ? claims.getExpiration().getTime()
+                    : (System.currentTimeMillis() + jwtExpirationMs);
+            recordRevokedKey(jti != null && !jti.isBlank() ? jti : token, expMs);
+        } catch (Exception e) {
+            recordRevokedKey(token, System.currentTimeMillis() + jwtExpirationMs);
         }
     }
 
-    // Tạo JWT
+    private void recordRevokedKey(String key, long expMs) {
+        if (revokedJtis.size() >= MAX_REVOKED_JTIS) {
+            long now = System.currentTimeMillis();
+            revokedJtis.entrySet().removeIf(e -> e.getValue() < now);
+            if (revokedJtis.size() >= MAX_REVOKED_JTIS) {
+                Iterator<Map.Entry<String, Long>> it = revokedJtis.entrySet().iterator();
+                int drop = MAX_REVOKED_JTIS / 5;
+                while (it.hasNext() && drop-- > 0) {
+                    it.next();
+                    it.remove();
+                }
+            }
+        }
+        revokedJtis.put(key, expMs);
+    }
+
     public String generateJwtToken(Authentication authentication) {
         String username;
-        
-        // Handle different types of Authentication principals
+        Integer tokenVersion = null;
+
         if (authentication.getPrincipal() instanceof UserDetailsImpl userPrincipal) {
             username = userPrincipal.getUsername();
+            tokenVersion = userPrincipal.getTokenVersion();
         } else if (authentication.getPrincipal() instanceof OAuth2UserPrincipal oauth2Principal) {
             username = oauth2Principal.getName();
         } else if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
-            // Handle standard OAuth2User objects including DefaultOidcUser
             Map<String, Object> attributes = oauth2User.getAttributes();
-            // Extract sub claim which contains the unique ID
-            username = (String) attributes.getOrDefault("sub", 
-                       attributes.getOrDefault("email", 
-                       oauth2User.getName()));
+            username = (String) attributes.getOrDefault("sub",
+                    attributes.getOrDefault("email", oauth2User.getName()));
         } else {
             username = authentication.getName();
         }
 
-        return Jwts.builder()
-                .setClaims(new HashMap<>())
-                .setSubject(username)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + jwtExpirationMs))
-                .signWith(key())
-                .compact();
+        int resolvedVersion = tokenVersion != null ? tokenVersion : resolveCurrentTokenVersion(username);
+        return generateTokenFromUsername(username, resolvedVersion);
     }
 
-    // Mã hóa
-    private Key key() {
-        try {
-            logger.debug("Đang tạo khóa từ JWT secret");
-            byte[] keyBytes = Decoders.BASE64.decode(jwtSecret);
-            logger.debug("Độ dài khóa (byte): {}", keyBytes.length);
-            return Keys.hmacShaKeyFor(keyBytes);
-        } catch (Exception e) {
-            logger.error("Không thể tạo khóa từ JWT secret: {}", e.getMessage());
-            throw new SecurityException("Tạo khóa thất bại", e);
+    public String generateTokenFromUsername(String username) {
+        return generateTokenFromUsername(username, resolveCurrentTokenVersion(username));
+    }
+
+    public String generateTokenFromUsername(String username, int tokenVersion) {
+        Date now = new Date();
+        Date exp = new Date(now.getTime() + jwtExpirationMs);
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("tv", tokenVersion);
+
+        String token = Jwts.builder()
+                .setClaims(claims)
+                .setId(UUID.randomUUID().toString())
+                .setIssuer(jwtIssuer)
+                .setAudience(jwtAudience)
+                .setSubject(username)
+                .setIssuedAt(now)
+                .setExpiration(exp)
+                .signWith(key(), SignatureAlgorithm.HS256)
+                .compact();
+
+        if (tokenManager != null) {
+            tokenManager.saveToken(username, token, exp.getTime());
         }
+        return token;
+    }
+
+    private int resolveCurrentTokenVersion(String username) {
+        if (accountDAO == null || username == null || username.isBlank()) {
+            return 0;
+        }
+        try {
+            return accountDAO.findById(username)
+                    .map(Account::getTokenVersion)
+                    .orElse(0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private Key key() {
+        byte[] keyBytes = Decoders.BASE64.decode(jwtSecret);
+        return Keys.hmacShaKeyFor(keyBytes);
     }
 
     private void validateSecretKey(String secret) {
-        if (secret == null || secret.length() < 32) {
-            logger.error("Khóa bí mật JWT không đủ độ dài (tối thiểu 256 bits / 32 bytes)");
-            throw new SecurityException("Khóa bí mật JWT không đảm bảo an toàn");
+        if (secret == null || secret.isBlank()) {
+            throw new SecurityException("JWT_SECRET chưa được cấu hình. Vui lòng thiết lập biến môi trường JWT_SECRET (>= 256-bit Base64).");
         }
-
+        byte[] decoded;
         try {
-            Decoders.BASE64.decode(secret);
+            decoded = Decoders.BASE64.decode(secret.trim());
         } catch (IllegalArgumentException e) {
-            logger.error("Khóa bí mật JWT không phải định dạng Base64 hợp lệ");
-            throw new SecurityException("Khóa bí mật JWT không hợp lệ", e);
+            throw new SecurityException("Khóa bí mật JWT không phải định dạng Base64 hợp lệ", e);
+        }
+        if (decoded.length < 32) {
+            throw new SecurityException("Khóa bí mật JWT không đủ độ dài (yêu cầu tối thiểu 32 bytes / 256 bits sau khi giải mã Base64)");
         }
     }
 
-    // Giải mã username từ JWT
     public String getUserNameFromJwtToken(String token) {
-        logger.debug("Đang trích xuất tên người dùng từ JWT");
+        return Jwts.parserBuilder()
+                .setSigningKey(key())
+                .requireIssuer(jwtIssuer)
+                .requireAudience(jwtAudience)
+                .setAllowedClockSkewSeconds(clockSkewSeconds)
+                .build()
+                .parseClaimsJws(token)
+                .getBody()
+                .getSubject();
+    }
+
+    public String getUserNameAllowExpired(String token) {
+        Claims claims = parseClaimsAllowExpired(token);
+        return claims != null ? claims.getSubject() : null;
+    }
+
+    private Claims parseClaimsAllowExpired(String token) {
         try {
-            String username = Jwts.parserBuilder()
+            return Jwts.parserBuilder()
                     .setSigningKey(key())
+                    .requireIssuer(jwtIssuer)
+                    .requireAudience(jwtAudience)
                     .build()
                     .parseClaimsJws(token)
-                    .getBody()
-                    .getSubject();
-            logger.debug("Tên người dùng đã trích xuất thành công: {}", username);
-            return username;
-        } catch (Exception e) {
-            logger.error("Lỗi khi trích xuất tên người dùng từ token: {}", e.getMessage());
-            throw e;
+                    .getBody();
+        } catch (ExpiredJwtException e) {
+            return e.getClaims();
         }
     }
 
-    // Xác thực token và trả về thông tin chi tiết về trạng thái token
     public Map<String, Object> validateJwtTokenWithDetails(String authToken) {
         Map<String, Object> result = new HashMap<>();
         result.put("valid", false);
         result.put("requireLogin", false);
 
-        if (authToken == null || authToken.isBlank() || revokedTokens.contains(authToken)) {
+        if (authToken == null || authToken.isBlank() || revokedJtis.containsKey(authToken)) {
             result.put("requireLogin", true);
             result.put("message", "Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại");
             return result;
         }
-        
-        try {
-            logger.debug("Bắt đầu kiểm tra tính hợp lệ của JWT");
 
+        try {
             var parser = Jwts.parserBuilder()
                     .setSigningKey(key())
+                    .requireIssuer(jwtIssuer)
+                    .requireAudience(jwtAudience)
                     .setAllowedClockSkewSeconds(clockSkewSeconds)
                     .build();
 
-            var claims = parser.parseClaimsJws(authToken);
-            String userId = claims.getBody().getSubject();
+            Claims body = parser.parseClaimsJws(authToken).getBody();
+            String userId = body.getSubject();
+            String jti = body.getId();
             result.put("userId", userId);
 
-            Date expiration = claims.getBody().getExpiration();
-            Date now = new Date();
-            long skewMillis = clockSkewSeconds * 1000;
+            if (jti != null && revokedJtis.containsKey(jti)) {
+                result.put("requireLogin", true);
+                result.put("message", "Phiên đăng nhập đã bị thu hồi, vui lòng đăng nhập lại");
+                return result;
+            }
 
+            Date expiration = body.getExpiration();
+            Date now = new Date();
+            long skewMillis = clockSkewSeconds * 1000L;
             if (expiration == null || expiration.before(new Date(now.getTime() - skewMillis))) {
-                logger.warn("Token đã hết hạn cho người dùng: {}. Hết hạn vào: {}", userId, expiration);
-                tokenManager.removeToken(userId);
+                if (tokenManager != null) {
+                    tokenManager.removeToken(userId);
+                }
                 result.put("requireLogin", true);
                 result.put("message", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại");
                 return result;
             }
 
-            // Verify against active stored token if present
-            String storedToken = tokenManager.getToken(userId);
-            if (storedToken != null && !storedToken.equals(authToken)) {
-                logger.warn("Token does not match active session for user: {}", userId);
-                result.put("requireLogin", true);
-                result.put("message", "Phiên đăng nhập không còn hiệu lực, vui lòng đăng nhập lại");
-                return result;
+            // Never resurrect invalidated tokens if storedToken is absent; only compare when present
+            if (tokenManager != null) {
+                String storedToken = tokenManager.getToken(userId);
+                if (storedToken != null && !storedToken.equals(authToken)) {
+                    result.put("requireLogin", true);
+                    result.put("message", "Phiên đăng nhập không còn hiệu lực, vui lòng đăng nhập lại");
+                    return result;
+                }
             }
-            if (storedToken == null) {
-                tokenManager.saveToken(userId, authToken, expiration.getTime());
+
+            Object tvClaim = body.get("tv");
+            if (tvClaim instanceof Number num) {
+                result.put("tokenVersion", num.intValue());
+            } else {
+                result.put("tokenVersion", -1);
             }
 
             result.put("valid", true);
             return result;
 
         } catch (ExpiredJwtException e) {
-            logger.error("JWT đã hết hạn: {}", e.getMessage());
             try {
                 String userId = e.getClaims().getSubject();
-                tokenManager.removeToken(userId);
+                if (tokenManager != null) {
+                    tokenManager.removeToken(userId);
+                }
                 result.put("userId", userId);
-            } catch (Exception ex) {
-                logger.error("Lỗi khi xóa token hết hạn: {}", ex.getMessage());
+            } catch (Exception ignored) {
+                // ignore
             }
             result.put("requireLogin", true);
             result.put("message", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại");
             return result;
         } catch (Exception e) {
-            logger.error("Lỗi xác thực JWT: {}", e.getMessage());
+            logger.debug("JWT validation failed: {}", e.getClass().getSimpleName());
             result.put("requireLogin", true);
-            result.put("message", "Lỗi xác thực, vui lòng đăng nhập lại");
+            result.put("message", "Phiên xác thực không hợp lệ, vui lòng đăng nhập lại");
             return result;
         }
     }
 
-    // Xác thực token (phương thức ban đầu giữ nguyên để tương thích)
     public boolean validateJwtToken(String authToken) {
         Map<String, Object> details = validateJwtTokenWithDetails(authToken);
-        return (boolean) details.get("valid");
+        return Boolean.TRUE.equals(details.get("valid"));
     }
 
-    // Lấy JWT từ request
     public String getJwtFromRequest(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
         if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
@@ -220,41 +309,16 @@ public class JwtUtils {
         return null;
     }
 
-    // Lấy thời gian hết hạn của JWT
     public int getJwtExpirationMs() {
         return jwtExpirationMs;
     }
 
-    // Thêm phương thức để xóa token khi logout
     public void invalidateToken(String userId) {
-        logger.info("Invalidating token for user: {}", userId);
-        tokenManager.removeToken(userId);
-        logger.debug("Token invalidated successfully for user: {}", userId);
-    }
-
-    // set dữ liệu cho token
-    public String generateTokenFromUsername(String username) {
-        logger.info("Generating new token from username: {}", username);
-        String token = Jwts.builder()
-                .setClaims(new HashMap<>())
-                .setSubject(username)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + jwtExpirationMs))
-                .signWith(key(), SignatureAlgorithm.HS256)
-                .compact();
-        logger.debug("Token generated successfully for username: {}", username);
-        return token;
-    }
-
-    // Thêm phương thức để kiểm tra secret key
-    public void debugSecretKey() {
-        try {
-            Key k = key();
-            logger.info("Secret key algorithm: {}", k.getAlgorithm());
-            logger.info("Secret key format: {}", k.getFormat());
-            logger.info("Secret key length: {} bits", k.getEncoded().length * 8);
-        } catch (Exception e) {
-            logger.error("Error debugging secret key: {}", e.getMessage());
+        if (tokenManager != null) {
+            String previous = tokenManager.removeAndReturnToken(userId);
+            if (previous != null) {
+                revokeToken(previous);
+            }
         }
     }
 }

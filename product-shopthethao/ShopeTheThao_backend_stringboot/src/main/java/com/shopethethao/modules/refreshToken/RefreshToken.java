@@ -46,6 +46,14 @@ public class RefreshToken {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    @JsonIgnore
+    @Column(name = "token_family", length = 64)
+    private String tokenFamily;
+
+    @JsonIgnore
+    @Column(name = "replaced_by_hash", length = 32)
+    private byte[] replacedByHash;
+
     @Transient
     private String token;
 }

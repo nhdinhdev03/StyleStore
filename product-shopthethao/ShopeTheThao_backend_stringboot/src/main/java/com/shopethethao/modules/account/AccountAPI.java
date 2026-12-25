@@ -21,8 +21,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import com.shopethethao.auth.security.token.SessionRevocationService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -83,23 +85,27 @@ public class AccountAPI {
     @Autowired
     private UserHistoryService userHistoryService;
 
-    // Lấy thông tin hồ sơ của chính người dùng đang đăng nhập
+    @Autowired
+    private SessionRevocationService sessionRevocationService;
+
+    // Lấy thông tin hồ sơ của chính người dùng đang đăng nhập (kèm roles để FE đồng bộ quyền)
     @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> getMyProfile() {
         String userId = getCurrentUserId();
         if (userId == null || "anonymousUser".equals(userId)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new MessageResponse("Vui lòng đăng nhập."));
         }
-        return accountDao.findById(userId)
+        return accountDao.findByIdWithRoles(userId)
                 .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(new MessageResponse("Không tìm thấy tài khoản.")));
     }
 
-    // Người dùng tự cập nhật thông tin cá nhân (không cho phép thay đổi
-    // role/status/password/points)
+    // Người dùng tự cập nhật thông tin cá nhân (không cho phép thay đổi role/status/password/points)
     @PutMapping("/me")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> updateMyProfile(
             @RequestBody java.util.Map<String, Object> payload,
             HttpServletRequest request) {
@@ -117,8 +123,8 @@ public class AccountAPI {
         Account account = accountOpt.get();
         if (payload.containsKey("fullname")) {
             String fullname = payload.get("fullname") != null ? String.valueOf(payload.get("fullname")).trim() : "";
-            if (fullname.isEmpty()) {
-                return ResponseEntity.badRequest().body(new MessageResponse("Họ và tên không được để trống."));
+            if (fullname.isEmpty() || fullname.length() > 100) {
+                return ResponseEntity.badRequest().body(new MessageResponse("Họ và tên phải từ 1 đến 100 ký tự."));
             }
             account.setFullname(fullname);
         }
@@ -144,9 +150,15 @@ public class AccountAPI {
         }
         if (payload.containsKey("image")) {
             Object img = payload.get("image");
-            account.setImage(img != null && !String.valueOf(img).trim().isEmpty()
-                    ? String.valueOf(img).trim()
-                    : account.getImage());
+            String nextImg = img != null ? String.valueOf(img).trim() : "";
+            if (!nextImg.isEmpty()) {
+                String lowerImg = nextImg.toLowerCase();
+                if (lowerImg.startsWith("javascript:") || lowerImg.startsWith("vbscript:") || lowerImg.startsWith("data:")
+                        || nextImg.contains("..") || nextImg.length() > 1000) {
+                    return ResponseEntity.badRequest().body(new MessageResponse("Đường dẫn ảnh đại diện không hợp lệ."));
+                }
+                account.setImage(nextImg);
+            }
         }
         if (payload.containsKey("gender") && payload.get("gender") != null) {
             try {
@@ -183,6 +195,7 @@ public class AccountAPI {
 
     // Thống kê tổng hợp toàn bộ DB cho nhóm Người dùng & Hệ thống
     @GetMapping("/summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> getAccountSummary() {
         try {
             LocalDateTime now = LocalDateTime.now();
@@ -212,12 +225,13 @@ public class AccountAPI {
         } catch (Exception e) {
             logger.error("Lỗi khi lấy thống kê tài khoản & xác thực", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Server error: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể tải thống kê tài khoản lúc này."));
         }
     }
 
     // Lấy tất cả tài khoản (ẩn tài khoản tối cao ADMIN)
     @GetMapping("/get/all")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<List<Account>> findAll() {
         List<Account> accounts = accountDao.findByDeletedAtIsNull().stream()
                 .filter(acc -> !isAdminAccount(acc))
@@ -228,6 +242,7 @@ public class AccountAPI {
 
     // Lấy danh sách tài khoản có phân trang + tìm kiếm/lọc/sắp xếp toàn bộ (ẩn tài khoản tối cao ADMIN)
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> getAllUsers(
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit,
@@ -323,13 +338,15 @@ public class AccountAPI {
             responseDTO.setCurrentPage(page);
             return ResponseEntity.ok(responseDTO);
         } catch (Exception e) {
+            logger.error("Lỗi khi tải danh sách tài khoản", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Server error: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể tải danh sách tài khoản lúc này."));
         }
     }
 
     @Transactional
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> registerUser(@Valid @RequestBody AccountsUserDto accountsUser,
             HttpServletRequest request) {
         try {
@@ -382,6 +399,11 @@ public class AccountAPI {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(new MessageResponse("Quyền tối cao ADMIN được bảo vệ và không thể cấp qua trang quản trị."));
             }
+            if (!isCurrentUserStrictAdmin()
+                    && roles.stream().anyMatch(r -> r.getName() != ERole.USER)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Quản lý vận hành chỉ được tạo tài khoản khách hàng (USER) tại mục này."));
+            }
             account.setRoles(roles);
             account.setImage(accountsUser.getImage());
             account = accountDao.save(account);
@@ -399,7 +421,7 @@ public class AccountAPI {
             account.getRoles().forEach(role -> rolesStr.append("\n  - ").append(role.getName()));
 
             String logMessage = String.format("""
-                    ADMIN: %s đã tạo tài khoản mới
+                    %s: %s đã tạo tài khoản mới
                     Chi tiết:
                     - ID: %s
                     - Họ tên: %s
@@ -408,6 +430,7 @@ public class AccountAPI {
                     - Vai trò: %s
                     - Trạng thái: %s
                     - Địa chỉ: %s""",
+                    getActorRoleLabel(),
                     getCurrentUserId(),
                     account.getId(),
                     account.getFullname(),
@@ -429,13 +452,14 @@ public class AccountAPI {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
         } catch (Exception e) {
-            logger.error("Lỗi khi tạo tài khoản mới: {}", e.getMessage());
+            logger.error("Lỗi khi tạo tài khoản mới", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Lỗi hệ thống: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể tạo tài khoản mới lúc này."));
         }
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> updateAccount(@PathVariable("id") String id, @RequestBody Account updatedAccount,
             HttpServletRequest request) {
         try {
@@ -446,57 +470,94 @@ public class AccountAPI {
             }
 
             Account account = existingAccountOpt.get();
+            if (account.getDeletedAt() != null) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(new MessageResponse("Không thể chỉnh sửa tài khoản đang nằm trong Thùng rác."));
+            }
             if (isAdminAccount(account)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(new MessageResponse("Tài khoản quản trị tối cao (ADMIN) được bảo vệ và không thể chỉnh sửa."));
             }
-            // Track all changes
-            List<String> changes = new ArrayList<>();
+            String currentUserId = getCurrentUserId();
+            boolean isStrictAdmin = isCurrentUserStrictAdmin();
+            if (currentUserId != null && currentUserId.equals(id)) {
+                return ResponseEntity.badRequest()
+                        .body(new MessageResponse("Vui lòng cập nhật hồ sơ cá nhân qua mục Tài khoản của tôi."));
+            }
+            if (!isStrictAdmin && isManagerOrHigherAccount(account)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Chỉ ADMIN mới có quyền chỉnh sửa tài khoản Quản lý vận hành (MANAGER)."));
+            }
 
-            // Check and record changes
-            if (!Objects.equals(account.getFullname(), updatedAccount.getFullname())) {
+            List<String> changes = new ArrayList<>();
+            boolean shouldRevokeSessions = false;
+
+            if (updatedAccount.getFullname() != null && !Objects.equals(account.getFullname(), updatedAccount.getFullname())) {
                 changes.add(String.format("- Họ tên: '%s' -> '%s'",
                         account.getFullname(), updatedAccount.getFullname()));
                 account.setFullname(updatedAccount.getFullname());
             }
-            if (!Objects.equals(account.getPhone(), updatedAccount.getPhone())) {
-                changes.add(String.format("- Số điện thoại: '%s' -> '%s'",
-                        account.getPhone(), updatedAccount.getPhone()));
-                account.setPhone(updatedAccount.getPhone());
+            if (updatedAccount.getPhone() != null && !Objects.equals(account.getPhone(), updatedAccount.getPhone())) {
+                String cleanPhone = updatedAccount.getPhone().trim();
+                if (!cleanPhone.isEmpty() && Boolean.TRUE.equals(accountDao.existsByPhone(cleanPhone))) {
+                    return ResponseEntity.badRequest().body(new MessageResponse("Số điện thoại đã được tài khoản khác sử dụng."));
+                }
+                changes.add(String.format("- Số điện thoại: '%s' -> '%s'", account.getPhone(), cleanPhone));
+                account.setPhone(cleanPhone.isEmpty() ? null : cleanPhone);
             }
-            if (!Objects.equals(account.getEmail(), updatedAccount.getEmail())) {
-                changes.add(String.format("- Email: '%s' -> '%s'",
-                        account.getEmail(), updatedAccount.getEmail()));
-                account.setEmail(updatedAccount.getEmail());
+            if (updatedAccount.getEmail() != null && !Objects.equals(account.getEmail(), updatedAccount.getEmail())) {
+                String cleanEmail = updatedAccount.getEmail().trim().toLowerCase();
+                if (!cleanEmail.isEmpty() && Boolean.TRUE.equals(accountDao.existsByEmail(cleanEmail))) {
+                    return ResponseEntity.badRequest().body(new MessageResponse("Email đã được tài khoản khác sử dụng."));
+                }
+                changes.add(String.format("- Email: '%s' -> '%s'", account.getEmail(), cleanEmail));
+                account.setEmail(cleanEmail);
             }
-            if (!Objects.equals(account.getStatus(), updatedAccount.getStatus())) {
+            if (updatedAccount.getStatus() != null && !Objects.equals(account.getStatus(), updatedAccount.getStatus())) {
+                if (updatedAccount.getStatus() != 0 && updatedAccount.getStatus() != 1) {
+                    return ResponseEntity.badRequest().body(new MessageResponse("Trạng thái tài khoản chỉ chấp nhận 0 (Khóa) hoặc 1 (Hoạt động)."));
+                }
                 changes.add(String.format("- Trạng thái: '%s' -> '%s'",
-                        account.getStatus() == 1 ? "Hoạt động" : "Khóa",
+                        Integer.valueOf(1).equals(account.getStatus()) ? "Hoạt động" : "Khóa",
                         updatedAccount.getStatus() == 1 ? "Hoạt động" : "Khóa"));
                 account.setStatus(updatedAccount.getStatus());
+                if (updatedAccount.getStatus() == 0) {
+                    shouldRevokeSessions = true;
+                }
             }
 
-            // Update other fields
             account.setAddress(updatedAccount.getAddress());
             account.setBirthday(updatedAccount.getBirthday());
             account.setGender(updatedAccount.getGender());
             account.setImage(updatedAccount.getImage());
-            account.setVerified(updatedAccount.getVerified());
-            account.setPoints(updatedAccount.getPoints());
-
-            if (updatedAccount.getPassword() != null && !updatedAccount.getPassword().isEmpty()) {
-                account.setPassword(encoder.encode(updatedAccount.getPassword()));
-                changes.add("- Mật khẩu: Đã được cập nhật");
+            if (updatedAccount.getVerified() != null) {
+                account.setVerified(updatedAccount.getVerified());
+            }
+            if (isStrictAdmin) {
+                account.setPoints(Math.max(0, updatedAccount.getPoints()));
             }
 
-            // Save changes
-            accountDao.save(account);
+            if (updatedAccount.getPassword() != null && !updatedAccount.getPassword().isEmpty()) {
+                if (updatedAccount.getPassword().length() < 8 || updatedAccount.getPassword().length() > 72) {
+                    return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu phải từ 8 đến 72 ký tự."));
+                }
+                account.setPassword(encoder.encode(updatedAccount.getPassword()));
+                changes.add("- Mật khẩu: Đã được cập nhật");
+                shouldRevokeSessions = true;
+            }
 
-            // Handle lock reasons if account is locked
-            if (updatedAccount.getStatus() == 0) {
+            accountDao.save(account);
+            if (shouldRevokeSessions) {
+                sessionRevocationService.revokeAllSessions(account.getId());
+            }
+
+            if (Integer.valueOf(0).equals(updatedAccount.getStatus())) {
                 List<LockReasons> lockReasons = updatedAccount.getLockReasons();
                 if (lockReasons != null && !lockReasons.isEmpty()) {
                     String lockReason = lockReasons.get(0).getReason();
+                    if (lockReason != null && lockReason.length() > 255) {
+                        lockReason = lockReason.substring(0, 255);
+                    }
                     LockReasons lockReasonEntry = new LockReasons();
                     lockReasonEntry.setAccount(account);
                     lockReasonEntry.setReason(lockReason);
@@ -506,18 +567,17 @@ public class AccountAPI {
                 }
             }
 
-            // Create single detailed log message
             String logMessage = String.format("""
-                    ADMIN: %s đã cập nhật tài khoản #%s
+                    %s: %s đã cập nhật tài khoản #%s
                     Chi tiết thay đổi:
                     %s""",
-                    getCurrentUserId(),
+                    getActorRoleLabel(),
+                    currentUserId,
                     id,
                     changes.isEmpty() ? "Không có thay đổi" : String.join("\n", changes));
 
-            // Log the action once
             userHistoryService.logUserAction(
-                    getCurrentUserId(),
+                    currentUserId,
                     UserActionType.UPDATE_ACCOUNT,
                     logMessage,
                     getClientIp(request),
@@ -525,13 +585,14 @@ public class AccountAPI {
 
             return ResponseEntity.ok(new MessageResponse("Cập nhật tài khoản thành công!"));
         } catch (Exception e) {
-            logger.error("Lỗi khi cập nhật tài khoản {}: {}", id, e.getMessage());
+            logger.error("Lỗi khi cập nhật tài khoản {}", id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Lỗi hệ thống: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể cập nhật tài khoản lúc này."));
         }
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<String> deleteAccountById(@PathVariable String id, HttpServletRequest request) {
         try {
             Optional<Account> account = accountDao.findByIdWithRoles(id);
@@ -545,27 +606,31 @@ public class AccountAPI {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body("Tài khoản quản trị tối cao (ADMIN) được bảo vệ và không thể xóa.");
             }
+            // VULN-H07 FIX: MANAGER cannot bypass ADMIN-only staff deletion via DELETE /api/accounts/{id}
+            if (!isCurrentUserStrictAdmin() && isStaffOrPrivilegedAccount(existingAccount)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Chỉ ADMIN mới có quyền xóa tài khoản nhân sự hoặc quản lý.");
+            }
             String currentUserId = getCurrentUserId();
             if (currentUserId != null && currentUserId.equals(id)) {
                 return ResponseEntity.badRequest().body("Bạn không thể tự xóa tài khoản đang đăng nhập.");
             }
             accountService.deleteAccount(id, currentUserId);
 
-            // Create detailed log message before deletion
             String logMessage = String.format("""
-                    ADMIN: %s đã chuyển tài khoản vào Thùng rác
+                    %s: %s đã chuyển tài khoản vào Thùng rác
                     Chi tiết tài khoản:
                     - ID: %s
                     - Họ tên: %s
                     - Email: %s
                     - Số điện thoại: %s""",
+                    getActorRoleLabel(),
                     currentUserId,
                     existingAccount.getId(),
                     existingAccount.getFullname(),
                     existingAccount.getEmail(),
                     existingAccount.getPhone());
 
-            // Log the action
             userHistoryService.logUserAction(
                     currentUserId,
                     UserActionType.DELETE_ACCOUNT,
@@ -575,7 +640,7 @@ public class AccountAPI {
 
             return ResponseEntity.ok("Tài khoản và vai trò đã được xóa thành công.");
         } catch (Exception e) {
-            logger.error("Lỗi khi xóa tài khoản {}: {}", id, e.getMessage());
+            logger.error("Lỗi khi xóa tài khoản {}", id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Lỗi hệ thống, vui lòng thử lại sau.");
         }
@@ -587,6 +652,30 @@ public class AccountAPI {
                 && account.getRoles().stream().anyMatch(r -> r.getName() == ERole.ADMIN);
     }
 
+    private boolean isManagerOrHigherAccount(Account account) {
+        return account != null
+                && account.getRoles() != null
+                && account.getRoles().stream().anyMatch(r -> r != null && r.getName() != null
+                        && (r.getName() == ERole.ADMIN || r.getName() == ERole.MANAGER));
+    }
+
+    private boolean isStaffOrPrivilegedAccount(Account account) {
+        return account != null
+                && account.getRoles() != null
+                && account.getRoles().stream().anyMatch(r -> r != null && r.getName() != null
+                        && r.getName() != ERole.USER);
+    }
+
+    private boolean isCurrentUserStrictAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
+
+    private String getActorRoleLabel() {
+        return isCurrentUserStrictAdmin() ? "ADMIN" : "MANAGER";
+    }
+
     private String getCurrentUserId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.isAuthenticated()) {
@@ -596,11 +685,7 @@ public class AccountAPI {
     }
 
     private String getClientIp(HttpServletRequest request) {
-        String xfHeader = request.getHeader("X-Forwarded-For");
-        if (xfHeader == null) {
-            return request.getRemoteAddr();
-        }
-        return xfHeader.split(",")[0];
+        return request != null ? request.getRemoteAddr() : "unknown";
     }
 
     private String getClientInfo(HttpServletRequest request) {

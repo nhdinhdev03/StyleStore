@@ -1,17 +1,25 @@
 package com.shopethethao.modules.stock_receipts;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import jakarta.persistence.LockModeType;
+
 @Repository
 public interface StockReceiptsDAO extends JpaRepository<StockReceipt, Integer> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM StockReceipt s WHERE s.id = :id")
+    Optional<StockReceipt> findByIdForUpdate(@Param("id") Integer id);
 
     List<StockReceipt> findBySupplierId(int supplierId);
 

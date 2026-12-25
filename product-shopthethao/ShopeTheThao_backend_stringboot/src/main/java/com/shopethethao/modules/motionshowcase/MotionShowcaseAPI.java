@@ -168,6 +168,7 @@ public class MotionShowcaseAPI {
     }
 
     @DeleteMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> delete(@PathVariable Integer id) {
         if (!motionShowcaseDAO.existsById(id)) {
             return ResponseEntity.notFound().build();
@@ -177,6 +178,7 @@ public class MotionShowcaseAPI {
     }
 
     @PostMapping("/bulk-delete")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Transactional
     public ResponseEntity<?> bulkDelete(@RequestBody(required = false) Map<String, Object> body) {
         boolean deleteAll = body != null && Boolean.TRUE.equals(body.get("all"));

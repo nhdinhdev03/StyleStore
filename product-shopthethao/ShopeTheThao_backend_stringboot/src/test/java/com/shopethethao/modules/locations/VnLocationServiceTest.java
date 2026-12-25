@@ -65,6 +65,7 @@ class VnLocationServiceTest {
 
     @Test
     void searchWardsSupportsUnaccentedAndPostalCodeLookup() {
+        when(provinceDAO.findAllByOrderByCodeAsc()).thenReturn(sampleProvinces);
         when(wardDAO.findByProvinceCodeOrderByCodeAsc("79")).thenReturn(hcmWards);
 
         List<VnWard> byName = locationService.getWardsByProvince("79", "sai gon");
@@ -74,6 +75,10 @@ class VnLocationServiceTest {
         List<VnWard> byPostal = locationService.getWardsByProvince("79", "71108");
         assertEquals(1, byPostal.size());
         assertEquals("Phường An Khánh", byPostal.get(0).getFullName());
+
+        // VULN-M07: Unknown province code must return empty without querying or caching
+        List<VnWard> unknown = locationService.getWardsByProvince("999999", null);
+        assertTrue(unknown.isEmpty());
     }
 
     @Test

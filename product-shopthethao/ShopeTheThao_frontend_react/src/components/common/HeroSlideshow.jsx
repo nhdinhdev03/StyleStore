@@ -10,6 +10,7 @@ import { formatVND, getDiscountedPrice } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
 import { ProductImage } from "components/ui";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
+import { isExternalHttpUrl, sanitizeCtaUrl } from "utils/urlSanitizer";
 import {
   FOCAL_OBJECT_POSITION,
   buildOverlayBackground,
@@ -277,7 +278,9 @@ const HeroSlideshow = ({
       </>
     );
 
-    if (previewMode || !url) {
+    const safeUrl = sanitizeCtaUrl(url, "");
+
+    if (previewMode || !safeUrl) {
       return (
         <span className={`${baseClasses} ${sizeClasses} cursor-default`}>
           {content}
@@ -285,10 +288,10 @@ const HeroSlideshow = ({
       );
     }
 
-    if (/^https?:\/\//i.test(url)) {
+    if (isExternalHttpUrl(safeUrl)) {
       return (
         <a
-          href={url}
+          href={safeUrl}
           target="_blank"
           rel="noopener noreferrer"
           className={`${baseClasses} ${sizeClasses}`}
@@ -299,7 +302,7 @@ const HeroSlideshow = ({
     }
 
     return (
-      <Link to={url} className={`${baseClasses} ${sizeClasses}`}>
+      <Link to={safeUrl} className={`${baseClasses} ${sizeClasses}`}>
         {content}
       </Link>
     );

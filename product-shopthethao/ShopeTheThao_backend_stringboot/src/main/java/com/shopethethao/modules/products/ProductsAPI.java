@@ -22,6 +22,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
@@ -110,7 +111,20 @@ public class ProductsAPI {
     @GetMapping("/{id}")
     public ResponseEntity<Product> getProductById(@PathVariable Integer id) {
         Optional<Product> product = productsDAO.findByIdWithSizes(id);
-        return product.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+        if (product.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        Product p = product.get();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isInternal = auth != null && auth.isAuthenticated() && auth.getAuthorities() != null
+                && auth.getAuthorities().stream().anyMatch(a ->
+                        "ROLE_ADMIN".equals(a.getAuthority())
+                        || "ROLE_MANAGER".equals(a.getAuthority())
+                        || "ROLE_STAFF".equals(a.getAuthority()));
+        if (!isInternal && (p.getDeletedAt() != null || !"ACTIVE".equalsIgnoreCase(p.getProductStatus()))) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(p);
     }
 
     @GetMapping
@@ -260,11 +274,27 @@ public class ProductsAPI {
     }
 
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     @Transactional
     public ResponseEntity<?> createProductWithSizes(
             @RequestBody Product product,
-            @RequestParam(value = "notify", defaultValue = "true") boolean notify) {
+            @RequestParam(value = "notify", defaultValue = "false") boolean notify) {
         try {
+            // VULN-H11 FIX: Reset identity & soft-delete audit fields so STAFF cannot merge/soft-delete existing products
+            product.setId(null);
+            product.setDeletedAt(null);
+            product.setDeletedBy(null);
+            product.setPreviousStatus(null);
+            // Only ADMIN/MANAGER can trigger mass notification emails
+            if (notify) {
+                Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+                boolean canBroadcast = auth != null && auth.getAuthorities() != null
+                        && auth.getAuthorities().stream().anyMatch(a ->
+                                "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_MANAGER".equals(a.getAuthority()));
+                if (!canBroadcast) {
+                    notify = false;
+                }
+            }
             String userId = getCurrentUserId();
             if (product.getName() == null || product.getName().trim().isEmpty()) {
                 return new ResponseEntity<>("Tên sản phẩm không được để trống!", HttpStatus.BAD_REQUEST);
@@ -390,11 +420,12 @@ public class ProductsAPI {
             return ResponseEntity.ok(savedProduct);
         } catch (Exception e) {
             logger.error("Error creating product: {}", e.getMessage(), e);
-            return new ResponseEntity<>("Lỗi khi thêm sản phẩm: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>("Không thể thêm sản phẩm lúc này.", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     @Transactional
     public ResponseEntity<?> updateProduct(@PathVariable("id") Integer id, @RequestBody Product product) {
         try {
@@ -588,11 +619,12 @@ public class ProductsAPI {
             return ResponseEntity.ok(updatedProduct);
         } catch (Exception e) {
             logger.error("Error updating product {}: {}", id, e.getMessage(), e);
-            return new ResponseEntity<>("Lỗi hệ thống: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            return new ResponseEntity<>("Không thể cập nhật sản phẩm lúc này.", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Transactional
     public ResponseEntity<?> deleteProduct(@PathVariable("id") Integer id) {
         Optional<Product> productOpt = productsDAO.findByIdWithSizes(id);
@@ -683,10 +715,6 @@ public class ProductsAPI {
     }
 
     private String getClientIp() {
-        String ipAddress = request.getHeader("X-Forwarded-For");
-        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
-            ipAddress = request.getRemoteAddr();
-        }
-        return ipAddress;
+        return request != null ? request.getRemoteAddr() : "unknown";
     }
 }

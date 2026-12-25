@@ -17,8 +17,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import com.shopethethao.auth.security.token.SessionRevocationService;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,10 +53,13 @@ public class LockReasonsAPI {
 
     @Autowired
     private UserHistoryService userHistoryService;
-    
+
+    @Autowired
+    private SessionRevocationService sessionRevocationService;
 
     @Transactional(readOnly = true)
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> getLockedAccounts(
             @RequestParam("page") Optional<Integer> pageNo,
             @RequestParam("limit") Optional<Integer> limit,
@@ -176,13 +181,14 @@ public class LockReasonsAPI {
             return ResponseEntity.ok(responseDTO);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Lỗi hệ thống: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể tải danh sách tài khoản bị khóa."));
         }
     }
 
 
     @Transactional
     @PutMapping("/lock/{accountId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> lockAccount(
             @PathVariable String accountId,
             @RequestBody(required = false) Map<String, String> payload,
@@ -194,6 +200,9 @@ public class LockReasonsAPI {
             if (reason.isEmpty()) {
                 return ResponseEntity.badRequest()
                         .body(new MessageResponse("Vui lòng nhập lý do khóa tài khoản."));
+            }
+            if (reason.length() > 255) {
+                reason = reason.substring(0, 255);
             }
 
             String currentUserId = getCurrentUserId();
@@ -209,12 +218,22 @@ public class LockReasonsAPI {
             }
 
             Account account = accountOpt.get();
+            if (account.getDeletedAt() != null) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(new MessageResponse("Không thể khóa tài khoản đang nằm trong Thùng rác."));
+            }
             if (isAdminAccount(account)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(new MessageResponse("Tài khoản quản trị tối cao (ADMIN) được bảo vệ và không thể bị khóa."));
             }
+            if (!isCurrentUserStrictAdmin() && isManagerOrHigherAccount(account)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Chỉ ADMIN mới có quyền khóa tài khoản Quản lý vận hành (MANAGER)."));
+            }
             account.setStatus(0);
             accountDao.save(account);
+            // VULN-H02 FIX: Immediately terminate JWTs, RefreshTokens, and SSE streams
+            sessionRevocationService.revokeAllSessions(accountId);
 
             lockReasonRepository.deleteByAccountId(accountId);
             LockReasons lockReason = new LockReasons();
@@ -239,12 +258,13 @@ public class LockReasonsAPI {
             return ResponseEntity.ok(new MessageResponse("Khóa tài khoản thành công."));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Lỗi khi khóa tài khoản: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể khóa tài khoản lúc này."));
         }
     }
 
     @Transactional
     @PutMapping("/unlock/{accountId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> unlockAccount(@PathVariable String accountId, HttpServletRequest request) {
         try {
             Optional<Account> accountOpt = accountDao.findByIdWithRoles(accountId);
@@ -254,14 +274,21 @@ public class LockReasonsAPI {
             }
 
             Account account = accountOpt.get();
+            if (account.getDeletedAt() != null) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(new MessageResponse("Tài khoản đang ở trong Thùng rác. Vui lòng khôi phục từ Thùng rác (chỉ ADMIN)."));
+            }
             if (isAdminAccount(account)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(new MessageResponse("Tài khoản quản trị tối cao (ADMIN) được bảo vệ."));
             }
-            account.setStatus(1); // Set to active
+            if (!isCurrentUserStrictAdmin() && isManagerOrHigherAccount(account)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Chỉ ADMIN mới có quyền mở khóa tài khoản Quản lý vận hành (MANAGER)."));
+            }
+            account.setStatus(1);
             accountDao.save(account);
 
-            // Delete lock reasons
             lockReasonRepository.deleteByAccountId(accountId);
 
             String currentUserId = getCurrentUserId();
@@ -280,7 +307,7 @@ public class LockReasonsAPI {
             return ResponseEntity.ok(new MessageResponse("Mở khóa tài khoản thành công"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Lỗi khi mở khóa tài khoản: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể mở khóa tài khoản lúc này."));
         }
     }
 
@@ -288,6 +315,19 @@ public class LockReasonsAPI {
         return account != null
                 && account.getRoles() != null
                 && account.getRoles().stream().anyMatch(r -> r.getName() == ERole.ADMIN);
+    }
+
+    private boolean isManagerOrHigherAccount(Account account) {
+        return account != null
+                && account.getRoles() != null
+                && account.getRoles().stream().anyMatch(r -> r != null && r.getName() != null
+                        && (r.getName() == ERole.ADMIN || r.getName() == ERole.MANAGER));
+    }
+
+    private boolean isCurrentUserStrictAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
     private String getCurrentUserId() {

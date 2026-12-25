@@ -40,6 +40,7 @@ import {
 import { isAdminOrStaff } from "utils/roleManager";
 import announcementsApi from "api/Admin/Announcements/announcementsApi";
 import { getContrastText } from "components/common/AnnouncementTopBarPreview";
+import { isExternalHttpUrl, sanitizeCtaUrl } from "utils/urlSanitizer";
 
 const PRICE_QUICK_LINKS = [
   { label: "Dưới 500.000₫", to: "/products?maxPrice=500000" },
@@ -418,8 +419,8 @@ const Header = ({ onMobileMenuToggle }) => {
   const tickerAnim = String(activeTicker?.tickerAnimation || "FADE").toUpperCase();
   const isTickerMarquee = tickerAnim === "MARQUEE";
   const tickerMessage = activeTicker?.title || activeTicker?.text || "";
-  const tickerTarget = activeTicker?.ctaUrl || activeTicker?.to || "";
-  const isExternalTickerUrl = /^https?:\/\//i.test(tickerTarget);
+  const tickerTarget = sanitizeCtaUrl(activeTicker?.ctaUrl || activeTicker?.to || "", "");
+  const isExternalTickerUrl = isExternalHttpUrl(tickerTarget);
   const marqueeSeconds = Math.max(
     12,
     Math.min(30, Math.round(tickerMessage.length * 0.28 + 6)),

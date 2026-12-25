@@ -50,6 +50,9 @@ export default defineConfig({
     },
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
     },
   },
   css: {
@@ -66,6 +69,9 @@ export default defineConfig({
     port: 3000,
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
     },
   },
   build: {

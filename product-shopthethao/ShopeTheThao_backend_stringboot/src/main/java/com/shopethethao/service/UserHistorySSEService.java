@@ -24,6 +24,7 @@ public class UserHistorySSEService {
     private static final Logger logger = LoggerFactory.getLogger(UserHistorySSEService.class);
 
     public record AuthSubscription(SseEmitter emitter, String viewerUserId, int viewerRoleLevel) {}
+    public record AdminSubscription(SseEmitter emitter, String viewerUserId) {}
 
     /**
      * Per-emitter synchronization guard preventing concurrent Tomcat writes/completes
@@ -36,7 +37,7 @@ public class UserHistorySSEService {
 
     private final ConcurrentHashMap<SseEmitter, EmitterState> emitterStates = new ConcurrentHashMap<>();
     private final CopyOnWriteArrayList<AuthSubscription> authEmitters = new CopyOnWriteArrayList<>();
-    private final CopyOnWriteArrayList<SseEmitter> adminEmitters = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<AdminSubscription> adminEmitters = new CopyOnWriteArrayList<>();
     private final ScheduledExecutorService heartbeatExecutor = Executors.newScheduledThreadPool(2, r -> {
         Thread t = new Thread(r, "SSE-Worker-Thread");
         t.setDaemon(true);
@@ -47,6 +48,8 @@ public class UserHistorySSEService {
     private static final long HEARTBEAT_DELAY = 15; // 15 giây
     private static final long INITIAL_SEND_DELAY_MS = 80; // Let Spring finish startAsync() first
     private static final int MAX_EMITTERS = 100;
+    private static final int MAX_EMITTERS_PER_USER = 5;
+    private static final int MAX_NON_ADMIN_AUTH_EMITTERS = 70;
 
     public UserHistorySSEService() {
         heartbeatExecutor.scheduleWithFixedDelay(
@@ -65,7 +68,7 @@ public class UserHistorySSEService {
             Thread.currentThread().interrupt();
         }
         completeAllAuthEmitters();
-        completeAllEmitters(adminEmitters, "admin");
+        completeAllAdminEmitters();
         emitterStates.clear();
     }
 
@@ -74,7 +77,32 @@ public class UserHistorySSEService {
     }
 
     public SseEmitter createAuthEmitter(String viewerUserId, int viewerRoleLevel) {
-        if (authEmitters.size() >= MAX_EMITTERS) {
+        // Enforce per-user connection cap so one user cannot flood or evict others
+        if (viewerUserId != null && !viewerUserId.isBlank()) {
+            List<AuthSubscription> sameUser = authEmitters.stream()
+                    .filter(s -> s != null && viewerUserId.equalsIgnoreCase(s.viewerUserId()))
+                    .toList();
+            int excess = sameUser.size() - (MAX_EMITTERS_PER_USER - 1);
+            for (int i = 0; i < excess; i++) {
+                AuthSubscription old = sameUser.get(i);
+                authEmitters.remove(old);
+                completeEmitterSafely(old.emitter());
+            }
+        }
+
+        // Protect ADMIN streams from eviction by lower-privilege STAFF/MANAGER pools
+        if (viewerRoleLevel < 4) {
+            long nonAdminCount = authEmitters.stream().filter(s -> s != null && s.viewerRoleLevel() < 4).count();
+            if (nonAdminCount >= MAX_NON_ADMIN_AUTH_EMITTERS) {
+                authEmitters.stream()
+                        .filter(s -> s != null && s.viewerRoleLevel() < 4)
+                        .findFirst()
+                        .ifPresent(oldest -> {
+                            authEmitters.remove(oldest);
+                            completeEmitterSafely(oldest.emitter());
+                        });
+            }
+        } else if (authEmitters.size() >= MAX_EMITTERS) {
             logger.warn("Max emitters reached ({}), removing oldest emitter for auth", MAX_EMITTERS);
             try {
                 AuthSubscription oldest = authEmitters.remove(0);
@@ -120,12 +148,28 @@ public class UserHistorySSEService {
     }
 
     public SseEmitter createAdminEmitter() {
+        return createAdminEmitter(null);
+    }
+
+    public SseEmitter createAdminEmitter(String viewerUserId) {
+        if (viewerUserId != null && !viewerUserId.isBlank()) {
+            List<AdminSubscription> sameUser = adminEmitters.stream()
+                    .filter(s -> s != null && viewerUserId.equalsIgnoreCase(s.viewerUserId()))
+                    .toList();
+            int excess = sameUser.size() - (MAX_EMITTERS_PER_USER - 1);
+            for (int i = 0; i < excess; i++) {
+                AdminSubscription old = sameUser.get(i);
+                adminEmitters.remove(old);
+                completeEmitterSafely(old.emitter());
+            }
+        }
+
         if (adminEmitters.size() >= MAX_EMITTERS) {
             logger.warn("Max emitters reached ({}), removing oldest emitter for admin", MAX_EMITTERS);
             try {
-                SseEmitter oldest = adminEmitters.remove(0);
+                AdminSubscription oldest = adminEmitters.remove(0);
                 if (oldest != null) {
-                    completeEmitterSafely(oldest);
+                    completeEmitterSafely(oldest.emitter());
                 }
             } catch (IndexOutOfBoundsException ignored) {
                 // Concurrent removal already freed capacity
@@ -136,29 +180,29 @@ public class UserHistorySSEService {
         EmitterState state = new EmitterState();
         emitterStates.put(emitter, state);
 
+        AdminSubscription sub = new AdminSubscription(emitter, viewerUserId);
+
         Runnable cleanup = () -> {
             state.closed.set(true);
-            adminEmitters.remove(emitter);
+            adminEmitters.remove(sub);
             emitterStates.remove(emitter);
         };
 
         emitter.onCompletion(() -> {
             cleanup.run();
-            logger.debug("Emitter completed for admin");
+            logger.debug("Emitter completed for admin user {}", viewerUserId);
         });
         emitter.onTimeout(() -> {
             cleanup.run();
-            logger.debug("Emitter timed out for admin");
+            logger.debug("Emitter timed out for admin user {}", viewerUserId);
         });
         emitter.onError(e -> {
             cleanup.run();
-            logger.debug("Emitter error for admin: {}", e != null ? e.getMessage() : "unknown");
+            logger.debug("Emitter error for admin user {}: {}", viewerUserId, e != null ? e.getMessage() : "unknown");
         });
 
-        adminEmitters.add(emitter);
-        // Do NOT call emitter.send() synchronously before controller returns —
-        // let Spring finish startAsync() cleanly first to avoid Tomcat 10 RecycleRequiredException.
-        logger.debug("Created admin emitter");
+        adminEmitters.add(sub);
+        logger.debug("Created admin emitter for user {}", viewerUserId);
         return emitter;
     }
 
@@ -245,7 +289,7 @@ public class UserHistorySSEService {
         try {
             String pingId = String.valueOf(System.currentTimeMillis());
             sendToAuthEmitters("HEARTBEAT", sub -> "ping", pingId);
-            sendToEmitters(adminEmitters, "HEARTBEAT", "ping", pingId, false);
+            sendToAdminEmitters("HEARTBEAT", "ping", pingId);
         } catch (Exception e) {
             logger.debug("Error in heartbeat: {}", e.getMessage());
         }
@@ -277,22 +321,21 @@ public class UserHistorySSEService {
         }
     }
 
-    private void sendToEmitters(List<SseEmitter> emitters, String eventName, Object data, String id, boolean isAuth) {
-        List<SseEmitter> deadEmitters = new ArrayList<>();
-        String emitterType = isAuth ? "auth" : "admin";
+    private void sendToAdminEmitters(String eventName, Object data, String id) {
+        List<AdminSubscription> deadSubs = new ArrayList<>();
 
-        for (SseEmitter emitter : emitters) {
-            if (emitter == null || !sendEventSafely(emitter, eventName, data, id)) {
-                deadEmitters.add(emitter);
-                if (emitter != null) {
-                    emitterStates.remove(emitter);
+        for (AdminSubscription sub : adminEmitters) {
+            if (sub == null || sub.emitter() == null || !sendEventSafely(sub.emitter(), eventName, data, id)) {
+                deadSubs.add(sub);
+                if (sub != null && sub.emitter() != null) {
+                    emitterStates.remove(sub.emitter());
                 }
             }
         }
 
-        if (!deadEmitters.isEmpty()) {
-            emitters.removeAll(deadEmitters);
-            log.debug("Removed {} dead {} emitters", deadEmitters.size(), emitterType);
+        if (!deadSubs.isEmpty()) {
+            adminEmitters.removeAll(deadSubs);
+            log.debug("Removed {} dead admin emitters", deadSubs.size());
         }
     }
 
@@ -307,13 +350,15 @@ public class UserHistorySSEService {
         logger.debug("Completed all auth emitters");
     }
 
-    private void completeAllEmitters(List<SseEmitter> emitters, String type) {
-        List<SseEmitter> snapshot = new ArrayList<>(emitters);
-        emitters.clear();
-        for (SseEmitter emitter : snapshot) {
-            completeEmitterSafely(emitter);
+    private void completeAllAdminEmitters() {
+        List<AdminSubscription> snapshot = new ArrayList<>(adminEmitters);
+        adminEmitters.clear();
+        for (AdminSubscription sub : snapshot) {
+            if (sub != null) {
+                completeEmitterSafely(sub.emitter());
+            }
         }
-        logger.debug("Completed all {} emitters", type);
+        logger.debug("Completed all admin emitters");
     }
 
     public void notifyAuthActivity(Object data) {
@@ -325,7 +370,7 @@ public class UserHistorySSEService {
     }
 
     public void notifyAdminActivity(Object data) {
-        sendToEmitters(adminEmitters, "ADMIN_ACTIVITY", data, String.valueOf(System.currentTimeMillis()), false);
+        sendToAdminEmitters("ADMIN_ACTIVITY", data, String.valueOf(System.currentTimeMillis()));
     }
 
     public int getAuthEmitterCount() {
@@ -338,19 +383,32 @@ public class UserHistorySSEService {
 
     public void removeEmittersForUser(String userId) {
         if (userId != null && !userId.isBlank()) {
-            List<AuthSubscription> userSubs = new ArrayList<>();
+            List<AuthSubscription> userAuthSubs = new ArrayList<>();
             for (AuthSubscription sub : authEmitters) {
                 if (sub != null && userId.equalsIgnoreCase(sub.viewerUserId())) {
-                    userSubs.add(sub);
+                    userAuthSubs.add(sub);
                 }
             }
-            if (!userSubs.isEmpty()) {
-                authEmitters.removeAll(userSubs);
-                for (AuthSubscription sub : userSubs) {
+            if (!userAuthSubs.isEmpty()) {
+                authEmitters.removeAll(userAuthSubs);
+                for (AuthSubscription sub : userAuthSubs) {
+                    completeEmitterSafely(sub.emitter());
+                }
+            }
+
+            List<AdminSubscription> userAdminSubs = new ArrayList<>();
+            for (AdminSubscription sub : adminEmitters) {
+                if (sub != null && userId.equalsIgnoreCase(sub.viewerUserId())) {
+                    userAdminSubs.add(sub);
+                }
+            }
+            if (!userAdminSubs.isEmpty()) {
+                adminEmitters.removeAll(userAdminSubs);
+                for (AdminSubscription sub : userAdminSubs) {
                     completeEmitterSafely(sub.emitter());
                 }
             }
         }
-        log.debug("Cleaned SSE emitters after logout for user {}", userId);
+        log.debug("Cleaned auth & admin SSE emitters for user {}", userId);
     }
 }

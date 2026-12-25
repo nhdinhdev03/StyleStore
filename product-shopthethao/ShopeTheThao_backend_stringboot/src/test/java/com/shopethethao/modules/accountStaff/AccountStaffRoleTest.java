@@ -25,6 +25,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import com.shopethethao.auth.security.token.SessionRevocationService;
 import com.shopethethao.dto.UpdateAccountRolesRequest;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
@@ -45,6 +46,9 @@ class AccountStaffRoleTest {
 
     @Mock
     private UserHistoryService userHistoryService;
+
+    @Mock
+    private SessionRevocationService sessionRevocationService;
 
     @InjectMocks
     private AccountStaffAPI accountStaffAPI;
@@ -100,6 +104,7 @@ class AccountStaffRoleTest {
         assertEquals(HttpStatus.OK, res.getStatusCode());
         assertEquals(Set.of(managerRole, sellerRole), target.getRoles());
         verify(accountDao).saveAndFlush(target);
+        verify(sessionRevocationService).revokeAllSessions("staff1");
         verify(userHistoryService).logUserAction(
                 eq("admin1"),
                 eq(UserActionType.UPDATE_ROLE),
@@ -128,14 +133,13 @@ class AccountStaffRoleTest {
         Account self = account("admin1", adminRole);
 
         when(accountDao.findByIdWithRoles("admin1")).thenReturn(Optional.of(self));
-        when(roleDAO.findById(3L)).thenReturn(Optional.of(staffRole));
 
         UpdateAccountRolesRequest req = new UpdateAccountRolesRequest();
         req.setRoleIds(List.of(3L));
 
         ResponseEntity<?> res = accountStaffAPI.updateAccountRoles("admin1", req, new MockHttpServletRequest());
 
-        assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         assertTrue(self.getRoles().contains(adminRole));
         verify(accountDao, never()).saveAndFlush(any());
     }
@@ -144,19 +148,16 @@ class AccountStaffRoleTest {
     void adminCannotDemoteLastActiveAdmin() {
         authenticateAs("admin1", "ROLE_ADMIN");
         Role adminRole = role(1L, ERole.ADMIN);
-        Role managerRole = role(2L, ERole.MANAGER);
         Account target = account("admin2", adminRole);
 
         when(accountDao.findByIdWithRoles("admin2")).thenReturn(Optional.of(target));
-        when(roleDAO.findById(2L)).thenReturn(Optional.of(managerRole));
-        when(accountDao.countDistinctByRoleNameAndStatus(ERole.ADMIN, 1)).thenReturn(1L);
 
         UpdateAccountRolesRequest req = new UpdateAccountRolesRequest();
         req.setRoleIds(List.of(2L));
 
         ResponseEntity<?> res = accountStaffAPI.updateAccountRoles("admin2", req, new MockHttpServletRequest());
 
-        assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, res.getStatusCode());
         verify(accountDao, never()).saveAndFlush(any());
     }
 

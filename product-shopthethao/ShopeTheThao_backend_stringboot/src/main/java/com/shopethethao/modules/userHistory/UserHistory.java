@@ -42,6 +42,9 @@ public class UserHistory {
     @Column(name = "read_status", nullable = false)
     private Integer readStatus = 0;
 
+    @Column(name = "actor_role_level")
+    private Integer actorRoleLevel;
+
     @PrePersist
     protected void onCreate() {
         if (historyDateTime == null) {

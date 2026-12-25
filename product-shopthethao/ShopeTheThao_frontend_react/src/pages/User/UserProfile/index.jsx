@@ -223,13 +223,10 @@ const UserProfile = () => {
         image: profile.image || null,
       };
       const res = await axiosClient.put("/accounts/me", payload);
-      const updatedUser = {
-        ...(authApi.getUserData() || {}),
+      authApi.updateStoredUser({
         ...payload,
         ...(res?.data && typeof res.data === "object" ? res.data : {}),
-      };
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-      window.dispatchEvent(new Event("auth-change"));
+      });
       message.success("Cập nhật hồ sơ cá nhân thành công.");
     } catch (err) {
       message.error(

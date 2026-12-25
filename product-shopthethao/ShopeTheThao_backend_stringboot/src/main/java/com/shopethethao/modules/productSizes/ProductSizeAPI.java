@@ -47,12 +47,14 @@ public class ProductSizeAPI {
     public ResponseEntity<?> findAll(@RequestParam("page") Optional<Integer> pageNo,
                                      @RequestParam("limit") Optional<Integer> limit) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
-                return new ResponseEntity<>("Trang không tồn tại", HttpStatus.NOT_FOUND);
+            int pageNum = pageNo.orElse(1);
+            if (pageNum < 1) {
+                return new ResponseEntity<>("Trang không tồn tại", HttpStatus.BAD_REQUEST);
             }
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
 
             Sort sort = Sort.by(Sort.Order.desc("id"));
-            Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
+            Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
             Page<ProductSize> page = productSizeDao.findByDeletedAtIsNull(pageable);
 
             ResponseDTO<ProductSize> responseDTO = new ResponseDTO<>();
@@ -68,8 +70,18 @@ public class ProductSizeAPI {
 
     @Transactional
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<ProductSize> addProductSize(@RequestBody ProductSize productSize) {
         try {
+            // VULN-H11 FIX: Reset id & soft-delete audit fields and enforce price/quantity bounds
+            productSize.setId(null);
+            productSize.setDeletedAt(null);
+            productSize.setDeletedBy(null);
+            productSize.setPreviousStatus(null);
+            if (productSize.getPrice() == null || productSize.getPrice().compareTo(java.math.BigDecimal.ZERO) <= 0
+                    || productSize.getQuantity() < 0) {
+                return ResponseEntity.badRequest().build();
+            }
             if (productSize.getSku() == null || productSize.getSku().trim().isEmpty()) {
                 Integer prodId = productSize.getProduct() != null ? productSize.getProduct().getId() : null;
                 String sizeName = productSize.getSize() != null ? productSize.getSize().getName() : "STD";
@@ -95,6 +107,7 @@ public class ProductSizeAPI {
 
     @Transactional
     @DeleteMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<Void> deleteProductSize(@PathVariable Integer id) {
         Optional<ProductSize> existing = productSizeDao.findById(id);
         if (existing.isPresent()) {

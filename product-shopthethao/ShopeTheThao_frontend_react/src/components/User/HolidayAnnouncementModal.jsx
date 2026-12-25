@@ -6,6 +6,7 @@ import AnnouncementStage, { hasBuiltInCloseControl } from "components/common/Ann
 import { getPopupSizeConfig } from "constants/announcementPresets";
 import { ADMIN_PREFIX } from "constants/routeConstants";
 import { lockScroll, unlockScroll } from "utils/scrollLock";
+import { isExternalHttpUrl, sanitizeCtaUrl } from "utils/urlSanitizer";
 
 const EXCLUDED_PREFIXES = [
   `/${ADMIN_PREFIX}`,
@@ -202,11 +203,12 @@ const HolidayAnnouncementModal = () => {
   const handleCtaClick = (targetUrl) => {
     markSeenAnnouncement(announcement, false);
     setOpen(false);
-    if (!targetUrl) return;
-    if (/^https?:\/\//i.test(targetUrl)) {
-      window.open(targetUrl, "_blank", "noopener,noreferrer");
+    const safeUrl = sanitizeCtaUrl(targetUrl, "");
+    if (!safeUrl) return;
+    if (isExternalHttpUrl(safeUrl)) {
+      window.open(safeUrl, "_blank", "noopener,noreferrer");
     } else {
-      navigate(targetUrl);
+      navigate(safeUrl);
     }
   };
 
@@ -236,6 +238,16 @@ const HolidayAnnouncementModal = () => {
             onRequestClose={(hideForToday = false) => handleClose(Boolean(hideForToday))}
           />
         </div>
+
+        {/* Guaranteed parent escape hatch so custom HTML can never trap the visitor */}
+        <button
+          type="button"
+          onClick={() => handleClose(false)}
+          aria-label="Đóng thông báo"
+          className="fixed top-[calc(0.75rem+env(safe-area-inset-top,0px))] right-3.5 z-[1220] w-9 h-9 rounded-full bg-black/65 hover:bg-black/90 text-white border border-white/25 inline-flex items-center justify-center transition-colors cursor-pointer"
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
 
         {/* Discreet detached floating escape hatch — only shown if custom artwork has no built-in close control */}
         {!customHasOwnClose && (

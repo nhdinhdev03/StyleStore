@@ -302,7 +302,8 @@ public class StockReceiptsAPI {
 
     @Transactional
     @PostMapping
-    public ResponseEntity<?> createStockReceipt(@RequestBody StockReceiptRequestDTO request,
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
+    public ResponseEntity<?> createStockReceipt(@Valid @RequestBody StockReceiptRequestDTO request,
             Authentication authentication,
             HttpServletRequest httpRequest) {
         try {
@@ -313,27 +314,34 @@ public class StockReceiptsAPI {
             }
 
             Supplier supplier = supplierDAO.findById(request.getSupplierId())
+                    .filter(s -> s.getDeletedAt() == null)
                     .orElseThrow(() -> new IllegalArgumentException(
-                            "Không tìm thấy nhà cung cấp với ID: " + request.getSupplierId()));
+                            "Không tìm thấy nhà cung cấp hợp lệ với ID: " + request.getSupplierId()));
 
             Account creator = accountDAO.findById(authentication.getName())
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản người lập phiếu."));
 
-            // Resolve and validate all variants first
+            // Resolve and validate all variants first, reject soft-deleted/inactive variants
             Set<Integer> seenVariantIds = new HashSet<>();
             List<ResolvedReceiptLine> resolvedLines = new ArrayList<>();
 
             for (ReceiptProductRequestDTO item : request.getReceiptProducts()) {
                 if (item.getQuantity() == null || item.getPrice() == null
-                        || item.getQuantity() <= 0 || item.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
-                    throw new IllegalArgumentException("Số lượng và đơn giá nhập phải lớn hơn 0.");
+                        || item.getQuantity() <= 0 || item.getQuantity() > 100_000
+                        || item.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new IllegalArgumentException("Số lượng (1–100.000) và đơn giá nhập phải lớn hơn 0.");
                 }
                 ProductSize variant = resolveVariantForReceipt(item);
+                if (variant.getDeletedAt() != null || Boolean.FALSE.equals(variant.getIsActive())) {
+                    throw new IllegalArgumentException("Biến thể SKU " + variant.getSku() + " đã ngừng hoạt động hoặc đã bị xóa.");
+                }
                 if (!seenVariantIds.add(variant.getId())) {
                     throw new IllegalArgumentException("Không được chọn trùng cùng một biến thể SKU trong một phiếu nhập.");
                 }
                 resolvedLines.add(new ResolvedReceiptLine(variant, item.getQuantity(), item.getPrice()));
             }
+            // Deterministic variantId ASC lock ordering prevents deadlocks against checkout
+            resolvedLines.sort(Comparator.comparing(l -> l.variant.getId()));
 
             LocalDateTime receiptTime = request.getOrderDate() != null
                     ? request.getOrderDate().atTime(LocalDateTime.now().toLocalTime())
@@ -361,7 +369,7 @@ public class StockReceiptsAPI {
 
             for (ResolvedReceiptLine line : resolvedLines) {
                 ProductSize lockedVar = productSizeDAO.findByIdForUpdate(line.variant.getId()).orElse(line.variant);
-                lockedVar.setQuantity(lockedVar.getQuantity() + line.quantity);
+                lockedVar.setQuantity(Math.addExact(lockedVar.getQuantity(), line.quantity));
                 productSizeDAO.save(lockedVar);
 
                 BigDecimal totalAmount = line.price.multiply(BigDecimal.valueOf(line.quantity));
@@ -404,12 +412,13 @@ public class StockReceiptsAPI {
             return handleError(e.getMessage(), HttpStatus.BAD_REQUEST);
         } catch (Exception e) {
             logger.error("Error creating stock receipt", e);
-            return handleError("Lỗi khi tạo phiếu nhập kho: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            return handleError("Không thể tạo phiếu nhập kho lúc này.", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     @Transactional
     @PutMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> updateStockReceipt(@PathVariable("id") Integer id,
             @Valid @RequestBody StockReceiptRequestDTO request,
             Authentication authentication,
@@ -421,13 +430,19 @@ public class StockReceiptsAPI {
                         HttpStatus.BAD_REQUEST);
             }
 
-            StockReceipt existingReceipt = stockReceiptsDAO.findById(id)
+            // VULN-H13 FIX: Lock receipt row and reject edits to soft-deleted receipts
+            StockReceipt existingReceipt = stockReceiptsDAO.findByIdForUpdate(id)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                             "Phiếu nhập không tồn tại với ID: " + id));
+            if (existingReceipt.getDeletedAt() != null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Không thể chỉnh sửa phiếu nhập kho đang nằm trong Thùng rác.");
+            }
 
             Supplier supplier = supplierDAO.findById(request.getSupplierId())
+                    .filter(s -> s.getDeletedAt() == null)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                            "Không tìm thấy nhà cung cấp với ID: " + request.getSupplierId()));
+                            "Không tìm thấy nhà cung cấp hợp lệ với ID: " + request.getSupplierId()));
 
             // Map old quantities by variantId so we can compute exact inventory delta
             Map<Integer, Integer> oldQtyByVariant = new HashMap<>();
@@ -455,11 +470,11 @@ public class StockReceiptsAPI {
                 resolvedLines.add(new ResolvedReceiptLine(variant, item.getQuantity(), item.getPrice()));
             }
 
-            // Validate & apply stock deltas safely (prevent negative stock)
-            Map<Integer, Integer> netDelta = new HashMap<>();
+            // Validate & apply stock deltas safely in deterministic variantId ASC order
+            java.util.TreeMap<Integer, Integer> netDelta = new java.util.TreeMap<>();
             oldQtyByVariant.forEach((varId, oldQty) -> netDelta.put(varId, -oldQty));
             for (ResolvedReceiptLine line : resolvedLines) {
-                netDelta.merge(line.variant.getId(), line.quantity, Integer::sum);
+                netDelta.merge(line.variant.getId(), line.quantity, Math::addExact);
             }
 
             for (Map.Entry<Integer, Integer> entry : netDelta.entrySet()) {
@@ -467,7 +482,7 @@ public class StockReceiptsAPI {
                 ProductSize lockedVar = productSizeDAO.findByIdForUpdate(entry.getKey())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                                 "Biến thể SKU không tồn tại: #" + entry.getKey()));
-                int updatedStock = lockedVar.getQuantity() + entry.getValue();
+                int updatedStock = Math.addExact(lockedVar.getQuantity(), entry.getValue());
                 if (updatedStock < 0) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
                             "Không thể giảm số lượng phiếu nhập vì hàng của SKU " + lockedVar.getSku() + " đã được xuất bán!");
@@ -539,17 +554,19 @@ public class StockReceiptsAPI {
             return new ResponseEntity<>(e.getReason(), e.getStatusCode());
         } catch (Exception e) {
             logger.error("Error updating stock receipt", e);
-            return handleError("Lỗi khi cập nhật phiếu nhập kho: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            return handleError("Không thể cập nhật phiếu nhập kho lúc này.", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     @Transactional
     @DeleteMapping("/{id}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<?> deleteStockReceipt(@PathVariable("id") Integer id,
             Authentication authentication,
             HttpServletRequest httpRequest) {
         try {
-            Optional<StockReceipt> existingOpt = stockReceiptsDAO.findById(id);
+            // VULN-H13 FIX: Lock receipt row to prevent concurrent double-rollback of stock
+            Optional<StockReceipt> existingOpt = stockReceiptsDAO.findByIdForUpdate(id);
             if (existingOpt.isEmpty()) {
                 return handleError("Phiếu nhập không tồn tại!", HttpStatus.NOT_FOUND);
             }
@@ -558,9 +575,12 @@ public class StockReceiptsAPI {
                 return handleError("Phiếu nhập kho đã nằm trong Thùng rác!", HttpStatus.BAD_REQUEST);
             }
 
-            // Rollback received stock safely if still available
+            // Rollback received stock safely in variantId ASC order and record compensating InventoryTransaction
             if (receipt.getReceiptProducts() != null) {
-                for (ReceiptProduct rp : receipt.getReceiptProducts()) {
+                List<ReceiptProduct> sortedRps = new ArrayList<>(receipt.getReceiptProducts());
+                sortedRps.sort(Comparator.comparing(rp -> rp.getVariant() != null && rp.getVariant().getId() != null
+                        ? rp.getVariant().getId() : Integer.MAX_VALUE));
+                for (ReceiptProduct rp : sortedRps) {
                     if (rp.getVariant() == null) continue;
                     ProductSize lockedVar = productSizeDAO.findByIdForUpdate(rp.getVariant().getId())
                             .orElse(rp.getVariant());
@@ -571,6 +591,14 @@ public class StockReceiptsAPI {
                     }
                     lockedVar.setQuantity(lockedVar.getQuantity() - rp.getQuantity());
                     productSizeDAO.save(lockedVar);
+
+                    InventoryTransaction tx = new InventoryTransaction();
+                    tx.setVariant(lockedVar);
+                    tx.setChangeQty(-rp.getQuantity());
+                    tx.setReason("ADJUST");
+                    tx.setReceipt(receipt);
+                    tx.setCreatedAt(LocalDateTime.now());
+                    inventoryTransactionDAO.save(tx);
                 }
             }
 
@@ -645,11 +673,7 @@ public class StockReceiptsAPI {
     }
 
     private String getClientIp(HttpServletRequest request) {
-        String xfHeader = request.getHeader("X-Forwarded-For");
-        if (xfHeader == null) {
-            return request.getRemoteAddr();
-        }
-        return xfHeader.split(",")[0];
+        return request != null ? request.getRemoteAddr() : "unknown";
     }
 
     private String getClientInfo(HttpServletRequest request) {

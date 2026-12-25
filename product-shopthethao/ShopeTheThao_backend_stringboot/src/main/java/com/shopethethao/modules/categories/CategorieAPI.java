@@ -60,11 +60,13 @@ public class CategorieAPI {
             @RequestParam("limit") Optional<Integer> limit,
             @RequestParam("search") Optional<String> search) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
-                return new ResponseEntity<>("Trang không tồn tại", HttpStatus.NOT_FOUND);
+            int pageNum = pageNo.orElse(1);
+            if (pageNum < 1) {
+                return new ResponseEntity<>("Trang không tồn tại", HttpStatus.BAD_REQUEST);
             }
+            int pageSize = Math.min(Math.max(limit.orElse(10), 1), 100);
             Sort sort = Sort.by(Sort.Order.desc("id"));
-            Pageable pageable = PageRequest.of(pageNo.orElse(1) - 1, limit.orElse(10), sort);
+            Pageable pageable = PageRequest.of(pageNum - 1, pageSize, sort);
             
             Page<Categorie> page;
             if (search.isPresent() && !search.get().trim().isEmpty()) {
@@ -94,10 +96,15 @@ public class CategorieAPI {
 
     // **Thêm mới danh mục**
     @PostMapping
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<?> create(@RequestBody Categorie category,
             Authentication authentication,
             HttpServletRequest request) {
         try {
+            category.setId(null);
+            category.setDeletedAt(null);
+            category.setDeletedBy(null);
+            category.setPreviousStatus(null);
             // Validate required fields
             if (category.getName() == null || category.getName().trim().isEmpty()) {
                 return new ResponseEntity<>("Tên danh mục không được để trống!", HttpStatus.BAD_REQUEST);

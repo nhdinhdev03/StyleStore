@@ -1,10 +1,10 @@
 package com.shopethethao.auth.payload.password.request;
 
-
 import lombok.Data;
 
 @Data
 public class ForgotPassword {
-    String code;
-    String newPassword;
+    private String email;
+    private String code;
+    private String newPassword;
 }

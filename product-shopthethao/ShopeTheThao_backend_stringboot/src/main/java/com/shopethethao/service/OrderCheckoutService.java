@@ -197,11 +197,18 @@ public class OrderCheckoutService {
             }
         }
 
-        // Consolidate duplicate lines and sort deterministically to prevent lock deadlocks
+        // Limit open PENDING orders per account to prevent free COD inventory-exhaustion DoS
+        if (invoiceDAO.countByUser_IdAndStatus(userId, InvoiceStatus.PENDING) >= 10) {
+            throw new IllegalStateException("Bạn đang có quá nhiều đơn hàng chờ xác nhận. Vui lòng hoàn tất hoặc hủy bớt trước khi đặt thêm.");
+        }
+
+        // Consolidate duplicate lines with overflow-safe arithmetic and sort deterministically
         Map<String, CreateInvoiceRequest.OrderItemRequest> mergedItems = new LinkedHashMap<>();
         for (CreateInvoiceRequest.OrderItemRequest item : request.getItems()) {
-            if ((item.getVariantId() == null && item.getProductId() == null) || item.getQuantity() <= 0) {
-                throw new IllegalArgumentException("Thông tin sản phẩm hoặc số lượng không hợp lệ.");
+            if ((item.getVariantId() == null && item.getProductId() == null)
+                    || item.getQuantity() <= 0
+                    || item.getQuantity() > 100) {
+                throw new IllegalArgumentException("Thông tin sản phẩm hoặc số lượng không hợp lệ (1–100).");
             }
             String key = item.getVariantId() != null
                     ? "var_" + item.getVariantId()
@@ -210,7 +217,16 @@ public class OrderCheckoutService {
                                     : "name_" + (item.getSizeName() != null ? item.getSizeName().trim().toLowerCase() : ""))
                             + ":" + (item.getColorId() != null ? item.getColorId() : "");
             mergedItems.merge(key, copyItem(item), (existing, incoming) -> {
-                existing.setQuantity(existing.getQuantity() + incoming.getQuantity());
+                int sum;
+                try {
+                    sum = Math.addExact(existing.getQuantity(), incoming.getQuantity());
+                } catch (ArithmeticException ex) {
+                    throw new IllegalArgumentException("Số lượng sản phẩm vượt quá giới hạn cho phép.");
+                }
+                if (sum > 100) {
+                    throw new IllegalArgumentException("Tổng số lượng cho mỗi sản phẩm tối đa là 100 trên một đơn hàng.");
+                }
+                existing.setQuantity(sum);
                 return existing;
             });
         }
@@ -228,10 +244,10 @@ public class OrderCheckoutService {
             ProductSize lockedVariant = resolveAndLockVariant(item);
             Product product = lockedVariant.getProduct();
 
-            if (product != null && !Boolean.TRUE.equals(product.getStatus())) {
+            if (product != null && (!Boolean.TRUE.equals(product.getStatus()) || product.getDeletedAt() != null)) {
                 throw new IllegalStateException("Sản phẩm '" + product.getName() + "' hiện đã ngừng kinh doanh.");
             }
-            if (Boolean.FALSE.equals(lockedVariant.getIsActive())) {
+            if (Boolean.FALSE.equals(lockedVariant.getIsActive()) || lockedVariant.getDeletedAt() != null) {
                 throw new IllegalStateException("Phiên bản sản phẩm đã chọn hiện ngừng kinh doanh.");
             }
             if (lockedVariant.getQuantity() < item.getQuantity()) {
@@ -281,10 +297,9 @@ public class OrderCheckoutService {
         invoice.setShippingFee(shippingFee.setScale(2, RoundingMode.HALF_UP));
         invoice.setTotalAmount(totalAmount);
         invoice.setPaymentMethod(canonicalPaymentMethod);
-        invoice.setPaymentStatus("COD".equals(canonicalPaymentMethod) ? "UNPAID" : "PAID");
-        if (!"COD".equals(canonicalPaymentMethod)) {
-            invoice.setPaidAt(LocalDateTime.now());
-        }
+        // VULN-C06 FIX: Never mark online payment methods as PAID without verified payment gateway callback
+        invoice.setPaymentStatus("COD".equals(canonicalPaymentMethod) ? "UNPAID" : "PENDING");
+        invoice.setPaidAt(null);
         invoice.setStatus(InvoiceStatus.PENDING);
 
         Invoice savedInvoice = invoiceDAO.save(invoice);
@@ -339,7 +354,8 @@ public class OrderCheckoutService {
             throw new IllegalArgumentException("Trạng thái hóa đơn không được để trống.");
         }
 
-        Invoice invoice = invoiceDAO.findById(invoiceId)
+        // VULN-H09 FIX: Lock Invoice row with PESSIMISTIC_WRITE to prevent concurrent double-cancel/return stock inflation
+        Invoice invoice = invoiceDAO.findByIdForUpdate(invoiceId)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hóa đơn với ID: " + invoiceId));
 
         InvoiceStatus currentStatus = invoice.getStatus();
@@ -526,26 +542,7 @@ public class OrderCheckoutService {
                 return VoucherAPI.computeDiscount(v, subtotal);
             }
         }
-
-        switch (normalized) {
-            case "SPORT10":
-                if (subtotal.compareTo(new BigDecimal("500000")) < 0) {
-                    throw new IllegalArgumentException("Mã SPORT10 chỉ áp dụng cho đơn từ 500.000đ.");
-                }
-                return subtotal.multiply(new BigDecimal("0.10")).setScale(0, RoundingMode.HALF_UP);
-            case "STYLESTORE15":
-                if (subtotal.compareTo(new BigDecimal("1500000")) < 0) {
-                    throw new IllegalArgumentException("Mã STYLESTORE15 chỉ áp dụng cho đơn từ 1.500.000đ.");
-                }
-                return subtotal.multiply(new BigDecimal("0.15")).setScale(0, RoundingMode.HALF_UP);
-            case "RUN20":
-                if (subtotal.compareTo(new BigDecimal("3000000")) < 0) {
-                    throw new IllegalArgumentException("Mã RUN20 chỉ áp dụng cho đơn từ 3.000.000đ.");
-                }
-                return subtotal.multiply(new BigDecimal("0.20")).setScale(0, RoundingMode.HALF_UP);
-            default:
-                throw new IllegalArgumentException("Mã giảm giá '" + normalized + "' không hợp lệ hoặc đã hết hạn.");
-        }
+        throw new IllegalArgumentException("Mã giảm giá '" + normalized + "' không tồn tại hoặc đã hết hạn.");
     }
 
     private AppliedVoucherResult applyAndLockVoucher(String userId, String couponCode, BigDecimal subtotal) {
@@ -584,12 +581,16 @@ public class OrderCheckoutService {
     }
 
     private void restoreStockAndVoucherForReversedInvoice(Invoice invoice, String txReason) {
-        List<DetailedInvoices> details = detailedInvoicesDAO.findByInvoiceId(invoice.getId());
+        List<DetailedInvoices> details = new ArrayList<>(detailedInvoicesDAO.findByInvoiceId(invoice.getId()));
+        // Deterministic variantId ASC lock ordering prevents deadlocks against concurrent checkouts
+        details.sort(Comparator.comparing(d -> d.getVariant() != null && d.getVariant().getId() != null
+                ? d.getVariant().getId()
+                : Integer.MAX_VALUE));
         for (DetailedInvoices detail : details) {
             ProductSize variant = detail.getVariant();
             if (variant == null) continue;
             ProductSize locked = productSizeDAO.findByIdForUpdate(variant.getId()).orElse(variant);
-            locked.setQuantity(locked.getQuantity() + detail.getQuantity());
+            locked.setQuantity(Math.addExact(locked.getQuantity(), detail.getQuantity()));
             productSizeDAO.save(locked);
 
             if (inventoryTransactionDAO != null) {
@@ -756,17 +757,14 @@ public class OrderCheckoutService {
         if (emailUtil == null || order == null) {
             return;
         }
-        String targetEmail = null;
-        if (request != null && request.getRecipientEmail() != null
-                && !request.getRecipientEmail().trim().isEmpty()) {
-            targetEmail = request.getRecipientEmail().trim();
-        } else if (userId != null) {
-            targetEmail = accountDAO.findById(userId)
-                    .map(Account::getEmail)
-                    .filter(e -> e != null && !e.trim().isEmpty())
-                    .map(String::trim)
-                    .orElse(null);
-        }
+        // VULN-M06 FIX: Send order confirmation strictly to the authenticated account's verified email
+        String targetEmail = userId != null
+                ? accountDAO.findById(userId)
+                        .map(Account::getEmail)
+                        .filter(e -> e != null && !e.trim().isEmpty())
+                        .map(String::trim)
+                        .orElse(null)
+                : null;
 
         if (targetEmail == null || !targetEmail.contains("@")) {
             return;

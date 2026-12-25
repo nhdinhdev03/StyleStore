@@ -3,8 +3,10 @@ package com.shopethethao.dto;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 @Data
@@ -27,6 +29,7 @@ public class CreateInvoiceRequest {
     private String couponCode;
 
     @NotEmpty(message = "Danh sách sản phẩm không được để trống")
+    @Size(min = 1, max = 50, message = "Mỗi đơn hàng tối đa 50 dòng sản phẩm")
     @Valid
     private List<OrderItemRequest> items;
 
@@ -43,6 +46,7 @@ public class CreateInvoiceRequest {
         private Integer colorId;
 
         @Min(value = 1, message = "Số lượng sản phẩm phải lớn hơn hoặc bằng 1")
+        @Max(value = 100, message = "Số lượng mỗi sản phẩm tối đa 100 trên một đơn hàng")
         private int quantity;
     }
 }

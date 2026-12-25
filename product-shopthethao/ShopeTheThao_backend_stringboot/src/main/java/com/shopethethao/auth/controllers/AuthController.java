@@ -5,8 +5,10 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -16,21 +18,27 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.shopethethao.auth.otp.util.AccountLockedException;
 import com.shopethethao.auth.otp.util.AccountNotVerifiedException;
@@ -46,15 +54,16 @@ import com.shopethethao.auth.payload.password.request.ForgotPassword;
 import com.shopethethao.auth.payload.response.JwtResponseDTO;
 import com.shopethethao.auth.payload.response.MessageResponse;
 import com.shopethethao.auth.payload.response.TokenRefreshResponse;
+import com.shopethethao.auth.security.AuthRateLimitService;
 import com.shopethethao.auth.security.jwt.util.JwtUtils;
 import com.shopethethao.auth.security.oauth2google.GoogleAuthService;
 import com.shopethethao.auth.security.oauth2google.GoogleIdTokenVerifierService;
 import com.shopethethao.auth.security.oauth2google.OAuth2AuthCodeStore;
 import com.shopethethao.auth.security.oauth2google.VerifiedGoogleUser;
 import com.shopethethao.auth.security.token.RefreshTokenService;
+import com.shopethethao.auth.security.token.SessionRevocationService;
 import com.shopethethao.auth.security.token.TokenManager;
 import com.shopethethao.auth.security.token.TokenRefreshException;
-import com.shopethethao.auth.security.token.TokenRefreshRequest;
 import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
 import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
@@ -65,21 +74,31 @@ import com.shopethethao.modules.role.RoleDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.modules.verification.Verifications;
 import com.shopethethao.modules.verification.VerificationsDAO;
-import com.shopethethao.service.UserHistorySSEService;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.TokenHashUtil;
 
 import jakarta.mail.MessagingException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.transaction.Transactional;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    @Autowired
-    AuthenticationManager authenticationManager;
+    private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
+    public static final String REFRESH_COOKIE_NAME = "ss_refresh_token";
+    private static final long OTP_RESEND_COOLDOWN_MS = 60_000L;
+    private static final Set<String> RESERVED_ACCOUNT_IDS = Set.of(
+            "me", "summary", "get", "all", "anonymoususer", "admin", "system", "root");
+    private static final String STRICT_EMAIL_REGEX = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
+
+    @Value("${app.security.otp-pepper:}")
+    private String configuredOtpPepper;
+
+    @Value("${bezkoder.app.jwtSecret:}")
+    private String jwtSecretFallback;
 
     @Autowired
     AccountDAO accountDAO;
@@ -109,10 +128,13 @@ public class AuthController {
     private RefreshTokenService refreshTokenService;
 
     @Autowired
-    private UserHistoryService userHistoryService;
+    private SessionRevocationService sessionRevocationService;
 
     @Autowired
-    private UserHistorySSEService sseService;
+    private AuthRateLimitService rateLimitService;
+
+    @Autowired
+    private UserHistoryService userHistoryService;
 
     @Autowired
     private GoogleIdTokenVerifierService googleIdTokenVerifierService;
@@ -123,67 +145,122 @@ public class AuthController {
     @Autowired
     private OAuth2AuthCodeStore oauth2AuthCodeStore;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    private String resolveOtpPepper() {
+        if (configuredOtpPepper != null && !configuredOtpPepper.isBlank()) {
+            return configuredOtpPepper.trim();
+        }
+        return "otp-pepper-v2|" + (jwtSecretFallback != null ? jwtSecretFallback : "fallback");
+    }
+
+    private byte[] hashOtpForAccount(String accountId, String purpose, String rawOtp) {
+        return TokenHashUtil.hashOtp(resolveOtpPepper(), accountId, purpose, rawOtp);
+    }
+
+    private void incrementOtpAttemptInNewTx(Long verificationId) {
+        if (verificationId == null) return;
+        TransactionTemplate tt = new TransactionTemplate(transactionManager);
+        tt.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        tt.executeWithoutResult(status -> verificationDAO.incrementAttemptCount(verificationId));
+    }
+
+    private boolean isSecureRequest(HttpServletRequest request) {
+        if (request == null) return false;
+        return request.isSecure();
+    }
+
+    private void setRefreshTokenCookie(HttpServletRequest request, HttpServletResponse response, String rawRefreshToken) {
+        if (response == null || rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            return;
+        }
+        long maxAgeSec = Math.max(60L, refreshTokenService.getRefreshTokenDurationMs() / 1000L);
+        ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE_NAME, rawRefreshToken)
+                .httpOnly(true)
+                .secure(isSecureRequest(request))
+                .sameSite("Lax")
+                .path("/api/auth")
+                .maxAge(maxAgeSec)
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private void clearRefreshTokenCookie(HttpServletRequest request, HttpServletResponse response) {
+        if (response == null) return;
+        ResponseCookie cleared = ResponseCookie.from(REFRESH_COOKIE_NAME, "")
+                .httpOnly(true)
+                .secure(isSecureRequest(request))
+                .sameSite("Lax")
+                .path("/api/auth")
+                .maxAge(0)
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cleared.toString());
+    }
+
+    private String extractRefreshCookie(HttpServletRequest request) {
+        if (request == null || request.getCookies() == null) {
+            return null;
+        }
+        for (Cookie c : request.getCookies()) {
+            if (REFRESH_COOKIE_NAME.equals(c.getName()) && c.getValue() != null && !c.getValue().isBlank()) {
+                return c.getValue().trim();
+            }
+        }
+        return null;
+    }
+
+    private boolean isPrivilegedAccount(Account account) {
+        if (account == null || account.getRoles() == null) return false;
+        return account.getRoles().stream().anyMatch(r -> r != null && r.getName() != null
+                && (r.getName() == ERole.ADMIN || r.getName() == ERole.MANAGER || r.getName() == ERole.STAFF));
+    }
+
     @PostMapping("/signin")
     public ResponseEntity<?> authenticateUser(
-            @Valid @RequestBody LoginRequest loginRequest, HttpServletRequest request) {
-        try {
-            // Find and validate account
-            Account account = AccountValidationUtil.findAndValidateAccount(loginRequest.getId(), accountDAO);
+            @Valid @RequestBody LoginRequest loginRequest,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        String clientIp = request.getRemoteAddr();
+        String rawId = loginRequest.getId() != null ? loginRequest.getId().trim() : "";
 
-            // Basic account validation (verified, not locked, correct password)
+        if (!rateLimitService.allowRequest("signin-ip", clientIp, 30, 5 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Bạn đã gửi quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau ít phút."));
+        }
+        long lockoutSec = rateLimitService.getLoginLockoutRemainingSeconds(rawId);
+        if (lockoutSec > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Tài khoản tạm thời bị giới hạn đăng nhập do nhập sai nhiều lần. Vui lòng thử lại sau "
+                            + ((lockoutSec + 59) / 60) + " phút."));
+        }
+
+        try {
+            Account account = AccountValidationUtil.findAndValidateAccount(rawId, accountDAO);
             AccountValidationUtil.validateAccount(account, loginRequest.getPassword(), encoder);
 
-            // Authenticate
-            Authentication authentication = AccountValidationUtil.authenticateUser(
-                    account, loginRequest.getPassword(), authenticationManager);
+            // Single BCrypt verification above — build SecurityContext authentication directly (avoids duplicate BCrypt)
+            Account loaded = accountDAO.findByIdWithRoles(account.getId()).orElse(account);
+            UserDetailsImpl userDetails = UserDetailsImpl.build(loaded);
+            Authentication authentication = new UsernamePasswordAuthenticationToken(
+                    userDetails, null, userDetails.getAuthorities());
+            SecurityContextHolder.getContext().setAuthentication(authentication);
 
-            UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
+            rateLimitService.clearFailedLogin(rawId);
+            rateLimitService.clearFailedLogin(loaded.getId());
+            if (loaded.getEmail() != null) {
+                rateLimitService.clearFailedLogin(loaded.getEmail());
+            }
 
-            // Token management
-            String userId = userDetails.getId();
-            cleanupExistingTokens(userId);
-
-            String jwt = jwtUtils.generateJwtToken(authentication);
-            RefreshToken refreshToken = refreshTokenService.createRefreshToken(userId);
-            
-            tokenManager.saveToken(userId, jwt, System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
-
-            // Process user details (strip ROLE_ prefix for frontend compatibility)
-            List<String> roles = userDetails.getAuthorities().stream()
-                    .map(GrantedAuthority::getAuthority)
-                    .map(role -> role.replaceFirst("^ROLE_", ""))
-                    .collect(Collectors.toList());
-
-            String gender = (userDetails.getGender() != null) ? userDetails.getGender().toString() : "Không xác định";
-
-            account.setLastLogin(LocalDateTime.now());
-            accountDAO.save(account);
-
-            // Log successful login
-            logSuccessfulLogin(userDetails, roles, request, "Tài khoản & mật khẩu");
-
-            // Return successful response
-            JwtResponseDTO jwtResponse = new JwtResponseDTO(
-                    userDetails.getId(),
-                    userDetails.getPhone(),
-                    userDetails.getFullname(),
-                    userDetails.getEmail(),
-                    userDetails.getAddress(),
-                    userDetails.getBirthday(),
-                    gender,
-                    userDetails.getImage(),
-                    jwt,
-                    refreshToken.getToken(),
-                    "Bearer",
-                    roles);
-            jwtResponse.setHasPassword(account.getHasPassword());
-            jwtResponse.setAuthProvider(account.getAuthProvider() != null ? account.getAuthProvider() : "LOCAL");
+            JwtResponseDTO jwtResponse = issueJwtSession(loaded, request, response, "Tài khoản & mật khẩu");
             return ResponseEntity.ok(jwtResponse);
 
         } catch (UsernameNotFoundException e) {
+            rateLimitService.recordFailedLogin(rawId);
+            // Uniform 401 message prevents account enumeration
             return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
-                    .body(new MessageResponse(e.getMessage()));
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .body(new MessageResponse("Tài khoản hoặc mật khẩu không chính xác."));
         } catch (AccountNotVerifiedException e) {
             return ResponseEntity
                     .status(HttpStatus.FORBIDDEN)
@@ -192,15 +269,16 @@ public class AuthController {
             String prefix = AccountValidationUtil.ACCOUNT_RESTRICTED_CODE.equals(e.getCode())
                     ? "Tài khoản đang bị hạn chế: "
                     : "Tài khoản bị khóa: ";
-            logFailedLoginSafely(loginRequest.getId(), prefix + e.getMessage(), request);
+            logFailedLoginSafely(rawId, prefix + e.getMessage(), request);
             return ResponseEntity
                     .status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse(e.getMessage(), e.getCode()));
         } catch (InvalidCredentialsException e) {
-            logFailedLoginSafely(loginRequest.getId(), "Sai thông tin đăng nhập: " + e.getMessage(), request);
+            rateLimitService.recordFailedLogin(rawId);
+            logFailedLoginSafely(rawId, "Sai thông tin đăng nhập", request);
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
-                    .body(new MessageResponse(e.getMessage()));
+                    .body(new MessageResponse("Tài khoản hoặc mật khẩu không chính xác."));
         } catch (Exception e) {
             logger.error("Lỗi đăng nhập không mong muốn: ", e);
             return ResponseEntity
@@ -217,7 +295,7 @@ public class AuthController {
             String trimmed = identifier.trim();
             Optional<Account> accOpt = accountDAO.findById(trimmed);
             if (accOpt.isEmpty()) {
-                accOpt = accountDAO.findByEmail(trimmed.toLowerCase());
+                accOpt = accountDAO.findByEmail(trimmed.toLowerCase(Locale.ROOT));
             }
             accOpt.ifPresent(acc -> userHistoryService.logUserActionSafely(
                     acc.getId(),
@@ -238,12 +316,6 @@ public class AuthController {
         } catch (Exception e) {
             logger.debug("Skipped failed login audit log for {}: {}", identifier, e.getMessage());
         }
-    }
-
-    private void cleanupExistingTokens(String userId) {
-        tokenManager.removeAllTokensForUser(userId);
-        
-        refreshTokenService.deleteByAccountId(userId);
     }
 
     private void logSuccessfulLogin(UserDetailsImpl userDetails, List<String> roles, HttpServletRequest request,
@@ -283,10 +355,6 @@ public class AuthController {
         }
     }
 
-    /**
-     * Đăng ký siêu gọn chỉ bằng Email + OTP (không bắt buộc mật khẩu hay thông tin cá nhân).
-     */
-    @Transactional
     @GetMapping("/google/config")
     public ResponseEntity<?> getGoogleAuthConfig() {
         return ResponseEntity.ok(Map.of(
@@ -297,7 +365,12 @@ public class AuthController {
     @PostMapping("/oauth2/exchange")
     public ResponseEntity<?> exchangeOAuth2Code(
             @RequestBody(required = false) Map<String, String> payload,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        if (!rateLimitService.allowRequest("oauth2-exchange", request.getRemoteAddr(), 20, 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều yêu cầu xác thực. Vui lòng thử lại sau."));
+        }
         String rawCode = payload != null ? payload.get("code") : null;
         Optional<OAuth2AuthCodeStore.PendingAuthCode> pendingOpt = oauth2AuthCodeStore.consume(rawCode);
         if (pendingOpt.isEmpty()) {
@@ -306,11 +379,11 @@ public class AuthController {
         }
 
         OAuth2AuthCodeStore.PendingAuthCode pending = pendingOpt.get();
-        Account account = accountDAO.findById(pending.accountId()).orElse(null);
+        Account account = accountDAO.findByIdWithRoles(pending.accountId()).orElse(null);
         if (AccountValidationUtil.isAccountRestricted(account)) {
             return restrictedAccountResponse();
         }
-        if (account == null || (account.getStatus() != null && account.getStatus() != 1)) {
+        if (account == null || !Integer.valueOf(1).equals(account.getStatus())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse("Tài khoản này hiện đang bị khóa hoặc đã bị vô hiệu hóa."));
         }
@@ -325,7 +398,7 @@ public class AuthController {
                     1);
         }
 
-        JwtResponseDTO jwtResponse = issueJwtSession(account, request, "Google OAuth");
+        JwtResponseDTO jwtResponse = issueJwtSession(account, request, response, "Google OAuth");
         jwtResponse.setAuthProvider(account.getAuthProvider() != null ? account.getAuthProvider() : "GOOGLE");
         jwtResponse.setIsNewUser(pending.isNewUser());
         return ResponseEntity.ok(jwtResponse);
@@ -334,7 +407,12 @@ public class AuthController {
     @PostMapping("/google")
     public ResponseEntity<?> authenticateWithGoogle(
             @RequestBody(required = false) Map<String, String> payload,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        if (!rateLimitService.allowRequest("google-auth", request.getRemoteAddr(), 20, 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều yêu cầu đăng nhập Google. Vui lòng thử lại sau."));
+        }
         try {
             String credential = payload != null
                     ? payload.getOrDefault("credential", payload.get("idToken"))
@@ -354,7 +432,7 @@ public class AuthController {
                         1);
             }
 
-            JwtResponseDTO jwtResponse = issueJwtSession(account, request, "Google OAuth");
+            JwtResponseDTO jwtResponse = issueJwtSession(account, request, response, "Google OAuth");
             jwtResponse.setAuthProvider(account.getAuthProvider() != null ? account.getAuthProvider() : "GOOGLE");
             jwtResponse.setIsNewUser(result.isNewUser());
             return ResponseEntity.ok(jwtResponse);
@@ -377,14 +455,27 @@ public class AuthController {
         }
     }
 
+    /**
+     * Đăng ký siêu gọn chỉ bằng Email + OTP (đã bổ sung @Transactional, rate limit & cooldown).
+     */
+    @Transactional
     @PostMapping("/signup-email")
     public ResponseEntity<?> registerByEmail(@RequestBody Map<String, String> payload, HttpServletRequest request) {
+        if (!rateLimitService.allowRequest("signup-ip", request.getRemoteAddr(), 10, 10 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều yêu cầu đăng ký. Vui lòng thử lại sau ít phút."));
+        }
         try {
             String rawEmail = payload != null ? payload.get("email") : null;
-            String email = rawEmail != null ? rawEmail.trim().toLowerCase() : "";
-            String emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$";
-            if (email.isEmpty() || !email.matches(emailRegex)) {
+            String email = rawEmail != null ? rawEmail.trim().toLowerCase(Locale.ROOT) : "";
+            if (email.isEmpty() || !email.matches(STRICT_EMAIL_REGEX)) {
                 return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập địa chỉ email hợp lệ."));
+            }
+
+            long cd = rateLimitService.getRemainingCooldownSeconds("otp-signup", email, OTP_RESEND_COOLDOWN_MS);
+            if (cd > 0) {
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .body(new MessageResponse("Vui lòng chờ " + cd + " giây trước khi yêu cầu mã OTP mới."));
             }
 
             Optional<Account> existingOpt = accountDAO.findByEmail(email);
@@ -394,13 +485,13 @@ public class AuthController {
                 if (AccountValidationUtil.isAccountRestricted(existing)) {
                     return restrictedAccountResponse();
                 }
-                if (existing.getStatus() != null && existing.getStatus() == 0) {
+                if (!Integer.valueOf(1).equals(existing.getStatus())) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN)
                             .body(new MessageResponse("Tài khoản gắn với email này hiện đã bị khóa."));
                 }
                 if (Boolean.TRUE.equals(existing.getVerified())) {
                     return ResponseEntity.status(HttpStatus.CONFLICT)
-                            .body(new MessageResponse("Email này đã được đăng ký. Vui lòng chuyển sang Đăng nhập bằng mật khẩu hoặc mã OTP."));
+                            .body(new MessageResponse("Email này đã được đăng ký. Vui lòng chuyển sang Đăng nhập."));
                 }
                 account = existing;
             } else {
@@ -429,23 +520,27 @@ public class AuthController {
                 account = accountDAO.save(account);
             }
 
+            // Invalidate previous unused VERIFY_EMAIL OTPs before issuing a fresh code
+            verificationDAO.invalidateUnusedByAccountAndPurpose(
+                    account.getId(), Verifications.PURPOSE_VERIFY_EMAIL, LocalDateTime.now());
+
             String otp = otpUtil.generateOtp();
             try {
                 emailUtil.sendOtpEmail(email, otp, EmailUtil.OtpEmailType.REGISTER);
             } catch (MessagingException e) {
                 logger.error("Không gửi được email OTP tới {}: {}", email, e.getMessage());
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                        .body(new MessageResponse("Không thể gửi mã OTP qua email, vui lòng thử lại sau."));
+                throw new IllegalStateException("SMTP_SEND_FAILED");
             }
 
             Verifications verifications = new Verifications();
             verifications.setAccount(account);
             verifications.setPurpose(Verifications.PURPOSE_VERIFY_EMAIL);
-            verifications.setCodeHash(TokenHashUtil.sha256(otp));
+            verifications.setCodeHash(hashOtpForAccount(account.getId(), Verifications.PURPOSE_VERIFY_EMAIL, otp));
             verifications.setAttemptCount(0);
             verifications.setCreatedAt(LocalDateTime.now());
             verifications.setExpiresAt(LocalDateTime.now().plusMinutes(10));
             verificationDAO.save(verifications);
+            rateLimitService.markCooldown("otp-signup", email);
 
             userHistoryService.logUserAction(
                     account.getId(),
@@ -456,28 +551,46 @@ public class AuthController {
 
             return ResponseEntity.ok(Map.of(
                     "message", "Đã gửi mã OTP xác thực đến email của bạn. Vui lòng nhập mã để hoàn tất đăng ký.",
-                    "id", account.getId(),
                     "email", account.getEmail(),
                     "requiresOtp", true));
-        } catch (Exception e) {
-            logger.error("Đăng ký nhanh bằng email thất bại: {}", e.getMessage(), e);
+        } catch (IllegalStateException e) {
+            if ("SMTP_SEND_FAILED".equals(e.getMessage())) {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body(new MessageResponse("Không thể gửi mã OTP qua email, vui lòng thử lại sau."));
+            }
+            logger.error("Đăng ký nhanh bằng email thất bại: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Đăng ký thất bại: " + e.getMessage()));
+                    .body(new MessageResponse("Đăng ký thất bại, vui lòng thử lại sau."));
+        } catch (Exception e) {
+            logger.error("Đăng ký nhanh bằng email thất bại: ", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Đăng ký thất bại, vui lòng thử lại sau."));
         }
     }
 
     /**
-     * Đăng nhập nhanh bằng Email OTP — Bước 1: Gửi mã OTP tới email đã đăng ký.
+     * Đăng nhập nhanh bằng Email OTP — Bước 1 (dùng PURPOSE_LOGIN_OTP riêng, chặn ADMIN/MANAGER/STAFF).
      */
+    @Transactional
     @PostMapping("/login-otp/request")
-    public ResponseEntity<?> requestLoginOtp(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> requestLoginOtp(@RequestBody Map<String, String> payload, HttpServletRequest request) {
+        if (!rateLimitService.allowRequest("login-otp-ip", request.getRemoteAddr(), 12, 10 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều yêu cầu mã đăng nhập. Vui lòng thử lại sau ít phút."));
+        }
         String rawEmail = payload != null ? payload.get("email") : null;
-        String email = rawEmail != null ? rawEmail.trim().toLowerCase() : "";
-        if (email.isEmpty()) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập địa chỉ email."));
+        String email = rawEmail != null ? rawEmail.trim().toLowerCase(Locale.ROOT) : "";
+        if (email.isEmpty() || !email.matches(STRICT_EMAIL_REGEX)) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập địa chỉ email hợp lệ."));
         }
 
-        Optional<Account> accountOpt = accountDAO.findByEmail(email);
+        long cd = rateLimitService.getRemainingCooldownSeconds("otp-login", email, OTP_RESEND_COOLDOWN_MS);
+        if (cd > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Vui lòng chờ " + cd + " giây trước khi yêu cầu mã OTP mới."));
+        }
+
+        Optional<Account> accountOpt = accountDAO.findByEmailWithRoles(email);
         if (accountOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new MessageResponse("Email chưa được đăng ký trong hệ thống. Bạn có thể chuyển sang tab Đăng ký."));
@@ -487,10 +600,18 @@ public class AuthController {
         if (AccountValidationUtil.isAccountRestricted(account)) {
             return restrictedAccountResponse();
         }
-        if (account.getStatus() != null && account.getStatus() == 0) {
+        if (!Integer.valueOf(1).equals(account.getStatus())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse("Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động."));
         }
+        // VULN-H05 FIX: Never allow passwordless email-only login for ADMIN / MANAGER / STAFF
+        if (isPrivilegedAccount(account)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Tài khoản quản trị và nhân viên phải đăng nhập bằng mật khẩu chính thức."));
+        }
+
+        verificationDAO.invalidateUnusedByAccountAndPurpose(
+                account.getId(), Verifications.PURPOSE_LOGIN_OTP, LocalDateTime.now());
 
         String otp = otpUtil.generateOtp();
         try {
@@ -503,25 +624,32 @@ public class AuthController {
 
         Verifications verification = new Verifications();
         verification.setAccount(account);
-        verification.setPurpose(Verifications.PURPOSE_VERIFY_EMAIL);
-        verification.setCodeHash(TokenHashUtil.sha256(otp));
+        verification.setPurpose(Verifications.PURPOSE_LOGIN_OTP);
+        verification.setCodeHash(hashOtpForAccount(account.getId(), Verifications.PURPOSE_LOGIN_OTP, otp));
         verification.setAttemptCount(0);
         verification.setCreatedAt(LocalDateTime.now());
         verification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
         verificationDAO.save(verification);
+        rateLimitService.markCooldown("otp-login", email);
 
         return ResponseEntity.ok(Map.of(
                 "message", "Mã OTP đăng nhập đã được gửi đến email của bạn (hiệu lực 10 phút).",
-                "id", account.getId(),
                 "email", account.getEmail()));
     }
 
     /**
-     * Đăng nhập nhanh bằng Email OTP — Bước 2: Xác thực OTP và cấp JWT đăng nhập ngay.
+     * Đăng nhập nhanh bằng Email OTP — Bước 2 (chỉ chấp nhận PURPOSE_LOGIN_OTP và chặn tài khoản đặc quyền).
      */
     @Transactional
     @PostMapping("/login-otp/verify")
-    public ResponseEntity<?> verifyLoginOtp(@RequestBody Map<String, String> payload, HttpServletRequest request) {
+    public ResponseEntity<?> verifyLoginOtp(
+            @RequestBody Map<String, String> payload,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        if (!rateLimitService.allowRequest("login-otp-verify", request.getRemoteAddr(), 20, 5 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều lần xác thực OTP. Vui lòng thử lại sau."));
+        }
         String rawEmail = payload != null ? payload.get("email") : null;
         String rawId = payload != null ? payload.get("id") : null;
         String rawOtp = payload != null ? payload.get("otp") : null;
@@ -532,26 +660,30 @@ public class AuthController {
 
         Optional<Account> accountOpt = Optional.empty();
         if (rawEmail != null && !rawEmail.trim().isEmpty()) {
-            accountOpt = accountDAO.findByEmail(rawEmail.trim().toLowerCase());
+            accountOpt = accountDAO.findByEmailWithRoles(rawEmail.trim().toLowerCase(Locale.ROOT));
         } else if (rawId != null && !rawId.trim().isEmpty()) {
-            accountOpt = accountDAO.findById(rawId.trim());
+            accountOpt = accountDAO.findByIdWithRoles(rawId.trim());
         }
 
         if (accountOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(new MessageResponse("Không tìm thấy tài khoản tương ứng."));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new MessageResponse("Mã OTP hoặc thông tin tài khoản không chính xác."));
         }
 
         Account account = accountOpt.get();
         if (AccountValidationUtil.isAccountRestricted(account)) {
             return restrictedAccountResponse();
         }
-        if (account.getStatus() != null && account.getStatus() == 0) {
+        if (!Integer.valueOf(1).equals(account.getStatus())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse("Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động."));
         }
+        if (isPrivilegedAccount(account)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Tài khoản quản trị và nhân viên phải đăng nhập bằng mật khẩu chính thức."));
+        }
 
-        ResponseEntity<?> otpError = validateAndConsumeEmailOtp(account, rawOtp.trim());
+        ResponseEntity<?> otpError = validateAndConsumeOtp(account, Verifications.PURPOSE_LOGIN_OTP, rawOtp.trim());
         if (otpError != null) {
             return otpError;
         }
@@ -561,113 +693,98 @@ public class AuthController {
             account = accountDAO.save(account);
         }
 
-        return ResponseEntity.ok(issueJwtSession(account, request, "Email OTP"));
+        return ResponseEntity.ok(issueJwtSession(account, request, response, "Email OTP"));
     }
 
     @Transactional
     @PostMapping("/signup")
     public ResponseEntity<?> registerUser(@Valid @RequestBody SignupRequest signUpRequest, HttpServletRequest request) {
+        if (!rateLimitService.allowRequest("signup-ip", request.getRemoteAddr(), 10, 10 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều yêu cầu đăng ký. Vui lòng thử lại sau ít phút."));
+        }
         try {
-            // Validate required fields
-            if (signUpRequest.getId() == null || signUpRequest.getId().trim().isEmpty()) {
-                return ResponseEntity.badRequest().body(new MessageResponse("ID không được để trống"));
+            String cleanId = signUpRequest.getId() != null ? signUpRequest.getId().trim() : "";
+            String cleanEmail = signUpRequest.getEmail() != null ? signUpRequest.getEmail().trim().toLowerCase(Locale.ROOT) : "";
+            String cleanPhone = signUpRequest.getPhone() != null ? signUpRequest.getPhone().trim() : "";
+            String cleanFullname = signUpRequest.getFullname() != null ? signUpRequest.getFullname().trim() : "";
+
+            if (cleanId.isEmpty() || !cleanId.matches("^[a-zA-Z0-9._-]{3,50}$")
+                    || RESERVED_ACCOUNT_IDS.contains(cleanId.toLowerCase(Locale.ROOT))) {
+                return ResponseEntity.badRequest().body(new MessageResponse("ID tài khoản không hợp lệ hoặc thuộc từ khóa hệ thống."));
             }
-            if (signUpRequest.getFullname() == null || signUpRequest.getFullname().trim().isEmpty()) {
+            if (cleanFullname.isEmpty()) {
                 return ResponseEntity.badRequest().body(new MessageResponse("Họ tên không được để trống"));
             }
-            if (signUpRequest.getPassword() == null || signUpRequest.getPassword().trim().isEmpty()) {
-                return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu không được để trống"));
+            if (signUpRequest.getPassword() == null || signUpRequest.getPassword().length() < 8
+                    || signUpRequest.getPassword().length() > 72) {
+                return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu phải từ 8 đến 72 ký tự"));
             }
-
-            // Validate email format
-            String emailRegex = "^[A-Za-z0-9+_.-]+@(.+)$";
-            if (signUpRequest.getEmail() == null || !signUpRequest.getEmail().matches(emailRegex)) {
+            if (!cleanEmail.matches(STRICT_EMAIL_REGEX)) {
                 return ResponseEntity.badRequest().body(new MessageResponse("Email không hợp lệ"));
             }
-
-            // Validate phone number (must be 10 digits)
-            String phoneRegex = "^[0-9]{10}$";
-            if (signUpRequest.getPhone() == null || !signUpRequest.getPhone().matches(phoneRegex)) {
+            if (!cleanPhone.matches("^[0-9]{10}$")) {
                 return ResponseEntity.badRequest().body(new MessageResponse("Số điện thoại phải có 10 chữ số"));
             }
 
-            // Password strength validation
-            if (signUpRequest.getPassword().length() < 8) {
-                return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu phải có ít nhất 8 ký tự"));
-            }
-
-            // Check for existing account (surface restriction notice if soft-deleted into Trash)
-            Optional<Account> existingById = accountDAO.findById(signUpRequest.getId());
+            Optional<Account> existingById = accountDAO.findById(cleanId);
             if (existingById.isPresent()) {
                 if (AccountValidationUtil.isAccountRestricted(existingById.get())) {
                     return restrictedAccountResponse();
                 }
-                logger.warn("ID đã tồn tại trong hệ thống: {}", signUpRequest.getId());
                 return ResponseEntity.badRequest().body(new MessageResponse("ID đã tồn tại trong hệ thống!"));
             }
-            Optional<Account> existingByEmail = accountDAO.findByEmail(signUpRequest.getEmail());
+            Optional<Account> existingByEmail = accountDAO.findByEmail(cleanEmail);
             if (existingByEmail.isPresent()) {
                 if (AccountValidationUtil.isAccountRestricted(existingByEmail.get())) {
                     return restrictedAccountResponse();
                 }
-                logger.warn("Email đã được sử dụn: {}", signUpRequest.getEmail());
                 return ResponseEntity.badRequest().body(new MessageResponse("Email đã được sử dụng!"));
             }
-            Optional<Account> existingByPhone = accountDAO.findByPhone(signUpRequest.getPhone());
+            Optional<Account> existingByPhone = accountDAO.findByPhone(cleanPhone);
             if (existingByPhone.isPresent()) {
                 if (AccountValidationUtil.isAccountRestricted(existingByPhone.get())) {
                     return restrictedAccountResponse();
                 }
-                logger.warn("Số điện thoại đã được sử dụng: {}", signUpRequest.getPhone());
                 return ResponseEntity.badRequest().body(new MessageResponse("Số điện thoại đã được sử dụng!"));
             }
 
-            // Create new account
             Account account = new Account(
-                    signUpRequest.getId(),
-                    signUpRequest.getPhone(),
-                    signUpRequest.getFullname(),
-                    signUpRequest.getEmail(),
+                    cleanId,
+                    cleanPhone,
+                    cleanFullname,
+                    cleanEmail,
                     encoder.encode(signUpRequest.getPassword()));
-
             account.setGender(signUpRequest.getGender());
             account.setStatus(1);
             account.setCreatedDate(new Date());
             account.setVerified(false);
 
-            // Security: Public self-registration ALWAYS receives ERole.USER regardless of client payload
             Set<Role> roles = new HashSet<>();
             Role userRole = roleRepository.findByName(ERole.USER)
-                    .orElseThrow(() -> new IllegalStateException(
-                            "Không tìm thấy vai trò USER trong bảng Roles"));
+                    .orElseThrow(() -> new IllegalStateException("Không tìm thấy vai trò USER trong bảng Roles"));
             roles.add(userRole);
             account.setRoles(roles);
 
-            // Tạo và gửi OTP
             String otp = otpUtil.generateOtp();
             try {
-                emailUtil.sendOtpEmail(signUpRequest.getEmail(), otp, EmailUtil.OtpEmailType.REGISTER);
+                emailUtil.sendOtpEmail(cleanEmail, otp, EmailUtil.OtpEmailType.REGISTER);
             } catch (MessagingException e) {
-                logger.error("Không gửi được email OTP tới {}: {}", signUpRequest.getEmail(), e.getMessage());
-                throw new RuntimeException("Không thể gửi OTP, vui lòng thử lại sau!");
+                logger.error("Không gửi được email OTP tới {}: {}", cleanEmail, e.getMessage());
+                throw new IllegalStateException("SMTP_SEND_FAILED");
             }
 
             Verifications verifications = new Verifications();
             verifications.setAccount(account);
             verifications.setPurpose(Verifications.PURPOSE_VERIFY_EMAIL);
-            verifications.setCodeHash(TokenHashUtil.sha256(otp));
+            verifications.setCodeHash(hashOtpForAccount(cleanId, Verifications.PURPOSE_VERIFY_EMAIL, otp));
             verifications.setAttemptCount(0);
             verifications.setCreatedAt(LocalDateTime.now());
             verifications.setExpiresAt(LocalDateTime.now().plusMinutes(10));
             account.setVerifications(Collections.singletonList(verifications));
 
-            // Save account
             account = accountDAO.save(account);
-
-            // Log successful registration
-            String rolesStr = roles.stream()
-                    .map(role -> role.getName().toString())
-                    .collect(Collectors.joining(", "));
+            rateLimitService.markCooldown("otp-signup", cleanEmail);
 
             userHistoryService.logUserAction(
                     account.getId(),
@@ -677,43 +794,36 @@ public class AuthController {
                             Chi tiết:
                             - ID: %s
                             - Họ tên: %s
-                            - Vai trò: %s""",
+                            - Vai trò: USER""",
                             account.getId(),
-                            account.getFullname(),
-                            rolesStr),
+                            account.getFullname()),
                     request.getRemoteAddr(),
                     request.getHeader("User-Agent"));
 
-            logger.info("Người dùng mới đã đăng ký - ID: {}, Name: {}, Roles: {}",
-                    account.getId(), account.getFullname(), rolesStr);
-
             return ResponseEntity
                     .ok(new MessageResponse("Đăng ký thành công! Vui lòng kiểm tra email để xác thực tài khoản."));
-
-        } catch (Exception e) {
+        } catch (IllegalStateException e) {
+            if ("SMTP_SEND_FAILED".equals(e.getMessage())) {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body(new MessageResponse("Không thể gửi mã OTP qua email, vui lòng thử lại sau."));
+            }
             logger.error("Đăng ký không thành công: {}", e.getMessage());
-            return ResponseEntity
-                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Đăng ký thất bại: " + e.getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Đăng ký thất bại, vui lòng thử lại sau."));
+        } catch (Exception e) {
+            logger.error("Đăng ký không thành công: ", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Đăng ký thất bại, vui lòng thử lại sau."));
         }
     }
 
+    @Transactional
     @PutMapping("/change-password")
     public ResponseEntity<?> changePassword(
             @RequestBody ChangePasswordRequest changePasswordRequest,
-            HttpServletRequest request) {
+            HttpServletRequest request,
+            HttpServletResponse response) {
         try {
-            logger.info("Change password request received: {}", changePasswordRequest.getId());
-            logger.debug(
-                    "Request details - oldPassword length: {}, newPassword length: {}, confirmNewPassword length: {}",
-                    changePasswordRequest.getOldPassword() != null ? changePasswordRequest.getOldPassword().length()
-                            : 0,
-                    changePasswordRequest.getNewPassword() != null ? changePasswordRequest.getNewPassword().length()
-                            : 0,
-                    changePasswordRequest.getConfirmNewPassword() != null
-                            ? changePasswordRequest.getConfirmNewPassword().length()
-                            : 0);
-
             Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
             if (authentication == null || !authentication.isAuthenticated()
                     || "anonymousUser".equals(authentication.getName())) {
@@ -733,58 +843,45 @@ public class AuthController {
                         .body(new MessageResponse("Bạn không có quyền đổi mật khẩu cho tài khoản khác"));
             }
 
-            Account securityAccount = accountDAO.findById(targetId)
-                    .orElseThrow(() -> {
-                        logger.error("User not found with ID: {}", targetId);
-                        return new UsernameNotFoundException(
-                                "Không tìm thấy người dùng " + targetId);
-                    });
+            Account securityAccount = accountDAO.findByIdWithRoles(targetId)
+                    .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy tài khoản."));
 
-            logger.info("User found: {}", securityAccount.getId());
+            if (AccountValidationUtil.isAccountRestricted(securityAccount)) {
+                return restrictedAccountResponse();
+            }
+            if (!Integer.valueOf(1).equals(securityAccount.getStatus())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new MessageResponse("Tài khoản đã bị khóa hoặc ngừng hoạt động."));
+            }
 
             boolean accountHasPassword = securityAccount.getHasPassword();
+            boolean isSelfChange = currentUserId.equals(targetId);
 
-            if (accountHasPassword) {
+            if (accountHasPassword && isSelfChange) {
                 if (changePasswordRequest.getOldPassword() == null
                         || changePasswordRequest.getOldPassword().trim().isEmpty()) {
-                    logger.error("Old password is missing or empty for user: {}", securityAccount.getId());
-                    return ResponseEntity
-                            .badRequest()
-                            .body(new MessageResponse("Mật khẩu hiện tại không được để trống"));
+                    return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu hiện tại không được để trống"));
                 }
-
                 if (!encoder.matches(changePasswordRequest.getOldPassword(), securityAccount.getPassword())) {
-                    logger.warn("Invalid old password for user ID: {}", changePasswordRequest.getId());
-                    return ResponseEntity
-                            .badRequest()
-                            .body(new MessageResponse("Mật khẩu hiện tại không đúng"));
+                    return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu hiện tại không đúng"));
                 }
             }
 
             if (changePasswordRequest.getNewPassword() == null
-                    || changePasswordRequest.getNewPassword().trim().isEmpty()) {
-                logger.error("New password is missing or empty for user: {}", securityAccount.getId());
-                return ResponseEntity
-                        .badRequest()
-                        .body(new MessageResponse("Mật khẩu mới không được để trống"));
+                    || changePasswordRequest.getNewPassword().length() < 8
+                    || changePasswordRequest.getNewPassword().length() > 72) {
+                return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu mới phải từ 8 đến 72 ký tự"));
             }
-
-            if (changePasswordRequest.getNewPassword().length() < 8) {
-                logger.error("New password too short for user: {}", securityAccount.getId());
-                return ResponseEntity
-                        .badRequest()
-                        .body(new MessageResponse("Mật khẩu mới phải có ít nhất 8 ký tự"));
-            }
-
             if (!changePasswordRequest.getNewPassword().equals(changePasswordRequest.getConfirmNewPassword())) {
-                logger.warn("New password and confirmation don't match for user ID: {}", changePasswordRequest.getId());
-                return ResponseEntity
-                        .badRequest()
-                        .body(new MessageResponse("Mật khẩu mới và mật khẩu xác nhận không khớp"));
+                return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu mới và mật khẩu xác nhận không khớp"));
             }
 
             securityAccount.setPassword(encoder.encode(changePasswordRequest.getNewPassword()));
             accountDAO.save(securityAccount);
+
+            // VULN-H02 FIX: Revoke ALL prior sessions (JWT via token_version++, RefreshTokens, SSE)
+            String currentJwt = jwtUtils.getJwtFromRequest(request);
+            sessionRevocationService.revokeAllSessions(securityAccount.getId(), currentJwt);
 
             userHistoryService.logUserActionSafely(
                     securityAccount.getId(),
@@ -797,26 +894,41 @@ public class AuthController {
             String successMsg = accountHasPassword
                     ? "Đổi mật khẩu thành công"
                     : "Tạo mật khẩu thành công! Bạn có thể dùng mật khẩu này để đăng nhập lần sau.";
-            logger.info("Password updated for user ID: {} (initialSetup={})", securityAccount.getId(), !accountHasPassword);
-            return ResponseEntity
-                    .ok()
-                    .body(Map.of("message", successMsg, "hasPassword", true));
+
+            Map<String, Object> body = new HashMap<>();
+            body.put("message", successMsg);
+            body.put("hasPassword", true);
+
+            // Re-issue a fresh session solely for the caller's active tab while all other devices remain revoked
+            if (isSelfChange) {
+                Account refreshed = accountDAO.findByIdWithRoles(securityAccount.getId()).orElse(securityAccount);
+                int nextVersion = refreshed.getTokenVersion() != null ? refreshed.getTokenVersion() : 0;
+                String freshJwt = jwtUtils.generateTokenFromUsername(refreshed.getId(), nextVersion);
+                RefreshToken freshRefresh = refreshTokenService.createRefreshToken(refreshed.getId());
+                setRefreshTokenCookie(request, response, freshRefresh.getToken());
+                body.put("token", freshJwt);
+                body.put("type", "Bearer");
+            }
+            return ResponseEntity.ok(body);
         } catch (UsernameNotFoundException e) {
-            logger.error("User not found during password change: {}", e.getMessage());
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
-                    .body(new MessageResponse(e.getMessage()));
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new MessageResponse(e.getMessage()));
         } catch (Exception e) {
             logger.error("Error changing password: ", e);
-            return ResponseEntity
-                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Có lỗi xảy ra trong quá trình đổi mật khẩu: " + e.getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new MessageResponse("Có lỗi xảy ra trong quá trình đổi mật khẩu. Vui lòng thử lại sau."));
         }
     }
 
     @Transactional
     @PostMapping("/verify-account")
-    public ResponseEntity<?> verifyOtp(@RequestBody Map<String, String> payload, HttpServletRequest request) {
+    public ResponseEntity<?> verifyOtp(
+            @RequestBody Map<String, String> payload,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        if (!rateLimitService.allowRequest("verify-otp", request.getRemoteAddr(), 20, 5 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều lần xác thực OTP. Vui lòng thử lại sau."));
+        }
         String otp = payload != null ? payload.get("otp") : null;
         String id = payload != null ? payload.get("id") : null;
         String email = payload != null ? payload.get("email") : null;
@@ -827,30 +939,35 @@ public class AuthController {
 
         Optional<Account> accountOpt = Optional.empty();
         if (email != null && !email.trim().isEmpty()) {
-            accountOpt = accountDAO.findByEmail(email.trim().toLowerCase());
+            accountOpt = accountDAO.findByEmailWithRoles(email.trim().toLowerCase(Locale.ROOT));
         }
         if (accountOpt.isEmpty() && id != null && !id.trim().isEmpty()) {
-            accountOpt = accountDAO.findById(id.trim());
+            accountOpt = accountDAO.findByIdWithRoles(id.trim());
             if (accountOpt.isEmpty()) {
-                accountOpt = accountDAO.findByEmail(id.trim().toLowerCase());
+                accountOpt = accountDAO.findByEmailWithRoles(id.trim().toLowerCase(Locale.ROOT));
             }
         }
 
         if (accountOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(new MessageResponse("Không tìm thấy tài khoản cần xác thực."));
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new MessageResponse("Mã OTP hoặc tài khoản không hợp lệ."));
         }
 
         Account securityAccount = accountOpt.get();
         if (AccountValidationUtil.isAccountRestricted(securityAccount)) {
             return restrictedAccountResponse();
         }
-        if (securityAccount.getStatus() != null && securityAccount.getStatus() == 0) {
+        if (!Integer.valueOf(1).equals(securityAccount.getStatus())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new MessageResponse("Tài khoản đã bị khóa hoặc ngừng hoạt động."));
         }
+        // VULN-H05 FIX: Reject already-verified accounts so /verify-account cannot be abused for login
+        if (Boolean.TRUE.equals(securityAccount.getVerified())) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Tài khoản này đã được xác thực trước đó. Vui lòng đăng nhập."));
+        }
 
-        ResponseEntity<?> otpError = validateAndConsumeEmailOtp(securityAccount, otp.trim());
+        ResponseEntity<?> otpError = validateAndConsumeOtp(securityAccount, Verifications.PURPOSE_VERIFY_EMAIL, otp.trim());
         if (otpError != null) {
             return otpError;
         }
@@ -858,20 +975,20 @@ public class AuthController {
         securityAccount.setVerified(true);
         securityAccount = accountDAO.save(securityAccount);
 
-        // Tự động đăng nhập ngay sau khi xác thực OTP thành công (không cần đăng nhập lại)
-        return ResponseEntity.ok(issueJwtSession(securityAccount, request, "Xác thực OTP đăng ký"));
+        return ResponseEntity.ok(issueJwtSession(securityAccount, request, response, "Xác thực OTP đăng ký"));
     }
 
-    private ResponseEntity<?> validateAndConsumeEmailOtp(Account account, String rawOtp) {
-        List<Verifications> verifications = verificationDAO.findByAccountIdAndPurposeOrderByCreatedAtDesc(
-                account.getId(), Verifications.PURPOSE_VERIFY_EMAIL);
+    private ResponseEntity<?> validateAndConsumeOtp(Account account, String purpose, String rawOtp) {
+        Optional<Verifications> latestOpt = verificationDAO
+                .findFirstByAccountIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(account.getId(), purpose);
 
-        if (verifications.isEmpty()) {
+        if (latestOpt.isEmpty()) {
             return ResponseEntity.badRequest()
-                    .body(new MessageResponse("Chưa có mã xác thực cho tài khoản này. Vui lòng yêu cầu gửi lại OTP."));
+                    .body(new MessageResponse("Chưa có mã xác thực hợp lệ cho tài khoản này. Vui lòng yêu cầu gửi lại OTP."));
         }
 
-        Verifications latest = verifications.get(0);
+        // Lock the row inside the transaction to prevent concurrent brute-force / double-redemption races
+        Verifications latest = verificationDAO.findByIdForUpdate(latestOpt.get().getId()).orElse(latestOpt.get());
         if (latest.getUsedAt() != null) {
             return ResponseEntity.badRequest()
                     .body(new MessageResponse("Mã OTP này đã được sử dụng. Vui lòng yêu cầu mã mới."));
@@ -881,13 +998,23 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .body(new MessageResponse("Bạn đã nhập sai quá 5 lần. Vui lòng yêu cầu mã OTP mới."));
         }
-        if (latest.getExpiresAt() != null && latest.getExpiresAt().isBefore(LocalDateTime.now())) {
+        boolean isExpired = latest.getExpiresAt() != null
+                ? latest.getExpiresAt().isBefore(LocalDateTime.now())
+                : Duration.between(latest.getCreatedAt(), LocalDateTime.now()).toMinutes() > 10;
+        if (isExpired) {
             return ResponseEntity.badRequest()
                     .body(new MessageResponse("Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới."));
         }
-        if (!TokenHashUtil.constantTimeEquals(latest.getCodeHash(), rawOtp)) {
-            latest.setAttemptCount(attempts + 1);
-            verificationDAO.save(latest);
+
+        byte[] expectedHmac = hashOtpForAccount(account.getId(), purpose, rawOtp);
+        boolean matches = TokenHashUtil.constantTimeEqualsBytes(latest.getCodeHash(), expectedHmac);
+        if (!matches) {
+            incrementOtpAttemptInNewTx(latest.getId());
+            int nextAttempts = attempts + 1;
+            if (nextAttempts >= 5) {
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .body(new MessageResponse("Bạn đã nhập sai quá 5 lần. Mã OTP đã bị khóa, vui lòng yêu cầu mã mới."));
+            }
             return ResponseEntity.badRequest()
                     .body(new MessageResponse("Mã OTP không chính xác."));
         }
@@ -897,19 +1024,24 @@ public class AuthController {
         return null;
     }
 
-    private JwtResponseDTO issueJwtSession(Account account, HttpServletRequest request, String loginMethod) {
+    private JwtResponseDTO issueJwtSession(
+            Account account,
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String loginMethod) {
         String userId = account.getId();
-        cleanupExistingTokens(userId);
+        refreshTokenService.revokeAllForAccountId(userId);
+        tokenManager.removeAllTokensForUser(userId);
 
-        Account loaded = accountDAO.findByEmailWithRoles(account.getEmail()).orElse(account);
+        Account loaded = accountDAO.findByIdWithRoles(userId).orElse(account);
         loaded.setLastLogin(LocalDateTime.now());
         accountDAO.save(loaded);
         UserDetailsImpl userDetails = UserDetailsImpl.build(loaded);
 
-        String jwt = jwtUtils.generateTokenFromUsername(userId);
+        int tokenVersion = loaded.getTokenVersion() != null ? loaded.getTokenVersion() : 0;
+        String jwt = jwtUtils.generateTokenFromUsername(userId, tokenVersion);
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(userId);
-        
-        tokenManager.saveToken(userId, jwt, System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
+        setRefreshTokenCookie(request, response, refreshToken.getToken());
 
         List<String> roles = userDetails.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
@@ -919,6 +1051,7 @@ public class AuthController {
         String gender = (userDetails.getGender() != null) ? userDetails.getGender().toString() : "Không xác định";
         logSuccessfulLogin(userDetails, roles, request, loginMethod);
 
+        // Refresh token is delivered strictly via HttpOnly cookie (never persisted in browser localStorage)
         JwtResponseDTO dto = new JwtResponseDTO(
                 userDetails.getId(),
                 userDetails.getPhone(),
@@ -929,7 +1062,7 @@ public class AuthController {
                 gender,
                 userDetails.getImage(),
                 jwt,
-                refreshToken.getToken(),
+                null,
                 "Bearer",
                 roles);
         dto.setHasPassword(loaded.getHasPassword());
@@ -939,8 +1072,8 @@ public class AuthController {
 
     private String generateUniqueAccountIdFromEmail(String email) {
         String local = email.contains("@") ? email.substring(0, email.indexOf('@')) : email;
-        String base = local.replaceAll("[^a-zA-Z0-9_]", "").toLowerCase();
-        if (base.length() < 3) {
+        String base = local.replaceAll("[^a-zA-Z0-9_]", "").toLowerCase(Locale.ROOT);
+        if (base.length() < 3 || RESERVED_ACCOUNT_IDS.contains(base)) {
             base = "user_" + base;
         }
         if (base.length() > 40) {
@@ -948,138 +1081,195 @@ public class AuthController {
         }
         String candidate = base;
         int suffix = 1;
-        while (accountDAO.existsById(candidate)) {
+        while (accountDAO.existsById(candidate) || RESERVED_ACCOUNT_IDS.contains(candidate)) {
             candidate = base + "_" + (1000 + (suffix * 37) % 8999);
             suffix++;
         }
         return candidate;
     }
 
+    @Transactional
     @PutMapping("/regenerate-otp")
-    public ResponseEntity<?> regenerateOtp(@RequestBody Map<String, String> requestBody) {
-        String email = requestBody.get("email");
-        if (email == null || email.trim().isEmpty()) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Email không được để trống!"));
+    public ResponseEntity<?> regenerateOtp(@RequestBody Map<String, String> requestBody, HttpServletRequest request) {
+        if (!rateLimitService.allowRequest("regen-otp-ip", request.getRemoteAddr(), 10, 10 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều yêu cầu gửi lại OTP. Vui lòng thử lại sau ít phút."));
         }
-        Optional<Account> securityAccountOpt = accountDAO.findByEmail(email);
+        String rawEmail = requestBody != null ? requestBody.get("email") : null;
+        String email = rawEmail != null ? rawEmail.trim().toLowerCase(Locale.ROOT) : "";
+        if (email.isEmpty() || !email.matches(STRICT_EMAIL_REGEX)) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Email không hợp lệ!"));
+        }
 
-        if (!securityAccountOpt.isPresent()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(new MessageResponse("Không tìm thấy người dùng với email này: " + email));
+        long cd = rateLimitService.getRemainingCooldownSeconds("otp-regen", email, OTP_RESEND_COOLDOWN_MS);
+        if (cd > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Vui lòng chờ " + cd + " giây trước khi yêu cầu mã OTP mới."));
         }
+
+        Optional<Account> securityAccountOpt = accountDAO.findByEmail(email);
+        if (securityAccountOpt.isEmpty()) {
+            return ResponseEntity.ok(new MessageResponse(
+                    "Nếu tài khoản chưa xác thực tồn tại, mã OTP mới đã được gửi đến email của bạn."));
+        }
+
         Account securityAccount = securityAccountOpt.get();
         if (AccountValidationUtil.isAccountRestricted(securityAccount)) {
             return restrictedAccountResponse();
         }
+        if (!Integer.valueOf(1).equals(securityAccount.getStatus())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Tài khoản đã bị khóa hoặc ngừng hoạt động."));
+        }
+        if (Boolean.TRUE.equals(securityAccount.getVerified())) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("Tài khoản này đã được xác thực trước đó."));
+        }
+
+        verificationDAO.invalidateUnusedByAccountAndPurpose(
+                securityAccount.getId(), Verifications.PURPOSE_VERIFY_EMAIL, LocalDateTime.now());
+
         String otp = otpUtil.generateOtp();
         try {
             emailUtil.sendOtpEmail(email, otp, EmailUtil.OtpEmailType.VERIFY);
         } catch (MessagingException e) {
-            return ResponseEntity.badRequest()
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new MessageResponse("Không thể gửi OTP qua email, vui lòng thử lại sau."));
         }
 
         Verifications newVerification = new Verifications();
         newVerification.setAccount(securityAccount);
         newVerification.setPurpose(Verifications.PURPOSE_VERIFY_EMAIL);
-        newVerification.setCodeHash(TokenHashUtil.sha256(otp));
+        newVerification.setCodeHash(hashOtpForAccount(securityAccount.getId(), Verifications.PURPOSE_VERIFY_EMAIL, otp));
         newVerification.setAttemptCount(0);
         newVerification.setCreatedAt(LocalDateTime.now());
         newVerification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
         verificationDAO.save(newVerification);
+        rateLimitService.markCooldown("otp-regen", email);
 
         return ResponseEntity
                 .ok(new MessageResponse("Mã OTP đã được cập nhật. Vui lòng xác minh tài khoản trong vòng 10 phút."));
     }
 
-    // Gửi email quên mật khẩu
+    /**
+     * VULN-C03 FIX: Rate-limited, 60s cooldown, invalidates all previous unused RESET_PASSWORD OTPs,
+     * blocks locked & restricted accounts, and avoids leaking account existence for unknown emails.
+     */
+    @Transactional
     @PutMapping("/forgot-password")
-    public ResponseEntity<?> sendForgotPasswordEmail(@RequestBody NewOtp newOtp) {
-        // Validate email format
-        if (newOtp.getEmail() == null || newOtp.getEmail().isEmpty()) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Email không được để trống"));
+    public ResponseEntity<?> sendForgotPasswordEmail(@RequestBody NewOtp newOtp, HttpServletRequest request) {
+        if (!rateLimitService.allowRequest("forgot-ip", request.getRemoteAddr(), 10, 10 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Bạn đã gửi quá nhiều yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau."));
+        }
+        String rawEmail = newOtp != null ? newOtp.getEmail() : null;
+        String email = rawEmail != null ? rawEmail.trim().toLowerCase(Locale.ROOT) : "";
+        if (email.isEmpty() || !email.matches(STRICT_EMAIL_REGEX)) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập địa chỉ email hợp lệ."));
         }
 
-        // Check if email exists
-        Optional<Account> userOpt = accountDAO.findByEmail(newOtp.getEmail());
-        if (!userOpt.isPresent()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(new MessageResponse("Email không tồn tại trong hệ thống"));
+        long cd = rateLimitService.getRemainingCooldownSeconds("otp-reset", email, OTP_RESEND_COOLDOWN_MS);
+        if (cd > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Vui lòng chờ " + cd + " giây trước khi gửi lại mã OTP."));
+        }
+
+        Optional<Account> userOpt = accountDAO.findByEmail(email);
+        if (userOpt.isEmpty()) {
+            rateLimitService.markCooldown("otp-reset", email);
+            return ResponseEntity.ok(new MessageResponse(
+                    "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi đến hộp thư của bạn."));
         }
 
         Account user = userOpt.get();
         if (AccountValidationUtil.isAccountRestricted(user)) {
             return restrictedAccountResponse();
         }
-        String code = otpUtil.generateOtp();
+        if (!Integer.valueOf(1).equals(user.getStatus())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Tài khoản đã bị khóa. Vui lòng liên hệ bộ phận hỗ trợ."));
+        }
 
+        // Invalidate ALL previous unused RESET_PASSWORD OTPs so attacker cannot stack active codes
+        verificationDAO.invalidateUnusedByAccountAndPurpose(
+                user.getId(), Verifications.PURPOSE_RESET_PASSWORD, LocalDateTime.now());
+
+        String code = otpUtil.generateOtp();
         Verifications verification = new Verifications();
         verification.setAccount(user);
         verification.setPurpose(Verifications.PURPOSE_RESET_PASSWORD);
-        verification.setCodeHash(TokenHashUtil.sha256(code));
+        verification.setCodeHash(hashOtpForAccount(user.getId(), Verifications.PURPOSE_RESET_PASSWORD, code));
         verification.setAttemptCount(0);
         verification.setCreatedAt(LocalDateTime.now());
         verification.setExpiresAt(LocalDateTime.now().plusMinutes(10));
         verificationDAO.save(verification);
 
         try {
-            emailUtil.sendOtpEmail(newOtp.getEmail(), code, EmailUtil.OtpEmailType.RESET_PASSWORD);
+            emailUtil.sendOtpEmail(email, code, EmailUtil.OtpEmailType.RESET_PASSWORD);
         } catch (MessagingException e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Không thể gửi email. Vui lòng thử lại sau."));
+            logger.error("Không gửi được email đặt lại mật khẩu tới {}: {}", email, e.getMessage());
+            throw new IllegalStateException("Không thể gửi email. Vui lòng thử lại sau.");
         }
+        rateLimitService.markCooldown("otp-reset", email);
 
         return ResponseEntity
-                .ok(new MessageResponse("Mã OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư."));
+                .ok(new MessageResponse("Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi đến hộp thư của bạn."));
     }
 
+    /**
+     * VULN-C03 & VULN-C04 FIX: Strictly bound to email, transactional with row lock,
+     * HMAC-SHA256 verification, atomic persistent attempt lockout (max 5 attempts),
+     * blocks locked & restricted accounts, and revokes all active sessions upon reset.
+     */
+    @Transactional
     @PutMapping("/reset-password")
     public ResponseEntity<?> resetPassword(
             @RequestBody ForgotPassword forgotPassword,
             HttpServletRequest request) {
+        if (!rateLimitService.allowRequest("reset-ip", request.getRemoteAddr(), 15, 10 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều lần thử đặt lại mật khẩu. Vui lòng thử lại sau."));
+        }
+        if (forgotPassword == null
+                || forgotPassword.getEmail() == null || forgotPassword.getEmail().trim().isEmpty()
+                || !forgotPassword.getEmail().trim().matches(STRICT_EMAIL_REGEX)) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng cung cấp email tài khoản hợp lệ."));
+        }
         if (forgotPassword.getCode() == null || forgotPassword.getCode().trim().isEmpty()) {
             return ResponseEntity.badRequest().body(new MessageResponse("Vui lòng nhập mã OTP."));
         }
-        if (forgotPassword.getNewPassword() == null || forgotPassword.getNewPassword().trim().length() < 8) {
-            return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu mới phải có ít nhất 8 ký tự."));
+        String newPassword = forgotPassword.getNewPassword();
+        if (newPassword == null || newPassword.trim().length() < 8 || newPassword.length() > 72) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Mật khẩu mới phải từ 8 đến 72 ký tự."));
         }
 
-        Verifications verification = verificationDAO
-                .findFirstByCodeHashAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(
-                        TokenHashUtil.sha256(forgotPassword.getCode().trim()),
-                        Verifications.PURPOSE_RESET_PASSWORD)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "OTP không hợp lệ hoặc đã được sử dụng."));
-
-        int attempts = verification.getAttemptCount() != null ? verification.getAttemptCount() : 0;
-        if (attempts >= 5) {
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(new MessageResponse("Mã OTP đã bị khóa do nhập sai quá số lần cho phép."));
+        String normalizedEmail = forgotPassword.getEmail().trim().toLowerCase(Locale.ROOT);
+        Optional<Account> userOpt = accountDAO.findByEmail(normalizedEmail);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new MessageResponse("OTP không hợp lệ hoặc đã hết hạn."));
         }
 
-        boolean isExpired = verification.getExpiresAt() != null
-                ? verification.getExpiresAt().isBefore(LocalDateTime.now())
-                : Duration.between(verification.getCreatedAt(), LocalDateTime.now()).toMinutes() > 10;
-
-        if (isExpired) {
-            return ResponseEntity.badRequest().body(new MessageResponse("OTP đã hết hạn."));
-        }
-
-        String accountId = verification.getAccount() != null
-                ? verification.getAccount().getId()
-                : verification.getAccountId();
-        Account user = accountDAO.findById(accountId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
+        Account user = userOpt.get();
         if (AccountValidationUtil.isAccountRestricted(user)) {
             return restrictedAccountResponse();
         }
+        if (!Integer.valueOf(1).equals(user.getStatus())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new MessageResponse("Tài khoản đã bị khóa. Vui lòng liên hệ bộ phận hỗ trợ."));
+        }
 
-        user.setPassword(encoder.encode(forgotPassword.getNewPassword()));
+        ResponseEntity<?> otpError = validateAndConsumeOtp(
+                user, Verifications.PURPOSE_RESET_PASSWORD, forgotPassword.getCode().trim());
+        if (otpError != null) {
+            return otpError;
+        }
+
+        user.setPassword(encoder.encode(newPassword));
         accountDAO.save(user);
 
-        verification.setUsedAt(LocalDateTime.now());
-        verificationDAO.save(verification);
-        cleanupUserTokens(user.getId());
+        // Revoke EVERY active JWT (via token_version++), RefreshToken, and SSE connection
+        sessionRevocationService.revokeAllSessions(user.getId());
 
         userHistoryService.logUserActionSafely(
                 user.getId(),
@@ -1092,28 +1282,35 @@ public class AuthController {
         return ResponseEntity.ok(new MessageResponse("Mật khẩu đã được cập nhật thành công."));
     }
 
-    private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
-
+    /**
+     * VULN-H01 & VULN-H02 FIX: Revokes sessions even when Access JWT is expired or missing
+     * by inspecting both the Authorization header (allow-expired) and the HttpOnly refresh cookie.
+     */
     @PostMapping("/logout")
-    public ResponseEntity<?> logoutUser(HttpServletRequest request) {
+    public ResponseEntity<?> logoutUser(HttpServletRequest request, HttpServletResponse response) {
+        String rawJwt = jwtUtils.getJwtFromRequest(request);
+        String rawRefreshCookie = extractRefreshCookie(request);
         String userId = null;
+
         try {
-            String token = request.getHeader("Authorization");
-
-            if (token != null && token.startsWith("Bearer ")) {
-                String jwt = token.substring(7);
+            if (rawJwt != null) {
                 try {
-                    userId = jwtUtils.getUserNameFromJwtToken(jwt);
+                    userId = jwtUtils.getUserNameAllowExpired(rawJwt);
+                } catch (Exception e) {
+                    logger.debug("Could not extract subject from logout JWT: {}", e.getMessage());
+                }
+            }
+            if (userId == null && rawRefreshCookie != null) {
+                userId = refreshTokenService.revokeByRawTokenAndGetUserId(rawRefreshCookie);
+            }
 
-                    // 1. First get account info
-                    Account account = accountDAO.findById(userId)
-                            .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
+            if (userId != null) {
+                final String resolvedUserId = userId;
+                accountDAO.findByIdWithRoles(resolvedUserId).ifPresent(account -> {
                     String rolesStr = getRolesAsString(account);
-
-                    // 2. Log the logout action
                     try {
                         userHistoryService.logUserAction(
-                                userId,
+                                resolvedUserId,
                                 UserActionType.LOGOUT,
                                 String.format("""
                                         Đăng xuất khỏi hệ thống
@@ -1133,28 +1330,19 @@ public class AuthController {
                     } catch (Exception e) {
                         logger.warn("Error logging logout action: {}", e.getMessage());
                     }
+                });
 
-                    // 3. Clean up SSE connections
-                    try {
-                        sseService.removeEmittersForUser(userId);
-                    } catch (Exception e) {
-                        logger.warn("Error cleaning up SSE connections: {}", e.getMessage());
-                    }
-
-                    // 4. Finally invalidate & revoke caller token
-                    jwtUtils.revokeToken(jwt);
-                    cleanupUserTokens(userId);
-
-                } catch (Exception e) {
-                    logger.warn("Error during logout process: {}", e.getMessage());
-                }
+                sessionRevocationService.revokeAllSessions(resolvedUserId, rawJwt);
+            } else if (rawJwt != null) {
+                jwtUtils.revokeToken(rawJwt);
             }
 
+            clearRefreshTokenCookie(request, response);
             SecurityContextHolder.clearContext();
             return ResponseEntity.ok(new MessageResponse("Đăng xuất thành công"));
-
         } catch (Exception e) {
-            logger.error("Critical error during logout: {}", e.getMessage());
+            logger.error("Error during logout: {}", e.getMessage());
+            clearRefreshTokenCookie(request, response);
             SecurityContextHolder.clearContext();
             return ResponseEntity.ok(new MessageResponse("Đăng xuất hoàn tất"));
         }
@@ -1166,17 +1354,6 @@ public class AuthController {
                 .collect(Collectors.joining(", "));
     }
 
-    private void cleanupUserTokens(String userId) {
-        try {
-            refreshTokenService.deleteByAccountId(userId);
-            
-            tokenManager.removeToken(userId);
-        } catch (Exception e) {
-            logger.error("Token cleanup failed for user {}: {}", userId, e.getMessage());
-            // Continue with logout even if token cleanup fails
-        }
-    }
-
     private ResponseEntity<MessageResponse> restrictedAccountResponse() {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(new MessageResponse(
@@ -1184,31 +1361,41 @@ public class AuthController {
                         AccountValidationUtil.ACCOUNT_RESTRICTED_CODE));
     }
 
-    // Thêm endpoint để refresh token
+    /**
+     * VULN-H02 FIX: Atomic Refresh Token Rotation + Replay Detection with HttpOnly cookie.
+     * Supports cookie-first extraction (and optional JSON body fallback for API tests).
+     */
     @PostMapping("/refreshtoken")
-    public ResponseEntity<?> refreshtoken(@Valid @RequestBody TokenRefreshRequest request) {
-        String requestRefreshToken = request.getRefreshToken();
+    public ResponseEntity<?> refreshtoken(
+            @RequestBody(required = false) Map<String, String> payload,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        if (!rateLimitService.allowRequest("refresh-ip", request.getRemoteAddr(), 40, 5 * 60_000L)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(new MessageResponse("Quá nhiều yêu cầu làm mới phiên. Vui lòng thử lại sau."));
+        }
 
-        return refreshTokenService.findByToken(requestRefreshToken)
-                .map(token -> {
-                    refreshTokenService.verifyExpiration(token);
-                    Account account = token.getAccount();
-                    if (AccountValidationUtil.isAccountRestricted(account)) {
-                        throw new TokenRefreshException(
-                                requestRefreshToken,
-                                AccountValidationUtil.ACCOUNT_RESTRICTED_MESSAGE);
-                    }
-                    if (account.getStatus() != null && account.getStatus() == 0) {
-                        throw new TokenRefreshException(requestRefreshToken, "Tài khoản đã bị khóa hoặc ngừng hoạt động!");
-                    }
-                    String newToken = jwtUtils.generateTokenFromUsername(account.getId());
-                    
-                    tokenManager.saveToken(account.getId(), newToken,
-                            System.currentTimeMillis() + jwtUtils.getJwtExpirationMs());
-                    return ResponseEntity.ok(new TokenRefreshResponse(newToken, requestRefreshToken));
-                })
-                .orElseThrow(() -> new TokenRefreshException(requestRefreshToken,
-                        "Refresh token không có trong database!"));
+        String rawRefreshToken = extractRefreshCookie(request);
+        if ((rawRefreshToken == null || rawRefreshToken.isBlank()) && payload != null) {
+            rawRefreshToken = payload.get("refreshToken");
+        }
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            clearRefreshTokenCookie(request, response);
+            throw new TokenRefreshException("Không tìm thấy phiên làm mới hợp lệ. Vui lòng đăng nhập lại.");
+        }
+
+        try {
+            RefreshTokenService.RotationResult rotated = refreshTokenService.rotateRefreshToken(rawRefreshToken);
+            Account account = rotated.account();
+            int tokenVersion = account.getTokenVersion() != null ? account.getTokenVersion() : 0;
+            String newAccessToken = jwtUtils.generateTokenFromUsername(account.getId(), tokenVersion);
+            setRefreshTokenCookie(request, response, rotated.newRefreshToken().getToken());
+
+            // Refresh token is kept strictly inside HttpOnly cookie (omit raw value from JSON response)
+            return ResponseEntity.ok(new TokenRefreshResponse(newAccessToken, null));
+        } catch (TokenRefreshException ex) {
+            clearRefreshTokenCookie(request, response);
+            throw ex;
+        }
     }
-
 }
