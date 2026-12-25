@@ -13,8 +13,8 @@
 |---|---|
 | **Tên dự án** | **StyleStore VN** (`ShopeTheThao` — Hệ thống Thương mại Điện tử Thời trang Thể thao & Quản trị Đa Vai Trò) |
 | **Kiến trúc hệ thống** | 3-Tier Decoupled SPA + REST/SSE API: React SPA (`:3000`) ↔ Spring Boot REST & SSE API (`:8081`) ↔ Microsoft SQL Server (`ProductShop`) |
-| **Công nghệ Backend** | Java 17 (`17.0.12`), Spring Boot `3.2.11`, Spring Security `6.2.7`, Spring Data JPA / Hibernate `6.4.10`, JJWT `0.11.5`, OAuth2 Client/OIDC, Tomcat Embed `10.1.31` |
-| **Công nghệ Frontend** | React `18.3.1`, Vite `6.4.6`, React Router `6.28.0`, Axios `1.7.7`, Tailwind CSS `3.3.5`, Radix UI / `shadcn/ui` (Admin), Framer Motion `11.18.2`, ApexCharts |
+| **Công nghệ Backend** | Java 17 (`17.0.12`), Spring Boot `3.5.16` (nâng từ `3.2.11`), Spring Security `6.5.x`, Spring Data JPA / Hibernate `6.6.53.Final`, JJWT `0.12.7` (nâng từ `0.11.5`), OAuth2 Client/OIDC, Tomcat Embed `10.1.55`, MSSQL JDBC `12.10.2.jre11` |
+| **Công nghệ Frontend** | React `18.3.1`, Vite `6.4.6`, React Router `7.18.8` (nâng từ `6.28.0`), Axios `1.23.0` (nâng từ `1.7.7`), Tailwind CSS `3.4.19`, Radix UI / `shadcn/ui` (Admin), Framer Motion `11.18.2`, ApexCharts `4.7.0` (`npm audit`: **0 vulnerabilities**) |
 | **Cơ sở dữ liệu** | Microsoft SQL Server (`ProductShop`, collation `Vietnamese_CI_AS`, 34 bảng, `READ_COMMITTED_SNAPSHOT ON`) |
 | **Phạm vi nâng cấp Phase 2** | Toàn bộ lớp xác thực JWT / Refresh Token / OTP / OAuth2 Google, phân quyền RBAC 5 cấp (`GUEST`, `USER`, `STAFF`, `MANAGER`, `ADMIN`), toàn bộ 37 Controller Backend, tầng Service/DAO/Transaction, Migration & Index SQL Server (`v2`), bảo mật & tối ưu React Frontend (Axios silent refresh, SSE single-use ticket, iframe/URL sanitization), bộ kiểm thử hồi quy tự động (73 JUnit 5 tests) và kiểm thử thực tế đa vai trò trên hệ thống chạy live. |
 
@@ -30,8 +30,8 @@ Kết quả từ giai đoạn 1 ([SECURITY_AUDIT_REPORT.md](file:///c:/Users/HOA
 | **HIGH** | **17** | **15** | **2** | `VULN-H06` (rate limit/lockout đã xử lý; Turnstile đang tạm tắt theo yêu cầu chủ dự án), `VULN-H17` (đã chuyển Refresh Token sang `HttpOnly` cookie, xóa khỏi `localStorage` & loại bỏ `?token=` SSE; Access JWT ngắn hạn vẫn ở `localStorage` cho SPA hiện tại) |
 | **MEDIUM** | **11** | **11** | **0** | 100% lỗ hổng Medium đã được khắc phục |
 | **LOW** | **4** | **4** | **0** | 100% lỗ hổng Low đã được khắc phục |
-| **INFO** | **1** | **0** | **1** | `VULN-L05`: Nâng cấp phiên bản major của Spring Boot / Axios / React Router được đề xuất trong đợt bảo trì riêng để tránh phá vỡ tương thích |
-| **Tổng cộng** | **39** | **36** | **3** | Không còn lỗ hổng CRITICAL chưa xử lý; không còn đường leo thang từ `USER` lên `ADMIN` |
+| **INFO** | **1** | **1** | **0** | `VULN-L05`: Đã hoàn tất nâng cấp `Spring Boot 3.5.16`, `JJWT 0.12.7`, `axios 1.23.0`, `react-router-dom 7.18.8` & vá sạch 16/16 CVE `npm audit` |
+| **Tổng cộng** | **39** | **37** | **2** | Không còn lỗ hổng CRITICAL chưa xử lý; 0 CVE trên `npm audit`; không còn đường leo thang từ `USER` lên `ADMIN` |
 
 ---
 
@@ -77,7 +77,7 @@ Kết quả từ giai đoạn 1 ([SECURITY_AUDIT_REPORT.md](file:///c:/Users/HOA
 | **VULN-L02** | Email cá nhân hardcode, `POST /products` mặc định `notify=true` cho `STAFF`, OTP trong Subject email, CRLF subject | LOW | `ProductEmailService.java`, `ProductsAPI.java`, `EmailUtil.java`, `application.properties` | **FIXED** (`notify=false` mặc định & chỉ `ADMIN`/`MANAGER` được broadcast, đọc `app.mail.support-inbox` từ env, bỏ OTP khỏi Subject, lọc `\r\n`) |
 | **VULN-L03** | Mã chết (`SignupRequest.role`, `createRefreshTokenForOAuth2User`, `processOAuth2Login`), voucher hardcode `SPORT10`, validation `Color.hexCode`/`Voucher.maxDiscount` | LOW | `SignupRequest.java`, `RefreshTokenService.java`, `OrderCheckoutService.java`, `ShopContext.jsx`, `auth.js`, `ColorAPI.java`, `VoucherAPI.java`, `JwtUtils.java` | **FIXED** (Xóa sạch mã chết & voucher hardcode; ràng buộc hex `#RRGGBB` & `maxDiscount > 0`; kiểm tra 32-byte decoded JWT secret) |
 | **VULN-L04** | PII `ss_checkout_*` tồn đọng sau logout & `robots.txt` mở `/admin` | LOW | `auth.js`, `public/robots.txt` | **FIXED** (Xóa sạch `ss_checkout_*` khi đăng xuất; cập nhật `robots.txt` chặn `/admin`, `/login`, `/register`, `/oauth2`, `/verify-otp`) |
-| **VULN-L05** | Vòng đời thư viện (`Spring Boot 3.2.11`, `axios 1.7.7`, `react-router-dom 6.28.0`) | INFO | `pom.xml`, `package.json` | **DEFERRED** (Đã bổ sung `spring-security-test` scope `test`; nâng cấp major framework/HTTP client giữ lại cho đợt bảo trì riêng sau khi chủ dự án duyệt) |
+| **VULN-L05** | Vòng đời thư viện (`Spring Boot 3.2.11`, `JJWT 0.11.5`, `axios 1.7.7`, `react-router-dom 6.28.0` & 16 CVE `npm audit`) | INFO | `pom.xml`, `JwtUtils.java`, `package.json`, `package-lock.json`, `vite.config.js` | **FIXED** (`Spring Boot 3.5.16` + `Tomcat 10.1.55` + `Hibernate 6.6.53` + `JJWT 0.12.7` + `MSSQL JDBC 12.10.2`; `axios 1.23.0` + `react-router-dom 7.18.8` + `tailwindcss 3.4.19` + `overrides` `glob`/`minimatch` -> **`npm audit`: 0 vulnerabilities**; 73/73 JUnit PASS; 15/15 live smoke PASS) |
 
 ---
 
@@ -167,7 +167,7 @@ Kết quả từ giai đoạn 1 ([SECURITY_AUDIT_REPORT.md](file:///c:/Users/HOA
 
 ## 8. Testing Results
 
-- **Môi trường kiểm thử:** Windows local · JDK `17.0.12` · Spring Boot `3.2.11` (`http://localhost:8081`) · SQL Server (`ProductShop`) · Vite `6.4.6` (`http://localhost:3000`) · Node.js.
+- **Môi trường kiểm thử:** Windows local · JDK `17.0.12` · Spring Boot `3.5.16` (`http://localhost:8081`) · SQL Server (`ProductShop`) · Vite `6.4.6` (`http://localhost:3000`) · Node.js `v22.18.0`.
 - **Lệnh kiểm thử đã chạy thực tế:**
   - Backend Build & Unit/Security Tests: `.\mvnw.cmd test`
   - Frontend Production Build: `npm run build`
@@ -182,11 +182,12 @@ Kết quả từ giai đoạn 1 ([SECURITY_AUDIT_REPORT.md](file:///c:/Users/HOA
 | **Live JWT + HttpOnly Cookie Rotation + Replay Detection + Logout (`:8081`)** | 8 | 8 | 0 | 0 | Xác minh RT1→RT2 rotation, replay RT1→`403`, JWT2 lập tức `401` (`token_version++`), sibling RT2→`403`, logout JWT3→`401` |
 | **Live HTTP Security Headers (`:8081` & `:3000`)** | 10 | 10 | 0 | 0 | Xác minh trực tiếp bằng `curl.exe -sI` (`X-Content-Type-Options`, `X-Frame-Options`, `CSP`, `Referrer-Policy`, `Permissions-Policy`, `COOP`) |
 | **Frontend URL Sanitizer Unit Assertions (Node)** | 11 | 11 | 0 | 0 | 11/11 case chặn `javascript:`, mixed-case/tab, `//`, `\`, `data:text/html`, `data:image/svg+xml` |
-| **Frontend Production Build (`vite build`)** | 1 | 1 | 0 | 0 | `vite build` thành công (`2306` module, 12.86s, 0 lỗi, 0 mẫu mã không an toàn còn sót) |
+| **Frontend Production Build (`vite build`) & `npm audit`** | 2 | 2 | 0 | 0 | `vite build` thành công (`2322` module, 14.00s, 0 cảnh báo Sass, 0 lỗi); `npm audit`: **0 vulnerabilities** (giảm từ 16 CVE) |
+| **Live Spring Boot 3.5.16 + JJWT 0.12.7 Smoke Verification (`:8081`)** | 15 | 15 | 0 | 0 | Xác minh thực tế sau nâng cấp: signin/RBAC/HttpOnly refresh rotation/logout/Admin SSE ticket |
 | **Live Browser Storefront & Route Protection E2E (`:3000`)** | 5 | 5 | 0 | 0 | `/`, `/products` (180 SP), `/product/184` (đổi size + thêm giỏ), `/admin` (chuyển hướng `/login`), `/login` (3 tab) — **0 console error, 0 HTTP >= 400** |
 | **Frontend ESLint (`npm run lint`)** | 0 | 0 | 0 | 1 | Dự án chưa cấu hình script `lint` trong `package.json` |
 | **Online Payment Gateway Webhook E2E** | 0 | 0 | 0 | 1 | Tạm dừng theo yêu cầu trước đó của chủ dự án (chức năng thanh toán online đang tạm dừng phát triển) |
-| **TỔNG CỘNG (Đã chạy thực tế)** | **155** | **155** | **0** | **2** | **100% các bài kiểm thử đã thực thi đều PASS** |
+| **TỔNG CỘNG (Đã chạy thực tế)** | **171** | **171** | **0** | **2** | **100% các bài kiểm thử đã thực thi đều PASS** |
 
 ---
 
@@ -229,7 +230,7 @@ Kết quả từ giai đoạn 1 ([SECURITY_AUDIT_REPORT.md](file:///c:/Users/HOA
 | **Frontend Main Bundle (`index-*.js`)** | Chưa đo baseline | **358.19 kB** raw (**101.85 kB gzip**) | Đã tách riêng `react-vendor` (62.59 kB gz), `ui-vendor` (48.74 kB gz), `motion` (112 kB raw), `charts` (lazy Admin-only: 156.35 kB gz) |
 | **Frontend CSS Bundle (`index-*.css`)** | Chưa đo baseline | **188.46 kB** raw (**31.51 kB gzip**) | Tách CSS từng trang Admin riêng biệt |
 | **Backend Build & Test Time (`mvnw test`)** | Chưa đo baseline | **14.71 s** (73/73 tests) | `clean test-compile` mất `29.47 s` |
-| **Spring Boot Cold Startup (`:8081`)** | Chưa đo baseline | **17.17 s** | Bao gồm chạy `SecuritySchemaInitializer` kiểm tra/cập nhật SQL Server |
+| **Spring Boot Cold Startup (`:8081`)** | Chưa đo baseline | **16.38 s** (`Spring Boot 3.5.16`) | Cải thiện nhẹ so với `17.17 s` trên `3.2.11`; gồm chạy `SecuritySchemaInitializer` |
 | **Core Web Vitals (`LCP`, `INP`, `CLS`)** | Chưa đo | **Chưa đo** | `webview_browser` sandbox không hỗ trợ `page.evaluate`; khuyến nghị chạy Chrome Lighthouse trên production build (`vite preview`) |
 
 ---
@@ -241,8 +242,8 @@ Kết quả từ giai đoạn 1 ([SECURITY_AUDIT_REPORT.md](file:///c:/Users/HOA
    - *Khuyến nghị:* Giai đoạn tiếp theo có thể chuyển hẳn Access Token sang cookie `HttpOnly; SameSite=Lax/Strict` + CSRF Double-Submit Cookie (hoặc giữ trong RAM React memory kết hợp silent refresh qua cookie `HttpOnly` khi reload trang).
 2. **Cloudflare Turnstile đang tạm tắt (`VULN-H06` — `PARTIAL`):**
    - Backend hiện đã có `AuthRateLimitService` (sliding-window + lockout), nhưng chống bot tự động phân tán (distributed credential stuffing) sẽ mạnh hơn khi chủ dự án bật lại Turnstile ở cả Frontend và cưỡng chế token ở `AuthController`.
-3. **Phiên bản thư viện nền tảng (`VULN-L05` — `DEFERRED`):**
-   - `Spring Boot 3.2.11`, `axios 1.7.7`, `react-router-dom 6.28.0` nên được lên lịch nâng cấp (`Spring Boot 3.4.x/3.5.x`, `axios >= 1.12.x`) kèm kiểm thử hồi quy toàn diện.
+3. **Vòng đời thư viện (`VULN-L05` — ĐÃ HOÀN TẤT):**
+   - Đã nâng cấp thành công `Spring Boot 3.5.16` (`Tomcat 10.1.55`, `Hibernate 6.6.53.Final`, `MSSQL JDBC 12.10.2`), `JJWT 0.12.7`, `axios 1.23.0`, `react-router-dom 7.18.8`, `tailwindcss 3.4.19`, `dayjs 1.11.23`, `apexcharts 4.7.0`, `sass 1.109.0`, `autoprefixer 10.7.1`, đưa `npm audit` về **0 vulnerabilities**. Khuyến nghị thiết lập Dependabot/Renovate hoặc kiểm tra `npm audit` định kỳ hàng tháng.
 4. **Cấu hình Production TLS / Reverse Proxy / Thanh toán Online:**
    - HSTS (`Strict-Transport-Security`) và cờ `Secure` trên `ss_refresh_token` chỉ có hiệu lực đầy đủ khi triển khai sau HTTPS (Nginx / Cloudflare / Caddy).
    - Cần kiểm soát chặt `app.cors.allowed-origins` trên production (bỏ `localhost` và IP LAN) và bật `server.forward-headers-strategy=framework` đi kèm tin cậy proxy nội bộ đúng dải IP.

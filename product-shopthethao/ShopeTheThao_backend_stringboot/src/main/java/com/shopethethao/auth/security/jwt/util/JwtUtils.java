@@ -1,6 +1,6 @@
 package com.shopethethao.auth.security.jwt.util;
 
-import java.security.Key;
+import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -25,7 +25,6 @@ import com.shopethethao.modules.account.AccountDAO;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SecurityException;
@@ -133,14 +132,14 @@ public class JwtUtils {
         claims.put("tv", tokenVersion);
 
         String token = Jwts.builder()
-                .setClaims(claims)
-                .setId(UUID.randomUUID().toString())
-                .setIssuer(jwtIssuer)
-                .setAudience(jwtAudience)
-                .setSubject(username)
-                .setIssuedAt(now)
-                .setExpiration(exp)
-                .signWith(key(), SignatureAlgorithm.HS256)
+                .claims(claims)
+                .id(UUID.randomUUID().toString())
+                .issuer(jwtIssuer)
+                .audience().add(jwtAudience).and()
+                .subject(username)
+                .issuedAt(now)
+                .expiration(exp)
+                .signWith(key(), Jwts.SIG.HS256)
                 .compact();
 
         if (tokenManager != null) {
@@ -162,7 +161,7 @@ public class JwtUtils {
         }
     }
 
-    private Key key() {
+    private SecretKey key() {
         byte[] keyBytes = Decoders.BASE64.decode(jwtSecret);
         return Keys.hmacShaKeyFor(keyBytes);
     }
@@ -183,14 +182,14 @@ public class JwtUtils {
     }
 
     public String getUserNameFromJwtToken(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(key())
+        return Jwts.parser()
+                .verifyWith(key())
                 .requireIssuer(jwtIssuer)
                 .requireAudience(jwtAudience)
-                .setAllowedClockSkewSeconds(clockSkewSeconds)
+                .clockSkewSeconds(clockSkewSeconds)
                 .build()
-                .parseClaimsJws(token)
-                .getBody()
+                .parseSignedClaims(token)
+                .getPayload()
                 .getSubject();
     }
 
@@ -201,13 +200,13 @@ public class JwtUtils {
 
     private Claims parseClaimsAllowExpired(String token) {
         try {
-            return Jwts.parserBuilder()
-                    .setSigningKey(key())
+            return Jwts.parser()
+                    .verifyWith(key())
                     .requireIssuer(jwtIssuer)
                     .requireAudience(jwtAudience)
                     .build()
-                    .parseClaimsJws(token)
-                    .getBody();
+                    .parseSignedClaims(token)
+                    .getPayload();
         } catch (ExpiredJwtException e) {
             return e.getClaims();
         }
@@ -225,14 +224,14 @@ public class JwtUtils {
         }
 
         try {
-            var parser = Jwts.parserBuilder()
-                    .setSigningKey(key())
+            var parser = Jwts.parser()
+                    .verifyWith(key())
                     .requireIssuer(jwtIssuer)
                     .requireAudience(jwtAudience)
-                    .setAllowedClockSkewSeconds(clockSkewSeconds)
+                    .clockSkewSeconds(clockSkewSeconds)
                     .build();
 
-            Claims body = parser.parseClaimsJws(authToken).getBody();
+            Claims body = parser.parseSignedClaims(authToken).getPayload();
             String userId = body.getSubject();
             String jti = body.getId();
             result.put("userId", userId);

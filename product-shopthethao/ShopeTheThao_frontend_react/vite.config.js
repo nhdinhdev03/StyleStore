@@ -61,7 +61,7 @@ export default defineConfig({
     },
     preprocessorOptions: {
       scss: {
-        silenceDeprecations: ["import", "mixed-decls", "legacy-js-api"],
+        silenceDeprecations: ["import", "legacy-js-api"],
       },
     },
   },
