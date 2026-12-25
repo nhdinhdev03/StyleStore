@@ -9,6 +9,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,11 +22,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.auth.payload.response.MessageResponse;
+import com.shopethethao.service.StorefrontCacheService;
 
 @RestController
 @RequestMapping("/api/announcements")
@@ -79,11 +82,36 @@ public class SiteAnnouncementAPI {
     @Autowired
     private SiteAnnouncementDAO announcementDAO;
 
+    @Autowired(required = false)
+    private StorefrontCacheService storefrontCacheService;
+
+    private void evictAnnouncementsCache() {
+        if (storefrontCacheService != null) {
+            storefrontCacheService.evictAnnouncements();
+        }
+    }
+
     public static LocalDateTime nowVn() {
         return LocalDateTime.now(VN_ZONE);
     }
 
     @GetMapping("/active")
+    public ResponseEntity<?> getActiveAnnouncement(
+            @RequestHeader(value = HttpHeaders.ACCEPT_ENCODING, required = false) String acceptEncoding,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+        if (storefrontCacheService != null) {
+            StorefrontCacheService.CachedHttpPayload payload = storefrontCacheService.getOrLoadJson(
+                    StorefrontCacheService.KEY_ANNOUNCEMENTS_ACTIVE,
+                    15_000L,
+                    () -> {
+                        List<SiteAnnouncement> activeList = announcementDAO.findActiveAnnouncements(nowVn());
+                        return (activeList == null || activeList.isEmpty()) ? null : activeList.get(0);
+                    });
+            return StorefrontCacheService.buildResponse(payload, acceptEncoding, ifNoneMatch);
+        }
+        return getActiveAnnouncement();
+    }
+
     public ResponseEntity<?> getActiveAnnouncement() {
         List<SiteAnnouncement> activeList = announcementDAO.findActiveAnnouncements(nowVn());
         if (activeList == null || activeList.isEmpty()) {
@@ -93,6 +121,22 @@ public class SiteAnnouncementAPI {
     }
 
     @GetMapping("/top-bar/active")
+    public ResponseEntity<?> getActiveTopBars(
+            @RequestHeader(value = HttpHeaders.ACCEPT_ENCODING, required = false) String acceptEncoding,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+        if (storefrontCacheService != null) {
+            StorefrontCacheService.CachedHttpPayload payload = storefrontCacheService.getOrLoadJson(
+                    StorefrontCacheService.KEY_ANNOUNCEMENTS_TOPBAR,
+                    15_000L,
+                    () -> {
+                        List<SiteAnnouncement> activeList = announcementDAO.findActiveByDisplayType("TOP_BAR", nowVn());
+                        return activeList != null ? activeList : List.of();
+                    });
+            return StorefrontCacheService.buildResponse(payload, acceptEncoding, ifNoneMatch);
+        }
+        return getActiveTopBars();
+    }
+
     public ResponseEntity<List<SiteAnnouncement>> getActiveTopBars() {
         List<SiteAnnouncement> activeList = announcementDAO.findActiveByDisplayType("TOP_BAR", nowVn());
         return ResponseEntity.ok(activeList != null ? activeList : List.of());
@@ -124,6 +168,7 @@ public class SiteAnnouncementAPI {
         }
         payload.setId(null);
         SiteAnnouncement saved = announcementDAO.save(payload);
+        evictAnnouncementsCache();
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -172,7 +217,9 @@ public class SiteAnnouncementAPI {
         existing.setPriority(incoming.getPriority());
         existing.setStartsAt(incoming.getStartsAt());
         existing.setEndsAt(incoming.getEndsAt());
-        return ResponseEntity.ok(announcementDAO.save(existing));
+        SiteAnnouncement saved = announcementDAO.save(existing);
+        evictAnnouncementsCache();
+        return ResponseEntity.ok(saved);
     }
 
     @PatchMapping("/{id}/toggle")
@@ -191,7 +238,9 @@ public class SiteAnnouncementAPI {
         }
         boolean nextState = active != null ? active : !Boolean.TRUE.equals(existing.getIsActive());
         existing.setIsActive(nextState);
-        return ResponseEntity.ok(announcementDAO.save(existing));
+        SiteAnnouncement saved = announcementDAO.save(existing);
+        evictAnnouncementsCache();
+        return ResponseEntity.ok(saved);
     }
 
     @DeleteMapping("/{id}")
@@ -201,6 +250,7 @@ public class SiteAnnouncementAPI {
             return ResponseEntity.notFound().build();
         }
         announcementDAO.deleteById(id);
+        evictAnnouncementsCache();
         return ResponseEntity.ok(new MessageResponse("Đã xóa thông báo sự kiện."));
     }
 

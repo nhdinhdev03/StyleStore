@@ -67,6 +67,12 @@ export default defineConfig({
   },
   preview: {
     port: 3000,
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:8081",
+        changeOrigin: true,
+      },
+    },
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
       "X-Content-Type-Options": "nosniff",

@@ -19,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -55,6 +57,7 @@ import com.shopethethao.modules.size.SizeDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.CatalogCacheService;
 import com.shopethethao.service.ProductService;
+import com.shopethethao.service.StorefrontCacheService;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.SlugUtil;
 
@@ -101,26 +104,48 @@ public class ProductsAPI {
     @Autowired
     private CatalogCacheService catalogCacheService;
 
+    @Autowired(required = false)
+    private StorefrontCacheService storefrontCacheService;
+
     @GetMapping("/get/all")
-    public ResponseEntity<byte[]> findAll() {
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(catalogCacheService.getAllProductsJson());
+    public ResponseEntity<byte[]> findAll(
+            @RequestHeader(value = HttpHeaders.ACCEPT_ENCODING, required = false) String acceptEncoding,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+        return StorefrontCacheService.buildResponse(
+                catalogCacheService.getAllProductsPayload(),
+                acceptEncoding,
+                ifNoneMatch);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Product> getProductById(@PathVariable Integer id) {
-        Optional<Product> product = productsDAO.findByIdWithSizes(id);
-        if (product.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        Product p = product.get();
+    public ResponseEntity<?> getProductById(
+            @PathVariable Integer id,
+            @RequestHeader(value = HttpHeaders.ACCEPT_ENCODING, required = false) String acceptEncoding,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         boolean isInternal = auth != null && auth.isAuthenticated() && auth.getAuthorities() != null
                 && auth.getAuthorities().stream().anyMatch(a ->
                         "ROLE_ADMIN".equals(a.getAuthority())
                         || "ROLE_MANAGER".equals(a.getAuthority())
                         || "ROLE_STAFF".equals(a.getAuthority()));
+        if (!isInternal && storefrontCacheService != null) {
+            StorefrontCacheService.CachedHttpPayload cachedPayload = storefrontCacheService.getOrLoadJsonOrNull(
+                    StorefrontCacheService.PREFIX_PRODUCT_DETAIL + id,
+                    30_000L,
+                    () -> productsDAO.findByIdWithSizes(id)
+                            .filter(p -> p.getDeletedAt() == null && "ACTIVE".equalsIgnoreCase(p.getProductStatus()))
+                            .orElse(null));
+            if (cachedPayload == null) {
+                return ResponseEntity.notFound().build();
+            }
+            return StorefrontCacheService.buildResponse(cachedPayload, acceptEncoding, ifNoneMatch);
+        }
+
+        Optional<Product> product = productsDAO.findByIdWithSizes(id);
+        if (product.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        Product p = product.get();
         if (!isInternal && (p.getDeletedAt() != null || !"ACTIVE".equalsIgnoreCase(p.getProductStatus()))) {
             return ResponseEntity.notFound().build();
         }

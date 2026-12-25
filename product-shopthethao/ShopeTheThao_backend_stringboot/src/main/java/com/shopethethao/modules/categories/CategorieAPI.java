@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -23,12 +24,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.service.AdminLogService;
+import com.shopethethao.service.CatalogCacheService;
+import com.shopethethao.service.StorefrontCacheService;
 import com.shopethethao.utils.VietnameseSearchUtil;
 import com.shopethethao.utils.SlugUtil;
 
@@ -44,11 +48,35 @@ public class CategorieAPI {
     @Autowired
     private AdminLogService adminLogService;
 
+    @Autowired(required = false)
+    private StorefrontCacheService storefrontCacheService;
+
+    @Autowired(required = false)
+    private CatalogCacheService catalogCacheService;
+
     private static final String MODULE_PREFIX = "CATEGORIE";
+
+    private void evictCategoryCaches() {
+        if (storefrontCacheService != null) {
+            storefrontCacheService.evictCategories();
+        }
+        if (catalogCacheService != null) {
+            catalogCacheService.evict();
+        }
+    }
 
     // Lấy toàn bộ danh mục (không phân trang)
     @GetMapping("/get/all")
-    public ResponseEntity<List<Categorie>> findAll() {
+    public ResponseEntity<?> findAll(
+            @RequestHeader(value = HttpHeaders.ACCEPT_ENCODING, required = false) String acceptEncoding,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+        if (storefrontCacheService != null) {
+            StorefrontCacheService.CachedHttpPayload payload = storefrontCacheService.getOrLoadJson(
+                    StorefrontCacheService.KEY_CATEGORIES_ALL,
+                    120_000L,
+                    () -> dao.findByDeletedAtIsNull());
+            return StorefrontCacheService.buildResponse(payload, acceptEncoding, ifNoneMatch);
+        }
         List<Categorie> categories = dao.findByDeletedAtIsNull();
         return ResponseEntity.ok(categories);
     }
@@ -133,6 +161,7 @@ public class CategorieAPI {
             }
 
             Categorie savedCategory = dao.save(category);
+            evictCategoryCaches();
 
             // Create detailed log message with admin info
             String logMessage = String.format("""
@@ -225,6 +254,7 @@ public class CategorieAPI {
             // If there are changes, save and create detailed log
             if (!changes.isEmpty()) {
                 Categorie updatedCategory = dao.save(existingCategory);
+                evictCategoryCaches();
 
                 // Create detailed change log
                 String changeLog = String.format("""
@@ -286,6 +316,7 @@ public class CategorieAPI {
             cat.setDeletedAt(java.time.LocalDateTime.now());
             cat.setDeletedBy(authentication.getName());
             dao.save(cat);
+            evictCategoryCaches();
 
             // Create detailed log message
             String logMessage = String.format("""

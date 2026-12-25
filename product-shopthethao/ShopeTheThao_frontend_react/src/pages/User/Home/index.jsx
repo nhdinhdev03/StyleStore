@@ -27,6 +27,7 @@ import {
 import heroSlidesApi from "api/Admin/HeroSlides/heroSlidesApi";
 import HeroSlideshow from "components/common/HeroSlideshow";
 import MotionGallerySection from "components/User/Home/MotionGallerySection";
+import { subscribeLiveSync } from "utils/liveSync";
 import {
   ProductCard,
   ProductGridSkeleton,
@@ -110,48 +111,14 @@ const HomeIndex = () => {
     }
   }, []);
 
-  // Live Admin-to-Home DB sync: mount + tab focus + visibility + BE reconnect + cross-tab BroadcastChannel/storage
+  // Live Admin-to-Home DB sync: mount + cooldown-throttled focus/visibility + instant BE reconnect & cross-tab updates
   useEffect(() => {
-    const controller = new AbortController();
-    loadHeroSlides(controller.signal);
-
-    const handleFocus = () => loadHeroSlides();
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        loadHeroSlides();
-      }
-    };
-    const handleReconnect = () => loadHeroSlides();
-
-    window.addEventListener("focus", handleFocus);
-    document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("ss:be-reconnected", handleReconnect);
-
-    const handleStorage = (e) => {
-      if (e.key === "stylestore_hero_slides_updated") {
-        loadHeroSlides();
-      }
-    };
-    window.addEventListener("storage", handleStorage);
-
-    let channel = null;
-    if (typeof BroadcastChannel !== "undefined") {
-      try {
-        channel = new BroadcastChannel("stylestore_hero_slides");
-        channel.onmessage = () => loadHeroSlides();
-      } catch {
-        channel = null;
-      }
-    }
-
-    return () => {
-      controller.abort();
-      window.removeEventListener("focus", handleFocus);
-      document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("ss:be-reconnected", handleReconnect);
-      window.removeEventListener("storage", handleStorage);
-      if (channel) channel.close();
-    };
+    return subscribeLiveSync({
+      onLoad: loadHeroSlides,
+      storageKey: "stylestore_hero_slides_updated",
+      channelName: "stylestore_hero_slides",
+      cooldownMs: 10_000,
+    });
   }, [loadHeroSlides]);
 
   // Sync transparent-over-hero Header contrast state

@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -32,6 +33,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -43,6 +45,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -70,6 +73,15 @@ public class UploadImageController {
             .connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
+
+    private static final int MAX_IMAGE_RAM_CACHE_ENTRIES = 128;
+    private static final long MAX_CACHED_IMAGE_BYTES = 350L * 1024L;
+    private static final CacheControl IMAGE_CACHE_CONTROL = CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic();
+
+    private record CachedImage(byte[] bytes, MediaType mediaType, String etag, long lastModifiedMs) {
+    }
+
+    private final ConcurrentHashMap<String, CachedImage> hotImageCache = new ConcurrentHashMap<>();
 
     @Value("${app.upload.dir:}")
     private String configuredUploadDir;
@@ -208,32 +220,86 @@ public class UploadImageController {
         return MediaType.IMAGE_JPEG;
     }
 
+    public ResponseEntity<?> readImage(String id) {
+        return readImage(id, null);
+    }
+
     @GetMapping("/{id}")
-    public ResponseEntity<Resource> readImage(@PathVariable String id) {
+    public ResponseEntity<?> readImage(
+            @PathVariable String id,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
         if (!isValidFileName(id) || !hasAllowedImageExtension(id)) {
             return ResponseEntity.badRequest().build();
         }
+
+        CachedImage cached = hotImageCache.get(id);
+        if (cached != null) {
+            if (StorefrontCacheService.matchesEtag(ifNoneMatch, cached.etag())) {
+                return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                        .cacheControl(IMAGE_CACHE_CONTROL)
+                        .eTag(cached.etag())
+                        .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                        .build();
+            }
+            return ResponseEntity.ok()
+                    .cacheControl(IMAGE_CACHE_CONTROL)
+                    .eTag(cached.etag())
+                    .lastModified(cached.lastModifiedMs())
+                    .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                    .contentType(cached.mediaType())
+                    .contentLength(cached.bytes().length)
+                    .body(cached.bytes());
+        }
+
+        MediaType mediaType = resolveMediaTypeByExtension(id);
         Path imagePath = findExistingImagePath(id);
         if (imagePath != null) {
             try {
+                long size = Files.size(imagePath);
+                long lastMod = Files.getLastModifiedTime(imagePath).toMillis();
+                String etag = Long.toHexString(size) + "-" + Long.toHexString(lastMod);
+                if (StorefrontCacheService.matchesEtag(ifNoneMatch, etag)) {
+                    return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                            .cacheControl(IMAGE_CACHE_CONTROL)
+                            .eTag(etag)
+                            .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                            .build();
+                }
+                if (size > 0 && size <= MAX_CACHED_IMAGE_BYTES) {
+                    byte[] bytes = Files.readAllBytes(imagePath);
+                    if (hotImageCache.size() >= MAX_IMAGE_RAM_CACHE_ENTRIES) {
+                        hotImageCache.clear();
+                    }
+                    hotImageCache.putIfAbsent(id, new CachedImage(bytes, mediaType, etag, lastMod));
+                    return ResponseEntity.ok()
+                            .cacheControl(IMAGE_CACHE_CONTROL)
+                            .eTag(etag)
+                            .lastModified(lastMod)
+                            .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                            .contentType(mediaType)
+                            .contentLength(bytes.length)
+                            .body(bytes);
+                }
                 Resource resource = new UrlResource(imagePath.toUri());
                 if (resource.exists() && resource.isReadable()) {
                     return ResponseEntity.ok()
-                            .cacheControl(CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic())
+                            .cacheControl(IMAGE_CACHE_CONTROL)
+                            .eTag(etag)
+                            .lastModified(lastMod)
                             .header("Content-Security-Policy", "default-src 'none'; sandbox")
-                            .contentType(resolveMediaTypeByExtension(id))
+                            .contentType(mediaType)
                             .body(resource);
                 }
-            } catch (MalformedURLException e) {
-                logger.warn("Malformed image URL for {}: {}", id, e.getMessage());
+            } catch (IOException e) {
+                logger.warn("Failed reading image {}: {}", id, e.getMessage());
             }
         }
         Resource cpResource = new ClassPathResource("static/images/" + id);
         if (cpResource.exists() && cpResource.isReadable()) {
             return ResponseEntity.ok()
-                    .cacheControl(CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic())
+                    .cacheControl(IMAGE_CACHE_CONTROL)
                     .header("Content-Security-Policy", "default-src 'none'; sandbox")
-                    .contentType(resolveMediaTypeByExtension(id))
+                    .contentType(mediaType)
                     .body(cpResource);
         }
         return ResponseEntity.notFound().build();
@@ -493,6 +559,7 @@ public class UploadImageController {
         if (uploadResult.getStatusCode().is2xxSuccessful() && existingPath != null && Files.isRegularFile(existingPath)) {
             try {
                 Files.deleteIfExists(existingPath);
+                hotImageCache.remove(imageName);
             } catch (IOException e) {
                 logger.warn("Could not delete old image {}: {}", imageName, e.getMessage());
             }
@@ -512,6 +579,7 @@ public class UploadImageController {
         }
         try {
             Files.deleteIfExists(imagePath);
+            hotImageCache.remove(id);
             return ResponseEntity.ok(Map.of("message", "Xóa hình ảnh thành công."));
         } catch (IOException e) {
             logger.error("Failed to delete image {}: {}", id, e.getMessage());

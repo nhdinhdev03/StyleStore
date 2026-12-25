@@ -25,13 +25,11 @@ public class CatalogCacheService {
     private static final Logger logger = LoggerFactory.getLogger(CatalogCacheService.class);
     private static final long TTL_MS = 60_000L;
 
-    private record CachedPayload(byte[] jsonBytes, long expiresAtMs) {
-    }
-
     private final ProductsDAO productsDAO;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate readOnlyTx;
-    private volatile CachedPayload cached;
+    private StorefrontCacheService storefrontCacheService;
+    private volatile StorefrontCacheService.CachedHttpPayload cached;
 
     @Autowired
     public CatalogCacheService(
@@ -44,26 +42,43 @@ public class CatalogCacheService {
         this.readOnlyTx.setReadOnly(true);
     }
 
-    public byte[] getAllProductsJson() {
+    @Autowired(required = false)
+    public void setStorefrontCacheService(StorefrontCacheService storefrontCacheService) {
+        this.storefrontCacheService = storefrontCacheService;
+    }
+
+    public StorefrontCacheService.CachedHttpPayload getAllProductsPayload() {
         long now = System.currentTimeMillis();
-        CachedPayload snapshot = cached;
+        StorefrontCacheService.CachedHttpPayload snapshot = cached;
         if (snapshot != null && now < snapshot.expiresAtMs()) {
-            return snapshot.jsonBytes();
+            return snapshot;
         }
         synchronized (this) {
             now = System.currentTimeMillis();
             snapshot = cached;
             if (snapshot != null && now < snapshot.expiresAtMs()) {
-                return snapshot.jsonBytes();
+                return snapshot;
             }
             byte[] bytes = rebuildSnapshot();
-            cached = new CachedPayload(bytes, System.currentTimeMillis() + TTL_MS);
-            return bytes;
+            StorefrontCacheService.CachedHttpPayload built = StorefrontCacheService.buildPayload(
+                    org.springframework.http.HttpStatus.OK.value(),
+                    bytes,
+                    org.springframework.http.MediaType.APPLICATION_JSON,
+                    System.currentTimeMillis() + TTL_MS);
+            cached = built;
+            return built;
         }
+    }
+
+    public byte[] getAllProductsJson() {
+        return getAllProductsPayload().rawBytes();
     }
 
     public void evict() {
         cached = null;
+        if (storefrontCacheService != null) {
+            storefrontCacheService.evictCatalogDependents();
+        }
     }
 
     private byte[] rebuildSnapshot() {

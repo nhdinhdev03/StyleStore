@@ -41,6 +41,7 @@ import { isAdminOrStaff } from "utils/roleManager";
 import announcementsApi from "api/Admin/Announcements/announcementsApi";
 import { getContrastText } from "components/common/AnnouncementTopBarPreview";
 import { isExternalHttpUrl, sanitizeCtaUrl } from "utils/urlSanitizer";
+import { subscribeLiveSync } from "utils/liveSync";
 
 const PRICE_QUICK_LINKS = [
   { label: "Dưới 500.000₫", to: "/products?maxPrice=500000" },
@@ -117,22 +118,18 @@ const Header = ({ onMobileMenuToggle }) => {
 
   // Fetch customizable top-bar announcements strictly from BE/Admin (zero hardcoded fallback)
   useEffect(() => {
-    let activeController = null;
-    const loadTopBars = async () => {
-      if (activeController) activeController.abort();
-      const controller = new AbortController();
-      activeController = controller;
+    const loadTopBars = async (signal) => {
       try {
         const list = await announcementsApi.getActiveTopBars({
-          signal: controller.signal,
+          signal,
         });
-        if (!controller.signal.aborted && Array.isArray(list)) {
+        if (!signal?.aborted && Array.isArray(list)) {
           setTopBarItems(list);
           setTickerIdx(0);
         }
       } catch (err) {
         if (
-          !controller.signal.aborted &&
+          !signal?.aborted &&
           err?.name !== "CanceledError" &&
           err?.code !== "ERR_CANCELED"
         ) {
@@ -142,38 +139,13 @@ const Header = ({ onMobileMenuToggle }) => {
       }
     };
 
-    loadTopBars();
-    const onUpdated = () => loadTopBars();
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") loadTopBars();
-    };
-    const onStorage = (e) => {
-      if (e.key === "stylestore_announcements_updated") loadTopBars();
-    };
-    let channel = null;
-    if (typeof BroadcastChannel !== "undefined") {
-      try {
-        channel = new BroadcastChannel("stylestore_announcements");
-        channel.onmessage = () => loadTopBars();
-      } catch {
-        channel = null;
-      }
-    }
-
-    window.addEventListener("announcements-updated", onUpdated);
-    window.addEventListener("ss:be-reconnected", onUpdated);
-    window.addEventListener("focus", onUpdated);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener("announcements-updated", onUpdated);
-      window.removeEventListener("ss:be-reconnected", onUpdated);
-      window.removeEventListener("focus", onUpdated);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("storage", onStorage);
-      if (channel) channel.close();
-      if (activeController) activeController.abort();
-    };
+    return subscribeLiveSync({
+      onLoad: loadTopBars,
+      storageKey: "stylestore_announcements_updated",
+      channelName: "stylestore_announcements",
+      customEvents: ["announcements-updated"],
+      cooldownMs: 10_000,
+    });
   }, []);
 
   const visibleTopBars = useMemo(() => {

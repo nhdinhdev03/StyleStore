@@ -7,6 +7,7 @@ import java.util.NoSuchElementException;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -27,6 +29,8 @@ import com.shopethethao.modules.account.Account;
 import com.shopethethao.modules.account.AccountDAO;
 import com.shopethethao.modules.products.Product;
 import com.shopethethao.modules.products.ProductsDAO;
+import com.shopethethao.service.CatalogCacheService;
+import com.shopethethao.service.StorefrontCacheService;
 
 @RestController
 @RequestMapping("/api/comment")
@@ -40,6 +44,22 @@ public class CommentAPI {
 
     @Autowired
     private AccountDAO accountDAO;
+
+    @Autowired(required = false)
+    private StorefrontCacheService storefrontCacheService;
+
+    @Autowired(required = false)
+    private CatalogCacheService catalogCacheService;
+
+    private void evictCommentCaches(Integer productId) {
+        if (storefrontCacheService != null) {
+            storefrontCacheService.evictComments(productId);
+            storefrontCacheService.evictProductDetail(productId);
+        }
+        if (catalogCacheService != null) {
+            catalogCacheService.evict();
+        }
+    }
 
     @GetMapping("/get/all")
     public ResponseEntity<List<Comment>> findAll() {
@@ -57,7 +77,17 @@ public class CommentAPI {
     }
 
     @GetMapping("/product/{productId}")
-    public ResponseEntity<List<Comment>> findByProduct(@PathVariable Integer productId) {
+    public ResponseEntity<?> findByProduct(
+            @PathVariable Integer productId,
+            @RequestHeader(value = HttpHeaders.ACCEPT_ENCODING, required = false) String acceptEncoding,
+            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+        if (storefrontCacheService != null) {
+            StorefrontCacheService.CachedHttpPayload payload = storefrontCacheService.getOrLoadJson(
+                    StorefrontCacheService.PREFIX_PRODUCT_COMMENTS + productId,
+                    30_000L,
+                    () -> commentDAO.findByProduct_IdAndIsHiddenFalseAndDeletedAtIsNullOrderByIdDesc(productId));
+            return StorefrontCacheService.buildResponse(payload, acceptEncoding, ifNoneMatch);
+        }
         return ResponseEntity.ok(commentDAO.findByProduct_IdAndIsHiddenFalseAndDeletedAtIsNullOrderByIdDesc(productId));
     }
 
@@ -114,6 +144,7 @@ public class CommentAPI {
         comment.setCreatedAt(LocalDateTime.now());
 
         Comment saved = commentDAO.save(comment);
+        evictCommentCaches(product.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -166,6 +197,7 @@ public class CommentAPI {
         reply.setCreatedAt(LocalDateTime.now());
 
         Comment saved = commentDAO.save(reply);
+        evictCommentCaches(reply.getProduct() != null ? reply.getProduct().getId() : null);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -199,7 +231,9 @@ public class CommentAPI {
         Comment existing = commentDAO.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy bình luận."));
         existing.setContent(content);
-        return ResponseEntity.ok(commentDAO.save(existing));
+        Comment saved = commentDAO.save(existing);
+        evictCommentCaches(saved.getProduct() != null ? saved.getProduct().getId() : null);
+        return ResponseEntity.ok(saved);
     }
 
     @PutMapping("/{id}/toggle-visibility")
@@ -208,7 +242,9 @@ public class CommentAPI {
         Comment comment = commentDAO.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy bình luận."));
         comment.setIsHidden(!Boolean.TRUE.equals(comment.getIsHidden()));
-        return ResponseEntity.ok(commentDAO.save(comment));
+        Comment saved = commentDAO.save(comment);
+        evictCommentCaches(saved.getProduct() != null ? saved.getProduct().getId() : null);
+        return ResponseEntity.ok(saved);
     }
 
     @DeleteMapping("/{id}")
@@ -238,6 +274,7 @@ public class CommentAPI {
         comment.setDeletedAt(java.time.LocalDateTime.now());
         comment.setDeletedBy(auth.getName());
         commentDAO.save(comment);
+        evictCommentCaches(comment.getProduct() != null ? comment.getProduct().getId() : null);
         boolean isStrictAdmin = auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
         return ResponseEntity.ok(new MessageResponse(isStrictAdmin

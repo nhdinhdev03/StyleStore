@@ -52,6 +52,7 @@ import com.shopethethao.modules.suppliers.Supplier;
 import com.shopethethao.modules.suppliers.SupplierDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.CatalogCacheService;
+import com.shopethethao.service.StorefrontCacheService;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.VietnameseSearchUtil;
 
@@ -108,6 +109,9 @@ public class TrashAPI {
 
     @Autowired
     private CatalogCacheService catalogCacheService;
+
+    @Autowired(required = false)
+    private StorefrontCacheService storefrontCacheService;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -497,6 +501,9 @@ public class TrashAPI {
             if (catalogCacheService != null) {
                 catalogCacheService.evict();
             }
+            if (storefrontCacheService != null) {
+                storefrontCacheService.evictAll();
+            }
 
             if (actor != null && userHistoryService != null) {
                 userHistoryService.logUserActionSafely(
@@ -669,6 +676,9 @@ public class TrashAPI {
 
             if (catalogCacheService != null) {
                 catalogCacheService.evict();
+            }
+            if (storefrontCacheService != null) {
+                storefrontCacheService.evictAll();
             }
 
             if (actor != null && userHistoryService != null) {

@@ -12,6 +12,7 @@ import {
 import { ROUTES } from "constants/routeConstants";
 import motionShowcaseApi from "api/Admin/MotionShowcase/motionShowcaseApi";
 import { ProductImage } from "components/ui";
+import { subscribeLiveSync } from "utils/liveSync";
 
 const FILTER_TABS = [
   { key: "ALL", label: "Tất cả" },
@@ -112,44 +113,14 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     }
   }, []);
 
-  // Live Admin-to-Storefront sync: mount + focus + visibility + BE reconnect + cross-tab BroadcastChannel/storage
+  // Live Admin-to-Storefront sync: mount + cooldown-throttled focus/visibility + instant BE reconnect & cross-tab updates
   useEffect(() => {
-    const controller = new AbortController();
-    loadPinnedConfigs(controller.signal);
-
-    const onFocus = () => loadPinnedConfigs();
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") loadPinnedConfigs();
-    };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("ss:be-reconnected", onFocus);
-
-    const onStorage = (e) => {
-      if (e.key === "stylestore_motion_showcase_updated") {
-        loadPinnedConfigs();
-      }
-    };
-    window.addEventListener("storage", onStorage);
-
-    let channel = null;
-    if (typeof BroadcastChannel !== "undefined") {
-      try {
-        channel = new BroadcastChannel("stylestore_motion_showcase");
-        channel.onmessage = () => loadPinnedConfigs();
-      } catch {
-        channel = null;
-      }
-    }
-
-    return () => {
-      controller.abort();
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("ss:be-reconnected", onFocus);
-      window.removeEventListener("storage", onStorage);
-      if (channel) channel.close();
-    };
+    return subscribeLiveSync({
+      onLoad: loadPinnedConfigs,
+      storageKey: "stylestore_motion_showcase_updated",
+      channelName: "stylestore_motion_showcase",
+      cooldownMs: 10_000,
+    });
   }, [loadPinnedConfigs]);
 
   useEffect(() => {

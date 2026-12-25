@@ -17,9 +17,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
   AccountDAO accountDAO;
 
   @Override
-  @Transactional
+  @Transactional(readOnly = true)
   public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-    Account account = accountDAO.findById(username)
+    Account account = accountDAO.findByIdWithRoles(username)
         .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy người dùng có Id: " + username));
 
     return UserDetailsImpl.build(account);

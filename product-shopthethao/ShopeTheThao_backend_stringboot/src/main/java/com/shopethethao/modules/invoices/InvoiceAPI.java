@@ -108,6 +108,7 @@ public class InvoiceAPI {
     }
 
     @GetMapping("/my-orders")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> getMyOrders() {
         String currentUserId = getAuthenticatedUserId();
         if (currentUserId == null) {
