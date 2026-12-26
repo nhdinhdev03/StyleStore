@@ -30,6 +30,48 @@ public class PaymentProperties {
     private boolean expiryJobEnabled = true;
 
     private SePayProperties sepay = new SePayProperties();
+    private SePayPgProperties sepayPg = new SePayPgProperties();
+
+    @Data
+    public static class SePayPgProperties {
+        private boolean enabled = false;
+        private String env = "sandbox";
+        private String merchantId = "";
+        private String secretKey = "";
+        private String ipnSecretKey = "";
+        private String checkoutUrl = "";
+        private String apiBaseUrl = "";
+        private String paymentMethod = "";
+
+        public boolean isSandboxEnv() {
+            return !"production".equalsIgnoreCase(env != null ? env.trim() : "sandbox");
+        }
+
+        public String resolveCheckoutUrl() {
+            if (!isBlank(checkoutUrl)) return checkoutUrl.trim();
+            return isSandboxEnv()
+                    ? "https://pay-sandbox.sepay.vn/v1/checkout/init"
+                    : "https://pay.sepay.vn/v1/checkout/init";
+        }
+
+        public String resolveApiBaseUrl() {
+            if (!isBlank(apiBaseUrl)) return apiBaseUrl.trim().replaceAll("/+$", "");
+            return isSandboxEnv()
+                    ? "https://pgapi-sandbox.sepay.vn"
+                    : "https://pgapi.sepay.vn";
+        }
+
+        public String resolveIpnSecret() {
+            if (!isBlank(ipnSecretKey)) return ipnSecretKey.trim();
+            return !isBlank(secretKey) ? secretKey.trim() : "";
+        }
+    }
+
+    public boolean isSePayPgReady() {
+        return sepayPg.isEnabled()
+                && !isBlank(sepayPg.getMerchantId())
+                && !isBlank(sepayPg.getSecretKey());
+    }
 
     @Data
     public static class SePayProperties {
@@ -66,6 +108,9 @@ public class PaymentProperties {
     }
 
     public String resolveActiveOnlineProvider() {
+        if (isSePayPgReady()) {
+            return "SEPAY_PG";
+        }
         if (isSePayLiveReady()) {
             return "SEPAY";
         }

@@ -6,8 +6,8 @@ import java.util.Map;
 
 /**
  * Extensible Payment Provider Adapter contract.
- * Currently implemented by SePayPaymentProvider (VietQR + HMAC-SHA256 webhook).
- * Future gateways (payOS, VNPay, MoMo, ZaloPay) plug in cleanly via PaymentProviderRegistry
+ * Currently implemented by SePayPgPaymentProvider and SePayPaymentProvider (VietQR / NAPAS / Cards).
+ * Future gateways can plug in cleanly via PaymentProviderRegistry
  * without altering Invoice or OrderCheckoutService business logic.
  */
 public interface PaymentProvider {

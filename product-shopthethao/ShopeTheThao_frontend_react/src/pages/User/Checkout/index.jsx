@@ -154,27 +154,38 @@ const Checkout = () => {
       .then((cfg) => {
         if (!active || !cfg || !Array.isArray(cfg.methods)) return;
         setPaymentConfigMeta(cfg);
-        const mapped = cfg.methods.map((m) => ({
-          value: m.code,
-          label: m.label,
-          description: m.enabled ? m.description : (m.unavailableReason || m.description),
-          icon: m.code === "cod" ? <Banknote className="w-4 h-4" /> : <QrCode className="w-4 h-4" />,
-          badge: m.sandbox
-            ? "Sandbox"
-            : m.enabled && m.code !== "cod"
-              ? "Tự động 24/7"
-              : !m.enabled
-                ? "Tạm khóa"
-                : null,
-          disabled: !m.enabled,
-        }));
+        const mapped = cfg.methods.map((m) => {
+          const isCod = m.code === "cod";
+          const icon = isCod ? (
+            <Banknote className="w-4 h-4" />
+          ) : (
+            <QrCode className="w-4 h-4" />
+          );
+          const badge = !m.enabled
+            ? "Chưa bật"
+            : m.sandbox
+              ? "Sandbox"
+              : !isCod
+                ? "Ưu tiên"
+                : null;
+          return {
+            value: m.code,
+            label: m.label,
+            description: m.enabled ? m.description : (m.unavailableReason || m.description),
+            icon,
+            badge,
+            disabled: !m.enabled,
+          };
+        });
         setPaymentOptions(mapped);
         setFormData((prev) => {
-          const current = mapped.find((opt) => opt.value === prev.paymentMethod);
-          if (!current || current.disabled) {
-            return { ...prev, paymentMethod: "cod" };
+          if (userPickedPaymentRef.current) {
+            const picked = mapped.find((opt) => opt.value === prev.paymentMethod && !opt.disabled);
+            if (picked) return prev;
           }
-          return prev;
+          // Default to the first enabled method (Ngân hàng / VietQR / Thẻ prioritized -> COD)
+          const firstEnabled = mapped.find((opt) => !opt.disabled);
+          return { ...prev, paymentMethod: firstEnabled?.value || "cod" };
         });
       })
       .catch(() => {
@@ -190,6 +201,7 @@ const Checkout = () => {
   const errorSummaryRef = useRef(null);
   const dirtyFieldsRef = useRef(new Set());
   const redirectedRef = useRef(false);
+  const userPickedPaymentRef = useRef(false);
 
   // Always jump cleanly to the top when order confirmation screen renders
   useEffect(() => {
@@ -1067,8 +1079,8 @@ const Checkout = () => {
                   3. Phương Thức Thanh Toán
                 </h2>
                 {paymentConfigMeta?.expiryMinutes > 0 && formData.paymentMethod !== "cod" && (
-                  <span className="text-[11px] font-mono font-semibold text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-0.5">
-                    Giữ đơn {paymentConfigMeta.expiryMinutes} phút để quét QR
+                  <span className="text-[11px] font-mono font-semibold text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-0.5">
+                    Giữ đơn {paymentConfigMeta.expiryMinutes} phút
                   </span>
                 )}
               </div>
@@ -1078,6 +1090,7 @@ const Checkout = () => {
                 onChange={(val) => {
                   const found = paymentOptions.find((o) => o.value === val);
                   if (found?.disabled) return;
+                  userPickedPaymentRef.current = true;
                   handleFieldChange("paymentMethod", val);
                 }}
                 options={paymentOptions}
@@ -1086,7 +1099,7 @@ const Checkout = () => {
           </div>
 
           {/* Right: Order Summary */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-[84px] p-5 sm:p-6 bg-[#F5F5F5] border border-[#E5E5E5] flex flex-col gap-5">
+          <aside className="lg:col-span-5 lg:sticky lg:top-[116px] p-5 sm:p-6 bg-[#F5F5F5] border border-[#E5E5E5] flex flex-col gap-5">
             <div className="flex items-center justify-between pb-3 border-b border-[#D4D4D4]">
               <h2 className="ss-athletic-heading text-xl font-extrabold text-[#0A0A0A] m-0 leading-none">
                 Đơn Hàng ({itemsToOrder.length} SP)

@@ -11,16 +11,16 @@
 |---|---|---|
 | Audit kiến trúc thanh toán | **DONE** | Đã rà soát toàn bộ `Invoice`, `OrderCheckoutService`, `WebSecurityConfig`, `SQLDUAN.sql`, `Checkout`, `Checkorders`, `Ordershistory`, `Admin/Invoices`, `PrintInvoiceModal`, `EmailUtil`. |
 | Đánh giá nhà cung cấp | **DONE** | Đã đối chiếu tài liệu chính thức của SePay, payOS, VNPay, MoMo, ZaloPay. |
-| Lựa chọn cổng thanh toán | **DONE** | Chọn **SePay (VietQR động Napas 24/7 + Webhook HMAC-SHA256)** song song **COD**. |
-| Backend Integration | **DONE** | Đã tạo module `com.shopethethao.modules.payments` với kiến trúc `PaymentProvider` Adapter mở rộng được. |
-| Frontend Integration | **DONE** | Đã thay bỏ tùy chọn giả `card_sandbox`/`qr_sandbox`; tích hợp `/checkout`, `/payment/:invoiceId`, `/payment/return`, `Checkorders`, `Ordershistory`, `AdminPaymentPanel`. |
+| Lựa chọn cổng thanh toán | **DONE** | Ưu tiên **Ngân hàng / VietQR / Thẻ (`SEPAY_PG` / `SEPAY`)** → **COD** (phù hợp tài khoản cá nhân; đã gỡ hoàn toàn tích hợp ví MoMo theo yêu cầu). *(Xem [HUONG_DAN_CAI_DAT_THANH_TOAN.md](file:///c:/Users/HOANG%20DINH/Desktop/StyleStore/HUONG_DAN_CAI_DAT_THANH_TOAN.md).)* |
+| Backend Integration | **DONE** | Module `com.shopethethao.modules.payments` với `SePayPgPaymentProvider` (`SEPAY_PG`) và `SePayPaymentProvider` (`SEPAY`). |
+| Frontend Integration | **DONE** | Đã tối giản giao diện `/checkout` (tự chọn ưu tiên Ngân hàng / VietQR / Thẻ), `/payment/:invoiceId` (bỏ thuật ngữ kỹ thuật, gập nhật ký, đồng bộ góc vuông `0px`), `/payment/return`, `Checkorders`, `Ordershistory`, `AdminPaymentPanel`. |
 | Database | **DONE** | Đã tạo `migration_payment_v3.sql`, `rollback_payment_v3.sql` và `PaymentSchemaInitializer` tự đồng bộ an toàn khi khởi động (`dbo.Payments`, `dbo.Payment_Events`). |
-| Security | **DONE** | Fail-closed HMAC-SHA256 (`{timestamp}.{raw_body}`) + chống replay ±5 phút, API Key fallback, kiểm tra số tiền/tiền tệ chính xác, khóa dòng `PESSIMISTIC_WRITE`, IDOR/RBAC, chặn giả mạo Return URL. |
-| Unit Test | **DONE** | `.\mvnw.cmd test` đạt **96/96 PASS** (trong đó `PaymentModuleTest`: **18/18 PASS**). |
+| Security | **DONE** | Fail-closed HMAC-SHA256 (`SePay`: `{timestamp}.{raw_body}` ±5 phút, `SePay PG`: Base64 HMAC-SHA256 & `X-Secret-Key` IPN), kiểm tra số tiền/tiền tệ chính xác, khóa dòng `PESSIMISTIC_WRITE`, IDOR/RBAC, chặn giả mạo Return URL. |
+| Unit Test | **DONE** | `.\mvnw.cmd test` đạt **98/98 PASS** (`PaymentModuleTest`: **20/20 PASS**, gồm `SEPAY_PG`, `SEPAY`, và thứ tự ưu tiên `bank_transfer` → `cod`). |
 | Integration Test | **DONE** | Đã kiểm thử phối hợp `PaymentService` ↔ `Invoice` ↔ `ProductSize` ↔ `Voucher` ↔ `PaymentEvent` (Mockito + kiểm chứng API live `:8081` trên SQL Server thật). |
 | Stability Test | **DONE** | Kiểm thử trùng lặp webhook, race-condition `DataIntegrityViolationException`, lệch số tiền, giao dịch đến muộn sau khi hủy/hết hạn, quá hạn giải phóng kho/voucher, lỗi kết nối API đối soát. |
 | End-to-End Test | **DONE** | Đã kiểm thử trực tiếp trên trình duyệt Desktop `1440×900` & Mobile `390×844` (Checkout, Orders, chống giả mạo `/payment/return`, Admin Order Detail `AdminPaymentPanel`). |
-| Sandbox Test | **BLOCKED** | Chưa có tài khoản/thông tin kết nối **SePay Sandbox/Merchant thật** (`SEPAY_ACCOUNT_NUMBER`, `SEPAY_ACCOUNT_NAME`, `SEPAY_WEBHOOK_SECRET`, `SEPAY_API_TOKEN`) để chạy giao dịch ngân hàng thật qua webhook công khai. |
+| Sandbox Test | **BLOCKED** | Đã nhận `MERCHANT ID: SP-TEST-HD629267` trên **SePay Payment Gateway (Sandbox)** và đã tích hợp sẵn `SePayPgPaymentProvider` (`SEPAY_PG`). Đang chờ chủ dự án điền `SEPAY_PG_SECRET_KEY` vào `.env` và mở HTTPS tunnel trỏ IPN `/api/payments/webhook/sepay-pg/ipn` để chạy giao dịch Sandbox thật. |
 | Production Configuration | **DONE** | Đã chuẩn bị đầy đủ biến môi trường tách biệt Sandbox/Production trong `application.properties` và `.env.example`, mặc định fail-closed (`PAYMENT_MOCK_ENABLED=false`, `SEPAY_ENABLED=false`). |
 | Documentation | **DONE** | Hoàn tất tài liệu này kèm hướng dẫn cấu hình Sandbox, Production và checklist vận hành. |
 
@@ -53,7 +53,7 @@
 
 | Nhà cung cấp | Tốc độ tích hợp | Phương thức | Chi phí (theo docs chính thức) | Sandbox | Bảo mật | Techcombank cá nhân | Đối soát / Hoàn tiền |
 |---|---|---|---|---|---|---|---|
-| **SePay** | Rất nhanh (REST + Webhook) | VietQR động Napas 24/7 (mọi app NH VN) | **0đ/tháng**, miễn phí **50 GD/tháng** đầu; nâng cấp theo lượt khi tăng trưởng | **Có** (`userapi-sandbox.sepay.vn/v2`) | **HMAC-SHA256** (`X-SePay-Signature` + `X-SePay-Timestamp` ±5p) hoặc `Apikey` | **Có hỗ trợ trực tiếp** | API v2 `GET /transactions`; hoàn tiền thủ công từ TK chủ shop + đánh dấu `REFUNDED` |
+| **SePay** | Rất nhanh (REST + Webhook) | VietQR động Napas 24/7 (mọi app NH VN) | **0đ/tháng**, miễn phí **50 GD/tháng** đầu; nâng cấp theo lượt khi tăng trưởng | **Có** (`userapi-sandbox.sepay.vn/v2`) | **HMAC-SHA256** (`X-SePay-Signature` + `X-SePay-Timestamp` ±5p) hoặc `Apikey` | **Không có trong danh sách 12 NH liên kết trên `my.sepay.vn`** *(đã kiểm chứng thực tế `25/12/2026`; hỗ trợ `Online · dùng ngay` cho MBBank, TPBank, ACB, VPBank, Sacombank, KienLongBank)* | API v2 `GET /transactions`; hoàn tiền thủ công từ TK chủ shop + đánh dấu `REFUNDED` |
 | **payOS** (Casso) | Rất nhanh (`payos-java` SDK v2) | VietQR động Napas 24/7 | Miễn phí setup/duy trì; gói khởi tạo 100–500–1.000 GD miễn phí tùy ngân hàng | **Không có Sandbox riêng** (phải test tiền thật 2.000đ–5.000đ) | HMAC-SHA256 (`checksumKey`) | **Chưa hỗ trợ liên kết trực tiếp Techcombank** (hỗ trợ MB, BIDV, OCB, KLB, ACB, MSB cho cá nhân) | API `GET /v2/payment-requests/{id}` + `cancel`; hoàn tiền thủ công |
 | **VNPay** | Trung bình – Chậm (duyệt KYC & IPN) | ATM/NAPAS, Visa/Master/JCB, VNPay QR | Phí tích hợp/setup + MDR theo % hợp đồng | Có (`sandbox.vnpayment.vn`) | HMAC-SHA512 (`vnp_SecureHash`) | Yêu cầu hồ sơ merchant doanh nghiệp / HKD | Có QueryDR & Refund API |
 | **MoMo** | Trung bình (pháp nhân) | Ví MoMo, QR, ATM, Thẻ QT | MDR ~1.6–2.5% (ví), ~0.8–1.3% (ATM), ~2.2–3.0% (QT) | Có (`developers.momo.vn`) | HMAC-SHA256 (`secretKey`) | Yêu cầu pháp nhân / giấy phép KD | Có Query & Refund API |
@@ -65,7 +65,7 @@
 
 - **Giải pháp chính triển khai trước:** **SePay (VietQR động Napas 24/7 + Webhook HMAC-SHA256)** song song giữ nguyên **COD**.
 - **Lý do lựa chọn:**
-  1. Tương thích trực tiếp với **tài khoản Techcombank cá nhân** của chủ dự án (khác với payOS chưa liên kết trực tiếp Techcombank, và VNPay/MoMo/ZaloPay yêu cầu hợp đồng doanh nghiệp).
+  1. Cho phép liên kết **`Online · dùng ngay`** không cần hợp đồng doanh nghiệp với 6 ngân hàng cá nhân phổ biến (**MBBank, TPBank, ACB, VPBank, Sacombank, KienLongBank** — đã kiểm chứng trực tiếp trên `my.sepay.vn` ngày `25/12/2026`; **lưu ý:** SePay **không** có Techcombank trong danh sách này). Khách vẫn quét mã QR bằng bất kỳ app ngân hàng nào kể cả Techcombank/MoMo để chuyển vào tài khoản nhận.
   2. **0đ phí khởi tạo/duy trì**, có gói miễn phí 50 GD/tháng để vận hành giai đoạn đầu.
   3. Webhook bảo mật **HMAC-SHA256** chống giả mạo & chống replay, có retry tự động tối đa **7 lần theo dãy Fibonacci (~33 phút)**, và có **API v2** để đối soát bù khi mạng lỗi.
   4. Có **Sandbox API v2** tách biệt Production.
@@ -120,6 +120,7 @@ SePay Server ──(POST /api/payments/webhook/sepay)──► PaymentController
   - `PaymentProvider.java`
   - `PaymentProviderRegistry.java`
   - `SePayPaymentProvider.java`
+  - `SePayPgPaymentProvider.java` *(mới bổ sung cho Cổng thanh toán SePay PG — Sandbox & Production)*
   - `PaymentService.java`
   - `PaymentExpirationScheduler.java`
   - `PaymentController.java`
@@ -145,9 +146,11 @@ SePay Server ──(POST /api/payments/webhook/sepay)──► PaymentController
 | `GET` | `/api/payments/invoice/{invoiceId}/events` | Auth (Chủ đơn / Staff+) | Nhật ký sự kiện xác thực thanh toán của đơn |
 | `POST` | `/api/payments/invoice/{invoiceId}/retry` | Auth (Chủ đơn / Staff+, Rate limit) | Tạo lại mã QR mới khi hết hạn/thất bại (không tạo đơn trùng) |
 | `GET` | `/api/payments/{paymentCode}` | Auth (Chủ đơn / Staff+) | Tra cứu theo mã thanh toán |
+| `GET` | `/api/payments/{paymentCode}/checkout-form` | Auth (Chủ đơn / Staff+) | Trả form POST đã ký Base64 HMAC-SHA256 cho `SEPAY_PG` (không lộ secret key) |
 | `POST` | `/api/payments/{paymentCode}/cancel` | Auth (Chủ đơn / Staff+) | Hủy phiên thanh toán chưa trả tiền |
 | `POST` | `/api/payments/{paymentCode}/sandbox-simulate` | Auth (chặn **403** khi `mock-enabled=false`) | Mô phỏng kiểm thử nội bộ (chỉ dev/QA) |
-| `POST` | `/api/payments/webhook/sepay` | Public server-to-server (Fail-closed HMAC/Apikey) | Nhận biến động số dư từ SePay trên raw body |
+| `POST` | `/api/payments/webhook/sepay` | Public server-to-server (Fail-closed HMAC/Apikey) | Nhận biến động số dư từ SePay Bank Webhook trên raw body |
+| `POST` | `/api/payments/webhook/sepay-pg/ipn` | Public server-to-server (Fail-closed `X-Secret-Key`) | Nhận thông báo IPN từ Cổng thanh toán SePay PG |
 | `GET` | `/api/payments/admin` | `ADMIN`, `MANAGER`, `STAFF` | Danh sách giao dịch thanh toán có lọc & phân trang |
 | `GET` | `/api/payments/admin/{paymentId}/events` | `ADMIN`, `MANAGER`, `STAFF` | Nhật ký sự kiện theo giao dịch |
 | `POST` | `/api/payments/admin/{paymentId}/reconcile` | `ADMIN`, `MANAGER` | Gọi API v2 SePay đối soát bù thủ công |
@@ -182,8 +185,9 @@ SePay Server ──(POST /api/payments/webhook/sepay)──► PaymentController
 ## 10–14. Kết quả kiểm thử thực tế
 
 ### Unit, Integration, Security & Stability Test (`.\mvnw.cmd test`)
-- **Tổng kết Maven:** `Tests run: 96, Failures: 0, Errors: 0, Skipped: 0` — **BUILD SUCCESS**.
-- **`PaymentModuleTest` (18/18 PASS):**
+- **Tổng kết Maven:** `Tests run: 97, Failures: 0, Errors: 0, Skipped: 0` — **BUILD SUCCESS**.
+- **`PaymentModuleTest` (19/19 PASS):**
+  - `sePayPgProvider_buildsValidBase64SignatureAndVerifiesIpn`: kiểm tra ký form `SEPAY_PG` theo đúng thứ tự trường chính thức (Base64 HMAC-SHA256), xác thực `X-Secret-Key` IPN và chặn IPN sai key.
   - Chữ ký HMAC-SHA256 hợp lệ, sửa body bị từ chối, sai secret bị từ chối, replay >5 phút bị từ chối, timestamp lỗi bị từ chối.
   - Fallback `Authorization: Apikey` đúng/sai.
   - Fail-closed khi thiếu secret/API key.

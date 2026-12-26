@@ -305,8 +305,7 @@ public class EmailUtil {
     String paymentMethodLabel = formatPaymentMethodLabel(payMethod);
     boolean isPrepaid = !"COD".equals(payMethod)
         && ("PAID".equals(payStatus) || "REFUNDED".equals(payStatus)
-            || "VNPAY".equals(payMethod) || "MOMO".equals(payMethod)
-            || "ZALOPAY".equals(payMethod) || "CARD".equals(payMethod)
+            || "VNPAY".equals(payMethod) || "ZALOPAY".equals(payMethod) || "CARD".equals(payMethod)
             || "BANK_TRANSFER".equals(payMethod));
 
     String introParagraph = cancelledByAdmin
@@ -536,8 +535,7 @@ public class EmailUtil {
       case "COD" -> "Thanh toán khi nhận hàng (COD)";
       case "CARD" -> "Thẻ tín dụng / Ghi nợ";
       case "PAYOS" -> "Chuyển khoản VietQR (payOS)";
-      case "VNPAY" -> "Ví điện tử & Chuyển khoản VNPay QR";
-      case "MOMO" -> "Ví điện tử MoMo";
+      case "VNPAY" -> "Chuyển khoản VNPay QR";
       case "ZALOPAY" -> "Ví điện tử ZaloPay";
       case "BANK_TRANSFER" -> "Chuyển khoản ngân hàng VietQR";
       default -> escapeHtml(method);

@@ -744,7 +744,6 @@ public class OrderCheckoutService {
             return "CARD";
         }
         if (u.contains("PAYOS")) return "PAYOS";
-        if (u.contains("MOMO")) return "MOMO";
         if (u.contains("VNPAY")) return "VNPAY";
         if (u.contains("ZALO")) return "ZALOPAY";
         if (u.contains("SEPAY") || u.contains("VIETQR") || u.contains("QR")

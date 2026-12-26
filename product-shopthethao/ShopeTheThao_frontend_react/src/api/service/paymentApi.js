@@ -31,6 +31,11 @@ const paymentApi = {
     return res.data;
   },
 
+  getCheckoutForm: async (paymentCode) => {
+    const res = await axiosClient.get(`/payments/${encodeURIComponent(paymentCode)}/checkout-form`);
+    return res.data;
+  },
+
   simulateSandbox: async (paymentCode, outcome = "PAID") => {
     const res = await axiosClient.post(
       `/payments/${encodeURIComponent(paymentCode)}/sandbox-simulate`,

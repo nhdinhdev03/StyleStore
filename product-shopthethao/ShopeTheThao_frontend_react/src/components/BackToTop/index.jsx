@@ -4,7 +4,10 @@ import { ArrowUp } from "lucide-react";
 
 const BackToTop = () => {
   const { pathname } = useLocation();
-  const hasMobileStickyBar = pathname.startsWith("/product/") || pathname.startsWith("/cart");
+  const hasMobileStickyBar =
+    pathname.startsWith("/product/") ||
+    pathname.startsWith("/cart") ||
+    pathname.startsWith("/checkout");
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {

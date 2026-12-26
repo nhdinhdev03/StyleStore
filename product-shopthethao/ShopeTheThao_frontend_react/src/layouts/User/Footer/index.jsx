@@ -17,7 +17,7 @@ import { BrandLogo } from "components/ui";
 import { SovereigntyMark } from "components/User/Auth/AuthShared";
 import { useShop } from "context/ShopContext";
 
-const PAYMENT_BADGES = ["COD", "VNPay QR", "Visa", "Mastercard", "MoMo"];
+const PAYMENT_BADGES = ["COD", "VietQR", "NAPAS", "Visa", "Mastercard"];
 
 const TRUST_ITEMS = [
   { Icon: Truck, label: "Freeship đơn từ 500K" },

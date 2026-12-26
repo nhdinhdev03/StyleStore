@@ -102,43 +102,61 @@ public class PaymentService {
 
     /**
      * Public non-secret payment capabilities for Storefront Checkout UI.
+     * Prioritizes Ngân hàng / VietQR / Thẻ (SePay PG / SePay) -> COD.
      */
     public PaymentConfigDTO getPublicConfig() {
-        String activeOnline = properties.resolveActiveOnlineProvider();
-        boolean onlineAvailable = !"UNAVAILABLE".equals(activeOnline);
-        boolean sandboxMode = "MOCK_SANDBOX".equals(activeOnline);
+        String bankProvider = properties.resolveActiveOnlineProvider();
+        boolean bankAvailable = !"UNAVAILABLE".equals(bankProvider);
+        boolean isPg = SePayPgPaymentProvider.PROVIDER_CODE.equals(bankProvider);
+        boolean bankSandbox = "MOCK_SANDBOX".equals(bankProvider)
+                || (isPg && properties.getSepayPg().isSandboxEnv());
         String bankDisplay = resolveBankDisplayName();
 
         List<PaymentConfigDTO.PaymentMethodOption> methods = new ArrayList<>();
+
+        // 1. Prioritized: Bank transfer / VietQR / Cards (SePay PG or SePay Bank Webhook)
+        String bankLabel;
+        String bankDesc;
+        if (isPg) {
+            bankLabel = "Ngân hàng / VietQR / Thẻ";
+            bankDesc = bankSandbox
+                    ? "Thử nghiệm VietQR, NAPAS hoặc thẻ quốc tế qua SePay Sandbox."
+                    : "VietQR, NAPAS QR hoặc thẻ Visa/Master/JCB qua SePay.";
+        } else if ("MOCK_SANDBOX".equals(bankProvider)) {
+            bankLabel = "Ngân hàng / VietQR";
+            bankDesc = "Kiểm thử nội bộ mã VietQR (không trừ tiền thật).";
+        } else {
+            bankLabel = "Ngân hàng / VietQR";
+            bankDesc = bankDisplay != null
+                    ? "Quét QR chuyển khoản tới " + bankDisplay + " — tự động xác nhận."
+                    : "Quét QR bằng mọi app ngân hàng Việt Nam — tự động xác nhận.";
+        }
+        methods.add(PaymentConfigDTO.PaymentMethodOption.builder()
+                .code("bank_transfer")
+                .label(bankLabel)
+                .description(bankDesc)
+                .enabled(bankAvailable)
+                .sandbox(bankSandbox)
+                .provider(bankAvailable ? bankProvider : SePayPaymentProvider.PROVIDER_CODE)
+                .unavailableReason(bankAvailable
+                        ? null
+                        : "Thanh toán ngân hàng tạm thời chưa kích hoạt tài khoản nhận tiền.")
+                .build());
+
+        // 2. Cash on delivery (always available)
         methods.add(PaymentConfigDTO.PaymentMethodOption.builder()
                 .code("cod")
-                .label("Thanh toán khi nhận hàng (COD)")
-                .description("Kiểm tra gói hàng và thanh toán tiền mặt trực tiếp cho đơn vị vận chuyển.")
+                .label("Tiền mặt (COD)")
+                .description("Kiểm tra gói hàng và trả tiền mặt khi nhận.")
                 .enabled(true)
                 .sandbox(false)
                 .provider("COD")
                 .build());
 
-        methods.add(PaymentConfigDTO.PaymentMethodOption.builder()
-                .code("bank_transfer")
-                .label(sandboxMode
-                        ? "Chuyển khoản VietQR tự động (Sandbox kiểm thử)"
-                        : "Chuyển khoản VietQR 24/7 (Tự động xác nhận)")
-                .description(sandboxMode
-                        ? "Chế độ kiểm thử nội bộ mô phỏng webhook HMAC-SHA256 của SePay — không trừ tiền thật."
-                        : "Quét mã QR bằng bất kỳ ứng dụng ngân hàng VN nào (" + bankDisplay + " qua SePay). Đơn hàng tự xác nhận sau khi nhận tiền.")
-                .enabled(onlineAvailable)
-                .sandbox(sandboxMode)
-                .provider(onlineAvailable ? activeOnline : "SEPAY")
-                .unavailableReason(onlineAvailable
-                        ? null
-                        : "Chuyển khoản VietQR tạm thời chưa kích hoạt tài khoản nhận tiền. Vui lòng chọn COD.")
-                .build());
-
         return PaymentConfigDTO.builder()
-                .activeOnlineProvider(activeOnline)
-                .onlineAvailable(onlineAvailable)
-                .sandboxMode(sandboxMode)
+                .activeOnlineProvider(bankProvider)
+                .onlineAvailable(bankAvailable)
+                .sandboxMode(bankAvailable && bankSandbox)
                 .expiryMinutes(Math.max(5, properties.getExpiryMinutes()))
                 .bankDisplayName(bankDisplay)
                 .methods(methods)
@@ -158,7 +176,7 @@ public class PaymentService {
         }
         if (!properties.isOnlinePaymentAvailable()) {
             throw new IllegalStateException(
-                    "Thanh toán chuyển khoản trực tuyến tạm thời chưa sẵn sàng. Vui lòng chọn thanh toán khi nhận hàng (COD).");
+                    "Thanh toán chuyển khoản trực tuyến tạm thời chưa sẵn sàng. Vui lòng chọn tiền mặt (COD).");
         }
     }
 
@@ -361,6 +379,42 @@ public class PaymentService {
     }
 
     /**
+     * Handles SePay Payment Gateway IPN (POST /api/payments/webhook/sepay-pg/ipn).
+     * Fail-closed X-Secret-Key verification inside SePayPgPaymentProvider.
+     */
+    public WebhookOutcome handleSePayPgIpn(String rawBody, Map<String, String> headers) {
+        PaymentProvider provider = providerRegistry.getProvider(SePayPgPaymentProvider.PROVIDER_CODE);
+        PaymentProvider.WebhookParseResult parsed = provider.verifyAndParseWebhook(rawBody, headers);
+        if (!parsed.signatureValid()) {
+            log.warn("Rejected SePay PG IPN: {}", parsed.rejectionReason());
+            recordEventSafe(null, null, SePayPgPaymentProvider.PROVIDER_CODE, null, "WEBHOOK_REJECTED",
+                    null, null, null, false, parsed.rejectionReason(), "SYSTEM_WEBHOOK");
+            return WebhookOutcome.unauthorized(parsed.rejectionReason());
+        }
+        return processVerifiedWebhook(SePayPgPaymentProvider.PROVIDER_CODE, parsed, "SYSTEM_WEBHOOK");
+    }
+
+    /**
+     * Generates a backend-signed HTML POST form payload for redirecting to SePay PG hosted checkout.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> buildSePayPgCheckoutForm(String paymentCode, String actorId, boolean isStaffOrAdmin) {
+        Payment payment = paymentDAO.findByPaymentCodeIgnoreCase(paymentCode)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy giao dịch thanh toán."));
+        Invoice invoice = invoiceDAO.findById(payment.getInvoiceId())
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy đơn hàng liên quan."));
+        assertInvoiceAccess(invoice, actorId, isStaffOrAdmin);
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            throw new IllegalStateException("Giao dịch không ở trạng thái chờ thanh toán (" + payment.getStatus() + ").");
+        }
+        if (!SePayPgPaymentProvider.PROVIDER_CODE.equalsIgnoreCase(payment.getProvider())) {
+            throw new IllegalStateException("Giao dịch này không sử dụng cổng SePay PG.");
+        }
+        SePayPgPaymentProvider pg = (SePayPgPaymentProvider) providerRegistry.getProvider(SePayPgPaymentProvider.PROVIDER_CODE);
+        return pg.buildSignedCheckoutForm(payment);
+    }
+
+    /**
      * Shared verified webhook state machine used by both real SePay webhooks and guarded local sandbox simulations.
      */
     public WebhookOutcome processVerifiedWebhook(
@@ -390,7 +444,37 @@ public class PaymentService {
             return WebhookOutcome.duplicate("Webhook trùng lặp — đã xử lý trước đó.");
         }
 
-        // 2. Ignore outbound transfers cleanly (still ACK 200 so provider doesn't retry)
+        // 2. Ignore outbound transfers cleanly (still ACK 200 so provider doesn't retry); handle explicit "failed" IPN safely
+        if ("failed".equalsIgnoreCase(parsed.transferType())) {
+            if (!isBlank(parsed.paymentCode())) {
+                Optional<Payment> failedOpt = paymentDAO.findByPaymentCodeForUpdate(parsed.paymentCode());
+                if (failedOpt.isPresent()) {
+                    Payment p = failedOpt.get();
+                    if (p.getStatus() == PaymentStatus.PENDING) {
+                        Invoice inv = invoiceDAO.findByIdForUpdate(p.getInvoiceId()).orElse(null);
+                        p.setStatus(PaymentStatus.FAILED);
+                        p.setFailureReason(truncate(parsed.description(), 280));
+                        if (parsed.sanitizedPayload() != null) {
+                            p.setRawPayload(parsed.sanitizedPayload());
+                        }
+                        paymentDAO.save(p);
+                        if (inv != null && "PENDING".equalsIgnoreCase(inv.getPrimaryPaymentStatus())) {
+                            inv.setPaymentStatus("FAILED");
+                            inv.setUpdatedAt(LocalDateTime.now());
+                            invoiceDAO.save(inv);
+                        }
+                        recordEvent(p.getId(), p.getInvoiceId(), providerCode, parsed.providerEventId(), "FAILED",
+                                PaymentStatus.PENDING.name(), PaymentStatus.FAILED.name(), parsed.amount(), true,
+                                truncate(parsed.description(), 400), actorId);
+                        return WebhookOutcome.ignored("Đã ghi nhận giao dịch thất bại từ cổng thanh toán.");
+                    }
+                }
+            }
+            recordEvent(null, null, providerCode, parsed.providerEventId(), "FAILED_IGNORED",
+                    null, null, parsed.amount(), true,
+                    truncate(parsed.description(), 400), actorId);
+            return WebhookOutcome.ignored("Đã ghi nhận thông báo thất bại.");
+        }
         if (!isBlank(parsed.transferType()) && !"in".equalsIgnoreCase(parsed.transferType())) {
             recordEvent(null, null, providerCode, parsed.providerEventId(), "IGNORED_OUTBOUND",
                     null, null, parsed.amount(), true,
@@ -840,7 +924,11 @@ public class PaymentService {
     }
 
     private Payment createOnlineAttemptLocked(Invoice invoice, String canonicalMethod, int attemptNo, String actorId) {
-        PaymentProvider provider = providerRegistry.getProvider(SePayPaymentProvider.PROVIDER_CODE);
+        String activeCode = properties.resolveActiveOnlineProvider();
+        String providerLookup = SePayPgPaymentProvider.PROVIDER_CODE.equals(activeCode)
+                ? SePayPgPaymentProvider.PROVIDER_CODE
+                : SePayPaymentProvider.PROVIDER_CODE;
+        PaymentProvider provider = providerRegistry.getProvider(providerLookup);
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(Math.max(5, properties.getExpiryMinutes()));
         String paymentCode = buildPaymentCode(invoice.getId(), attemptNo);
         BigDecimal amount = normalizeMoney(invoice.getTotalAmount());
@@ -871,12 +959,13 @@ public class PaymentService {
         payment.setExpiresAt(expiresAt);
 
         Payment saved = paymentDAO.save(payment);
-        recordEvent(saved.getId(), invoice.getId(), saved.getProvider(), null, "CREATED",
-                null, PaymentStatus.PENDING.name(), amount, null,
-                instruction.sandbox()
+        String createdMsg = SePayPgPaymentProvider.PROVIDER_CODE.equals(saved.getProvider())
+                ? "Tạo phiên thanh toán trên cổng SePay PG (" + (instruction.sandbox() ? "Sandbox" : "Production") + ")."
+                : instruction.sandbox()
                         ? "Tạo mã thanh toán ở chế độ Sandbox kiểm thử."
-                        : "Tạo mã VietQR động qua SePay (" + instruction.bankCode() + ").",
-                actorId);
+                        : "Tạo mã VietQR động qua SePay (" + instruction.bankCode() + ").";
+        recordEvent(saved.getId(), invoice.getId(), saved.getProvider(), null, "CREATED",
+                null, PaymentStatus.PENDING.name(), amount, null, createdMsg, actorId);
         return saved;
     }
 
@@ -1037,7 +1126,10 @@ public class PaymentService {
     }
 
     public PaymentSummaryDTO toSummaryDTO(Payment p, Invoice invoice) {
-        boolean isSandbox = "MOCK_SANDBOX".equalsIgnoreCase(p.getProvider());
+        boolean isMock = "MOCK_SANDBOX".equalsIgnoreCase(p.getProvider());
+        boolean isPgSandbox = SePayPgPaymentProvider.PROVIDER_CODE.equalsIgnoreCase(p.getProvider())
+                && properties.getSepayPg().isSandboxEnv();
+        boolean isSandbox = isMock || isPgSandbox;
         boolean retryable = isOnlineMethod(p.getMethod())
                 && p.getStatus().isRetryable()
                 && (invoice == null
@@ -1178,7 +1270,7 @@ public class PaymentService {
         PaymentProperties.SePayProperties sp = properties.getSepay();
         if (!isBlank(sp.getBankDisplayName())) return sp.getBankDisplayName().trim();
         if (!isBlank(sp.getBankCode())) return sp.getBankCode().trim();
-        return "Techcombank";
+        return null;
     }
 
     private static BigDecimal normalizeMoney(BigDecimal val) {

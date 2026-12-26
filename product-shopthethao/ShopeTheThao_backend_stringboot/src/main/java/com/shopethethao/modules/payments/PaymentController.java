@@ -101,6 +101,30 @@ public class PaymentController {
                 paymentCode, outcome, getAuthenticatedUserId(), isStaffOrAdmin()));
     }
 
+    /** Signed POST form fields to redirect browser straight to SePay PG hosted checkout. */
+    @GetMapping("/{paymentCode}/checkout-form")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Map<String, Object>> getCheckoutForm(@PathVariable String paymentCode) {
+        return ResponseEntity.ok(paymentService.buildSePayPgCheckoutForm(
+                paymentCode, getAuthenticatedUserId(), isStaffOrAdmin()));
+    }
+
+    /**
+     * SePay Payment Gateway IPN endpoint (VietQR / NAPAS QR / International Cards).
+     * Publicly reachable by SePay, fail-closed X-Secret-Key verified inside SePayPgPaymentProvider.
+     */
+    @PostMapping("/webhook/sepay-pg/ipn")
+    public ResponseEntity<Map<String, Object>> sepayPgIpn(
+            @RequestBody String rawBody,
+            @RequestHeader Map<String, String> headers) {
+        PaymentService.WebhookOutcome outcome = paymentService.handleSePayPgIpn(rawBody, headers);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("success", outcome.success());
+        body.put("status", outcome.status());
+        body.put("message", outcome.message());
+        return ResponseEntity.status(outcome.httpStatus()).body(body);
+    }
+
     /**
      * SePay server-to-server Webhook endpoint.
      * Publicly reachable by SePay, fail-closed HMAC-SHA256 / API Key verified inside SePayPaymentProvider.

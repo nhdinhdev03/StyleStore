@@ -371,15 +371,17 @@ export const RadioGroup = ({
                 )}
               </span>
               <span className="flex-1 min-w-0">
-                <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  {opt.icon && (
-                    <span className="text-ink-secondary" aria-hidden="true">
-                      {opt.icon}
-                    </span>
-                  )}
-                  <span>{opt.label}</span>
+                <span className="flex items-center justify-between gap-2 text-sm font-semibold text-ink">
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    {opt.icon && (
+                      <span className="text-ink-secondary shrink-0" aria-hidden="true">
+                        {opt.icon}
+                      </span>
+                    )}
+                    <span className="leading-snug truncate">{opt.label}</span>
+                  </span>
                   {opt.badge && (
-                    <span className="ml-auto text-xs font-mono text-ink-secondary">
+                    <span className="shrink-0 text-[10.5px] font-mono font-bold uppercase tracking-[0.04em] px-1.5 py-0.5 border border-line bg-canvas text-ink-secondary whitespace-nowrap">
                       {opt.badge}
                     </span>
                   )}

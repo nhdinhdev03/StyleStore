@@ -589,13 +589,34 @@ function Checkorders() {
                   Ghi chú / Thanh toán
                 </p>
                 <p className="text-[#0A0A0A] m-0">{selectedOrder.note || "Không có ghi chú"}</p>
-                {(selectedOrder.paymentMethod || selectedOrder.detailedInvoices?.[0]?.paymentMethod) && (
-                  <p className="text-xs text-[#525252] mt-1 inline-flex items-center gap-1.5 m-0">
-                    <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
-                    {selectedOrder.paymentMethod || selectedOrder.detailedInvoices[0].paymentMethod}
-                    {selectedOrder.paymentStatus ? ` · ${selectedOrder.paymentStatus}` : ""}
-                  </p>
-                )}
+                {(selectedOrder.paymentMethod || selectedOrder.detailedInvoices?.[0]?.paymentMethod) && (() => {
+                  const rawMethod = String(selectedOrder.paymentMethod || selectedOrder.detailedInvoices[0].paymentMethod || "COD").toUpperCase();
+                  const rawStatus = String(selectedOrder.paymentStatus || "").toUpperCase();
+                  const methodLabel = {
+                    BANK_TRANSFER: "Ngân hàng / VietQR",
+                    SEPAY_PG: "Cổng SePay",
+                    PAYOS: "payOS / VietQR",
+                    VNPAY: "VNPay",
+                    ZALOPAY: "ZaloPay",
+                    CARD: "Thẻ quốc tế",
+                    COD: "Thanh toán khi nhận hàng",
+                  }[rawMethod] || rawMethod;
+                  const statusLabel = {
+                    PAID: "Đã thanh toán",
+                    PENDING: "Chờ thanh toán",
+                    UNPAID: "Chưa thanh toán",
+                    FAILED: "Thất bại",
+                    EXPIRED: "Hết hạn",
+                    REFUNDED: "Đã hoàn tiền",
+                  }[rawStatus] || rawStatus;
+                  return (
+                    <p className="text-xs text-[#525252] mt-1 inline-flex items-center gap-1.5 m-0">
+                      <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
+                      {methodLabel}
+                      {statusLabel ? ` · ${statusLabel}` : ""}
+                    </p>
+                  );
+                })()}
               </div>
             </div>
 

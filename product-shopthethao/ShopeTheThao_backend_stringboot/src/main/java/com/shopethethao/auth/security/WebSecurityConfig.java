@@ -203,7 +203,7 @@ public class WebSecurityConfig {
                 // Public feedback submission, AI shopping assistant, payment capabilities & signed gateway webhooks
                 auth.requestMatchers(HttpMethod.POST, "/api/feedback/submit", "/api/ai/chat").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/ai/status", "/api/payments/config").permitAll();
-                // Gateway webhooks are fail-closed via HMAC-SHA256 / API Key inside SePayPaymentProvider
+                // Gateway webhooks are fail-closed via HMAC-SHA256 / X-Secret-Key / API Key inside PaymentProvider adapters
                 auth.requestMatchers(HttpMethod.POST, "/api/payments/webhook/**").permitAll();
                 auth.requestMatchers(HttpMethod.POST, "/api/payments/admin/*/reconcile", "/api/payments/admin/*/refund").hasAnyRole("ADMIN", "MANAGER");
                 auth.requestMatchers("/api/payments/admin/**").hasAnyRole("ADMIN", "MANAGER", "STAFF");

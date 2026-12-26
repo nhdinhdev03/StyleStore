@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Registry resolving PaymentProvider adapters by code.
- * Adding a new gateway (e.g., payOS, VNPay, MoMo) only requires declaring a Spring @Component implementing PaymentProvider.
+ * Adding a new gateway only requires declaring a Spring @Component implementing PaymentProvider.
  */
 @Component
 public class PaymentProviderRegistry {

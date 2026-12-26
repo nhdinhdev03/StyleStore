@@ -69,9 +69,9 @@ class PaymentModuleTest {
         properties.setExpiryMinutes(15);
         properties.setWebhookMaxDriftSeconds(300);
         properties.getSepay().setEnabled(true);
-        properties.getSepay().setBankCode("Techcombank");
-        properties.getSepay().setBankDisplayName("Techcombank");
-        properties.getSepay().setAccountNumber("19038889990001");
+        properties.getSepay().setBankCode("MBBank");
+        properties.getSepay().setBankDisplayName("MBBank");
+        properties.getSepay().setAccountNumber("0123456789");
         properties.getSepay().setAccountName("NGUYEN HOANG DINH");
         properties.getSepay().setWebhookSecret(TEST_SECRET);
 
@@ -142,16 +142,11 @@ class PaymentModuleTest {
         String sig = "sha256=" + PaymentSignatureUtil.hmacSha256Hex(now + "." + body, TEST_SECRET);
 
         assertTrue(PaymentSignatureUtil.verifySePayHmac(body, String.valueOf(now), sig, TEST_SECRET, now, 300));
-        // Tampered body
         String tampered = body.replace("500000", "1000");
         assertFalse(PaymentSignatureUtil.verifySePayHmac(tampered, String.valueOf(now), sig, TEST_SECRET, now, 300));
-        // Wrong secret
         assertFalse(PaymentSignatureUtil.verifySePayHmac(body, String.valueOf(now), sig, "wrong-secret", now, 300));
-        // Replay attack (timestamp older than 5 min)
         assertFalse(PaymentSignatureUtil.verifySePayHmac(body, String.valueOf(now - 600), sig, TEST_SECRET, now, 300));
-        // Malformed timestamp
         assertFalse(PaymentSignatureUtil.verifySePayHmac(body, "not-a-timestamp", sig, TEST_SECRET, now, 300));
-        // API Key fallback check
         assertTrue(PaymentSignatureUtil.verifySePayApiKey("Apikey " + TEST_API_KEY, TEST_API_KEY));
         assertFalse(PaymentSignatureUtil.verifySePayApiKey("Apikey wrong", TEST_API_KEY));
         assertFalse(PaymentSignatureUtil.verifySePayApiKey("Bearer " + TEST_API_KEY, TEST_API_KEY));
@@ -179,8 +174,8 @@ class PaymentModuleTest {
                         59, "SS0005901", new BigDecimal("500000.00"), "StyleStore", LocalDateTime.now().plusMinutes(15)));
         assertFalse(instr.sandbox());
         assertEquals("SEPAY", instr.provider());
-        assertTrue(instr.qrUrl().contains("acc=19038889990001"));
-        assertTrue(instr.qrUrl().contains("bank=Techcombank"));
+        assertTrue(instr.qrUrl().contains("acc=0123456789"));
+        assertTrue(instr.qrUrl().contains("bank=MBBank"));
         assertTrue(instr.qrUrl().contains("amount=500000"));
         assertTrue(instr.qrUrl().contains("des=SS0005901"));
     }
@@ -206,7 +201,6 @@ class PaymentModuleTest {
         assertTrue(PaymentStatus.PROCESSING.canTransitionTo(PaymentStatus.PAID));
         assertTrue(PaymentStatus.PAID.canTransitionTo(PaymentStatus.REFUNDED));
 
-        // Forbidden backwards / double transitions
         assertFalse(PaymentStatus.PAID.canTransitionTo(PaymentStatus.FAILED));
         assertFalse(PaymentStatus.PAID.canTransitionTo(PaymentStatus.PENDING));
         assertFalse(PaymentStatus.PAID.canTransitionTo(PaymentStatus.EXPIRED));
@@ -221,7 +215,7 @@ class PaymentModuleTest {
     @Test
     void handleSePayWebhook_validSignatureMarksPaidAndConfirmsInvoice() {
         stubTransactionTemplate();
-        String raw = "{\"id\":9001,\"gateway\":\"Techcombank\",\"accountNumber\":\"19038889990001\","
+        String raw = "{\"id\":9001,\"gateway\":\"MBBank\",\"accountNumber\":\"0123456789\","
                 + "\"code\":\"SS0005901\",\"content\":\"SS0005901\",\"transferType\":\"in\","
                 + "\"transferAmount\":500000,\"referenceCode\":\"FT260001\"}";
         Map<String, String> headers = signSePayHeaders(raw, Instant.now().getEpochSecond());
@@ -268,14 +262,12 @@ class PaymentModuleTest {
         String raw = "{\"id\":9003,\"content\":\"SS0005901\",\"transferType\":\"in\",\"transferAmount\":500000}";
         Map<String, String> headers = signSePayHeaders(raw, Instant.now().getEpochSecond());
 
-        // Case A: Exact event ID already seen
         when(paymentEventDAO.existsByProviderAndProviderEventId("SEPAY", "9003")).thenReturn(true);
         PaymentService.WebhookOutcome dupA = paymentService.handleSePayWebhook(raw, headers);
         assertEquals(200, dupA.httpStatus());
         assertEquals("DUPLICATE_IGNORED", dupA.status());
         verify(paymentDAO, never()).save(any());
 
-        // Case B: Different event ID arriving after payment is already PAID
         pendingPayment.setStatus(PaymentStatus.PAID);
         String raw2 = "{\"id\":9004,\"content\":\"SS0005901\",\"transferType\":\"in\",\"transferAmount\":500000}";
         Map<String, String> headers2 = signSePayHeaders(raw2, Instant.now().getEpochSecond());
@@ -341,7 +333,6 @@ class PaymentModuleTest {
         assertEquals(200, outcome.httpStatus());
         assertFalse(outcome.success());
         assertEquals("LATE_PAYMENT_REVIEW", outcome.status());
-        // Must NOT resurrect cancelled order automatically
         assertEquals(InvoiceStatus.CANCELLED, onlineInvoice.getStatus());
         assertEquals(PaymentStatus.EXPIRED, pendingPayment.getStatus());
     }
@@ -457,7 +448,6 @@ class PaymentModuleTest {
         assertEquals("VNPAY", OrderCheckoutService.normalizePaymentMethod("vnpay"));
         assertEquals("COD", OrderCheckoutService.normalizePaymentMethod("cod"));
 
-        // Verify DELIVERED does NOT falsely mark unpaid online order as PAID
         OrderCheckoutService svc = new OrderCheckoutService();
         InvoiceDAO invDao = mock(InvoiceDAO.class);
         CancelReasonDAO crDao = mock(CancelReasonDAO.class);
@@ -478,7 +468,6 @@ class PaymentModuleTest {
         assertEquals("PENDING", onlineInvoice.getPaymentStatus());
         assertNull(onlineInvoice.getPaidAt());
 
-        // Customer cannot self-cancel an already PAID online order
         Invoice paidOnline = new Invoice();
         paidOnline.setId(60);
         paidOnline.setUser(owner);
@@ -492,5 +481,70 @@ class PaymentModuleTest {
         cancel.setCancelReasonId(1);
         assertThrows(IllegalStateException.class,
                 () -> svc.updateInvoiceStatus(60, cancel, "user-owner", false));
+    }
+
+    // ------------------------------------------------------------------
+    // 5. SEPAY PAYMENT GATEWAY (PG) CHECKOUT SIGNATURE & IPN TESTS
+    // ------------------------------------------------------------------
+    @Test
+    void sePayPgProvider_buildsValidBase64SignatureAndVerifiesIpn() {
+        PaymentProperties pgProps = new PaymentProperties();
+        pgProps.getSepayPg().setEnabled(true);
+        pgProps.getSepayPg().setEnv("sandbox");
+        pgProps.getSepayPg().setMerchantId("SP-TEST-DEMO123");
+        pgProps.getSepayPg().setSecretKey("spsk_test_secret_123456");
+
+        SePayPgPaymentProvider pg = new SePayPgPaymentProvider(pgProps, new ObjectMapper());
+        pg.setFrontendUrl("http://localhost:3000");
+
+        assertTrue(pg.isConfigured());
+        assertEquals("SEPAY_PG", pgProps.resolveActiveOnlineProvider());
+
+        Map<String, Object> form = pg.buildSignedCheckoutForm(pendingPayment);
+        assertEquals("https://pay-sandbox.sepay.vn/v1/checkout/init", form.get("actionUrl"));
+        assertEquals(true, form.get("sandbox"));
+
+        @SuppressWarnings("unchecked")
+        Map<String, String> fields = (Map<String, String>) form.get("fields");
+        assertEquals("SP-TEST-DEMO123", fields.get("merchant"));
+        assertEquals("500000", fields.get("order_amount"));
+        assertEquals("SS0005901", fields.get("order_invoice_number"));
+        assertEquals("http://localhost:3000/payment/59", fields.get("success_url"));
+        assertNotNull(fields.get("signature"));
+        assertEquals(fields.get("signature"),
+                SePayPgPaymentProvider.computeCheckoutSignature(fields, "spsk_test_secret_123456"));
+
+        String ipnBody = "{\"timestamp\":1757058220,\"notification_type\":\"ORDER_PAID\","
+                + "\"order\":{\"order_id\":\"NP123\",\"order_status\":\"CAPTURED\",\"order_currency\":\"VND\","
+                + "\"order_amount\":\"500000.00\",\"order_invoice_number\":\"SS0005901\"},"
+                + "\"transaction\":{\"id\":\"TX-PG-1\",\"reference_code\":\"REF-PG-1\"}}";
+
+        assertFalse(pg.verifyAndParseWebhook(ipnBody, Map.of()).signatureValid());
+        assertFalse(pg.verifyAndParseWebhook(ipnBody, Map.of("X-Secret-Key", "wrong")).signatureValid());
+
+        PaymentProvider.WebhookParseResult parsed = pg.verifyAndParseWebhook(
+                ipnBody, Map.of("X-Secret-Key", "spsk_test_secret_123456"));
+        assertTrue(parsed.signatureValid());
+        assertEquals("SS0005901", parsed.paymentCode());
+        assertEquals("in", parsed.transferType());
+        assertEquals(new BigDecimal("500000.00"), parsed.amount());
+        assertEquals("TX-PG-1", parsed.providerTxId());
+    }
+
+    // ------------------------------------------------------------------
+    // 6. PUBLIC CONFIG PRIORITIZES BANK / VIETQR / CARD -> COD
+    // ------------------------------------------------------------------
+    @Test
+    void publicConfig_prioritizesBankVietQrBeforeCod() {
+        properties.setMockEnabled(true);
+        properties.getSepay().setEnabled(false);
+        PaymentConfigDTO cfg = paymentService.getPublicConfig();
+
+        assertEquals(2, cfg.getMethods().size());
+        assertEquals("bank_transfer", cfg.getMethods().get(0).getCode());
+        assertEquals("cod", cfg.getMethods().get(1).getCode());
+        assertTrue(cfg.getMethods().get(0).isEnabled());
+        assertTrue(cfg.getMethods().get(0).isSandbox());
+        assertTrue(cfg.getMethods().get(1).isEnabled());
     }
 }

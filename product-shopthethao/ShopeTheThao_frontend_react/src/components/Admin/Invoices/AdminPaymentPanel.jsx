@@ -16,6 +16,15 @@ const STATUS_TAG = {
   REFUNDED: { label: "Đã hoàn tiền", color: "purple" },
 };
 
+const METHOD_LABELS = {
+  BANK_TRANSFER: "Ngân hàng / VietQR",
+  CARD: "Thẻ quốc tế",
+  PAYOS: "payOS",
+  VNPAY: "VNPay",
+  ZALOPAY: "ZaloPay",
+  COD: "COD",
+};
+
 const AdminPaymentPanel = ({ invoiceId, onPaymentUpdated }) => {
   const [payment, setPayment] = useState(null);
   const [events, setEvents] = useState([]);
@@ -96,7 +105,10 @@ const AdminPaymentPanel = ({ invoiceId, onPaymentUpdated }) => {
           <Tag color={tagMeta.color} style={{ margin: 0 }}>
             {tagMeta.label}
           </Tag>
-          <span className="px-2 py-0.5 bg-[#f4f4f5] border border-[#e4e4e7] rounded text-[11px] font-mono text-[#52525b]">
+          <span className="px-2 py-0.5 bg-[#f4f4f5] border border-[#e4e4e7] rounded text-[11px] font-medium text-[#52525b]">
+            {METHOD_LABELS[String(payment.method || "").toUpperCase()] || payment.method}
+          </span>
+          <span className="px-2 py-0.5 bg-[#f4f4f5] border border-[#e4e4e7] rounded text-[11px] font-mono text-[#71717a]">
             {payment.provider}
           </span>
           {payment.sandbox && (

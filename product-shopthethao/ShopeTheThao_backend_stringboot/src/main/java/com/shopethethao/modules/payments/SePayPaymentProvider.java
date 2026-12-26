@@ -94,7 +94,7 @@ public class SePayPaymentProvider implements PaymentProvider {
         }
 
         // Dev/QA local sandbox placeholder (only reachable when app.payment.mock-enabled=true)
-        String demoBank = isBlank(sp.getBankCode()) ? "Techcombank" : sp.getBankCode().trim();
+        String demoBank = isBlank(sp.getBankCode()) ? "Ngân hàng Sandbox" : sp.getBankCode().trim();
         String demoAcc = isBlank(sp.getAccountNumber()) ? "SANDBOX-00000000" : sp.getAccountNumber().trim();
         String demoName = isBlank(sp.getAccountName()) ? "STYLESTORE SANDBOX" : sp.getAccountName().trim();
         return new PaymentInstruction(

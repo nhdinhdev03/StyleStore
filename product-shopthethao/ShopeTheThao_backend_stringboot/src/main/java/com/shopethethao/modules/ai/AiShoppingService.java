@@ -99,7 +99,7 @@ public class AiShoppingService {
             - Thời gian giao hàng dự kiến: 1–4 ngày làm việc tùy khu vực.
             - Đổi size / hoàn trả tận nhà miễn phí trong 30 ngày.
             - Cam kết hàng chính hãng 100%.
-            - Thanh toán hỗ trợ: COD (tiền mặt khi nhận hàng), VNPay QR, Visa, Mastercard, MoMo.
+            - Thanh toán hỗ trợ: Ngân hàng / VietQR / NAPAS QR, Thẻ quốc tế (Visa, Mastercard, JCB) và COD (tiền mặt khi nhận hàng).
             - Hotline hỗ trợ: 1900 6868 (08:00–21:00) | Email: support@stylestore.vn
             - Địa chỉ cửa hàng: 128 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh.
             """;
@@ -684,10 +684,10 @@ public class AiShoppingService {
                     + "- Hotline: **1900 6868** (08:00–21:00 hằng ngày).\n"
                     + "- Email: **support@stylestore.vn**.";
         }
-        if (containsAny(norm, "thanh toan", "chuyen khoan", "cod", "vnpay", "momo", "the visa")) {
+        if (containsAny(norm, "thanh toan", "chuyen khoan", "cod", "vietqr", "ngan hang", "the visa")) {
             return "**Phương thức thanh toán tại StyleStore:**\n"
-                    + "- Thanh toán tiền mặt khi nhận hàng (**COD**).\n"
-                    + "- Thanh toán điện tử: **VNPay QR**, **Visa / Mastercard**, **MoMo**.";
+                    + "- **Ngân hàng / VietQR / Thẻ quốc tế** (VietQR, NAPAS QR, Visa / Mastercard / JCB).\n"
+                    + "- Thanh toán tiền mặt khi nhận hàng (**COD**).";
         }
         return null;
     }
