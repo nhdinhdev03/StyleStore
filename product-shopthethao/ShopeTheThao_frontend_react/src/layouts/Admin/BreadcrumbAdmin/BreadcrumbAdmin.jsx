@@ -25,7 +25,6 @@ const ADMIN_PATH_META = {
   [ADMIN_ROUTES.USERS.ACCOUNTSLOCK]: { group: "Khách hàng & Nhân sự", title: "Tài khoản bị khóa" },
   [ADMIN_ROUTES.USERS.ROLES]: { group: "Khách hàng & Nhân sự", title: "Phân quyền hệ thống" },
   [ADMIN_ROUTES.USERS.COMMENTS]: { group: "Khách hàng & Nhân sự", title: "Bình luận sản phẩm" },
-  [ADMIN_ROUTES.ANALYTICS.VERIFICATION]: { group: "Hệ thống & Bảo mật", title: "Xác thực OTP" },
   [ADMIN_ROUTES.USERS.HISTORY]: { group: "Hệ thống & Bảo mật", title: "Nhật ký hoạt động" },
   [ADMIN_ROUTES.USERS.TRASH]: { group: "Hệ thống & Bảo mật", title: "Thùng rác" },
 };

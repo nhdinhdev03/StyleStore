@@ -242,8 +242,6 @@ public class WebSecurityConfig {
                         "/api/vouchers/**",
                         "/api/accountStaff/*/roles",
                         "/api/accountRole/**",
-                        "/api/verifications",
-                        "/api/verifications/**",
                         "/actuator/**").hasRole("ADMIN");
                 auth.requestMatchers(HttpMethod.DELETE, "/api/accountStaff/**").hasRole("ADMIN");
                 auth.requestMatchers(HttpMethod.POST, "/api/role", "/api/role/**").hasRole("ADMIN");

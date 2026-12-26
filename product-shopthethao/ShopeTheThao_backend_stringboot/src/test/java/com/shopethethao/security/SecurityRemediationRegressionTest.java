@@ -76,7 +76,6 @@ import com.shopethethao.modules.size.Size;
 import com.shopethethao.modules.size.SizeDAO;
 import com.shopethethao.modules.trash.TrashAPI;
 import com.shopethethao.modules.verification.Verifications;
-import com.shopethethao.modules.verification.VerificationsAPI;
 import com.shopethethao.modules.verification.VerificationsDAO;
 import com.shopethethao.modules.vouchers.VoucherAPI;
 import com.shopethethao.service.OrderCheckoutService;
@@ -539,9 +538,8 @@ class SecurityRemediationRegressionTest {
         Method uploadFromUrl = UploadImageController.class.getMethod("uploadImageFromUrl", Map.class);
         assertNotNull(uploadFromUrl.getAnnotation(PreAuthorize.class), "POST /api/upload/from-url must declare @PreAuthorize");
 
-        // VULN-H06/H07: TrashAPI, VerificationsAPI, VoucherAPI admin endpoints
+        // VULN-H06/H07: TrashAPI, VoucherAPI admin endpoints
         assertNotNull(TrashAPI.class.getAnnotation(PreAuthorize.class));
-        assertNotNull(VerificationsAPI.class.getAnnotation(PreAuthorize.class));
         assertNotNull(VoucherAPI.class.getMethod("findAll").getAnnotation(PreAuthorize.class));
 
         // VULN-C04/H07: AccountAPI deleteAccountById & ProductsAPI deleteProduct

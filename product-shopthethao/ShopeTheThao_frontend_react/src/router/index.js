@@ -61,7 +61,6 @@ const AdminAccountStaff = lazy(() => import("../pages/Admin/AccountStaff"));
 const AdminAccountsLock = lazy(() => import("../pages/Admin/Accounts_Lock"));
 const AdminStockReceipts = lazy(() => import("../pages/Admin/Stock_Receipts"));
 const AdminSuppliers = lazy(() => import("../pages/Admin/Suppliers"));
-const AdminVerification = lazy(() => import("../pages/Admin/Verification"));
 const AdminCharts = lazy(() => import("../pages/Admin/Charts/charts"));
 const AdminUserHistory = lazy(() => import("../pages/Admin/UserHistory"));
 const AdminTrash = lazy(() => import("../pages/Admin/Trash"));
@@ -174,7 +173,6 @@ export const privateRoutes = [
   { path: ADMIN_ROUTES.USERS.ACCOUNTSLOCK, component: AdminAccountsLock, layout: AdminLayout },
   { path: ADMIN_ROUTES.INVENTORY.STOCK_RECEIPTS, component: AdminStockReceipts, layout: AdminLayout },
   { path: ADMIN_ROUTES.INVENTORY.SUPPLIERS, component: AdminSuppliers, layout: AdminLayout },
-  { path: ADMIN_ROUTES.ANALYTICS.VERIFICATION, component: AdminVerification, layout: AdminLayout },
   { path: ADMIN_ROUTES.ANALYTICS.CHARTS, component: AdminCharts, layout: AdminLayout },
   { path: ADMIN_ROUTES.USERS.HISTORY, component: AdminUserHistory, layout: AdminLayout },
   { path: ADMIN_ROUTES.USERS.TRASH, component: AdminTrash, layout: AdminLayout },

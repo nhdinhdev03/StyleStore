@@ -92,6 +92,5 @@ export const ADMIN_ROUTES = {
   },
   ANALYTICS: {
     CHARTS: `/${ADMIN_PREFIX}/analytics`,
-    VERIFICATION: `/${ADMIN_PREFIX}/verification`,
   },
 };

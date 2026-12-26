@@ -32,13 +32,13 @@ export const ROLE_META = {
     label: "Quản trị viên",
     color: "volcano",
     group: "admin",
-    description: "Toàn quyền quản trị hệ thống, nhân sự, phân quyền, xác thực OTP và thùng rác.",
+    description: "Toàn quyền quản trị hệ thống, nhân sự, phân quyền và thùng rác.",
     scopes: [
       "Toàn bộ Bảng điều khiển & Biểu đồ doanh thu",
       "Toàn quyền Sản phẩm, Danh mục, Kho & Nhà cung cấp",
       "Quản lý Đơn hàng, In hóa đơn A4, Voucher & Thông báo Dịp lễ",
       "Quản lý Khách hàng, Nhân viên & Đổi vai trò",
-      "Phân quyền, Xác thực OTP, Nhật ký đầy đủ & Thùng rác",
+      "Phân quyền, Nhật ký đầy đủ & Thùng rác",
     ],
   },
   MANAGER: {

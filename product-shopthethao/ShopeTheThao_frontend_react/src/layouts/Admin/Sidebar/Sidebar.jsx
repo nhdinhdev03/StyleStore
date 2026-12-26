@@ -19,7 +19,6 @@ import {
   History,
   MessageSquare,
   BarChart3,
-  KeyRound,
   ExternalLink,
   Trash2,
   Ticket,
@@ -93,7 +92,6 @@ export const ADMIN_NAV_GROUPS = [
   {
     title: "Hệ thống & Bảo mật",
     items: [
-      { label: "Xác thực OTP", to: ADMIN_ROUTES.ANALYTICS.VERIFICATION, Icon: KeyRound, keywords: "otp email verification" },
       { label: "Nhật ký hoạt động", to: ADMIN_ROUTES.USERS.HISTORY, Icon: History, keywords: "log lich su hoat dong" },
       { label: "Thùng rác", to: ADMIN_ROUTES.USERS.TRASH, Icon: Trash2, keywords: "xoa mem khoi phuc trash", adminOnly: true },
     ],
