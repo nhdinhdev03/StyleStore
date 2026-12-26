@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { formatVND, getDiscountedPrice } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
@@ -19,7 +21,15 @@ import {
 
 const SLIDE_SPRING = [0.22, 1, 0.36, 1];
 
-const getBackgroundMotionProps = (effect, direction, durationSec, isPreview) => {
+const getBackgroundMotionProps = (effect, direction, durationSec, isPreview, reduceMotion = false) => {
+  if (reduceMotion) {
+    return {
+      initial: { opacity: 0 },
+      animate: { opacity: 1 },
+      exit: { opacity: 0 },
+      transition: { duration: 0.01 },
+    };
+  }
   const mode = String(effect || "KEN_BURNS").toUpperCase();
   if (mode === "SLIDE_LEFT") {
     return {
@@ -67,6 +77,8 @@ const HeroSlideshow = ({
   onActiveSlideChange,
 }) => {
   const isBrowserMobile = useIsMobileViewport(640);
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const shouldReduceMotion = !previewMode && prefersReducedMotion;
   const effectiveMobile = previewMode
     ? previewDevice === "mobile"
     : isBrowserMobile;
@@ -228,7 +240,8 @@ const HeroSlideshow = ({
     slide.transitionEffect,
     direction,
     durationSec,
-    previewMode
+    previewMode,
+    shouldReduceMotion
   );
 
   const stageHeightClass = previewMode
@@ -408,7 +421,7 @@ const HeroSlideshow = ({
                   alt={slide.imageAlt || slide.headline || "StyleStore Banner"}
                   loading="eager"
                   decoding="sync"
-                  fetchpriority="high"
+                  fetchPriority="high"
                   style={{
                     objectPosition:
                       effectiveMobile &&
@@ -476,7 +489,9 @@ const HeroSlideshow = ({
               ? effectiveCompact
                 ? "px-5 pt-16 pb-20"
                 : "px-8 sm:px-12 pt-16 pb-20"
-              : "ss-container pt-20 sm:pt-24 lg:pt-28 pb-20 sm:pb-24"
+              : `ss-container pt-20 sm:pt-24 lg:pt-28 ${
+                  slideCount > 1 ? "pb-32 sm:pb-24" : "pb-20 sm:pb-24"
+                }`
           }`}
         >
           <div
@@ -502,10 +517,14 @@ const HeroSlideshow = ({
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={slide.id ?? safeIndex}
-                  initial={{ opacity: 0, y: 14 }}
+                  initial={shouldReduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.34, ease: SLIDE_SPRING }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0.01 }
+                      : { duration: 0.34, ease: SLIDE_SPRING }
+                  }
                   className={`flex flex-col ${
                     previewMode ? "gap-3" : "gap-4 sm:gap-5"
                   } ${
@@ -614,11 +633,91 @@ const HeroSlideshow = ({
           </div>
         </div>
 
+        {/* Minimal Prev/Next + dot indicators: bottom-center above mobile FAB zone on mobile; bottom-left aligned to container on tablet/desktop (clear of Feedback FAB, centered scroll cue, and AI/BackToTop FABs) */}
+        {!previewMode && slideCount > 1 && (
+          <div className="absolute inset-x-0 bottom-[4.5rem] sm:bottom-5 z-20 pointer-events-none">
+            <div className="ss-container">
+              <div className="w-full flex justify-center sm:justify-start lg:pl-24">
+                <div
+                  role="group"
+                  aria-label="Điều hướng banner"
+                  className="pointer-events-auto flex items-center max-w-full overflow-x-auto ss-no-scrollbar"
+                >
+                  <button
+                    type="button"
+                    onClick={goPrev}
+                    aria-label="Banner trước"
+                    data-keep-round="true"
+                    className={`shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-md cursor-pointer transition-colors motion-reduce:transition-none ${
+                      isLightTheme
+                        ? "border-white/30 bg-[#0C0D10]/35 text-white hover:bg-white hover:text-[#0C0D10]"
+                        : "border-[#0C0D10]/25 bg-white/60 text-[#0C0D10] hover:bg-[#0C0D10] hover:text-white"
+                    }`}
+                  >
+                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <div className="flex items-center">
+                    {safeSlides.map((s, idx) => {
+                      const isCurrent = idx === safeIndex;
+                      return (
+                        <button
+                          key={`hero-dot-${s?.id ?? idx}`}
+                          type="button"
+                          onClick={() =>
+                            setSlideState(([prev]) => {
+                              const currentIdx = prev % slideCount;
+                              if (idx === currentIdx) return [prev, 1];
+                              return [idx, idx > currentIdx ? 1 : -1];
+                            })
+                          }
+                          aria-label={`Chuyển đến banner ${idx + 1} trên ${slideCount}`}
+                          aria-current={isCurrent ? "true" : undefined}
+                          className="group shrink-0 inline-flex items-center justify-center w-10 h-10 p-0 bg-transparent border-0 cursor-pointer"
+                        >
+                          <span
+                            data-keep-round="true"
+                            aria-hidden="true"
+                            className={`block h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none ${
+                              isCurrent ? "w-5" : "w-1.5"
+                            } ${
+                              isCurrent
+                                ? isLightTheme
+                                  ? "bg-white shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
+                                  : "bg-[#0C0D10]"
+                                : isLightTheme
+                                ? "bg-white/45 group-hover:bg-white/80 shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
+                                : "bg-[#0C0D10]/30 group-hover:bg-[#0C0D10]/65"
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={goNext}
+                    aria-label="Banner tiếp theo"
+                    data-keep-round="true"
+                    className={`shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-md cursor-pointer transition-colors motion-reduce:transition-none ${
+                      isLightTheme
+                        ? "border-white/30 bg-[#0C0D10]/35 text-white hover:bg-white hover:text-[#0C0D10]"
+                        : "border-[#0C0D10]/25 bg-white/60 text-[#0C0D10] hover:bg-[#0C0D10] hover:text-white"
+                    }`}
+                  >
+                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* TRIONN-Signature Circular Scroll Cue (Centered so it never collides with bottom-left Feedback FAB) */}
         {!previewMode && (
           <a
             href="#flagship-hub"
             aria-label="Cuộn xuống khám phá StyleStore"
+            data-keep-round="true"
             className={`hidden md:inline-flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-md absolute bottom-6 left-1/2 -translate-x-1/2 z-20 transition-all hover:translate-y-0.5 ${
               isLightTheme
                 ? "border-white/30 bg-[#0C0D10]/35 text-white hover:bg-white hover:text-[#0C0D10]"

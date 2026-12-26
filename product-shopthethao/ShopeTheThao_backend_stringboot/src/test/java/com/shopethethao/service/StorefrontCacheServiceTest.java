@@ -20,7 +20,12 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopethethao.modules.product_Attribute_Mappings.ProductAttributeMappings;
+import com.shopethethao.modules.product_Attributes.ProductAttributes;
+import com.shopethethao.modules.products.Product;
+import com.shopethethao.modules.products.ProductsDAO;
 
 class StorefrontCacheServiceTest {
 
@@ -147,5 +152,56 @@ class StorefrontCacheServiceTest {
             return Map.of("id", 10);
         });
         assertEquals(2, hitLoads.get());
+    }
+
+    @Test
+    void catalogCache_serializesAttributesOnceAndUsesAggregateRatingStatsWithoutCommentsFetch() throws Exception {
+        ProductsDAO productsDAO = Mockito.mock(ProductsDAO.class);
+        PlatformTransactionManager txManager = Mockito.mock(PlatformTransactionManager.class);
+        Mockito.when(txManager.getTransaction(Mockito.any(TransactionDefinition.class)))
+                .thenReturn(new SimpleTransactionStatus());
+
+        Product p = new Product();
+        p.setId(42);
+        p.setName("Giay Test");
+        ProductAttributes attr = new ProductAttributes();
+        attr.setId(7);
+        attr.setName("Chất liệu");
+        ProductAttributeMappings mapping = new ProductAttributeMappings();
+        mapping.setProduct(p);
+        mapping.setAttribute(attr);
+        mapping.setValue("Mesh");
+        p.setAttributeMappings(List.of(mapping));
+
+        Product unrated = new Product();
+        unrated.setId(43);
+        unrated.setName("Ao Test");
+
+        Mockito.when(productsDAO.findAllActiveBase()).thenReturn(List.of(p, unrated));
+        Mockito.when(productsDAO.aggregateRatingStatsByProduct())
+                .thenReturn(List.<Object[]>of(new Object[] { 42, 4.5d, 3L }));
+
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        CatalogCacheService catalogCache = new CatalogCacheService(productsDAO, mapper, txManager);
+        byte[] jsonBytes = catalogCache.getAllProductsJson();
+
+        // Must never hydrate full Comment entities on catalog rebuild
+        Mockito.verify(productsDAO, Mockito.never()).fetchActiveWithComments();
+        Mockito.verify(productsDAO, Mockito.times(1)).aggregateRatingStatsByProduct();
+
+        JsonNode root = mapper.readTree(jsonBytes);
+        assertEquals(2, root.size());
+
+        JsonNode first = root.get(0);
+        assertTrue(first.has("attributes"), "JSON must expose 'attributes'");
+        assertFalse(first.has("attributeMappings"), "JSON must NOT duplicate 'attributeMappings'");
+        assertEquals(1, first.get("attributes").size());
+        assertEquals("Mesh", first.get("attributes").get(0).get("value").asText());
+        assertEquals(4.5d, first.get("rating").asDouble(), 0.0001);
+        assertEquals(3L, first.get("reviewCount").asLong());
+
+        JsonNode second = root.get(1);
+        assertEquals(0.0d, second.get("rating").asDouble(), 0.0001);
+        assertEquals(0L, second.get("reviewCount").asLong());
     }
 }

@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useCallback,
   useRef,
+  useSyncExternalStore,
 } from "react";
 import { toast as message } from "components/ui/Toast";
 import axiosClient from "api/global/axiosClient";
@@ -312,6 +313,80 @@ export const getVariantThumbnail = (product, variant) => {
 };
 
 const ShopContext = createContext(null);
+const CatalogContext = createContext(null);
+const ShopActionsContext = createContext(null);
+const WishlistStoreContext = createContext(null);
+const RecentlyViewedContext = createContext(null);
+
+// Minimal persisted wishlist shape (full product is re-hydrated from the live catalog on read)
+const slimWishlistItem = (p) => ({
+  id: p.id,
+  name: p.name,
+  price: p.price,
+  maxPrice: p.maxPrice,
+  hasPriceRange: p.hasPriceRange,
+  compareAtPrice: p.compareAtPrice,
+  discountPercentage: p.discountPercentage,
+  brand: p.brand,
+  category: p.category,
+  stock: p.stock,
+  quantity: p.quantity,
+  inStock: p.inStock,
+  status: p.status,
+  rating: p.rating,
+  thumbnail: resolveProductImage(p.thumbnail || p.images?.[0]),
+});
+
+// Tiny external store so toggling one heart re-renders only the cards that read that id
+const createWishlistStore = (initialItems) => {
+  let items = initialItems;
+  let ids = new Set(items.map((i) => String(i.id)));
+  const listeners = new Set();
+  return {
+    getItems: () => items,
+    has: (id) => ids.has(String(id)),
+    subscribe: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    set: (next) => {
+      items = next;
+      ids = new Set(next.map((i) => String(i.id)));
+      listeners.forEach((fn) => fn());
+    },
+  };
+};
+
+// Defer + coalesce localStorage writes so click frames paint first; flushed on tab hide/unload
+const pendingPersist = new Map();
+const flushPersist = () => {
+  pendingPersist.forEach(({ timer, run }) => {
+    clearTimeout(timer);
+    run();
+  });
+  pendingPersist.clear();
+};
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", flushPersist);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushPersist();
+  });
+}
+const schedulePersist = (key, getValue) => {
+  const prev = pendingPersist.get(key);
+  if (prev) clearTimeout(prev.timer);
+  const run = () => {
+    pendingPersist.delete(key);
+    try {
+      const value = getValue();
+      if (value === undefined) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // ignore quota errors
+    }
+  };
+  pendingPersist.set(key, { timer: setTimeout(run, 0), run });
+};
 
 export const ShopProvider = ({ children }) => {
   const [products, setProducts] = useState([]);
@@ -338,10 +413,13 @@ export const ShopProvider = ({ children }) => {
     return saved ? normalizeVoucher(saved) : null;
   });
 
-  const [wishlistItems, setWishlistItems] = useState(() => {
+  const wishlistStoreRef = useRef(null);
+  if (!wishlistStoreRef.current) {
     const saved = safeParse(STORAGE_KEYS.WISHLIST, []);
-    return Array.isArray(saved) ? saved : [];
-  });
+    wishlistStoreRef.current = createWishlistStore(Array.isArray(saved) ? saved : []);
+  }
+  const wishlistStore = wishlistStoreRef.current;
+  const [wishlistRaw, setWishlistItems] = useState(() => wishlistStore.getItems());
 
   const [recentlyViewedIds, setRecentlyViewedIds] = useState(() => {
     const saved = safeParse(STORAGE_KEYS.RECENTLY_VIEWED, []);
@@ -483,48 +561,39 @@ export const ShopProvider = ({ children }) => {
 
   // Persist user cart, wishlist, coupon, recently viewed
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cartItems));
-    } catch {
-      // ignore quota errors
-    }
+    schedulePersist(STORAGE_KEYS.CART, () => cartItems);
   }, [cartItems]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.CART_SELECTED, JSON.stringify(selectedCartKeys));
-    } catch {
-      // ignore
-    }
+    schedulePersist(STORAGE_KEYS.CART_SELECTED, () => selectedCartKeys);
   }, [selectedCartKeys]);
 
   useEffect(() => {
-    try {
-      if (appliedCoupon) {
-        localStorage.setItem(STORAGE_KEYS.COUPON, JSON.stringify(appliedCoupon));
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.COUPON);
-      }
-    } catch {
-      // ignore
-    }
+    schedulePersist(STORAGE_KEYS.COUPON, () => appliedCoupon || undefined);
   }, [appliedCoupon]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.WISHLIST, JSON.stringify(wishlistItems));
-    } catch {
-      // ignore
-    }
-  }, [wishlistItems]);
+    schedulePersist(STORAGE_KEYS.WISHLIST, () => wishlistRaw.map(slimWishlistItem));
+  }, [wishlistRaw]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.RECENTLY_VIEWED, JSON.stringify(recentlyViewedIds));
-    } catch {
-      // ignore
-    }
+    schedulePersist(STORAGE_KEYS.RECENTLY_VIEWED, () => recentlyViewedIds);
   }, [recentlyViewedIds]);
+
+  const productById = useMemo(
+    () => new Map(products.map((p) => [String(p.id), p])),
+    [products]
+  );
+
+  // Re-hydrate slim persisted wishlist entries from the live catalog (fallback: stored slim entry)
+  const wishlistItems = useMemo(
+    () =>
+      wishlistRaw.map((item) => {
+        const live = productById.get(String(item.id));
+        return live || { ...item, images: item.images || [item.thumbnail] };
+      }),
+    [wishlistRaw, productById]
+  );
 
   const recordProductView = useCallback((productId) => {
     if (!productId) return;
@@ -537,10 +606,8 @@ export const ShopProvider = ({ children }) => {
 
   const recentlyViewedProducts = useMemo(() => {
     if (!recentlyViewedIds.length || !products.length) return [];
-    return recentlyViewedIds
-      .map((id) => products.find((p) => String(p.id) === String(id)))
-      .filter(Boolean);
-  }, [recentlyViewedIds, products]);
+    return recentlyViewedIds.map((id) => productById.get(String(id))).filter(Boolean);
+  }, [recentlyViewedIds, products.length, productById]);
 
   const addToCart = useCallback((product, options = {}) => {
     if (!product) return false;
@@ -864,41 +931,46 @@ export const ShopProvider = ({ children }) => {
   }, [appliedCoupon, cartTotals.subtotal]);
 
   // Wishlist
-  const isInWishlist = useCallback(
-    (productId) => wishlistItems.some((item) => String(item.id) === String(productId)),
-    [wishlistItems]
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const isInWishlist = useCallback((productId) => wishlistStore.has(productId), [wishlistStore, wishlistRaw]);
+
+  const commitWishlist = useCallback(
+    (next) => {
+      wishlistStore.set(next); // synchronous: subscribed hearts update this frame
+      setWishlistItems(next);
+    },
+    [wishlistStore]
   );
 
-  const toggleWishlist = useCallback((product) => {
-    if (!product) return;
-    setWishlistItems((prev) => {
-      const exists = prev.some((item) => String(item.id) === String(product.id));
-      if (exists) {
+  const toggleWishlist = useCallback(
+    (product) => {
+      if (!product) return;
+      const items = wishlistStore.getItems();
+      if (wishlistStore.has(product.id)) {
+        commitWishlist(items.filter((item) => String(item.id) !== String(product.id)));
         message.info(`Đã xóa "${product.name}" khỏi danh sách yêu thích`);
-        return prev.filter((item) => String(item.id) !== String(product.id));
+        return;
       }
+      commitWishlist([slimWishlistItem(product), ...items]);
       message.success(`Đã lưu "${product.name}" vào danh sách yêu thích`);
-      return [
-        {
-          ...product,
-          thumbnail: resolveProductImage(product.thumbnail || product.images?.[0]),
-        },
-        ...prev,
-      ];
-    });
-  }, []);
+    },
+    [wishlistStore, commitWishlist]
+  );
 
-  const removeFromWishlist = useCallback((productId) => {
-    setWishlistItems((prev) =>
-      prev.filter((item) => String(item.id) !== String(productId))
-    );
-    message.info("Đã xóa sản phẩm khỏi danh sách yêu thích");
-  }, []);
+  const removeFromWishlist = useCallback(
+    (productId) => {
+      commitWishlist(
+        wishlistStore.getItems().filter((item) => String(item.id) !== String(productId))
+      );
+      message.info("Đã xóa sản phẩm khỏi danh sách yêu thích");
+    },
+    [wishlistStore, commitWishlist]
+  );
 
   const clearWishlist = useCallback(() => {
-    setWishlistItems([]);
+    commitWishlist([]);
     message.info("Đã xóa toàn bộ danh sách yêu thích");
-  }, []);
+  }, [commitWishlist]);
 
   // Real Backend Checkout submission with idempotency key
   const submitOrder = useCallback(
@@ -1024,8 +1096,101 @@ export const ShopProvider = ({ children }) => {
     ]
   );
 
-  return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
+  const catalogValue = useMemo(
+    () => ({
+      products,
+      categories,
+      brands,
+      availableCoupons,
+      catalogLoading,
+      catalogError,
+      refreshCatalog: fetchCatalog,
+    }),
+    [products, categories, brands, availableCoupons, catalogLoading, catalogError, fetchCatalog]
+  );
+
+  // Permanently stable actions: state-dependent ones delegate through a ref to the latest closure
+  const latestRef = useRef({});
+  latestRef.current = {
+    toggleSelectAllCart,
+    applyCoupon,
+    revalidateAppliedCoupon,
+    submitOrder,
+  };
+  const actions = useMemo(
+    () => ({
+      addToCart,
+      updateCartQuantity,
+      removeFromCart,
+      clearCart,
+      toggleSelectCartItem,
+      removeCoupon,
+      toggleWishlist,
+      removeFromWishlist,
+      clearWishlist,
+      recordProductView,
+      setCartDrawerOpen,
+      refreshCatalog: fetchCatalog,
+      toggleSelectAllCart: (...args) => latestRef.current.toggleSelectAllCart(...args),
+      applyCoupon: (...args) => latestRef.current.applyCoupon(...args),
+      revalidateAppliedCoupon: (...args) => latestRef.current.revalidateAppliedCoupon(...args),
+      submitOrder: (...args) => latestRef.current.submitOrder(...args),
+    }),
+    [
+      addToCart,
+      updateCartQuantity,
+      removeFromCart,
+      clearCart,
+      toggleSelectCartItem,
+      removeCoupon,
+      toggleWishlist,
+      removeFromWishlist,
+      clearWishlist,
+      recordProductView,
+      fetchCatalog,
+    ]
+  );
+
+  const recentValue = useMemo(() => recentlyViewedProducts, [recentlyViewedProducts]);
+
+  return (
+    <CatalogContext.Provider value={catalogValue}>
+      <ShopActionsContext.Provider value={actions}>
+        <WishlistStoreContext.Provider value={wishlistStore}>
+          <RecentlyViewedContext.Provider value={recentValue}>
+            <ShopContext.Provider value={value}>{children}</ShopContext.Provider>
+          </RecentlyViewedContext.Provider>
+        </WishlistStoreContext.Provider>
+      </ShopActionsContext.Provider>
+    </CatalogContext.Provider>
+  );
 };
+
+/** Catalog-only subscription: re-renders only when products/categories/brands/loading change. */
+export const useCatalog = () => {
+  const ctx = useContext(CatalogContext);
+  if (!ctx) throw new Error("useCatalog must be used within a ShopProvider");
+  return ctx;
+};
+
+/** Permanently stable action functions (never change identity; safe for React.memo props). */
+export const useShopActions = () => {
+  const ctx = useContext(ShopActionsContext);
+  if (!ctx) throw new Error("useShopActions must be used within a ShopProvider");
+  return ctx;
+};
+
+/** True/false for a single product; re-renders only when THAT product's state flips. */
+export const useIsWishlisted = (productId) => {
+  const store = useContext(WishlistStoreContext);
+  return useSyncExternalStore(
+    store.subscribe,
+    () => store.has(productId),
+    () => false
+  );
+};
+
+export const useRecentlyViewedProducts = () => useContext(RecentlyViewedContext) || [];
 
 export const useShop = () => {
   const ctx = useContext(ShopContext);

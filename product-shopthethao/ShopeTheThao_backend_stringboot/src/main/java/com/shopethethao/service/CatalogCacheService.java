@@ -1,6 +1,8 @@
 package com.shopethethao.service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,7 +91,23 @@ public class CatalogCacheService {
             productsDAO.fetchActiveWithSizes();
             productsDAO.fetchActiveWithImages();
             productsDAO.fetchActiveWithAttributes();
-            productsDAO.fetchActiveWithComments();
+            // Aggregate rating & reviewCount via SQL GROUP BY instead of hydrating all Comment entities
+            Map<Integer, double[]> statsMap = new HashMap<>();
+            List<Object[]> statsRows = productsDAO.aggregateRatingStatsByProduct();
+            if (statsRows != null) {
+                for (Object[] row : statsRows) {
+                    if (row == null || row.length < 3 || row[0] == null) continue;
+                    Integer pid = ((Number) row[0]).intValue();
+                    double avg = row[1] instanceof Number n ? n.doubleValue() : 0.0;
+                    double cnt = row[2] instanceof Number n ? n.doubleValue() : 0.0;
+                    statsMap.put(pid, new double[] { avg, cnt });
+                }
+            }
+            for (Product p : base) {
+                double[] st = statsMap.get(p.getId());
+                p.setTransientRating(st != null ? st[0] : 0.0);
+                p.setTransientReviewCount(st != null ? (long) st[1] : 0L);
+            }
             try {
                 return objectMapper.writeValueAsBytes(base);
             } catch (Exception e) {

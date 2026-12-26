@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Heart, Eye, ShoppingBag, Check, Star } from "lucide-react";
 import {
-  useShop,
+  useShopActions,
+  useIsWishlisted,
   formatVND,
   getDiscountedPrice,
   getImagesForColor,
@@ -17,7 +18,8 @@ export const ProductCard = React.memo(({
   layout = "grid",
   className = "",
 }) => {
-  const { addToCart, isInWishlist, toggleWishlist } = useShop();
+  const { addToCart, toggleWishlist } = useShopActions();
+  const liked = useIsWishlisted(product?.id);
   const [hovered, setHovered] = useState(false);
   const [justAddedKey, setJustAddedKey] = useState(null); // "__default__" | variant key
   const [justLiked, setJustLiked] = useState(false);
@@ -95,7 +97,6 @@ export const ProductCard = React.memo(({
   const hasDiscount = compareAtPrice > discountedPrice && discountPct > 0;
   const stockCount = Number(product.stock ?? product.quantity ?? 0);
   const isOutOfStock = stockCount <= 0 || product.status === false;
-  const liked = isInWishlist(product.id);
   const justAdded = Boolean(justAddedKey);
 
   const primaryImg = displayImages[0] || product.thumbnail || product.images?.[0] || "";
@@ -305,7 +306,6 @@ export const ProductCard = React.memo(({
       <div className="relative aspect-[4/5] w-full rounded-2xl bg-[#EFEFF2] overflow-hidden ring-1 ring-inset ring-[#0C0D10]/[0.07] transition-shadow duration-300 group-hover:shadow-[0_18px_40px_-20px_rgba(12,13,16,0.28)]">
         <Link to={detailUrl} className="block w-full h-full" aria-label={product.name}>
           <ProductImage
-            key={primaryImg}
             src={primaryImg}
             fallbackSrcs={product.images?.slice(1)}
             alt={product.name}
@@ -334,7 +334,7 @@ export const ProductCard = React.memo(({
           data-keep-round="true"
           aria-label={liked ? `Bỏ yêu thích ${product.name}` : `Lưu ${product.name} vào yêu thích`}
           aria-pressed={liked}
-          className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 inline-flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-full border-0 transition-transform transition-colors duration-fast active:scale-90 cursor-pointer ${
+          className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 inline-flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-full border-0 transition-[transform,background-color,color] duration-150 touch-manipulation active:scale-90 cursor-pointer ${
             justLiked ? "ss-heart-pop" : ""
           } ${
             liked
@@ -369,7 +369,7 @@ export const ProductCard = React.memo(({
         {/* Desktop Hover Frosted Quick-Add Size Matrix */}
         {!isOutOfStock && (
           <div
-            className={`hidden lg:flex flex-col gap-1.5 absolute inset-x-2 bottom-2 p-2.5 rounded-[4px] bg-white/95 backdrop-blur-md border border-[#0C0D10]/10 shadow-lg transition-all duration-200 ease-editorial ${
+            className={`hidden lg:flex flex-col gap-1.5 absolute inset-x-2 bottom-2 p-2.5 rounded-[4px] bg-white/[0.98] border border-[#0C0D10]/10 shadow-[0_12px_28px_-10px_rgba(12,13,16,0.22)] transition-[opacity,transform] duration-200 ease-editorial focus-within:opacity-100 focus-within:translate-y-0 focus-within:pointer-events-auto ${
               hovered || justAdded
                 ? "opacity-100 translate-y-0"
                 : "opacity-0 translate-y-3 pointer-events-none"
@@ -550,7 +550,17 @@ export const ProductCard = React.memo(({
         </div>
 
         {/* Bottom-pinned Mobile / Touch Clear 1-Tap Add Button */}
-        <div className="mt-auto pt-1.5 lg:hidden">
+        <div className="mt-auto pt-1.5 lg:hidden flex items-stretch gap-1.5">
+          {onQuickView && (
+            <button
+              type="button"
+              onClick={handleOpenQuickView}
+              aria-label={`Xem nhanh ${product.name}`}
+              className="w-11 h-11 shrink-0 inline-flex items-center justify-center border border-[#0C0D10]/25 bg-white text-[#0C0D10] active:bg-[#EFEFF2] touch-manipulation cursor-pointer"
+            >
+              <Eye className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             disabled={isOutOfStock}
@@ -560,7 +570,7 @@ export const ProductCard = React.memo(({
                 ? `${product.name} đã hết hàng`
                 : `Thêm ${product.name} vào giỏ hàng`
             }
-            className={`w-full min-h-[44px] px-2 min-[380px]:px-3 rounded-full border text-[11px] min-[380px]:text-[12px] font-bold uppercase tracking-[0.04em] min-[380px]:tracking-[0.06em] inline-flex items-center justify-center gap-1 min-[380px]:gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer ${
+            className={`flex-1 min-w-0 min-h-[44px] px-2 min-[380px]:px-3 rounded-full border text-[11px] min-[380px]:text-[12px] font-bold uppercase tracking-[0.04em] min-[380px]:tracking-[0.06em] inline-flex items-center justify-center gap-1 min-[380px]:gap-1.5 whitespace-nowrap transition-[transform,background-color] duration-150 touch-manipulation active:scale-[0.98] cursor-pointer ${
               justAdded
                 ? "bg-[var(--ss-success)] border-[var(--ss-success)] text-white"
                 : isOutOfStock

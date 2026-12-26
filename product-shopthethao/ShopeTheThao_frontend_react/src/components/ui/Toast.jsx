@@ -130,7 +130,7 @@ export const ToastProvider = ({ children }) => {
         aria-atomic="false"
         className="fixed top-[calc(var(--ss-header-height,56px)+var(--ss-topbar-height,0px)+12px+env(safe-area-inset-top,0px))] sm:top-20 right-3 sm:right-4 z-toast flex flex-col gap-2.5 w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
       >
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence initial={false}>
           {toasts.slice(-1).map((item) => {
             const cfg = TONE_MAP[item.tone] || TONE_MAP.info;
             const Icon = cfg.Icon;
@@ -139,22 +139,22 @@ export const ToastProvider = ({ children }) => {
                 key={item.id}
                 data-theme={item.theme || "store"}
                 role="status"
-                initial={{ opacity: 0, x: 20, scale: 0.97 }}
+                initial={{ opacity: 0, x: 16, scale: 0.98 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 20, scale: 0.97, transition: { duration: 0.12 } }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className={`pointer-events-auto flex items-start gap-3 p-4 rounded-md border shadow-ss-lg ${cfg.classes}`}
+                exit={{ opacity: 0, x: 16, scale: 0.98, transition: { duration: 0.09 } }}
+                transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
+                className={`pointer-events-auto absolute right-0 top-0 w-full flex items-start gap-2.5 sm:gap-3 p-3 sm:p-4 rounded-md border shadow-ss-lg ${cfg.classes}`}
               >
                 <Icon
                   className={`w-5 h-5 mt-0.5 shrink-0 ${cfg.iconClass}`}
                   aria-hidden="true"
                 />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold leading-snug text-ink">
+                  <p className="text-[13px] sm:text-sm font-semibold leading-snug text-ink">
                     {item.title}
                   </p>
                   {item.description && (
-                    <p className="text-xs text-ink-secondary mt-0.5 leading-relaxed">
+                    <p className="text-[11.5px] sm:text-xs text-ink-secondary mt-0.5 leading-relaxed">
                       {item.description}
                     </p>
                   )}

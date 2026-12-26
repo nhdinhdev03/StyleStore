@@ -1,6 +1,6 @@
 package com.shopethethao.modules.product_Attribute_Mappings;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shopethethao.modules.product_Attributes.ProductAttributes;
 import com.shopethethao.modules.products.Product;
@@ -31,7 +31,7 @@ public class ProductAttributeMappings {
     @ManyToOne(fetch = FetchType.LAZY)
     @MapsId("productId")
     @JoinColumn(name = "product_id", nullable = false, foreignKey = @ForeignKey(name = "FK_ProductAttributes_Product_New"))
-    @JsonBackReference("product-attributes")
+    @JsonIgnore
     private Product product;
 
     @ManyToOne

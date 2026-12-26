@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getUploadImageUrl } from "config/env";
 
 // Crisp inline SVG fallback — zero external network requests, never 404s
@@ -80,8 +80,12 @@ export const ProductImage = ({
 
   const [queue, setQueue] = useState(buildCandidateQueue);
   const [attemptIdx, setAttemptIdx] = useState(0);
+  const prevKeyRef = useRef(candidatesKey);
 
+  // Skip the mount-time pass (queue is already built by the lazy initializer) -> 1 render per image
   useEffect(() => {
+    if (prevKeyRef.current === candidatesKey) return;
+    prevKeyRef.current = candidatesKey;
     setQueue(buildCandidateQueue());
     setAttemptIdx(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps

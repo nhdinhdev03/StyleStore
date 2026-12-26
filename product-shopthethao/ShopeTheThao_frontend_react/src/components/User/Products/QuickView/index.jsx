@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Minus, Plus, ShoppingBag, Heart, ArrowUpRight, CheckCircle2, XCircle } from "lucide-react";
 import {
-  useShop,
+  useShopActions,
+  useIsWishlisted,
   formatVND,
   getDiscountedPrice,
   getVariantThumbnail,
@@ -16,28 +17,26 @@ const getShortSizeLabel = (variant) => {
   return raw.split(/\s*[·•]\s*/)[0]?.trim() || raw;
 };
 
-const QuickView = ({ product, onClose }) => {
+const pickInitialVariant = (product) => {
+  const variants = product.sizeVariants || [];
+  return (
+    [...variants]
+      .filter((v) => v.quantity > 0 && v.price > 0)
+      .sort((a, b) => a.price - b.price)[0] ||
+    variants.find((v) => v.quantity > 0) ||
+    variants[0] ||
+    null
+  );
+};
+
+// Keyed by product.id in the wrapper below -> fresh state per product, no stale-variant frame
+const QuickViewContent = ({ product, onClose }) => {
   const navigate = useNavigate();
-  const { addToCart, isInWishlist, toggleWishlist } = useShop();
-  const [selectedVariant, setSelectedVariant] = useState(null);
+  const { addToCart, toggleWishlist } = useShopActions();
+  const liked = useIsWishlisted(product.id);
+  const [selectedVariant, setSelectedVariant] = useState(() => pickInitialVariant(product));
   const [quantity, setQuantity] = useState(1);
   const [imageRatio, setImageRatio] = useState(3 / 4);
-
-  useEffect(() => {
-    if (!product) return;
-    const variants = product.sizeVariants || [];
-    const firstAvailable =
-      [...variants]
-        .filter((v) => v.quantity > 0 && v.price > 0)
-        .sort((a, b) => a.price - b.price)[0] ||
-      variants.find((v) => v.quantity > 0) ||
-      variants[0] ||
-      null;
-    setSelectedVariant(firstAvailable);
-    setQuantity(1);
-  }, [product]);
-
-  if (!product) return null;
 
   const variants = product.sizeVariants || [];
   const colorMap = new Map();
@@ -72,7 +71,6 @@ const QuickView = ({ product, onClose }) => {
       : 0;
   const activeImage = getVariantThumbnail(product, selectedVariant);
   const isOutOfStock = activeStock <= 0 || product.status === false;
-  const liked = isInWishlist(product.id);
 
   const handleAdd = () => {
     if (isOutOfStock) return;
@@ -378,5 +376,8 @@ const QuickView = ({ product, onClose }) => {
     </Modal>
   );
 };
+
+const QuickView = ({ product, onClose }) =>
+  product ? <QuickViewContent key={product.id} product={product} onClose={onClose} /> : null;
 
 export default QuickView;

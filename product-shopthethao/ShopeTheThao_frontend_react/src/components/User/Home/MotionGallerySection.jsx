@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   Sparkles,
 } from "lucide-react";
 import {
@@ -21,6 +23,44 @@ const FILTER_TABS = [
   { key: "DEALS", label: "Ưu đãi" },
 ];
 
+// Accent/case-insensitive keyword matching (Vietnamese + English). Text is normalized to unaccented lowercase
+// ASCII so "Giày Bóng Đá" and "giay bong da" both match; keywords match on whole-word boundaries.
+const normalizeSearchText = (value) =>
+  String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase();
+
+const buildKeywordRegex = (keywords) =>
+  new RegExp(`(?:^|[^a-z0-9])(?:${keywords.join("|")})(?=$|[^a-z0-9])`);
+
+// Footwear + running + football boots + socks/gloves/bags/accessories
+const RUNNING_REGEX = buildKeywordRegex([
+  "chay bo", "chay", "run", "runs", "running", "runner", "jogging", "marathon", "trail",
+  "giay", "giay bong da", "giay da banh", "giay chay", "giay the thao", "giay tap",
+  "shoe", "shoes", "footwear", "sneaker", "sneakers", "boot", "boots", "cleat", "cleats",
+  "football boot", "football boots", "soccer boot", "soccer boots", "futsal", "turf",
+  "dep", "sandal", "sandals", "slide", "slides", "dinh",
+  "vo", "tat", "sock", "socks", "non", "mu", "cap", "hat",
+  "gang", "gang tay", "glove", "gloves", "phu kien", "accessory", "accessories",
+  "balo", "backpack", "tui", "bag", "binh nuoc", "bottle", "bang tran", "headband",
+]);
+
+const NON_APPAREL_FOOTBALL_REGEX = buildKeywordRegex(["da banh", "bong da"]);
+
+// Jerseys, kits, tees, hoodies, shorts, leggings, jackets, training wear
+const APPAREL_REGEX = buildKeywordRegex([
+  "ao", "quan", "khoac", "ao khoac", "ao thun", "ao phong", "ao dau", "ao bong da", "ao da banh",
+  "do bong da", "do da banh", "quan bong da", "quan da banh", "bo quan ao", "bo do", "set do",
+  "do the thao", "bo the thao", "do tap", "ao tap", "quan tap", "tap", "tap luyen", "training",
+  "jersey", "jerseys", "kit", "kits", "shirt", "shirts", "tee", "tees", "polo", "tank", "top", "tops",
+  "hoodie", "hoodies", "sweater", "sweatshirt", "pullover", "gile", "vest", "tracksuit",
+  "short", "shorts", "quan short", "legging", "leggings", "quan legging", "jogger", "joggers",
+  "quan jogger", "pant", "pants", "sweatpants", "quan dai", "tight", "tights",
+  "jacket", "jackets", "windbreaker", "bra", "bra the thao", "vay", "skirt", "dress",
+]);
+
 const isProductDiscounted = (p) => {
   const sale = getDiscountedPrice(p);
   const compare = Number(p.compareAtPrice ?? 0);
@@ -37,17 +77,22 @@ const getDiscountPct = (p) => {
   return Math.round(Number(p.discountPercentage ?? p.discount ?? 0));
 };
 
-const matchesFilterHeuristic = (p, filterKey) => {
-  if (filterKey === "RUNNING") {
-    return /chạy|run|giày|sneaker|vớ|nón/i.test(`${p.name || ""} ${p.category || ""}`);
-  }
-  if (filterKey === "APPAREL") {
-    return /áo|quần|khoác|bóng|tập|shirt|short|pant|jacket/i.test(
-      `${p.name || ""} ${p.category || ""}`
-    );
-  }
+const matchesFilterHeuristic = (p, filterKey, entry = null) => {
+  if (!p) return false;
   if (filterKey === "DEALS") {
     return isProductDiscounted(p);
+  }
+  const text = normalizeSearchText(
+    `${p.name || ""} ${p.category || ""} ${entry?.title || ""} ${entry?.tag || ""}`
+  );
+  if (filterKey === "RUNNING") {
+    return (
+      RUNNING_REGEX.test(text) ||
+      (NON_APPAREL_FOOTBALL_REGEX.test(text) && !APPAREL_REGEX.test(text))
+    );
+  }
+  if (filterKey === "APPAREL") {
+    return APPAREL_REGEX.test(text);
   }
   return true;
 };
@@ -66,7 +111,13 @@ const wrapOffset = (val, total) => {
  * - Portrait 3:4 3D cylindrical cover-flow deck (60fps direct DOM rAF, 0 React re-renders/frame)
  * - Frosted-glass bottom command dock synced to centered card (clear of fixed corner FABs)
  */
-const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
+const noopPinnedIdsChange = () => {};
+
+const MotionGallerySection = ({
+  products = [],
+  catalogLoading = false,
+  onPinnedIdsChange = noopPinnedIdsChange,
+}) => {
   const sectionRef = useRef(null);
   const stageRef = useRef(null);
   const cardRefs = useRef([]);
@@ -85,7 +136,11 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
   const lastStageWidthRef = useRef(0);
   const inViewRef = useRef(true);
   const lastActiveIdxRef = useRef(0);
-
+  const wakeLoopRef = useRef(null);
+  const emittedPinnedKeyRef = useRef("");
+  const onPinnedIdsChangeRef = useRef(onPinnedIdsChange);
+  onPinnedIdsChangeRef.current =
+    typeof onPinnedIdsChange === "function" ? onPinnedIdsChange : noopPinnedIdsChange;
   useEffect(() => {
     return () => {
       if (touchResumeTimerRef.current) clearTimeout(touchResumeTimerRef.current);
@@ -170,11 +225,29 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
       });
   }, [showcaseStatus, pinnedConfigs, products]);
 
+  // Emit the set of pinned PRODUCT ids actually rendered as product cards (only when the id-set changes)
+  const pinnedProductIds = useMemo(
+    () =>
+      resolvedPinnedEntries
+        .filter((entry) => entry.kind === "product" && entry.product)
+        .map((entry) => Number(entry.product.id))
+        .filter((id) => Number.isFinite(id)),
+    [resolvedPinnedEntries]
+  );
+
+  useEffect(() => {
+    const uniqueIds = [...new Set(pinnedProductIds)];
+    const key = [...uniqueIds].sort((a, b) => a - b).join(",");
+    if (key === emittedPinnedKeyRef.current) return;
+    emittedPinnedKeyRef.current = key;
+    onPinnedIdsChangeRef.current(uniqueIds);
+  }, [pinnedProductIds]);
+
   const matchesTabEntry = useCallback((entry, filterKey) => {
     if (filterKey === "ALL") return true;
     return (
       entry.tabGroup === filterKey ||
-      (entry.tabGroup === "ALL" && matchesFilterHeuristic(entry.product, filterKey))
+      (entry.tabGroup === "ALL" && matchesFilterHeuristic(entry.product, filterKey, entry))
     );
   }, []);
 
@@ -206,6 +279,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     targetShiftRef.current = 0;
     lastActiveIdxRef.current = 0;
     setActiveIndex(0);
+    wakeLoopRef.current?.();
   }, [activeFilter]);
 
   const layoutCards = useCallback((phase, stageWidth, total) => {
@@ -261,7 +335,8 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
       el.style.opacity = opacity.toFixed(3);
       el.style.pointerEvents = opacity > 0.25 ? "auto" : "none";
       el.style.zIndex = String(Math.round(140 - absT * 20));
-      el.dataset.active = absT < 0.42 ? "true" : "false";
+      const nextActive = absT < 0.42 ? "true" : "false";
+      if (el.dataset.active !== nextActive) el.dataset.active = nextActive;
       el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) perspective(1350px) rotateY(${rotateY.toFixed(2)}deg) rotateZ(${rotateZ.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
     }
 
@@ -271,19 +346,10 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     }
   }, []);
 
-  useEffect(() => {
-    const node = sectionRef.current;
-    if (!node || typeof IntersectionObserver === "undefined") return undefined;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        inViewRef.current = Boolean(entry?.isIntersecting);
-      },
-      { threshold: 0.08 }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
+  // Demand-driven render loop: rAF runs only while something is animating (drag, glide to target, or
+  // auto-rotate while visible/idle). It stops when off-screen, tab hidden, hovered/held, or settled under
+  // reduced motion, and is re-armed through wakeLoopRef (IntersectionObserver, visibilitychange, resize,
+  // pointer/jump interactions, filter or items change).
   useEffect(() => {
     const total = galleryItems.length;
     cardRefs.current = cardRefs.current.slice(0, total);
@@ -291,41 +357,33 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     if (!stageEl || total === 0) return undefined;
 
     let rafId = null;
+    let disposed = false;
     let lastTime = performance.now();
     let stageWidth = stageEl.clientWidth || window.innerWidth;
 
-    const handleResize = () => {
-      stageWidth = stageEl.clientWidth || window.innerWidth;
-      lastRenderedPhaseRef.current = phaseRef.current;
-      lastStageWidthRef.current = stageWidth;
-      layoutCards(phaseRef.current, stageWidth, total);
-    };
-
-    window.addEventListener("resize", handleResize);
-    lastRenderedPhaseRef.current = phaseRef.current;
-    lastStageWidthRef.current = stageWidth;
-    layoutCards(phaseRef.current, stageWidth, total);
-
     const tick = (now) => {
+      rafId = null;
+      if (disposed || document.hidden || !inViewRef.current) return;
+
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (!isDraggingRef.current && !pointerDownRef.current) {
-        if (Math.abs(targetShiftRef.current) > 0.002) {
-          const step = targetShiftRef.current * Math.min(1, dt * 8.5);
-          phaseRef.current += step;
-          targetShiftRef.current -= step;
-        } else {
+      let keepRunning = false;
+      if (isDraggingRef.current || pointerDownRef.current) {
+        keepRunning = true;
+      } else if (Math.abs(targetShiftRef.current) > 0.002) {
+        const step = targetShiftRef.current * Math.min(1, dt * 8.5);
+        phaseRef.current += step;
+        targetShiftRef.current -= step;
+        keepRunning = true;
+      } else {
+        if (targetShiftRef.current !== 0) {
+          phaseRef.current += targetShiftRef.current;
           targetShiftRef.current = 0;
-          if (
-            !prefersReduced &&
-            !isHoveredRef.current &&
-            !touchHoldRef.current &&
-            inViewRef.current &&
-            !document.hidden
-          ) {
-            phaseRef.current += dt * 0.145;
-          }
+        }
+        if (!prefersReduced && !isHoveredRef.current && !touchHoldRef.current) {
+          phaseRef.current += dt * 0.145;
+          keepRunning = true;
         }
       }
 
@@ -339,15 +397,61 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
         lastStageWidthRef.current = stageWidth;
         layoutCards(phaseRef.current, stageWidth, total);
       }
-      rafId = requestAnimationFrame(tick);
+
+      if (keepRunning) rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", handleResize);
+    const wake = () => {
+      if (disposed || rafId !== null || document.hidden || !inViewRef.current) return;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(tick);
     };
-  }, [galleryItems.length, layoutCards, prefersReduced]);
+    wakeLoopRef.current = wake;
+
+    const handleResize = () => {
+      stageWidth = stageEl.clientWidth || window.innerWidth;
+      lastRenderedPhaseRef.current = phaseRef.current;
+      lastStageWidthRef.current = stageWidth;
+      layoutCards(phaseRef.current, stageWidth, total);
+      wake();
+    };
+
+    const handleVisibility = () => {
+      if (!document.hidden) wake();
+    };
+
+    let observer = null;
+    const sectionNode = sectionRef.current;
+    if (sectionNode && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          inViewRef.current = Boolean(entry?.isIntersecting);
+          if (inViewRef.current) wake();
+        },
+        { threshold: 0.08 }
+      );
+      observer.observe(sectionNode);
+    }
+
+    window.addEventListener("resize", handleResize);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    // Initial paint (forced layout so remounted/changed cards always get transforms), then arm the loop
+    lastRenderedPhaseRef.current = phaseRef.current;
+    lastStageWidthRef.current = stageWidth;
+    layoutCards(phaseRef.current, stageWidth, total);
+    wake();
+
+    return () => {
+      disposed = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = null;
+      if (wakeLoopRef.current === wake) wakeLoopRef.current = null;
+      observer?.disconnect();
+      window.removeEventListener("resize", handleResize);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [galleryItems, layoutCards, prefersReduced]);
 
   const jumpToIndex = useCallback(
     (targetIdx) => {
@@ -355,6 +459,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
       if (total === 0) return;
       const diff = wrapOffset(targetIdx - phaseRef.current, total);
       targetShiftRef.current = diff;
+      wakeLoopRef.current?.();
     },
     [galleryItems.length]
   );
@@ -376,6 +481,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     dragStartYRef.current = e.clientY;
     dragStartPhaseRef.current = phaseRef.current;
     targetShiftRef.current = 0;
+    wakeLoopRef.current?.();
   };
 
   const handlePointerMove = (e) => {
@@ -395,6 +501,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     const stageWidth = stageRef.current?.clientWidth || window.innerWidth;
     const sensitivity = stageWidth < 640 ? 210 : 300;
     phaseRef.current = dragStartPhaseRef.current - dx / sensitivity;
+    wakeLoopRef.current?.();
   };
 
   const endDrag = () => {
@@ -405,6 +512,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     if (touchResumeTimerRef.current) clearTimeout(touchResumeTimerRef.current);
     touchResumeTimerRef.current = setTimeout(() => {
       touchHoldRef.current = false;
+      wakeLoopRef.current?.();
     }, 2000);
   };
 
@@ -498,7 +606,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
               <div
                 role="tablist"
                 aria-label="Lọc bộ sưu tập trưng bày 3D"
-                className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.06] border border-white/15 overflow-x-auto max-w-full ss-no-scrollbar"
+                className="inline-flex items-center gap-0.5 sm:gap-1 p-1 pr-3 sm:pr-1 rounded-full bg-white/[0.06] border border-white/15 overflow-x-auto max-w-full ss-no-scrollbar"
               >
                 {visibleFilterTabs.map(({ key, label }) => {
                   const active = activeFilter === key;
@@ -509,7 +617,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setActiveFilter(key)}
-                      className={`px-3.5 min-h-[34px] rounded-full text-[11.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap border-0 cursor-pointer transition-all ${
+                      className={`shrink-0 px-2 sm:px-3.5 min-h-[34px] rounded-full text-[10px] sm:text-[11.5px] font-bold uppercase tracking-[0.03em] sm:tracking-[0.06em] whitespace-nowrap border-0 cursor-pointer transition-all ${
                         active
                           ? "bg-white text-[#0C0D10] shadow-sm"
                           : "bg-transparent text-white/70 hover:text-white"
@@ -538,6 +646,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
         }}
         onMouseLeave={() => {
           isHoveredRef.current = false;
+          wakeLoopRef.current?.();
         }}
         className="relative z-20 w-full h-[360px] sm:h-[420px] lg:h-[465px] mt-4 sm:mt-6 cursor-grab active:cursor-grabbing"
         style={{
@@ -682,10 +791,10 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
           {activeItem ? (
             <Link
               to={activeItem.to}
-              className="group w-full lg:w-auto inline-flex items-center justify-between sm:justify-start gap-2 sm:gap-3 min-w-0 max-w-full sm:max-w-[440px] px-3 sm:px-5 py-2.5 sm:py-3 rounded-full bg-white/[0.08] md:backdrop-blur-xl border border-white/15 hover:border-[#E07A2F]/60 no-underline text-white transition-colors"
+              className="group w-full lg:w-auto inline-flex items-center justify-between sm:justify-start gap-2.5 sm:gap-3 min-w-0 max-w-full sm:max-w-[440px] px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-full bg-white/[0.08] md:backdrop-blur-xl border border-white/15 hover:border-[#E07A2F]/60 no-underline text-white transition-colors"
             >
-              <span className="text-[11px] font-mono font-bold text-[#E07A2F] tabular-nums shrink-0">
-                {String((activeIndex % galleryItems.length) + 1).padStart(2, "0")}/
+              <span className="text-[12px] font-mono font-bold tracking-[0.04em] text-[#E07A2F] tabular-nums shrink-0">
+                {String((activeIndex % galleryItems.length) + 1).padStart(2, "0")} /{" "}
                 {String(galleryItems.length).padStart(2, "0")}
               </span>
               <span className="text-[12.5px] sm:text-[13px] font-semibold truncate flex-1 sm:flex-none min-w-0 group-hover:text-[#E07A2F] transition-colors">
@@ -703,8 +812,38 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
             <span aria-hidden="true" />
           )}
 
-          {/* Interactive Progress Dots + Primary Catalog CTA */}
-          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
+          {/* Mobile Prev/Next + Desktop Progress Dots + Primary Catalog CTA */}
+          <div className="flex flex-wrap items-center justify-between md:justify-center gap-3 sm:gap-6 w-full md:w-auto">
+            {galleryItems.length > 1 && (
+              <div className="flex md:hidden items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => jumpToIndex(activeIndex - 1)}
+                  aria-label="Sản phẩm trưng bày trước"
+                  data-keep-round="true"
+                  className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/[0.08] border border-white/15 text-white hover:border-[#E07A2F] hover:text-[#E07A2F] active:scale-95 transition-colors cursor-pointer shrink-0"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <span className="px-1.5 text-[12.5px] font-mono font-bold tracking-[0.06em] text-white/85 tabular-nums">
+                  <span className="text-[#E07A2F]">
+                    {String((activeIndex % galleryItems.length) + 1).padStart(2, "0")}
+                  </span>
+                  <span className="text-white/40 mx-1">/</span>
+                  <span>{String(galleryItems.length).padStart(2, "0")}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => jumpToIndex(activeIndex + 1)}
+                  aria-label="Sản phẩm trưng bày tiếp theo"
+                  data-keep-round="true"
+                  className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/[0.08] border border-white/15 text-white hover:border-[#E07A2F] hover:text-[#E07A2F] active:scale-95 transition-colors cursor-pointer shrink-0"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
             <div className="hidden md:flex items-center gap-1.5" aria-label="Vị trí thẻ trưng bày">
               {galleryItems.map((item, idx) => {
                 const isCurrent = idx === activeIndex % galleryItems.length;
@@ -715,6 +854,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                     onClick={() => jumpToIndex(idx)}
                     aria-label={`Chuyển đến ${item.title}`}
                     aria-current={isCurrent ? "true" : undefined}
+                    data-keep-round="true"
                     className={`h-1.5 rounded-full border-0 p-0 cursor-pointer transition-all duration-300 ${
                       isCurrent
                         ? "w-7 bg-[#E07A2F]"

@@ -80,4 +80,15 @@ public interface ProductsDAO extends JpaRepository<Product, Integer> {
 
     @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.comments WHERE p.deletedAt IS NULL")
     List<Product> fetchActiveWithComments();
+
+    @Query("""
+            SELECT c.product.id,
+                   AVG(CASE WHEN c.rating IS NOT NULL THEN CAST(c.rating AS double) ELSE NULL END),
+                   COUNT(c)
+            FROM Comment c
+            WHERE c.product.deletedAt IS NULL
+              AND (c.isHidden IS NULL OR c.isHidden = false)
+            GROUP BY c.product.id
+            """)
+    List<Object[]> aggregateRatingStatsByProduct();
 }

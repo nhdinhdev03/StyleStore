@@ -93,7 +93,7 @@ public class Product {
     private Brand brand;
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
-    @JsonManagedReference("product-attributes")
+    @JsonIgnore
     private List<ProductAttributeMappings> attributeMappings = new ArrayList<>();
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -113,7 +113,16 @@ public class Product {
     private BigDecimal transientFallbackPrice;
 
     @Transient
+    @JsonIgnore
     private Integer transientFallbackQuantity;
+
+    @Transient
+    @JsonIgnore
+    private Double transientRating;
+
+    @Transient
+    @JsonIgnore
+    private Long transientReviewCount;
 
     @PrePersist
     protected void onCreate() {
@@ -251,6 +260,7 @@ public class Product {
 
     @JsonProperty("rating")
     public double getRating() {
+        if (transientRating != null) return transientRating;
         if (comments == null || comments.isEmpty()) return 0.0;
         return comments.stream()
                 .filter(c -> !Boolean.TRUE.equals(c.getIsHidden()) && c.getRating() != null)
@@ -261,6 +271,7 @@ public class Product {
 
     @JsonProperty("reviewCount")
     public long getReviewCount() {
+        if (transientReviewCount != null) return transientReviewCount;
         if (comments == null || comments.isEmpty()) return 0L;
         return comments.stream()
                 .filter(c -> !Boolean.TRUE.equals(c.getIsHidden()))
