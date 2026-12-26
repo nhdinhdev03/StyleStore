@@ -148,7 +148,7 @@ const HolidayAnnouncementModal = () => {
         abortRef.current.abort();
       }
     };
-  }, [excluded, location.pathname, fetchActiveAnnouncement]);
+  }, [excluded, fetchActiveAnnouncement]);
 
   useEffect(() => {
     if (excluded || !announcement) {

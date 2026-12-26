@@ -40,7 +40,7 @@ public interface PaymentDAO extends JpaRepository<Payment, Long> {
 
     boolean existsByProviderAndProviderTxId(String provider, String providerTxId);
 
-    @Query("SELECT p FROM Payment p WHERE p.status IN ('PENDING', 'PROCESSING') AND p.expiresAt IS NOT NULL AND p.expiresAt <= :now AND p.provider <> 'COD' ORDER BY p.expiresAt ASC")
+    @Query("SELECT p FROM Payment p WHERE p.status = 'PENDING' AND p.expiresAt IS NOT NULL AND p.expiresAt <= :now AND p.provider <> 'COD' ORDER BY p.expiresAt ASC")
     List<Payment> findOverdueOnlinePayments(@Param("now") LocalDateTime now, Pageable pageable);
 
     @Query("SELECT p FROM Payment p WHERE (:status IS NULL OR p.status = :status) AND (:provider IS NULL OR UPPER(p.provider) = UPPER(:provider)) ORDER BY p.createdAt DESC, p.id DESC")

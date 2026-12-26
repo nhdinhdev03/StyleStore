@@ -56,7 +56,6 @@ import com.shopethethao.modules.size.Size;
 import com.shopethethao.modules.size.SizeDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.service.CatalogCacheService;
-import com.shopethethao.service.ProductService;
 import com.shopethethao.service.StorefrontCacheService;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.AuditLogBuilder;
@@ -92,9 +91,6 @@ public class ProductsAPI {
 
     @Autowired
     private InventoryTransactionDAO inventoryTransactionDAO;
-
-    @Autowired
-    private ProductService productService;
 
     @Autowired
     private HttpServletRequest request;
@@ -748,7 +744,7 @@ public class ProductsAPI {
 
     @GetMapping("/details/{productId}")
     public List<ProductDetailDTO> getProductDetails(@PathVariable Integer productId) {
-        return productService.getProductDetailsById(productId);
+        return productsDAO.findProductDetailsById(productId);
     }
 
     private String generateUniqueSlug(String rawSlug, String fallbackName, Integer currentProductId) {

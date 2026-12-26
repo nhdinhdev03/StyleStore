@@ -21,6 +21,7 @@ import {
 import axiosClient from "api/global/axiosClient";
 import userHistoryApi from "api/Admin/UserHistory/userHistoryApi";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import { fetchAllInvoicePages } from "constants/orderStatus";
 import { formatVND } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ADMIN_ACTIONS, getRoleMeta } from "hooks/roles";
@@ -116,16 +117,16 @@ const AdminIndex = () => {
         adminActRes,
       ] = await Promise.allSettled([
         needsOrderData
-          ? axiosClient.get("/invoice/pending?page=1&limit=50")
+          ? fetchAllInvoicePages(axiosClient, "/invoice/pending", 100, 10)
           : Promise.resolve(null),
         needsOrderData
-          ? axiosClient.get("/invoice/shipping?page=1&limit=50")
+          ? fetchAllInvoicePages(axiosClient, "/invoice/shipping", 100, 10)
           : Promise.resolve(null),
         needsOrderData
-          ? axiosClient.get("/invoice/delivered?page=1&limit=50")
+          ? fetchAllInvoicePages(axiosClient, "/invoice/delivered", 100, 10)
           : Promise.resolve(null),
         needsOrderData
-          ? axiosClient.get("/invoice/cancelled?page=1&limit=50")
+          ? fetchAllInvoicePages(axiosClient, "/invoice/cancelled", 100, 10)
           : Promise.resolve(null),
         perms.products
           ? axiosClient.get("/products/get/all")
@@ -184,11 +185,11 @@ const AdminIndex = () => {
       }
 
       const extractList = (r) =>
-        r.status === "fulfilled" && Array.isArray(r.value?.data?.data)
-          ? r.value.data.data
+        r?.status === "fulfilled" && Array.isArray(r.value?.items)
+          ? r.value.items
           : [];
       const extractTotal = (r) =>
-        r.status === "fulfilled" ? Number(r.value?.data?.totalItems ?? 0) : 0;
+        r?.status === "fulfilled" ? Number(r.value?.totalItems ?? 0) : 0;
 
       const pendingList = needsOrderData ? extractList(pendingRes) : [];
       const shippingList = needsOrderData ? extractList(shippingRes) : [];

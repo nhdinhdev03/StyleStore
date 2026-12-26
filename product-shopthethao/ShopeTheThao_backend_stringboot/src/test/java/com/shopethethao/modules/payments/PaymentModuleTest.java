@@ -221,6 +221,7 @@ class PaymentModuleTest {
         Map<String, String> headers = signSePayHeaders(raw, Instant.now().getEpochSecond());
 
         when(paymentEventDAO.existsByProviderAndProviderEventId("SEPAY", "9001")).thenReturn(false);
+        when(paymentDAO.findByPaymentCodeIgnoreCase("SS0005901")).thenReturn(Optional.of(pendingPayment));
         when(paymentDAO.findByPaymentCodeForUpdate("SS0005901")).thenReturn(Optional.of(pendingPayment));
         when(invoiceDAO.findByIdForUpdate(59)).thenReturn(Optional.of(onlineInvoice));
         when(paymentDAO.existsByProviderAndProviderTxId("SEPAY", "9001")).thenReturn(false);
@@ -272,6 +273,7 @@ class PaymentModuleTest {
         String raw2 = "{\"id\":9004,\"content\":\"SS0005901\",\"transferType\":\"in\",\"transferAmount\":500000}";
         Map<String, String> headers2 = signSePayHeaders(raw2, Instant.now().getEpochSecond());
         when(paymentEventDAO.existsByProviderAndProviderEventId("SEPAY", "9004")).thenReturn(false);
+        when(paymentDAO.findByPaymentCodeIgnoreCase("SS0005901")).thenReturn(Optional.of(pendingPayment));
         when(paymentDAO.findByPaymentCodeForUpdate("SS0005901")).thenReturn(Optional.of(pendingPayment));
         when(invoiceDAO.findByIdForUpdate(59)).thenReturn(Optional.of(onlineInvoice));
         when(paymentDAO.existsByProviderAndProviderTxId("SEPAY", "9004")).thenReturn(false);
@@ -301,6 +303,7 @@ class PaymentModuleTest {
         Map<String, String> headers = signSePayHeaders(raw, Instant.now().getEpochSecond());
 
         when(paymentEventDAO.existsByProviderAndProviderEventId("SEPAY", "9006")).thenReturn(false);
+        when(paymentDAO.findByPaymentCodeIgnoreCase("SS0005901")).thenReturn(Optional.of(pendingPayment));
         when(paymentDAO.findByPaymentCodeForUpdate("SS0005901")).thenReturn(Optional.of(pendingPayment));
         when(invoiceDAO.findByIdForUpdate(59)).thenReturn(Optional.of(onlineInvoice));
         when(paymentDAO.existsByProviderAndProviderTxId("SEPAY", "9006")).thenReturn(false);
@@ -325,6 +328,7 @@ class PaymentModuleTest {
         Map<String, String> headers = signSePayHeaders(raw, Instant.now().getEpochSecond());
 
         when(paymentEventDAO.existsByProviderAndProviderEventId("SEPAY", "9007")).thenReturn(false);
+        when(paymentDAO.findByPaymentCodeIgnoreCase("SS0005901")).thenReturn(Optional.of(pendingPayment));
         when(paymentDAO.findByPaymentCodeForUpdate("SS0005901")).thenReturn(Optional.of(pendingPayment));
         when(invoiceDAO.findByIdForUpdate(59)).thenReturn(Optional.of(onlineInvoice));
         when(paymentDAO.existsByProviderAndProviderTxId("SEPAY", "9007")).thenReturn(false);
@@ -428,6 +432,7 @@ class PaymentModuleTest {
 
     @Test
     void markRefunded_onlyAllowedFromPaidState() {
+        when(paymentDAO.findById(1L)).thenReturn(Optional.of(pendingPayment));
         when(paymentDAO.findByIdForUpdate(1L)).thenReturn(Optional.of(pendingPayment));
         when(invoiceDAO.findByIdForUpdate(59)).thenReturn(Optional.of(onlineInvoice));
         assertThrows(IllegalStateException.class,
@@ -546,5 +551,34 @@ class PaymentModuleTest {
         assertTrue(cfg.getMethods().get(0).isEnabled());
         assertTrue(cfg.getMethods().get(0).isSandbox());
         assertTrue(cfg.getMethods().get(1).isEnabled());
+    }
+
+    @Test
+    void ponytailRegressions_overdueQueryExcludesProcessing_andAdminListBatchesInvoices() throws Exception {
+        var method = PaymentDAO.class.getMethod("findOverdueOnlinePayments", LocalDateTime.class, Pageable.class);
+        var queryAnn = method.getAnnotation(org.springframework.data.jpa.repository.Query.class);
+        assertNotNull(queryAnn);
+        assertTrue(queryAnn.value().contains("p.status = 'PENDING'"));
+        assertFalse(queryAnn.value().contains("PROCESSING"));
+
+        var incMethod = com.shopethethao.modules.account.AccountDAO.class.getMethod("incrementTokenVersion", String.class);
+        var modAnn = incMethod.getAnnotation(org.springframework.data.jpa.repository.Modifying.class);
+        assertNotNull(modAnn);
+        assertTrue(modAnn.flushAutomatically());
+        assertTrue(modAnn.clearAutomatically());
+
+        when(paymentDAO.findAdminFiltered(isNull(), isNull(), any(Pageable.class)))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(pendingPayment)));
+        when(invoiceDAO.findAllById(List.of(59))).thenReturn(List.of(onlineInvoice));
+        var pageRes = paymentService.listAdminPayments("ALL", "ALL", null, 1, 20);
+        assertEquals(1, pageRes.getTotalItems());
+        verify(invoiceDAO).findAllById(List.of(59));
+        verify(invoiceDAO, never()).findById(anyInt());
+
+        var geh = new com.shopethethao.auth.otp.util.GlobalExceptionHandler();
+        var notFound = geh.handleNoResourceFound(
+                new org.springframework.web.servlet.resource.NoResourceFoundException(
+                        org.springframework.http.HttpMethod.GET, "api/missing"));
+        assertEquals(404, notFound.getStatusCode().value());
     }
 }

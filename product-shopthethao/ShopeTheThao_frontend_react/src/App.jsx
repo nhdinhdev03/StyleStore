@@ -99,6 +99,7 @@ function SessionExpiryWatcher() {
 
   useEffect(() => {
     let timerId = null;
+    let resetTimerId = null;
 
     const handleExpired = (customMsg, code) => {
       if (notifiedRef.current) return;
@@ -133,8 +134,10 @@ function SessionExpiryWatcher() {
         }
       }
       // Reset guard shortly so future sessions can notify again
-      setTimeout(() => {
+      if (resetTimerId) clearTimeout(resetTimerId);
+      resetTimerId = setTimeout(() => {
         notifiedRef.current = false;
+        resetTimerId = null;
       }, 2000);
     };
 
@@ -177,6 +180,7 @@ function SessionExpiryWatcher() {
 
     return () => {
       if (timerId) clearTimeout(timerId);
+      if (resetTimerId) clearTimeout(resetTimerId);
       window.removeEventListener("auth-change", scheduleCheck);
       window.removeEventListener("storage", scheduleCheck);
       window.removeEventListener("auth-expired", onAuthExpiredEvent);

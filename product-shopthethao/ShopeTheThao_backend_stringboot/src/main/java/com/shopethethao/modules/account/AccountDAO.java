@@ -39,7 +39,7 @@ public interface AccountDAO extends JpaRepository<Account, String> {
             """, nativeQuery = true)
     long countAllUsers();
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Transactional
     @Query("UPDATE Account a SET a.tokenVersion = COALESCE(a.tokenVersion, 0) + 1 WHERE a.id = :id")
     int incrementTokenVersion(@Param("id") String id);

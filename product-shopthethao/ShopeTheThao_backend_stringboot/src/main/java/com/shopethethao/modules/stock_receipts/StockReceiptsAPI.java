@@ -633,7 +633,7 @@ public class StockReceiptsAPI {
                     : "Xóa phiếu nhập kho và hoàn trả tồn kho thành công!");
         } catch (Exception e) {
             logger.error("Error deleting stock receipt", e);
-            return handleError("Lỗi khi xóa phiếu nhập kho: " + e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
+            return handleError("Không thể xóa phiếu nhập kho lúc này.", HttpStatus.INTERNAL_SERVER_ERROR);
         }
     }
 

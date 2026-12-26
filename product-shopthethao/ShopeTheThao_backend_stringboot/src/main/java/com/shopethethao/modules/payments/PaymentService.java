@@ -301,10 +301,13 @@ public class PaymentService {
 
     @Transactional(rollbackFor = Exception.class)
     public PaymentSummaryDTO cancelPaymentByCode(String paymentCode, String actorId, boolean isStaffOrAdmin) {
+        // Lock Invoice -> Payment (same order as OrderCheckoutService to prevent SQL Server deadlocks)
+        Payment snapshot = paymentDAO.findByPaymentCodeIgnoreCase(paymentCode)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy giao dịch thanh toán."));
+        Invoice invoice = invoiceDAO.findByIdForUpdate(snapshot.getInvoiceId())
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy đơn hàng liên quan."));
         Payment payment = paymentDAO.findByPaymentCodeForUpdate(paymentCode)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy giao dịch thanh toán."));
-        Invoice invoice = invoiceDAO.findByIdForUpdate(payment.getInvoiceId())
-                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy đơn hàng liên quan."));
         assertInvoiceAccess(invoice, actorId, isStaffOrAdmin);
 
         if (payment.getStatus() == PaymentStatus.PAID || payment.getStatus() == PaymentStatus.REFUNDED) {
@@ -447,11 +450,11 @@ public class PaymentService {
         // 2. Ignore outbound transfers cleanly (still ACK 200 so provider doesn't retry); handle explicit "failed" IPN safely
         if ("failed".equalsIgnoreCase(parsed.transferType())) {
             if (!isBlank(parsed.paymentCode())) {
-                Optional<Payment> failedOpt = paymentDAO.findByPaymentCodeForUpdate(parsed.paymentCode());
-                if (failedOpt.isPresent()) {
-                    Payment p = failedOpt.get();
-                    if (p.getStatus() == PaymentStatus.PENDING) {
-                        Invoice inv = invoiceDAO.findByIdForUpdate(p.getInvoiceId()).orElse(null);
+                Optional<Payment> failedSnapOpt = paymentDAO.findByPaymentCodeIgnoreCase(parsed.paymentCode());
+                if (failedSnapOpt.isPresent()) {
+                    Invoice inv = invoiceDAO.findByIdForUpdate(failedSnapOpt.get().getInvoiceId()).orElse(null);
+                    Payment p = paymentDAO.findByPaymentCodeForUpdate(parsed.paymentCode()).orElse(null);
+                    if (p != null && p.getStatus() == PaymentStatus.PENDING) {
                         p.setStatus(PaymentStatus.FAILED);
                         p.setFailureReason(truncate(parsed.description(), 280));
                         if (parsed.sanitizedPayload() != null) {
@@ -499,17 +502,18 @@ public class PaymentService {
             return WebhookOutcome.ignored("Không khớp mã thanh toán nào trong hệ thống.");
         }
 
-        // 5. Lock Payment then Invoice (fixed lock order prevents deadlocks!)
-        Optional<Payment> lockedPaymentOpt = paymentDAO.findByPaymentCodeForUpdate(parsed.paymentCode());
-        if (lockedPaymentOpt.isEmpty()) {
+        // 5. Lock Invoice -> Payment (fixed lock order matching OrderCheckoutService prevents deadlocks)
+        Optional<Payment> snapOpt = paymentDAO.findByPaymentCodeIgnoreCase(parsed.paymentCode());
+        if (snapOpt.isEmpty()) {
             recordEvent(null, null, providerCode, parsed.providerEventId(), "UNKNOWN_PAYMENT",
                     null, null, parsed.amount(), true,
                     "Mã thanh toán không tồn tại: " + parsed.paymentCode(), actorId);
             return WebhookOutcome.ignored("Không tìm thấy mã thanh toán " + parsed.paymentCode());
         }
-        Payment payment = lockedPaymentOpt.get();
-        Invoice invoice = invoiceDAO.findByIdForUpdate(payment.getInvoiceId())
-                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hóa đơn #" + payment.getInvoiceId()));
+        Invoice invoice = invoiceDAO.findByIdForUpdate(snapOpt.get().getInvoiceId())
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy hóa đơn #" + snapOpt.get().getInvoiceId()));
+        Payment payment = paymentDAO.findByPaymentCodeForUpdate(parsed.paymentCode())
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy mã thanh toán " + parsed.paymentCode()));
 
         // 6. Check duplicate providerTxId on payment table
         if (!isBlank(parsed.providerTxId())
@@ -634,8 +638,8 @@ public class PaymentService {
                 processVerifiedWebhook("MOCK_SANDBOX", parsed, actorId);
             }
             case "FAILED" -> transactionTemplate.executeWithoutResult(st -> {
+                Invoice inv = invoiceDAO.findByIdForUpdate(snapshot.getInvoiceId()).orElseThrow();
                 Payment locked = paymentDAO.findByPaymentCodeForUpdate(paymentCode).orElseThrow();
-                Invoice inv = invoiceDAO.findByIdForUpdate(locked.getInvoiceId()).orElseThrow();
                 if (!locked.getStatus().canTransitionTo(PaymentStatus.FAILED)) {
                     throw new IllegalStateException("Không thể chuyển giao dịch " + locked.getStatus() + " sang FAILED.");
                 }
@@ -650,8 +654,8 @@ public class PaymentService {
                         locked.getFailureReason(), actorId);
             });
             case "EXPIRED" -> transactionTemplate.executeWithoutResult(st -> {
+                Invoice inv = invoiceDAO.findByIdForUpdate(snapshot.getInvoiceId()).orElseThrow();
                 Payment locked = paymentDAO.findByPaymentCodeForUpdate(paymentCode).orElseThrow();
-                Invoice inv = invoiceDAO.findByIdForUpdate(locked.getInvoiceId()).orElseThrow();
                 if (!locked.getStatus().canTransitionTo(PaymentStatus.EXPIRED)) {
                     throw new IllegalStateException("Không thể chuyển giao dịch " + locked.getStatus() + " sang EXPIRED.");
                 }
@@ -693,8 +697,8 @@ public class PaymentService {
         PaymentProvider.ReconcileResult result = provider.queryTransaction(snapshot);
 
         transactionTemplate.executeWithoutResult(st -> {
+            Invoice inv = invoiceDAO.findByIdForUpdate(snapshot.getInvoiceId()).orElseThrow();
             Payment locked = paymentDAO.findByIdForUpdate(paymentId).orElseThrow();
-            Invoice inv = invoiceDAO.findByIdForUpdate(locked.getInvoiceId()).orElseThrow();
 
             if (result.status() == PaymentProvider.ReconcileStatus.PAID) {
                 BigDecimal amt = normalizeMoney(result.amount());
@@ -731,10 +735,12 @@ public class PaymentService {
      */
     @Transactional(rollbackFor = Exception.class)
     public PaymentSummaryDTO markRefunded(Long paymentId, String note, String actorId) {
+        Payment snapshot = paymentDAO.findById(paymentId)
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy giao dịch #" + paymentId));
+        Invoice invoice = invoiceDAO.findByIdForUpdate(snapshot.getInvoiceId())
+                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy đơn hàng liên quan."));
         Payment payment = paymentDAO.findByIdForUpdate(paymentId)
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy giao dịch #" + paymentId));
-        Invoice invoice = invoiceDAO.findByIdForUpdate(payment.getInvoiceId())
-                .orElseThrow(() -> new NoSuchElementException("Không tìm thấy đơn hàng liên quan."));
 
         if (!payment.getStatus().canTransitionTo(PaymentStatus.REFUNDED)) {
             throw new IllegalStateException("Chỉ có thể đánh dấu hoàn tiền cho giao dịch đã thanh toán (PAID).");
@@ -752,22 +758,27 @@ public class PaymentService {
                 old.name(), PaymentStatus.REFUNDED.name(), payment.getAmount(), null,
                 payment.getFailureReason(), actorId);
 
-        AuditLogBuilder.logSafely(
+        final String refundCode = payment.getPaymentCode();
+        final Integer refundInvoiceId = invoice.getId();
+        final BigDecimal refundAmount = payment.getAmount();
+        final String refundReason = payment.getFailureReason();
+        final String oldStatusName = old.name();
+        runAfterCommit(() -> AuditLogBuilder.logSafely(
                 userHistoryService,
                 actorId,
                 null,
                 UserActionType.PAYMENT_REFUNDED,
                 String.format("Đánh dấu hoàn tiền giao dịch %s (đơn #%d) — %s",
-                        payment.getPaymentCode(), invoice.getId(), AuditLogBuilder.formatMoney(payment.getAmount())),
+                        refundCode, refundInvoiceId, AuditLogBuilder.formatMoney(refundAmount)),
                 "Quản lý đơn hàng",
                 "Hoàn tiền thanh toán",
-                "Đơn hàng #" + invoice.getId(),
+                "Đơn hàng #" + refundInvoiceId,
                 List.of(
-                        AuditLogBuilder.kv("Mã thanh toán", payment.getPaymentCode()),
-                        AuditLogBuilder.kv("Số tiền", AuditLogBuilder.formatMoney(payment.getAmount())),
-                        AuditLogBuilder.kv("Ghi chú", payment.getFailureReason())),
-                List.of(AuditLogBuilder.diff("Trạng thái thanh toán", old.name(), PaymentStatus.REFUNDED.name())),
-                1);
+                        AuditLogBuilder.kv("Mã thanh toán", refundCode),
+                        AuditLogBuilder.kv("Số tiền", AuditLogBuilder.formatMoney(refundAmount)),
+                        AuditLogBuilder.kv("Ghi chú", refundReason)),
+                List.of(AuditLogBuilder.diff("Trạng thái thanh toán", oldStatusName, PaymentStatus.REFUNDED.name())),
+                1));
 
         return toSummaryDTO(payment, invoice);
     }
@@ -802,12 +813,12 @@ public class PaymentService {
 
                 final PaymentProvider.ReconcileResult finalRemote = remote;
                 Boolean changed = transactionTemplate.execute(st -> {
-                    Payment locked = paymentDAO.findByIdForUpdate(p.getId()).orElse(null);
-                    if (locked == null || locked.getStatus() != PaymentStatus.PENDING) {
+                    Invoice inv = invoiceDAO.findByIdForUpdate(p.getInvoiceId()).orElse(null);
+                    if (inv == null) {
                         return false;
                     }
-                    Invoice inv = invoiceDAO.findByIdForUpdate(locked.getInvoiceId()).orElse(null);
-                    if (inv == null) {
+                    Payment locked = paymentDAO.findByIdForUpdate(p.getId()).orElse(null);
+                    if (locked == null || locked.getStatus() != PaymentStatus.PENDING) {
                         return false;
                     }
                     // If remote API confirmed paid, settle immediately instead of expiring!
@@ -878,11 +889,18 @@ public class PaymentService {
 
         Page<Payment> rows = paymentDAO.findAdminFiltered(
                 statusFilter, providerFilter, PageRequest.of(0, 5000));
+        // Batch-load invoices in 1 query instead of N+1 findById calls per payment row
+        List<Integer> invoiceIds = rows.getContent().stream()
+                .map(Payment::getInvoiceId)
+                .filter(id -> id != null)
+                .distinct()
+                .toList();
+        Map<Integer, Invoice> invoiceMap = invoiceIds.isEmpty()
+                ? Map.of()
+                : invoiceDAO.findAllById(invoiceIds).stream()
+                        .collect(Collectors.toMap(Invoice::getId, inv -> inv, (a, b) -> a));
         List<PaymentSummaryDTO> mapped = rows.getContent().stream()
-                .map(p -> {
-                    Invoice inv = invoiceDAO.findById(p.getInvoiceId()).orElse(null);
-                    return toSummaryDTO(p, inv);
-                })
+                .map(p -> toSummaryDTO(p, invoiceMap.get(p.getInvoiceId())))
                 .filter(dto -> {
                     if (isBlank(search)) return true;
                     return VietnameseSearchUtil.matchesAny(
@@ -1014,45 +1032,53 @@ public class PaymentService {
                 oldPayStatus.name(), PaymentStatus.PAID.name(), amount, signatureValid,
                 message, actorId);
 
-        AuditLogBuilder.logSafely(
+        final String paidActorId = invoice.getUser() != null ? invoice.getUser().getId() : actorId;
+        final Integer paidInvoiceId = invoice.getId();
+        final String paidCode = payment.getPaymentCode();
+        final String paidRef = providerReference != null ? providerReference : providerTxId;
+        final String paidOldStatus = oldPayStatus.name();
+        runAfterCommit(() -> AuditLogBuilder.logSafely(
                 userHistoryService,
-                invoice.getUser() != null ? invoice.getUser().getId() : actorId,
+                paidActorId,
                 null,
                 UserActionType.PAYMENT_CONFIRMED,
                 String.format("Xác nhận thanh toán đơn hàng #%d (%s) — %s",
-                        invoice.getId(), payment.getPaymentCode(), AuditLogBuilder.formatMoney(amount)),
+                        paidInvoiceId, paidCode, AuditLogBuilder.formatMoney(amount)),
                 "Thanh toán",
                 "Xác nhận thanh toán",
-                "Đơn hàng #" + invoice.getId(),
+                "Đơn hàng #" + paidInvoiceId,
                 List.of(
-                        AuditLogBuilder.kv("Mã thanh toán", payment.getPaymentCode()),
+                        AuditLogBuilder.kv("Mã thanh toán", paidCode),
                         AuditLogBuilder.kv("Cổng", eventProvider),
-                        AuditLogBuilder.kv("Mã tham chiếu", providerReference != null ? providerReference : providerTxId),
+                        AuditLogBuilder.kv("Mã tham chiếu", paidRef),
                         AuditLogBuilder.kv("Số tiền", AuditLogBuilder.formatMoney(amount))),
-                List.of(AuditLogBuilder.diff("Trạng thái thanh toán", oldPayStatus.name(), PaymentStatus.PAID.name())),
-                1);
+                List.of(AuditLogBuilder.diff("Trạng thái thanh toán", paidOldStatus, PaymentStatus.PAID.name())),
+                1));
 
         // Dispatch payment confirmed email strictly AFTER DB commit succeeds
         if (emailUtil != null && invoice.getUser() != null && !isBlank(invoice.getUser().getEmail())) {
             String email = invoice.getUser().getEmail().trim();
             InvoiceAllDTO snapshot = buildMinimalEmailDTO(invoice, payment);
-            Runnable sendEmail = () -> CompletableFuture.runAsync(() -> {
+            runAfterCommit(() -> CompletableFuture.runAsync(() -> {
                 try {
-                    emailUtil.sendPaymentConfirmedEmail(email, snapshot, payment.getPaymentCode(), payment.getProviderReference());
+                    emailUtil.sendPaymentConfirmedEmail(email, snapshot, paidCode, paidRef);
                 } catch (Exception ex) {
-                    log.warn("Failed to send payment confirmed email for invoice #{}: {}", invoice.getId(), ex.getMessage());
+                    log.warn("Failed to send payment confirmed email for invoice #{}: {}", paidInvoiceId, ex.getMessage());
+                }
+            }));
+        }
+    }
+
+    private void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
                 }
             });
-            if (TransactionSynchronizationManager.isActualTransactionActive()) {
-                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        sendEmail.run();
-                    }
-                });
-            } else {
-                sendEmail.run();
-            }
+        } else {
+            action.run();
         }
     }
 

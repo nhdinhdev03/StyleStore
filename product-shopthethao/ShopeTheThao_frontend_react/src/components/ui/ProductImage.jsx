@@ -37,7 +37,8 @@ export const resolveProductImage = (src, fallback = PRODUCT_PLACEHOLDER_SVG) => 
   if (!src || typeof src !== "string") return fallback;
   const trimmed = src.trim();
   if (!trimmed) return fallback;
-  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
+  if (trimmed.startsWith("blob:") || trimmed === PRODUCT_PLACEHOLDER_SVG) return trimmed;
+  if (trimmed.startsWith("data:")) return fallback;
 
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
     const isDeadHost = UNREACHABLE_HOSTS.some((host) => trimmed.includes(host));

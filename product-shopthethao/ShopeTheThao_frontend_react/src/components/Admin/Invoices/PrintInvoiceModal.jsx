@@ -3,27 +3,16 @@ import { Modal, Button, Typography, Row, Col, Table, Divider, Tag, Spin } from "
 import { Printer, Receipt, MapPin, Phone, User, CreditCard, Calendar } from "lucide-react";
 import dayjs from "dayjs";
 import { formatVND } from "context/ShopContext";
+import {
+  getPaymentMethodLabel,
+  ORDER_STATUS_META,
+  PAYMENT_STATUS_META,
+} from "constants/orderStatus";
 import { triggerA4Print } from "utils/printHelper";
 
 const { Title, Text } = Typography;
 
-const STATUS_META = {
-  PENDING: { label: "Chờ xác nhận", color: "gold" },
-  CONFIRMED: { label: "Đã xác nhận", color: "cyan" },
-  SHIPPING: { label: "Đang giao hàng", color: "blue" },
-  DELIVERED: { label: "Đã giao hàng", color: "green" },
-  CANCELLED: { label: "Đã hủy", color: "red" },
-  RETURNED: { label: "Đã hoàn trả", color: "default" },
-};
-
-const PAYMENT_STATUS_META = {
-  PAID: { label: "Đã thanh toán", color: "green" },
-  UNPAID: { label: "Thu khi giao (COD)", color: "gold" },
-  PENDING: { label: "Chờ thanh toán", color: "orange" },
-  FAILED: { label: "Thanh toán thất bại", color: "red" },
-  EXPIRED: { label: "Hết hạn thanh toán", color: "volcano" },
-  REFUNDED: { label: "Đã hoàn tiền", color: "purple" },
-};
+const STATUS_META = ORDER_STATUS_META;
 
 const PrintInvoiceModal = ({
   visible,
@@ -399,7 +388,7 @@ const PrintInvoiceModal = ({
                       Thanh toán:
                     </Text>
                     <Tag color={invoice.paymentMethod === "COD" ? "orange" : "purple"} style={{ margin: 0 }}>
-                      {invoice.paymentMethod || "COD"}
+                      {getPaymentMethodLabel(invoice.paymentMethod)}
                     </Tag>
                   </div>
                   {invoice.voucherCode && (

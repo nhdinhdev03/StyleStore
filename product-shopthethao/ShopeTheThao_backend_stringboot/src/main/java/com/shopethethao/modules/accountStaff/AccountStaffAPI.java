@@ -68,7 +68,7 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/accountStaff")
 public class AccountStaffAPI {
 
-    private static final Logger logger = LoggerFactory.getLogger(AccountAPI.class);
+    private static final Logger logger = LoggerFactory.getLogger(AccountStaffAPI.class);
 
     public static final List<ERole> STAFF_ROLE_NAMES = List.of(
             ERole.MANAGER,
@@ -214,8 +214,9 @@ public class AccountStaffAPI {
             responseDTO.setCurrentPage(page);
             return ResponseEntity.ok(responseDTO);
         } catch (Exception e) {
+            logger.error("Error listing staff accounts: ", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Server error: " + e.getMessage()));
+                    .body(new MessageResponse("Đã xảy ra lỗi khi tải danh sách nhân viên."));
         }
     }
 

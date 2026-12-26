@@ -24,7 +24,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * SePay VietQR + Webhook (HMAC-SHA256 / API Key) provider adapter.
- * Supports Techcombank and all major Vietnamese banks via Napas 24/7 dynamic VietQR.
+ * Supports SePay-connected Vietnamese banks via Napas 24/7 dynamic VietQR
+ * (MBBank, TPBank, ACB, VPBank, Sacombank, KienLongBank; SePay Bank Webhook does not support Techcombank).
  */
 @Component
 public class SePayPaymentProvider implements PaymentProvider {

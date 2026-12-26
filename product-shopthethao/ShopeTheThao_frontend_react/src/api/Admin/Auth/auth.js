@@ -60,15 +60,6 @@ export const isTokenExpired = (rawToken, bufferMs = 0) => {
   return Date.now() >= expMs - bufferMs;
 };
 
-const safeParseJSON = (raw, fallback) => {
-  try {
-    if (!raw || raw === "undefined" || raw === "null") return fallback;
-    return JSON.parse(raw);
-  } catch {
-    return fallback;
-  }
-};
-
 const endpoints = {
   auth: "auth/signin",
   signup: "auth/signup",

@@ -6,6 +6,11 @@ import axiosClient from "api/global/axiosClient";
 import { useShop, formatVND } from "context/ShopContext";
 import { useAuth } from "hooks/useAuth";
 import { ROUTES } from "constants/routeConstants";
+import {
+  getPaymentStatusMeta,
+  isCodMethod,
+  parseInvoiceNumericId,
+} from "constants/orderStatus";
 import { matchesVietnamese } from "utils/vietnameseSearch";
 import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 import {
@@ -60,8 +65,8 @@ const Ordershistory = () => {
 
   const openDetail = async (order) => {
     setSelectedOrder(order);
-    const numericId = Number(String(order.invoiceId || order.id).replace("#", ""));
-    if (!Number.isFinite(numericId)) return;
+    const numericId = parseInvoiceNumericId(order.invoiceId || order.id);
+    if (!numericId) return;
     try {
       const res = await axiosClient.get(`/invoice/get/${numericId}`);
       if (res.data) setSelectedOrder({ ...order, ...res.data });
@@ -72,18 +77,26 @@ const Ordershistory = () => {
 
   const handleReorder = (order) => {
     const items = order?.detailedInvoices || [];
+    let added = 0;
     items.forEach((item) => {
       const matched = products.find((p) => String(p.id) === String(item.productId));
       if (matched) {
-        addToCart(matched, {
+        const ok = addToCart(matched, {
           quantity: item.quantity || 1,
           selectedSize: item.selectedSize,
+          variantId: item.variantId,
+          colorId: item.colorId,
           silent: true,
         });
+        if (ok) added += 1;
       }
     });
-    message.success("Đã thêm sản phẩm vào giỏ hàng.");
-    navigate(ROUTES.USER.CART);
+    if (added > 0) {
+      message.success(`Đã thêm ${added} sản phẩm còn hàng vào giỏ hàng.`);
+      navigate(ROUTES.USER.CART);
+    } else {
+      message.warning("Các sản phẩm trong đơn này hiện hết hàng hoặc đã ngừng kinh doanh.");
+    }
   };
 
   const hasFilters = Boolean(searchQuery.trim() || dateFrom || dateTo);
@@ -316,12 +329,12 @@ const Ordershistory = () => {
 
                 <div className="bg-white border border-[#E5E5E5] divide-y divide-[#E5E5E5]">
                   {monthList.map((order) => {
-                    const numericId = Number(String(order.invoiceId || order.id).replace("#", ""));
+                    const numericId = parseInvoiceNumericId(order.invoiceId || order.id);
                     const statusUpper = String(order.status || "").toUpperCase();
-                    const payMethod = String(order.paymentMethod || "COD").toUpperCase();
+                    const isOnline = !isCodMethod(order.paymentMethod);
                     const payStatus = String(order.paymentStatus || "").toUpperCase();
-                    const isOnline = payMethod !== "COD";
                     const isPaid = payStatus === "PAID";
+                    const payBadge = getPaymentStatusMeta(payStatus, !isOnline);
                     const needsOnlinePay =
                       isOnline &&
                       !isPaid &&
@@ -342,17 +355,7 @@ const Ordershistory = () => {
                           {isOnline && (
                             <StatusBadge
                               status={isPaid ? "PAID" : payStatus || "PENDING"}
-                              label={
-                                isPaid
-                                  ? "Đã thanh toán"
-                                  : payStatus === "EXPIRED"
-                                    ? "Hết hạn TT"
-                                    : payStatus === "REFUNDED"
-                                      ? "Đã hoàn tiền"
-                                      : payStatus === "FAILED"
-                                        ? "TT thất bại"
-                                        : "Chờ thanh toán"
-                              }
+                              label={payBadge.label}
                               size="xs"
                             />
                           )}
@@ -450,6 +453,7 @@ const Ordershistory = () => {
                   <li key={idx} className="p-3 flex items-center gap-3">
                     <ProductImage
                       src={item.productImages?.[0]}
+                      fallbackSrcs={item.productImages?.slice(1)}
                       alt={item.productName}
                       className="w-12 h-14 rounded-none object-cover bg-[#F5F5F5] shrink-0"
                     />

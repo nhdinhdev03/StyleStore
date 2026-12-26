@@ -13,7 +13,7 @@ export const useCountdown = (initialSeconds = 0) => {
       setSeconds((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(timer);
-  }, [seconds]);
+  }, [seconds > 0]);
 
   const start = useCallback((duration = 60) => {
     setSeconds(Math.max(0, Number(duration) || 0));

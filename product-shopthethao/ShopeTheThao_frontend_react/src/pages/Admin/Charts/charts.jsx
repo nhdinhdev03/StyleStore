@@ -3,6 +3,7 @@ import ReactApexChart from "react-apexcharts";
 import { RefreshCw, TrendingUp, ShoppingBag, CheckCircle2, Package } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
 import { formatVND } from "context/ShopContext";
+import { fetchAllInvoicePages } from "constants/orderStatus";
 import { ErrorState, TableSkeleton } from "components/ui";
 import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 
@@ -18,10 +19,10 @@ const Charts = () => {
     try {
       const [pending, shipping, delivered, cancelled, prodRes] =
         await Promise.allSettled([
-          axiosClient.get("/invoice/pending?page=1&limit=100"),
-          axiosClient.get("/invoice/shipping?page=1&limit=100"),
-          axiosClient.get("/invoice/delivered?page=1&limit=100"),
-          axiosClient.get("/invoice/cancelled?page=1&limit=100"),
+          fetchAllInvoicePages(axiosClient, "/invoice/pending", 100, 10),
+          fetchAllInvoicePages(axiosClient, "/invoice/shipping", 100, 10),
+          fetchAllInvoicePages(axiosClient, "/invoice/delivered", 100, 10),
+          fetchAllInvoicePages(axiosClient, "/invoice/cancelled", 100, 10),
           axiosClient.get("/products/get/all"),
         ]);
 
@@ -37,8 +38,8 @@ const Charts = () => {
       }
 
       const collect = (r) =>
-        r.status === "fulfilled" && Array.isArray(r.value?.data?.data)
-          ? r.value.data.data
+        r.status === "fulfilled" && Array.isArray(r.value?.items)
+          ? r.value.items
           : [];
 
       setInvoices([
@@ -65,11 +66,12 @@ const Charts = () => {
     return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [loadAnalytics]);
 
-  // Summary metrics
+  // Summary metrics (exclude both CANCELLED and RETURNED from revenue)
   const kpi = useMemo(() => {
-    const valid = invoices.filter(
-      (inv) => String(inv.status).toUpperCase() !== "CANCELLED"
-    );
+    const valid = invoices.filter((inv) => {
+      const s = String(inv.status).toUpperCase();
+      return s !== "CANCELLED" && s !== "RETURNED";
+    });
     const totalRevenue = valid.reduce((sum, inv) => sum + Number(inv.totalAmount || 0), 0);
     const deliveredCount = invoices.filter(
       (inv) => String(inv.status).toUpperCase() === "DELIVERED"
@@ -90,7 +92,10 @@ const Charts = () => {
   const revenueByDate = useMemo(() => {
     const map = {};
     invoices
-      .filter((inv) => String(inv.status).toUpperCase() !== "CANCELLED")
+      .filter((inv) => {
+        const s = String(inv.status).toUpperCase();
+        return s !== "CANCELLED" && s !== "RETURNED";
+      })
       .forEach((inv) => {
         if (!inv.orderDate) return;
         const d = new Date(inv.orderDate);
@@ -110,16 +115,30 @@ const Charts = () => {
     };
   }, [invoices]);
 
-  // Orders by status
+  // Orders by status (includes CONFIRMED and RETURNED so counts sum to total)
   const statusData = useMemo(() => {
-    const counts = { PENDING: 0, SHIPPING: 0, DELIVERED: 0, CANCELLED: 0 };
+    const counts = {
+      PENDING: 0,
+      CONFIRMED: 0,
+      SHIPPING: 0,
+      DELIVERED: 0,
+      CANCELLED: 0,
+      RETURNED: 0,
+    };
     invoices.forEach((inv) => {
       const k = String(inv.status || "").toUpperCase();
       if (counts[k] !== undefined) counts[k] += 1;
     });
     return {
-      labels: ["Chờ xác nhận", "Đang giao", "Đã giao", "Đã hủy"],
-      values: [counts.PENDING, counts.SHIPPING, counts.DELIVERED, counts.CANCELLED],
+      labels: ["Chờ xác nhận", "Đã xác nhận", "Đang giao", "Đã giao", "Đã hủy", "Hoàn trả"],
+      values: [
+        counts.PENDING,
+        counts.CONFIRMED,
+        counts.SHIPPING,
+        counts.DELIVERED,
+        counts.CANCELLED,
+        counts.RETURNED,
+      ],
     };
   }, [invoices]);
 

@@ -529,7 +529,16 @@ public class OrderCheckoutService {
                     d.setProductId(prod.getId());
                     if (d.getProductName() == null) d.setProductName(prod.getName());
                     if (prod.getImages() != null) {
+                        Integer boughtColorId = var.getColor() != null ? var.getColor().getId() : null;
                         d.setProductImages(prod.getImages().stream()
+                                .filter(img -> img.getImageUrl() != null && !img.getImageUrl().isBlank())
+                                .sorted((a, b) -> {
+                                    boolean aMatch = boughtColorId != null && a.getColor() != null
+                                            && boughtColorId.equals(a.getColor().getId());
+                                    boolean bMatch = boughtColorId != null && b.getColor() != null
+                                            && boughtColorId.equals(b.getColor().getId());
+                                    return Boolean.compare(bMatch, aMatch);
+                                })
                                 .map(ProductImages::getImageUrl)
                                 .collect(Collectors.toList()));
                     }

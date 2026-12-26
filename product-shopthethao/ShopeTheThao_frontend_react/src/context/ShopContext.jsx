@@ -19,9 +19,6 @@ const STORAGE_KEYS = {
   RECENTLY_VIEWED: "stylestore_recent_viewed_v2",
 };
 
-// Vouchers are validated strictly against the backend (/api/vouchers/validate); never trust client-side coupons.
-export const VALID_COUPONS = {};
-
 export const FREE_SHIPPING_THRESHOLD = 500000;
 export const STANDARD_SHIPPING_FEE = 30000;
 

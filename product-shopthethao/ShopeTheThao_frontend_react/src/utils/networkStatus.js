@@ -214,10 +214,12 @@ class NetworkStatusStore {
         }, RECONNECTED_BANNER_MS);
       }
     } else if (typeof latencyMs === "number") {
-      this.emit({
+      // Avoid triggering re-renders across persistent chrome on every healthy 200 OK
+      this.state = {
+        ...this.state,
         lastCheckedAt: Date.now(),
         lastLatencyMs: Math.max(1, Math.round(latencyMs)),
-      });
+      };
     }
   }
 

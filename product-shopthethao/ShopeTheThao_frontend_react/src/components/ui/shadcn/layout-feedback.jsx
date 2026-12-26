@@ -445,25 +445,6 @@ export const Row = ({
   );
 };
 
-const colWidthClass = (prefix, span) => {
-  if (span === undefined || span === null) return "";
-  const pct = (Math.min(24, Math.max(0, Number(span))) / 24) * 100;
-  if (pct === 0) return prefix ? `${prefix}:hidden` : "hidden";
-  // Map standard 24-grid spans to Tailwind arbitrary or standard widths
-  const map = {
-    24: "w-full",
-    18: "w-3/4",
-    16: "w-2/3",
-    12: "w-1/2",
-    8: "w-1/3",
-    6: "w-1/4",
-    4: "w-1/6",
-    3: "w-1/8",
-  };
-  const base = map[span] || `w-[${pct.toFixed(4)}%]`;
-  return prefix ? `${prefix}:${base}` : base;
-};
-
 const COL_CSS_VAR = (n) =>
   n !== undefined && n !== null ? `${((Number(n) / 24) * 100).toFixed(4)}%` : undefined;
 
@@ -535,9 +516,6 @@ export const Col = ({
     </div>
   );
 };
-
-// Keep colWidthClass referenced so linter stays quiet if unused later
-void colWidthClass;
 
 export const Space = React.forwardRef(({
   direction = "horizontal",
@@ -681,23 +659,37 @@ export const Image = ({
 Image.PreviewGroup = ({ children }) => {
   const [images, setImages] = useState([]);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const urlCountsRef = React.useRef(new Map());
 
   const api = React.useMemo(
     () => ({
       register: (url) => {
-        setImages((prev) => (prev.includes(url) ? prev : [...prev, url]));
-        return () => {};
+        if (!url) return () => {};
+        const counts = urlCountsRef.current;
+        const prevCount = counts.get(url) || 0;
+        counts.set(url, prevCount + 1);
+        if (prevCount === 0) {
+          setImages(Array.from(counts.keys()));
+        }
+        return () => {
+          const current = counts.get(url) || 0;
+          if (current <= 1) {
+            counts.delete(url);
+            setImages(Array.from(counts.keys()));
+          } else {
+            counts.set(url, current - 1);
+          }
+        };
       },
       openSrc: (url) => {
-        setImages((prev) => {
-          const idx = prev.indexOf(url);
-          if (idx >= 0) {
-            setActiveIdx(idx);
-            return prev;
-          }
-          setActiveIdx(prev.length);
-          return [...prev, url];
-        });
+        if (!url) return;
+        const counts = urlCountsRef.current;
+        if (!counts.has(url)) {
+          counts.set(url, 1);
+        }
+        const list = Array.from(counts.keys());
+        setImages(list);
+        setActiveIdx(list.indexOf(url));
       },
     }),
     []

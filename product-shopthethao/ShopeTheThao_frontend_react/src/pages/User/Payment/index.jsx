@@ -19,6 +19,7 @@ import paymentApi from "api/service/paymentApi";
 import { useAuth } from "hooks/useAuth";
 import { formatVND } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
+import { getPaymentMethodLabel } from "constants/orderStatus";
 import { toast } from "components/ui/Toast";
 import {
   Breadcrumb,
@@ -27,16 +28,6 @@ import {
   LoadingState,
   StatusBadge,
 } from "components/ui";
-
-const METHOD_LABEL_MAP = {
-  BANK_TRANSFER: "Ngân hàng / VietQR",
-  SEPAY_PG: "Cổng SePay (VietQR / Thẻ)",
-  CARD: "Thẻ quốc tế",
-  PAYOS: "payOS / VietQR",
-  VNPAY: "VNPay",
-  ZALOPAY: "ZaloPay",
-  COD: "Thanh toán khi nhận hàng",
-};
 
 const isSafeHttpUrl = (val) => {
   if (!val || typeof val !== "string") return false;
@@ -167,13 +158,14 @@ const PaymentPage = () => {
     loadPaymentState(false);
   }, [loadPaymentState]);
 
+  const isCountingDown = Boolean(payment && payment.status === "PENDING" && secondsLeft > 0);
   useEffect(() => {
-    if (!payment || payment.status !== "PENDING" || secondsLeft <= 0) return undefined;
+    if (!isCountingDown) return undefined;
     const timer = setInterval(() => {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [payment, secondsLeft]);
+  }, [isCountingDown]);
 
   useEffect(() => {
     if (
@@ -332,8 +324,7 @@ const PaymentPage = () => {
   const isSePayPg = payment.provider === "SEPAY_PG";
   const isLocalMock = payment.provider === "MOCK_SANDBOX";
   const safeQrUrl = isSafeHttpUrl(payment.qrUrl) ? payment.qrUrl : null;
-  const methodDisplay =
-    METHOD_LABEL_MAP[String(payment.method || "").toUpperCase()] || payment.provider;
+  const methodDisplay = getPaymentMethodLabel(payment.method || payment.provider);
   const hasUrlTamperAttempt =
     searchParams.has("status") || searchParams.has("paid") || searchParams.has("success");
 

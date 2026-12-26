@@ -1,29 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Button, Tag } from "components/ui/shadcn";
+import { Button, Popconfirm, Tag } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import { RefreshCw, ShieldCheck, RotateCcw, Clock, CheckCircle2, AlertTriangle } from "lucide-react";
 import dayjs from "dayjs";
 import paymentApi from "api/service/paymentApi";
 import { formatVND } from "context/ShopContext";
-
-const STATUS_TAG = {
-  PENDING: { label: "Chờ thanh toán", color: "gold" },
-  PROCESSING: { label: "Chờ đối soát", color: "orange" },
-  PAID: { label: "Đã thanh toán", color: "green" },
-  FAILED: { label: "Thất bại", color: "red" },
-  EXPIRED: { label: "Hết hạn", color: "volcano" },
-  CANCELLED: { label: "Đã hủy", color: "default" },
-  REFUNDED: { label: "Đã hoàn tiền", color: "purple" },
-};
-
-const METHOD_LABELS = {
-  BANK_TRANSFER: "Ngân hàng / VietQR",
-  CARD: "Thẻ quốc tế",
-  PAYOS: "payOS",
-  VNPAY: "VNPay",
-  ZALOPAY: "ZaloPay",
-  COD: "COD",
-};
+import { getPaymentMethodLabel, PAYMENT_STATUS_META } from "constants/orderStatus";
 
 const AdminPaymentPanel = ({ invoiceId, onPaymentUpdated }) => {
   const [payment, setPayment] = useState(null);
@@ -93,7 +75,7 @@ const AdminPaymentPanel = ({ invoiceId, onPaymentUpdated }) => {
     return <p className="text-xs text-[#71717a] m-0">Chưa có bản ghi thanh toán chi tiết cho đơn hàng này.</p>;
   }
 
-  const tagMeta = STATUS_TAG[payment.status] || { label: payment.status, color: "default" };
+  const tagMeta = PAYMENT_STATUS_META[payment.status] || { label: payment.status, color: "default" };
   const isPaid = payment.status === "PAID";
   const isOnline = payment.provider && payment.provider !== "COD";
 
@@ -106,7 +88,7 @@ const AdminPaymentPanel = ({ invoiceId, onPaymentUpdated }) => {
             {tagMeta.label}
           </Tag>
           <span className="px-2 py-0.5 bg-[#f4f4f5] border border-[#e4e4e7] rounded text-[11px] font-medium text-[#52525b]">
-            {METHOD_LABELS[String(payment.method || "").toUpperCase()] || payment.method}
+            {getPaymentMethodLabel(payment.method)}
           </span>
           <span className="px-2 py-0.5 bg-[#f4f4f5] border border-[#e4e4e7] rounded text-[11px] font-mono text-[#71717a]">
             {payment.provider}
@@ -130,15 +112,23 @@ const AdminPaymentPanel = ({ invoiceId, onPaymentUpdated }) => {
             </Button>
           )}
           {isPaid && (
-            <Button
-              size="small"
-              danger
-              loading={actionBusy}
-              icon={<RotateCcw size={13} />}
-              onClick={handleRefund}
+            <Popconfirm
+              title="Xác nhận đánh dấu hoàn tiền?"
+              description="Thao tác này chuyển trạng thái giao dịch sang Đã hoàn tiền và không thể hoàn tác."
+              okText="Xác nhận hoàn tiền"
+              cancelText="Hủy"
+              okButtonProps={{ danger: true }}
+              onConfirm={handleRefund}
             >
-              Đánh dấu hoàn tiền
-            </Button>
+              <Button
+                size="small"
+                danger
+                loading={actionBusy}
+                icon={<RotateCcw size={13} />}
+              >
+                Đánh dấu hoàn tiền
+              </Button>
+            </Popconfirm>
           )}
         </div>
       </div>

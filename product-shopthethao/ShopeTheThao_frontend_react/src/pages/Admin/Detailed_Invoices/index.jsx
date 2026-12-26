@@ -4,9 +4,14 @@ import { Button, Table, Tag, Select, Space, Tooltip } from "components/ui/shadcn
 import { toast as message } from "components/ui/Toast";
 import { Eye, Printer, ShoppingBag, Receipt, Banknote, CreditCard, Wallet } from "lucide-react";
 import dayjs from "dayjs";
-import { getUploadImageUrl } from "config/env";
 import { formatVND } from "context/ShopContext";
 import { ADMIN_ROUTES } from "constants/routeConstants";
+import {
+  getPaymentMethodLabel,
+  isCodMethod,
+  ORDER_STATUS_META,
+} from "constants/orderStatus";
+import { ProductImage } from "components/ui";
 import detailedInvoicesAPI from "api/Admin/DetailedInvoices/detailedInvoicesAPI";
 import invoicesApi from "api/Admin/invoices/InvoicesApi";
 import "./detailedInvoices.scss";
@@ -20,12 +25,7 @@ import AdminStatStrip from "components/Admin/common/AdminStatStrip";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
 import { useIsMobileViewport } from "hooks/useIsMobileViewport";
 
-const ORDER_STATUS_TAG = {
-  PENDING: { label: "Chờ xác nhận", color: "gold" },
-  SHIPPING: { label: "Đang giao", color: "blue" },
-  DELIVERED: { label: "Đã giao", color: "green" },
-  CANCELLED: { label: "Đã hủy", color: "red" },
-};
+const ORDER_STATUS_TAG = ORDER_STATUS_META;
 
 const Detailed_Invoices = () => {
   const isMobile = useIsMobileViewport(768);
@@ -108,41 +108,27 @@ const Detailed_Invoices = () => {
   }, [currentPage, pageSize, searchText, paymentFilter, orderStatusFilter, sortBy, refreshTick]);
 
   useEffect(() => {
-    let active = true;
-    setStatsLoading(true);
-    detailedInvoicesAPI
-      .getAll()
-      .then((res) => {
-        if (!active) return;
-        const all = Array.isArray(res?.data) ? res.data : [];
-        let totalValue = 0;
-        let totalQty = 0;
-        let codCount = 0;
-        let onlineCount = 0;
-        all.forEach((d) => {
-          const qty = Number(d?.quantity || 0);
-          totalQty += qty;
-          totalValue += Number(d?.unitPrice || 0) * qty;
-          const pm = String(d?.paymentMethod || d?.invoice?.paymentMethod || "COD").toUpperCase();
-          if (pm === "COD" || pm === "TIỀN MẶT" || pm === "CASH") codCount += 1;
-          else onlineCount += 1;
-        });
-        setGlobalStats({
-          total: all.length,
-          totalValue,
-          totalQty,
-          codCount,
-          onlineCount,
-        });
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setStatsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [refreshTick]);
+    // Compute lightweight page-scoped stats from the paginated server response (no unbounded getAll())
+    let totalValue = 0;
+    let totalQty = 0;
+    let codCount = 0;
+    let onlineCount = 0;
+    detailedInvoices.forEach((d) => {
+      const qty = Number(d?.quantity || 0);
+      totalQty += qty;
+      totalValue += Number(d?.unitPrice || 0) * qty;
+      if (isCodMethod(d?.paymentMethod || d?.invoice?.paymentMethod)) codCount += 1;
+      else onlineCount += 1;
+    });
+    setGlobalStats({
+      total: totalItems,
+      totalValue,
+      totalQty,
+      codCount,
+      onlineCount,
+    });
+    setStatsLoading(false);
+  }, [detailedInvoices, totalItems]);
 
   const openInvoicePreview = useCallback(async (record, triggerPrint = false) => {
     const targetInvoiceId = record?.invoiceId || record?.invoice?.id;
@@ -265,17 +251,12 @@ const Detailed_Invoices = () => {
       render: (product, record) => (
         <div className="product-info-cell">
           <div className="product-image">
-            {product?.images && product.images.length > 0 ? (
-              <img
-                src={getUploadImageUrl(product.images[0].imageUrl)}
-                alt={record.productName || product?.name}
-                width={48}
-                height={48}
-                loading="lazy"
-              />
-            ) : (
-              <div className="image-placeholder">N/A</div>
-            )}
+            <ProductImage
+              src={product?.images?.[0]?.imageUrl}
+              fallbackSrcs={product?.images?.slice(1).map((img) => img?.imageUrl)}
+              alt={record.productName || product?.name || "Sản phẩm"}
+              className="w-12 h-12 object-cover bg-[#F6F5F2]"
+            />
           </div>
           <div className="product-details">
             <div className="product-name">
@@ -348,17 +329,13 @@ const Detailed_Invoices = () => {
       width: 120,
       align: "center",
       render: (method, record) => {
-        const displayMethod = method || record.invoice?.paymentMethod || "COD";
+        const rawMethod = method || record.invoice?.paymentMethod || "COD";
         return (
           <Tag
-            color={
-              displayMethod === "Tiền mặt" || displayMethod === "COD"
-                ? "orange"
-                : "purple"
-            }
+            color={isCodMethod(rawMethod) ? "orange" : "purple"}
             style={{ margin: 0 }}
           >
-            {displayMethod}
+            {getPaymentMethodLabel(rawMethod)}
           </Tag>
         );
       },
@@ -443,7 +420,7 @@ const Detailed_Invoices = () => {
               label: "Tổng giá trị dòng",
               value: formatVND(globalStats.totalValue),
               valueSize: "md",
-              hint: `${globalStats.totalQty.toLocaleString("vi-VN")} SP trên toàn hệ thống`,
+              hint: `${globalStats.totalQty.toLocaleString("vi-VN")} SP trên trang hiện tại`,
               icon: Wallet,
               tone: "amber",
             },
@@ -451,7 +428,7 @@ const Detailed_Invoices = () => {
               key: "COD",
               label: "COD / Tiền mặt",
               value: globalStats.codCount,
-              hint: "Toàn bộ hệ thống · Bấm để lọc",
+              hint: "Trên trang hiện tại · Bấm để lọc",
               icon: Banknote,
               tone: "green",
               onClick: () => {
@@ -463,7 +440,7 @@ const Detailed_Invoices = () => {
               key: "ONLINE",
               label: "Online / Chuyển khoản",
               value: globalStats.onlineCount,
-              hint: "Toàn bộ hệ thống · Bấm để lọc",
+              hint: "Trên trang hiện tại · Bấm để lọc",
               icon: CreditCard,
               tone: "blue",
               onClick: () => {
@@ -546,11 +523,11 @@ const Detailed_Invoices = () => {
               return (
                 <div className="w-11 h-12 rounded-lg overflow-hidden bg-[#f4f4f5] border border-[#e4e4e7] flex items-center justify-center shrink-0">
                   {imgUrl ? (
-                    <img
-                      src={getUploadImageUrl(imgUrl)}
+                    <ProductImage
+                      src={imgUrl}
+                      fallbackSrcs={record.product?.images?.slice(1).map((img) => img?.imageUrl)}
                       alt={record.productName || "SP"}
                       className="w-full h-full object-cover"
-                      loading="lazy"
                     />
                   ) : (
                     <ShoppingBag className="w-4 h-4 text-[#94A3B8]" aria-hidden="true" />
@@ -569,7 +546,7 @@ const Detailed_Invoices = () => {
               return (
                 <>
                   <span className="text-[12px] font-mono font-bold text-[#09090b] tabular-nums">
-                    {`${new Intl.NumberFormat("vi-VN").format(lineTotal)}₫`}
+                    {formatVND(lineTotal)}
                   </span>
                   <Tag color="green" className="!m-0 !text-[10.5px] !font-mono">
                     ×{record.quantity}
@@ -635,26 +612,23 @@ const Detailed_Invoices = () => {
             {
               label: "Đơn giá",
               value: mobileDetailLine
-                ? `${new Intl.NumberFormat("vi-VN").format(Math.round(Number(mobileDetailLine.unitPrice || 0)))}₫`
+                ? formatVND(mobileDetailLine.unitPrice)
                 : "—",
               mono: true,
             },
             {
               label: "Thành tiền",
               value: mobileDetailLine
-                ? `${new Intl.NumberFormat("vi-VN").format(
-                    Math.round(Number(mobileDetailLine.unitPrice || 0) * Number(mobileDetailLine.quantity || 0))
-                  )}₫`
+                ? formatVND(Number(mobileDetailLine.unitPrice || 0) * Number(mobileDetailLine.quantity || 0))
                 : "—",
               mono: true,
               valueClassName: "text-[#b83b23]",
             },
             {
               label: "Thanh toán",
-              value:
-                mobileDetailLine?.paymentMethod ||
-                mobileDetailLine?.invoice?.paymentMethod ||
-                "COD",
+              value: getPaymentMethodLabel(
+                mobileDetailLine?.paymentMethod || mobileDetailLine?.invoice?.paymentMethod
+              ),
             },
             {
               label: "Ngày đặt",

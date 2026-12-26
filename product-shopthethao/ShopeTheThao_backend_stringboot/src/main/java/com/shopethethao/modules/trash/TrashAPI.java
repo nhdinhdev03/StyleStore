@@ -67,6 +67,7 @@ import jakarta.servlet.http.HttpServletRequest;
 @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
 public class TrashAPI {
 
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(TrashAPI.class);
     private static final Set<String> VALID_PRODUCT_STATUSES = Set.of("ACTIVE", "DRAFT", "ARCHIVED");
 
     @Autowired
@@ -323,6 +324,7 @@ public class TrashAPI {
             response.put("totalItems", filtered.size());
             return ResponseEntity.ok(response);
         } catch (Exception e) {
+            logger.error("Error listing trash items: ", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new MessageResponse("Không thể tải dữ liệu Thùng rác lúc này."));
         }
@@ -525,6 +527,7 @@ public class TrashAPI {
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().body(new MessageResponse("Mã bản ghi không hợp lệ."));
         } catch (Exception e) {
+            logger.error("Error restoring trash item: ", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new MessageResponse("Không thể khôi phục dữ liệu lúc này."));
         }
@@ -558,11 +561,7 @@ public class TrashAPI {
                     String blockedMsg = "Không thể xóa vĩnh viễn tài khoản #" + id
                             + " vì đang liên kết với: " + String.join(", ", blockers)
                             + ". Vui lòng giữ trong Thùng rác hoặc khóa tài khoản để bảo toàn dữ liệu.";
-                    if (catalogCacheService != null) {
-                catalogCacheService.evict();
-            }
-
-            if (actor != null && userHistoryService != null) {
+                    if (actor != null && userHistoryService != null) {
                         userHistoryService.logUserActionSafely(
                                 actor,
                                 UserActionType.PERMANENT_DELETE_DATA,
@@ -712,8 +711,9 @@ public class TrashAPI {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(new MessageResponse("Không thể xóa vĩnh viễn vì dữ liệu đang được liên kết với đơn hàng hoặc lịch sử hệ thống."));
         } catch (Exception e) {
+            logger.error("Error permanently deleting trash item {}#{}: ", mod, id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Lỗi khi xóa vĩnh viễn dữ liệu: " + e.getMessage()));
+                    .body(new MessageResponse("Không thể xóa vĩnh viễn dữ liệu lúc này."));
         }
     }
 

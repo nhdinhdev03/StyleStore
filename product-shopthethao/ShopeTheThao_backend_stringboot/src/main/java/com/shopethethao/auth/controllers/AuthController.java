@@ -159,13 +159,6 @@ public class AuthController {
         return TokenHashUtil.hashOtp(resolveOtpPepper(), accountId, purpose, rawOtp);
     }
 
-    private void incrementOtpAttemptInNewTx(Long verificationId) {
-        if (verificationId == null) return;
-        TransactionTemplate tt = new TransactionTemplate(transactionManager);
-        tt.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        tt.executeWithoutResult(status -> verificationDAO.incrementAttemptCount(verificationId));
-    }
-
     private boolean isSecureRequest(HttpServletRequest request) {
         if (request == null) return false;
         return request.isSecure();
@@ -1009,8 +1002,10 @@ public class AuthController {
         byte[] expectedHmac = hashOtpForAccount(account.getId(), purpose, rawOtp);
         boolean matches = TokenHashUtil.constantTimeEqualsBytes(latest.getCodeHash(), expectedHmac);
         if (!matches) {
-            incrementOtpAttemptInNewTx(latest.getId());
+            // Update inside the already-locked outer transaction (avoids SQL Server self-deadlock on REQUIRES_NEW)
             int nextAttempts = attempts + 1;
+            latest.setAttemptCount(nextAttempts);
+            verificationDAO.save(latest);
             if (nextAttempts >= 5) {
                 return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                         .body(new MessageResponse("Bạn đã nhập sai quá 5 lần. Mã OTP đã bị khóa, vui lòng yêu cầu mã mới."));

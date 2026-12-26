@@ -22,10 +22,10 @@ public interface InvoiceDAO extends JpaRepository<Invoice, Integer> {
     @Query("SELECT i FROM Invoice i WHERE i.id = :id")
     Optional<Invoice> findByIdForUpdate(@Param("id") Integer id);
 
-    @Query("SELECT i FROM Invoice i WHERE i.status = :status ORDER BY i.orderDate DESC")
+    @Query("SELECT i FROM Invoice i WHERE i.status = :status")
     Page<Invoice> findByStatus(@Param("status") InvoiceStatus status, Pageable pageable);
 
-    @Query("SELECT i FROM Invoice i WHERE i.status IN :statuses ORDER BY i.orderDate DESC")
+    @Query("SELECT i FROM Invoice i WHERE i.status IN :statuses")
     Page<Invoice> findByStatusIn(@Param("statuses") List<InvoiceStatus> statuses, Pageable pageable);
 
     List<Invoice> findByUser_IdOrderByOrderDateDesc(String userId);

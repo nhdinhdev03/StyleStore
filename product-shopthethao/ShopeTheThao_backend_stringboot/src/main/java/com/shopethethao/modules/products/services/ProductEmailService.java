@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.shopethethao.auth.otp.util.EmailUtil;
 import com.shopethethao.modules.account.Account;
@@ -36,62 +36,76 @@ public class ProductEmailService {
     @Autowired
     private EmailUtil emailUtil;
 
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
     @Value("${app.mail.support-inbox:}")
     private String supportInbox;
 
     @Async("asyncExecutor")
-    @Transactional(readOnly = true)
     public void notifyUsersAboutNewProduct(Product product) {
         try {
-            // Fetch fresh product data
-            Product freshProduct = productsDAO.findById(product.getId())
-                    .orElseThrow(() -> new RuntimeException("Product not found"));
-
-            // Send to configured support/admin inbox if provided
-            if (supportInbox != null && !supportInbox.isBlank()) {
-                sendEmailWithRetry(supportInbox.trim(), freshProduct);
+            // Render HTML inside a short read-only transaction to avoid LazyInitializationException
+            // and release the DB connection before SMTP retries run on worker threads.
+            TransactionTemplate readOnlyTx = new TransactionTemplate(transactionTemplate.getTransactionManager());
+            readOnlyTx.setReadOnly(true);
+            RenderedEmail rendered = readOnlyTx.execute(status -> {
+                Product freshProduct = productsDAO.findById(product.getId())
+                        .orElseThrow(() -> new RuntimeException("Product not found"));
+                String subject = "[StyleStore] Sản phẩm mới ra mắt: "
+                        + (freshProduct.getName() != null ? freshProduct.getName() : "");
+                String html = emailUtil.createNewProductEmailContent(freshProduct);
+                return new RenderedEmail(subject, html);
+            });
+            if (rendered == null) {
+                return;
             }
 
-            // Get active users in batches to avoid memory issues
+            if (supportInbox != null && !supportInbox.isBlank()) {
+                sendEmailWithRetry(supportInbox.trim(), rendered.subject(), rendered.html());
+            }
+
             int offset = 0;
             while (true) {
-                List<Account> userBatch = accountDAO.findActiveUsersWithVerifiedEmail(offset, BATCH_SIZE);
-                if (userBatch.isEmpty()) {
+                final int batchOffset = offset;
+                List<String> recipients = readOnlyTx.execute(status ->
+                        accountDAO.findActiveUsersWithVerifiedEmail(batchOffset, BATCH_SIZE).stream()
+                                .filter(this::isValidEmailForNotification)
+                                .map(Account::getEmail)
+                                .toList());
+                if (recipients == null || recipients.isEmpty()) {
                     break;
                 }
 
-                CompletableFuture<?>[] futures = userBatch.stream()
-                    .filter(this::isValidEmailForNotification)
-                    .map(user -> CompletableFuture.runAsync(() -> 
-                        sendEmailWithRetry(user.getEmail(), freshProduct)))
-                    .toArray(CompletableFuture[]::new);
+                CompletableFuture<?>[] futures = recipients.stream()
+                        .map(email -> CompletableFuture.runAsync(
+                                () -> sendEmailWithRetry(email, rendered.subject(), rendered.html())))
+                        .toArray(CompletableFuture[]::new);
 
-                // Wait for all emails in batch to complete
                 CompletableFuture.allOf(futures).join();
-                
+
                 offset += BATCH_SIZE;
-                // Small delay between batches
                 Thread.sleep(100);
             }
-            
+
             logger.info("Completed sending notifications for new product ID: {}", product.getId());
         } catch (Exception e) {
             logger.error("Error in notifyUsersAboutNewProduct: {}", e.getMessage());
         }
     }
 
-    private void sendEmailWithRetry(String email, Product product) {
+    private void sendEmailWithRetry(String email, String subject, String htmlContent) {
         int attempts = 0;
         while (attempts < MAX_RETRIES) {
             try {
-                emailUtil.sendNewProductEmail(email, product);
+                emailUtil.sendRenderedNewProductEmail(email, subject, htmlContent);
                 logger.debug("Successfully sent product notification to: {}", email);
                 return;
             } catch (Exception e) {
                 attempts++;
                 if (attempts == MAX_RETRIES) {
-                    logger.error("Failed to send email to {} after {} attempts: {}", 
-                        email, MAX_RETRIES, e.getMessage());
+                    logger.error("Failed to send email to {} after {} attempts: {}",
+                            email, MAX_RETRIES, e.getMessage());
                 } else {
                     logger.warn("Retry {} for sending email to {}", attempts, email);
                     try {
@@ -109,16 +123,17 @@ public class ProductEmailService {
         return user != null
                 && user.getEmail() != null
                 && !user.getEmail().isEmpty()
-                && user.getVerified() // Chỉ gửi cho tài khoản đã xác thực
-                && user.getStatus() == 1 // Tài khoản đang hoạt động
-                && !isAdminAccount(user); // Không gửi cho tài khoản admin
+                && Boolean.TRUE.equals(user.getVerified())
+                && Integer.valueOf(1).equals(user.getStatus())
+                && !isAdminAccount(user);
     }
 
     private boolean isAdminAccount(Account user) {
         return user.getRoles().stream()
                 .map(Role::getName)
-                .anyMatch(roleName
-                        -> roleName == ERole.ADMIN
-                || roleName == ERole.STAFF);
+                .anyMatch(roleName -> roleName == ERole.ADMIN || roleName == ERole.STAFF);
+    }
+
+    private record RenderedEmail(String subject, String html) {
     }
 }

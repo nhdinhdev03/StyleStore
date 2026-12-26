@@ -245,6 +245,10 @@ public class EmailUtil {
     sendEmail(to, subject, htmlContent);
   }
 
+  public void sendRenderedNewProductEmail(String to, String subject, String htmlContent) throws MessagingException {
+    sendEmail(to, subject, htmlContent);
+  }
+
   public void sendOrderConfirmationEmail(String to, InvoiceAllDTO order) throws MessagingException {
     if (to == null || to.isBlank() || order == null) {
       return;
@@ -1109,7 +1113,7 @@ public class EmailUtil {
         year);
   }
 
-  private String createNewProductEmailContent(Product product) {
+  public String createNewProductEmailContent(Product product) {
     List<String> imageUrls = new ArrayList<>();
     if (product.getImages() != null && !product.getImages().isEmpty()) {
       product.getImages().stream()

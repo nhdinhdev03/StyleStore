@@ -22,6 +22,12 @@ import { matchesVietnamese } from "utils/vietnameseSearch";
 import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
 import { ROUTES } from "constants/routeConstants";
 import {
+  getPaymentMethodLabel,
+  getPaymentStatusMeta,
+  isCodMethod,
+  parseInvoiceNumericId,
+} from "constants/orderStatus";
+import {
   Breadcrumb,
   Button,
   StatusBadge,
@@ -101,8 +107,8 @@ function Checkorders() {
 
   const openOrderDetail = async (order) => {
     setSelectedOrder(order);
-    const numericId = Number(String(order.invoiceId || order.id).replace("#", ""));
-    if (!Number.isFinite(numericId)) return;
+    const numericId = parseInvoiceNumericId(order.invoiceId || order.id);
+    if (!numericId) return;
 
     setDetailLoading(true);
     try {
@@ -141,8 +147,8 @@ function Checkorders() {
       message.warning("Vui lòng chọn lý do hủy đơn hàng.");
       return;
     }
-    const numericId = Number(
-      String(cancelOrderTarget.invoiceId || cancelOrderTarget.id).replace("#", "")
+    const numericId = parseInvoiceNumericId(
+      cancelOrderTarget.invoiceId || cancelOrderTarget.id
     );
     setCancelling(true);
     try {
@@ -170,20 +176,28 @@ function Checkorders() {
       message.info("Mở chi tiết đơn hàng để thêm lại sản phẩm.");
       return;
     }
+    let added = 0;
     items.forEach((item) => {
       const matched = products.find(
         (p) => String(p.id) === String(item.productId)
       );
       if (matched) {
-        addToCart(matched, {
+        const ok = addToCart(matched, {
           quantity: item.quantity || 1,
           selectedSize: item.selectedSize || item.sizeName,
+          variantId: item.variantId,
+          colorId: item.colorId,
           silent: true,
         });
+        if (ok) added += 1;
       }
     });
-    message.success("Đã thêm các sản phẩm còn hàng vào giỏ.");
-    navigate(ROUTES.USER.CART);
+    if (added > 0) {
+      message.success(`Đã thêm ${added} sản phẩm còn hàng vào giỏ.`);
+      navigate(ROUTES.USER.CART);
+    } else {
+      message.warning("Các sản phẩm trong đơn này hiện hết hàng hoặc đã ngừng kinh doanh.");
+    }
   };
 
   const stats = useMemo(() => {
@@ -422,7 +436,7 @@ function Checkorders() {
           <div className="flex flex-col gap-4">
             {filteredOrders.map((order) => {
               const orderCode = order.invoiceId || `#${order.id}`;
-              const numericId = Number(String(order.invoiceId || order.id).replace("#", ""));
+              const numericId = parseInvoiceNumericId(order.invoiceId || order.id);
               const statusUpper = String(order.status || "").toUpperCase();
               const payMethod = String(order.paymentMethod || "COD").toUpperCase();
               const payStatus = String(order.paymentStatus || "").toUpperCase();
@@ -590,30 +604,13 @@ function Checkorders() {
                 </p>
                 <p className="text-[#0A0A0A] m-0">{selectedOrder.note || "Không có ghi chú"}</p>
                 {(selectedOrder.paymentMethod || selectedOrder.detailedInvoices?.[0]?.paymentMethod) && (() => {
-                  const rawMethod = String(selectedOrder.paymentMethod || selectedOrder.detailedInvoices[0].paymentMethod || "COD").toUpperCase();
-                  const rawStatus = String(selectedOrder.paymentStatus || "").toUpperCase();
-                  const methodLabel = {
-                    BANK_TRANSFER: "Ngân hàng / VietQR",
-                    SEPAY_PG: "Cổng SePay",
-                    PAYOS: "payOS / VietQR",
-                    VNPAY: "VNPay",
-                    ZALOPAY: "ZaloPay",
-                    CARD: "Thẻ quốc tế",
-                    COD: "Thanh toán khi nhận hàng",
-                  }[rawMethod] || rawMethod;
-                  const statusLabel = {
-                    PAID: "Đã thanh toán",
-                    PENDING: "Chờ thanh toán",
-                    UNPAID: "Chưa thanh toán",
-                    FAILED: "Thất bại",
-                    EXPIRED: "Hết hạn",
-                    REFUNDED: "Đã hoàn tiền",
-                  }[rawStatus] || rawStatus;
+                  const rawMethod = selectedOrder.paymentMethod || selectedOrder.detailedInvoices[0].paymentMethod;
+                  const statusMeta = getPaymentStatusMeta(selectedOrder.paymentStatus, isCodMethod(rawMethod));
                   return (
                     <p className="text-xs text-[#525252] mt-1 inline-flex items-center gap-1.5 m-0">
                       <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
-                      {methodLabel}
-                      {statusLabel ? ` · ${statusLabel}` : ""}
+                      {getPaymentMethodLabel(rawMethod)}
+                      {selectedOrder.paymentStatus ? ` · ${statusMeta.label}` : ""}
                     </p>
                   );
                 })()}
@@ -628,6 +625,7 @@ function Checkorders() {
                   <li key={idx} className="p-3.5 flex items-center gap-3.5">
                     <ProductImage
                       src={item.productImages?.[0]}
+                      fallbackSrcs={item.productImages?.slice(1)}
                       alt={item.productName}
                       className="w-14 h-16 rounded-none object-cover bg-[#F5F5F5] shrink-0"
                     />

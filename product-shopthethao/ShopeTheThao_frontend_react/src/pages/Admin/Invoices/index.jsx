@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getUploadImageUrl } from "config/env";
-import { Table, Row, Space, Button, Tooltip, Tabs, Modal, Form, Input, Select, Image, Tag, Descriptions, Empty, Typography, Card, Col } from "components/ui/shadcn";
+import { Table, Row, Space, Button, Tooltip, Tabs, Modal, Form, Input, Select, Tag, Descriptions, Typography, Card, Col } from "components/ui/shadcn";
 import { toast as message } from "components/ui/Toast";
 import {
   Truck,
@@ -19,8 +18,13 @@ import {
   Banknote,
   AlertTriangle,
 } from "lucide-react";
-import { StatusBadge } from "components/ui";
+import { ProductImage, StatusBadge } from "components/ui";
 import { formatVND } from "context/ShopContext";
+import {
+  getPaymentMethodLabel,
+  getPaymentStatusMeta,
+  isCodMethod,
+} from "constants/orderStatus";
 import PrintInvoiceModal from "components/Admin/Invoices/PrintInvoiceModal";
 import AdminPaymentPanel from "components/Admin/Invoices/AdminPaymentPanel";
 
@@ -71,20 +75,8 @@ const getRelativeOrderAge = (orderDate) => {
 };
 
 const renderPaymentMeta = (record) => {
-  const method = String(record?.paymentMethod || "COD").toUpperCase();
-  const status = String(record?.paymentStatus || "").toUpperCase();
-  const isCod = method === "COD" || method === "TIỀN MẶT" || method === "CASH";
-  const statusMetaMap = {
-    PAID: { label: "Đã thanh toán", dot: "bg-[#10B981]", text: "text-[#047857]" },
-    COMPLETED: { label: "Đã thanh toán", dot: "bg-[#10B981]", text: "text-[#047857]" },
-    SUCCESS: { label: "Đã thanh toán", dot: "bg-[#10B981]", text: "text-[#047857]" },
-    REFUNDED: { label: "Đã hoàn tiền", dot: "bg-[#7C3AED]", text: "text-[#6D28D9]" },
-    FAILED: { label: "Thất bại / Hủy", dot: "bg-[#DC2626]", text: "text-[#B91C1C]" },
-    EXPIRED: { label: "Hết hạn TT", dot: "bg-[#EA580C]", text: "text-[#C2410C]" },
-    PENDING: { label: isCod ? "Thu khi giao" : "Chờ chuyển khoản", dot: "bg-[#D97706]", text: "text-[#B45309]" },
-    UNPAID: { label: isCod ? "Thu khi giao" : "Chưa thanh toán", dot: "bg-[#94A3B8]", text: "text-[#71717a]" },
-  };
-  const statusMeta = statusMetaMap[status] || statusMetaMap.UNPAID;
+  const isCod = isCodMethod(record?.paymentMethod);
+  const statusMeta = getPaymentStatusMeta(record?.paymentStatus, isCod);
 
   return (
     <div className="flex flex-col gap-1 items-start">
@@ -96,7 +88,7 @@ const renderPaymentMeta = (record) => {
         }`}
       >
         {isCod ? <Banknote size={12} /> : <CreditCard size={12} />}
-        {isCod ? "COD" : record?.paymentMethod === "BANK_TRANSFER" ? "VietQR" : record?.paymentMethod || "Online"}
+        {isCod ? "COD" : getPaymentMethodLabel(record?.paymentMethod)}
       </span>
       <span
         className={`inline-flex items-center gap-1 text-[11px] font-medium ${statusMeta.text}`}
@@ -201,14 +193,18 @@ const Invoices = () => {
   const [updateForm] = Form.useForm();
 
   const refreshStatusCounts = async () => {
-    const counts = await invoicesApi.getStatusCounts();
-    if (counts) {
-      setStatusCounts({
-        pending: Number(counts.pending || 0),
-        shipping: Number(counts.shipping || 0),
-        delivered: Number(counts.delivered || 0),
-        cancelled: Number(counts.cancelled || 0),
-      });
+    try {
+      const counts = await invoicesApi.getStatusCounts();
+      if (counts) {
+        setStatusCounts({
+          pending: Number(counts.pending || 0),
+          shipping: Number(counts.shipping || 0),
+          delivered: Number(counts.delivered || 0),
+          cancelled: Number(counts.cancelled || 0),
+        });
+      }
+    } catch {
+      // Keep last known tab counts on transient failure
     }
   };
 
@@ -367,8 +363,7 @@ const Invoices = () => {
     try {
       const response = await cancelReasonApi.getList();
       setCancelReasons(response.data);
-    } catch (error) {
-      console.error("Error fetching cancel reasons:", error); // Debug log
+    } catch {
       message.error("Không thể lấy danh sách lý do hủy");
     }
   };
@@ -516,11 +511,6 @@ const Invoices = () => {
       setUpdateLoading(false);
     }
   };
-
-  const generateUniqueId = (() => {
-    let counter = 0;
-    return () => `row-${counter++}`;
-  })();
 
   // Cancel reason modal
   const renderCancelModal = () => (
@@ -1178,9 +1168,7 @@ const Invoices = () => {
               return parts.join(" · ") || "—";
             }}
             renderMeta={(item) => {
-              const isCod = ["COD", "TIỀN MẶT", "CASH"].includes(
-                String(item.paymentMethod || "COD").toUpperCase()
-              );
+              const isCod = isCodMethod(item.paymentMethod);
               return (
                 <>
                   <span className="text-[12.5px] font-mono font-extrabold text-[#b83b23] tabular-nums">
@@ -1193,7 +1181,7 @@ const Invoices = () => {
                         : "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]"
                     }`}
                   >
-                    {isCod ? "COD" : item.paymentMethod || "Online"}
+                    {isCod ? "COD" : getPaymentMethodLabel(item.paymentMethod)}
                   </span>
                   <StatusBadge status={item.status} size="xs" />
                 </>
@@ -1323,8 +1311,7 @@ const Invoices = () => {
       Number(invoiceDetails.totalAmount) > 0
         ? Number(invoiceDetails.totalAmount)
         : itemsSubtotal;
-    const fmtVnd = (val) =>
-      `${new Intl.NumberFormat("vi-VN").format(Math.round(Number(val || 0)))}₫`;
+    const fmtVnd = formatVND;
 
     const normalizedDetailStatus = String(invoiceDetails.status || "").toUpperCase();
     const isDetailPending =
@@ -1510,8 +1497,10 @@ const Invoices = () => {
                 </Descriptions.Item>
                 {invoiceDetails.paymentMethod && (
                   <Descriptions.Item label="Thanh toán">
-                    {invoiceDetails.paymentMethod}
-                    {invoiceDetails.paymentStatus ? ` (${invoiceDetails.paymentStatus})` : ""}
+                    {getPaymentMethodLabel(invoiceDetails.paymentMethod)}
+                    {invoiceDetails.paymentStatus
+                      ? ` (${getPaymentStatusMeta(invoiceDetails.paymentStatus, isCodMethod(invoiceDetails.paymentMethod)).label})`
+                      : ""}
                   </Descriptions.Item>
                 )}
               </Descriptions>
@@ -1531,39 +1520,25 @@ const Invoices = () => {
               <Table
                 scroll={{ x: 640 }}
                 dataSource={invoiceDetails.detailedInvoices}
-                rowKey={(record) => {
-                  // First try to use existing IDs
-                  if (record.invoice_id && record.product_id) {
-                    return `${record.invoice_id}_${record.product_id}`;
-                  }
-                  // If either ID is missing, use generated ID
-                  return record.id || generateUniqueId();
-                }}
+                rowKey={(record, idx) =>
+                  record.id ??
+                  (record.invoice_id && record.product_id
+                    ? `${record.invoice_id}_${record.product_id}`
+                    : `${record.sku || record.productName || "item"}-${idx}`)
+                }
                 pagination={false}
                 columns={[
                   {
                     title: "Hình ảnh",
                     dataIndex: "productImages",
                     width: 120,
-                    render: (images) => (
-                      <Image.PreviewGroup>
-                        {images && images.length > 0 ? (
-                          <Image
-                            width={80}
-                            height={80}
-                            style={{ objectFit: "contain" }}
-                            src={getUploadImageUrl(images[0])}
-                            preview={{
-                              mask: "Xem",
-                            }}
-                          />
-                        ) : (
-                          <Empty
-                            image={Empty.PRESENTED_IMAGE_SIMPLE}
-                            description="Không có ảnh"
-                          />
-                        )}
-                      </Image.PreviewGroup>
+                    render: (images, record) => (
+                      <ProductImage
+                        src={images?.[0]}
+                        fallbackSrcs={images?.slice(1)}
+                        alt={record.productName || "Sản phẩm"}
+                        className="w-20 h-20 object-contain bg-[#F6F5F2] border border-[#e4e4e7]"
+                      />
                     ),
                   },
                   {

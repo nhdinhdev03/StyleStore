@@ -21,6 +21,7 @@ import aiAssistantApi from "api/User/Ai/aiAssistantApi";
 import { formatVND } from "context/ShopContext";
 import { ProductImage } from "components/ui";
 import { ROUTES } from "constants/routeConstants";
+import { lockScroll, unlockScroll } from "utils/scrollLock";
 
 const MODE_OPTIONS = [
   { key: "all", label: "Tất cả" },
@@ -221,14 +222,11 @@ const AiShoppingAssistant = () => {
     return undefined;
   }, [open, loadStatus]);
 
-  // Prevent background page scroll on mobile while full-screen chat is open
+  // Prevent background page scroll on mobile while full-screen chat is open (ref-counted)
   useEffect(() => {
     if (!open || window.innerWidth >= 640) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
+    lockScroll();
+    return () => unlockScroll();
   }, [open]);
 
   // Auto-resize composer textarea cleanly up to 96px without phantom scrollbar on single-line placeholder
