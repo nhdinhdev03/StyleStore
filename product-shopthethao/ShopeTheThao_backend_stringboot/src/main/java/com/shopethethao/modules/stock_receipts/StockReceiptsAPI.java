@@ -111,7 +111,7 @@ public class StockReceiptsAPI {
             @RequestParam(value = "supplierId", required = false) Integer supplierId,
             @RequestParam(value = "sortBy", defaultValue = "DATE_DESC") String sortBy) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
+            if (pageNo.isPresent() && pageNo.get() < 1) {
                 return handleError("Trang không tồn tại", HttpStatus.NOT_FOUND);
             }
 

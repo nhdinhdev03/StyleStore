@@ -4,6 +4,9 @@
 -- Recommended: Take a FULL database backup prior to running in production.
 -- ============================================================================
 SET NOCOUNT ON;
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
 -- 1. Accounts.token_version (multi-instance / restart-safe JWT revocation)
 IF COL_LENGTH('dbo.Accounts', 'token_version') IS NULL
@@ -77,11 +80,17 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Verification_Account_P
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Invoices_User_OrderDate' AND object_id = OBJECT_ID('dbo.Invoices'))
     CREATE INDEX IX_Invoices_User_OrderDate ON dbo.Invoices (user_id, order_date DESC);
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Invoices_User_Voucher' AND object_id = OBJECT_ID('dbo.Invoices'))
+    CREATE INDEX IX_Invoices_User_Voucher ON dbo.Invoices (user_id, voucher_id, status) WHERE voucher_id IS NOT NULL;
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_DetailedInvoices_InvoiceId' AND object_id = OBJECT_ID('dbo.Detailed_Invoices'))
     CREATE INDEX IX_DetailedInvoices_InvoiceId ON dbo.Detailed_Invoices (invoice_id);
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_UserHistory_Action_Date' AND object_id = OBJECT_ID('dbo.UserHistory'))
     CREATE INDEX IX_UserHistory_Action_Date ON dbo.UserHistory (actionType, history_datetime DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_UserHistory_HistoryDate' AND object_id = OBJECT_ID('dbo.UserHistory'))
+    CREATE INDEX IX_UserHistory_HistoryDate ON dbo.UserHistory (history_datetime DESC, id_history DESC);
 GO
 
 PRINT 'StyleStore security & index migration v2 completed successfully.';

@@ -8,6 +8,7 @@ import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -18,26 +19,34 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.shopethethao.auth.controllers.AuthController;
 import com.shopethethao.auth.otp.util.EmailUtil;
+import com.shopethethao.auth.payload.password.request.ChangePasswordRequest;
 import com.shopethethao.auth.security.AuthRateLimitService;
+import com.shopethethao.auth.security.jwt.filter.AuthTokenFilter;
 import com.shopethethao.auth.security.jwt.util.JwtUtils;
 import com.shopethethao.auth.security.oauth2google.GoogleAuthService;
 import com.shopethethao.auth.security.oauth2google.VerifiedGoogleUser;
 import com.shopethethao.auth.security.token.RefreshTokenService;
+import com.shopethethao.auth.security.token.SessionRevocationService;
 import com.shopethethao.auth.security.token.SseStreamTicketStore;
 import com.shopethethao.auth.security.token.TokenManager;
 import com.shopethethao.auth.security.token.TokenRefreshException;
 import com.shopethethao.auth.security.user.entity.UserDetailsImpl;
+import com.shopethethao.auth.security.user.service.UserDetailsServiceImpl;
 import com.shopethethao.dto.CreateInvoiceRequest;
 import com.shopethethao.dto.InvoiceAllDTO;
 import com.shopethethao.modules.account.Account;
@@ -54,6 +63,7 @@ import com.shopethethao.modules.invoices.InvoiceDAO;
 import com.shopethethao.modules.motionshowcase.MotionShowcaseAPI;
 import com.shopethethao.modules.productSizes.ProductSize;
 import com.shopethethao.modules.productSizes.ProductSizeDAO;
+import com.shopethethao.modules.product_Images.ProductImages;
 import com.shopethethao.modules.products.Product;
 import com.shopethethao.modules.products.ProductsAPI;
 import com.shopethethao.modules.products.ProductsDAO;
@@ -65,10 +75,14 @@ import com.shopethethao.modules.role.RoleDAO;
 import com.shopethethao.modules.size.Size;
 import com.shopethethao.modules.size.SizeDAO;
 import com.shopethethao.modules.trash.TrashAPI;
+import com.shopethethao.modules.verification.Verifications;
 import com.shopethethao.modules.verification.VerificationsAPI;
+import com.shopethethao.modules.verification.VerificationsDAO;
 import com.shopethethao.modules.vouchers.VoucherAPI;
 import com.shopethethao.service.OrderCheckoutService;
 import com.shopethethao.service.UploadImageController;
+import com.shopethethao.service.UserHistoryService;
+import com.shopethethao.service.UserHistorySSEService;
 import com.shopethethao.utils.TokenHashUtil;
 
 /**
@@ -537,5 +551,270 @@ class SecurityRemediationRegressionTest {
                 .getAnnotation(PreAuthorize.class));
         assertNotNull(MotionShowcaseAPI.class.getMethod("bulkDelete", Map.class)
                 .getAnnotation(PreAuthorize.class));
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. OTP Brute-Force Attempt Counting & Password Change TokenVersion Revocation
+    // -------------------------------------------------------------------------
+
+    @Test
+    void verifyAccount_wrongOtpCountsAttemptsInSameLockWithoutSelfDeadlockAndLocksOnFifth() {
+        AccountDAO accountDAO = mock(AccountDAO.class);
+        VerificationsDAO verificationsDAO = mock(VerificationsDAO.class);
+        AuthRateLimitService limiter = mock(AuthRateLimitService.class);
+
+        AuthController controller = new AuthController();
+        ReflectionTestUtils.setField(controller, "accountDAO", accountDAO);
+        ReflectionTestUtils.setField(controller, "verificationDAO", verificationsDAO);
+        ReflectionTestUtils.setField(controller, "rateLimitService", limiter);
+        ReflectionTestUtils.setField(controller, "configuredOtpPepper", "test-pepper-123");
+
+        Account acc = new Account();
+        acc.setId("otp_user");
+        acc.setEmail("otp@stylestore.vn");
+        acc.setStatus(1);
+        acc.setVerified(false);
+
+        Verifications record = new Verifications();
+        record.setId(42L);
+        record.setAccount(acc);
+        record.setPurpose(Verifications.PURPOSE_VERIFY_EMAIL);
+        record.setCodeHash(TokenHashUtil.hashOtp("test-pepper-123", "otp_user", Verifications.PURPOSE_VERIFY_EMAIL, "654321"));
+        record.setAttemptCount(0);
+        record.setCreatedAt(LocalDateTime.now());
+        record.setExpiresAt(LocalDateTime.now().plusMinutes(10));
+
+        when(limiter.allowRequest(eq("verify-otp"), any(), anyInt(), anyLong())).thenReturn(true);
+        when(accountDAO.findByEmailWithRoles("otp@stylestore.vn")).thenReturn(Optional.of(acc));
+        when(verificationsDAO.findFirstByAccountIdAndPurposeAndUsedAtIsNullOrderByCreatedAtDesc(
+                "otp_user", Verifications.PURPOSE_VERIFY_EMAIL)).thenReturn(Optional.of(record));
+        when(verificationsDAO.findByIdForUpdate(42L)).thenReturn(Optional.of(record));
+        when(verificationsDAO.save(any(Verifications.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Map<String, String> payload = Map.of("email", "otp@stylestore.vn", "otp", "000000");
+        for (int expected = 1; expected <= 4; expected++) {
+            ResponseEntity<?> res = controller.verifyOtp(payload, new MockHttpServletRequest(), new MockHttpServletResponse());
+            assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+            assertEquals(expected, record.getAttemptCount());
+        }
+
+        // 5th wrong attempt locks the OTP with 429 TOO_MANY_REQUESTS
+        ResponseEntity<?> fifth = controller.verifyOtp(payload, new MockHttpServletRequest(), new MockHttpServletResponse());
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, fifth.getStatusCode());
+        assertEquals(5, record.getAttemptCount());
+        // Must update the locked entity directly in-tx; never call REQUIRES_NEW / separate UPDATE
+        verify(verificationsDAO, times(5)).findByIdForUpdate(42L);
+        verify(verificationsDAO, times(5)).save(record);
+        verify(verificationsDAO, never()).incrementAttemptCount(anyLong());
+        verify(accountDAO, never()).save(any(Account.class));
+    }
+
+    @Test
+    void changePassword_incrementsTokenVersionAndFilterRejectsOldTokenVersion() throws Exception {
+        AccountDAO accountDAO = mock(AccountDAO.class);
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
+        UserHistoryService userHistoryService = mock(UserHistoryService.class);
+        UserHistorySSEService sseService = mock(UserHistorySSEService.class);
+        SseStreamTicketStore sseTicketStore = new SseStreamTicketStore();
+        TokenManager tm = new TokenManager();
+        JwtUtils jwtUtils = buildConfiguredJwtUtils(tm);
+
+        SessionRevocationService revocationService = new SessionRevocationService();
+        ReflectionTestUtils.setField(revocationService, "accountDAO", accountDAO);
+        ReflectionTestUtils.setField(revocationService, "jwtUtils", jwtUtils);
+        ReflectionTestUtils.setField(revocationService, "refreshTokenService", refreshTokenService);
+        ReflectionTestUtils.setField(revocationService, "sseService", sseService);
+        ReflectionTestUtils.setField(revocationService, "sseStreamTicketStore", sseTicketStore);
+
+        AuthController controller = new AuthController();
+        ReflectionTestUtils.setField(controller, "accountDAO", accountDAO);
+        ReflectionTestUtils.setField(controller, "encoder", encoder);
+        ReflectionTestUtils.setField(controller, "jwtUtils", jwtUtils);
+        ReflectionTestUtils.setField(controller, "refreshTokenService", refreshTokenService);
+        ReflectionTestUtils.setField(controller, "sessionRevocationService", revocationService);
+        ReflectionTestUtils.setField(controller, "userHistoryService", userHistoryService);
+
+        Role userRole = new Role();
+        userRole.setId(2L);
+        userRole.setName(ERole.USER);
+
+        Account acc = new Account();
+        acc.setId("pw_user");
+        acc.setPassword("$2a$10$oldHash");
+        acc.setStatus(1);
+        acc.setVerified(true);
+        acc.setTokenVersion(1);
+        acc.setRoles(Set.of(userRole));
+
+        String oldJwt = jwtUtils.generateTokenFromUsername("pw_user", 1);
+
+        when(accountDAO.findByIdWithRoles("pw_user")).thenReturn(Optional.of(acc));
+        when(encoder.matches("OldPass123!", "$2a$10$oldHash")).thenReturn(true);
+        when(encoder.encode("NewPass456!")).thenReturn("$2a$10$newHash");
+        when(accountDAO.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(accountDAO.incrementTokenVersion("pw_user")).thenAnswer(inv -> {
+            acc.setTokenVersion(acc.getTokenVersion() + 1);
+            return 1;
+        });
+        RefreshToken freshRefresh = new RefreshToken();
+        freshRefresh.setToken("fresh-refresh-opaque");
+        when(refreshTokenService.createRefreshToken("pw_user")).thenReturn(freshRefresh);
+        when(refreshTokenService.getRefreshTokenDurationMs()).thenReturn(3_600_000L);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "pw_user", null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+
+        ChangePasswordRequest req = new ChangePasswordRequest();
+        req.setOldPassword("OldPass123!");
+        req.setNewPassword("NewPass456!");
+        req.setConfirmNewPassword("NewPass456!");
+
+        MockHttpServletRequest httpReq = new MockHttpServletRequest("PUT", "/api/auth/change-password");
+        httpReq.addHeader("Authorization", "Bearer " + oldJwt);
+        MockHttpServletResponse httpRes = new MockHttpServletResponse();
+
+        ResponseEntity<?> res = controller.changePassword(req, httpReq, httpRes);
+        assertEquals(HttpStatus.OK, res.getStatusCode());
+        verify(accountDAO, times(1)).incrementTokenVersion("pw_user");
+        assertEquals(2, acc.getTokenVersion());
+        verify(refreshTokenService, times(1)).revokeAllForAccountId("pw_user");
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> body = (Map<String, Object>) res.getBody();
+        assertNotNull(body);
+        String freshJwt = (String) body.get("token");
+        assertNotNull(freshJwt);
+        assertEquals(2, ((Number) jwtUtils.validateJwtTokenWithDetails(freshJwt).get("tokenVersion")).intValue());
+
+        // Even with a distinct token carrying stale tv=1, AuthTokenFilter must reject with 401 TOKEN_REVOKED
+        String staleDeviceJwt = jwtUtils.generateTokenFromUsername("pw_user", 1);
+        UserDetailsServiceImpl uds = mock(UserDetailsServiceImpl.class);
+        when(uds.loadUserByUsername("pw_user")).thenReturn(UserDetailsImpl.build(acc));
+
+        AuthTokenFilter filter = new AuthTokenFilter();
+        ReflectionTestUtils.setField(filter, "jwtUtils", jwtUtils);
+        ReflectionTestUtils.setField(filter, "userDetailsService", uds);
+        ReflectionTestUtils.setField(filter, "sseStreamTicketStore", sseTicketStore);
+
+        MockHttpServletRequest protectedReq = new MockHttpServletRequest("GET", "/api/accounts/me");
+        protectedReq.setServletPath("/api/accounts/me");
+        protectedReq.addHeader("Authorization", "Bearer " + staleDeviceJwt);
+        MockHttpServletResponse protectedRes = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(protectedReq, protectedRes, chain);
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), protectedRes.getStatus());
+        assertTrue(protectedRes.getContentAsString().contains("TOKEN_REVOKED"));
+        assertNull(chain.getRequest());
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. Product Image URL Validation, Trash Edit Guard & Active Details Filter (SEC-01..03)
+    // -------------------------------------------------------------------------
+
+    @Test
+    void productsApi_blocksUnsafeImageUrlsEditingTrashedProductsAndFiltersPublicDetails() throws Exception {
+        ProductsDAO productsDAO = mock(ProductsDAO.class);
+        com.shopethethao.modules.categories.CategorieDAO categorieDAO =
+                mock(com.shopethethao.modules.categories.CategorieDAO.class);
+        SizeDAO sizeDAO = mock(SizeDAO.class);
+
+        ProductsAPI api = new ProductsAPI();
+        ProductSizeDAO psDao = mock(ProductSizeDAO.class);
+        com.shopethethao.service.CatalogCacheService cache = mock(com.shopethethao.service.CatalogCacheService.class);
+        ReflectionTestUtils.setField(api, "productsDAO", productsDAO);
+        ReflectionTestUtils.setField(api, "categorieDAO", categorieDAO);
+        ReflectionTestUtils.setField(api, "sizeDAO", sizeDAO);
+        ReflectionTestUtils.setField(api, "productSizeDAO", psDao);
+        ReflectionTestUtils.setField(api, "catalogCacheService", cache);
+
+        com.shopethethao.modules.categories.Categorie cat = new com.shopethethao.modules.categories.Categorie();
+        cat.setId(1);
+        cat.setName("Giay");
+        Size sz = new Size();
+        sz.setId(1);
+        sz.setName("42");
+
+        when(categorieDAO.findById(1)).thenReturn(Optional.of(cat));
+        when(sizeDAO.findById(1)).thenReturn(Optional.of(sz));
+
+        // SEC-01: reject dangerous schemes, protocol-relative, backslash, traversal, control chars
+        for (String badUrl : List.of(
+                "javascript:alert(1)",
+                "data:text/html,<script>alert(1)</script>",
+                "vbscript:msgbox(1)",
+                "//evil.example/a.png",
+                "/uploads\\..\\secret.png",
+                "https://cdn.example.com/a.png\r\nX-Injected: 1",
+                "   ")) {
+            Product p = new Product();
+            p.setName("Giay Test");
+            p.setCategorie(cat);
+            ProductSize ps = new ProductSize();
+            ps.setSize(sz);
+            ps.setPrice(new BigDecimal("500000"));
+            ps.setQuantity(1);
+            p.setSizes(List.of(ps));
+            ProductImages img = new ProductImages();
+            img.setId(999L);
+            img.setImageUrl(badUrl);
+            p.setImages(List.of(img));
+
+            assertEquals(HttpStatus.BAD_REQUEST, api.createProductWithSizes(p, false).getStatusCode(),
+                    "Expected 400 for unsafe imageUrl: " + badUrl);
+        }
+
+        // SEC-01: verify safe schemes & existing bare upload filenames are allowed (never break legacy DB rows)
+        for (String okUrl : List.of(
+                "https://cdn.stylestore.vn/shoe.webp",
+                "http://localhost:8081/api/upload/abc.png",
+                "/api/upload/abc.png",
+                "KQ6512-1.webp",
+                "Ao-bong-da-chelsea-san-khach-mau-ba-2627-1.png")) {
+            Product p = new Product();
+            p.setName("Giay Valid");
+            p.setCategorie(cat);
+            ProductSize ps = new ProductSize();
+            ps.setSize(sz);
+            ps.setPrice(new BigDecimal("500000"));
+            ps.setQuantity(0);
+            p.setSizes(List.of(ps));
+            ProductImages img = new ProductImages();
+            img.setId(999L);
+            img.setImageUrl(okUrl);
+            p.setImages(List.of(img));
+
+            when(productsDAO.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            ResponseEntity<?> res = api.createProductWithSizes(p, false);
+            assertEquals(HttpStatus.OK, res.getStatusCode(), "Expected 200 for safe imageUrl: " + okUrl);
+            // SEC-03: nested ProductImages ID must be reset to null on create
+            assertNull(img.getId());
+        }
+
+        // SEC-03: reject PUT /api/products/{id} when product is soft-deleted in Trash
+        Product trashed = new Product();
+        trashed.setId(50);
+        trashed.setName("Old");
+        trashed.setDeletedAt(LocalDateTime.now());
+        when(productsDAO.findByIdWithSizes(50)).thenReturn(Optional.of(trashed));
+
+        Product updateBody = new Product();
+        updateBody.setName("New");
+        ProductSize ps = new ProductSize();
+        ps.setSize(sz);
+        ps.setPrice(new BigDecimal("100000"));
+        updateBody.setSizes(List.of(ps));
+        assertEquals(HttpStatus.CONFLICT, api.updateProduct(50, updateBody).getStatusCode());
+
+        // SEC-02: public details query explicitly restricts to active non-deleted products
+        Method queryMethod = ProductsDAO.class.getMethod("findProductDetailsById", Integer.class);
+        org.springframework.data.jpa.repository.Query q =
+                queryMethod.getAnnotation(org.springframework.data.jpa.repository.Query.class);
+        assertNotNull(q);
+        assertTrue(q.value().contains("p.deletedAt IS NULL"));
+        assertTrue(q.value().contains("p.productStatus = 'ACTIVE'"));
     }
 }

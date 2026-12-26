@@ -32,18 +32,17 @@ import com.shopethethao.dto.InvoiceAllDTO;
 import com.shopethethao.dto.ResponseDTO;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoices;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoicesDAO;
-import com.shopethethao.modules.inventory.InventoryTransaction;
 import com.shopethethao.modules.inventory.InventoryTransactionDAO;
 import com.shopethethao.modules.invoices.Invoice;
 import com.shopethethao.modules.invoices.InvoiceDAO;
 import com.shopethethao.modules.invoices.InvoiceStatus;
 import com.shopethethao.modules.invoices.InvoiceStatusHistory;
 import com.shopethethao.modules.invoices.InvoiceStatusHistoryDAO;
-import com.shopethethao.modules.productSizes.ProductSize;
 import com.shopethethao.modules.productSizes.ProductSizeDAO;
 import com.shopethethao.modules.userHistory.UserActionType;
 import com.shopethethao.modules.vouchers.VoucherDAO;
 import com.shopethethao.service.CatalogCacheService;
+import com.shopethethao.service.OrderCheckoutService;
 import com.shopethethao.service.UserHistoryService;
 import com.shopethethao.utils.AuditLogBuilder;
 import com.shopethethao.utils.VietnameseSearchUtil;
@@ -1083,34 +1082,8 @@ public class PaymentService {
     }
 
     private void restoreInventoryAndVoucher(Invoice invoice, String reason) {
-        List<DetailedInvoices> details = new ArrayList<>(detailedInvoicesDAO.findByInvoiceId(invoice.getId()));
-        details.sort((a, b) -> Integer.compare(
-                a.getVariant() != null && a.getVariant().getId() != null ? a.getVariant().getId() : Integer.MAX_VALUE,
-                b.getVariant() != null && b.getVariant().getId() != null ? b.getVariant().getId() : Integer.MAX_VALUE));
-        for (DetailedInvoices d : details) {
-            ProductSize variant = d.getVariant();
-            if (variant == null) continue;
-            ProductSize locked = productSizeDAO.findByIdForUpdate(variant.getId()).orElse(variant);
-            locked.setQuantity(Math.addExact(locked.getQuantity(), d.getQuantity()));
-            productSizeDAO.save(locked);
-            if (inventoryTransactionDAO != null) {
-                InventoryTransaction tx = new InventoryTransaction();
-                tx.setVariant(locked);
-                tx.setChangeQty(d.getQuantity());
-                tx.setReason(reason);
-                tx.setInvoice(invoice);
-                tx.setCreatedAt(LocalDateTime.now());
-                inventoryTransactionDAO.save(tx);
-            }
-        }
-        if (invoice.getVoucher() != null && voucherDAO != null) {
-            voucherDAO.findByCodeForUpdate(invoice.getVoucher().getCode()).ifPresent(v -> {
-                if (v.getUsedCount() != null && v.getUsedCount() > 0) {
-                    v.setUsedCount(v.getUsedCount() - 1);
-                    voucherDAO.save(v);
-                }
-            });
-        }
+        OrderCheckoutService.restoreInventoryAndVoucher(
+                invoice, reason, detailedInvoicesDAO, productSizeDAO, inventoryTransactionDAO, voucherDAO);
     }
 
     private void assertInvoiceAccess(Invoice invoice, String actorId, boolean isStaffOrAdmin) {

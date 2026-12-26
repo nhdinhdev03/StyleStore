@@ -5,7 +5,12 @@ import { RefreshCw, ShieldCheck, RotateCcw, Clock, CheckCircle2, AlertTriangle }
 import dayjs from "dayjs";
 import paymentApi from "api/service/paymentApi";
 import { formatVND } from "context/ShopContext";
-import { getPaymentMethodLabel, PAYMENT_STATUS_META } from "constants/orderStatus";
+import {
+  getPaymentEventLabel,
+  getPaymentMethodLabel,
+  getPaymentProviderLabel,
+  PAYMENT_STATUS_META,
+} from "constants/orderStatus";
 
 const AdminPaymentPanel = ({ invoiceId, onPaymentUpdated }) => {
   const [payment, setPayment] = useState(null);
@@ -90,8 +95,8 @@ const AdminPaymentPanel = ({ invoiceId, onPaymentUpdated }) => {
           <span className="px-2 py-0.5 bg-[#f4f4f5] border border-[#e4e4e7] rounded text-[11px] font-medium text-[#52525b]">
             {getPaymentMethodLabel(payment.method)}
           </span>
-          <span className="px-2 py-0.5 bg-[#f4f4f5] border border-[#e4e4e7] rounded text-[11px] font-mono text-[#71717a]">
-            {payment.provider}
+          <span className="px-2 py-0.5 bg-[#f4f4f5] border border-[#e4e4e7] rounded text-[11px] font-medium text-[#52525b]">
+            {getPaymentProviderLabel(payment.provider)}
           </span>
           {payment.sandbox && (
             <span className="px-2 py-0.5 bg-[#fff7ed] border border-[#fdba74] rounded text-[11px] font-semibold text-[#c2410c]">
@@ -183,10 +188,13 @@ const AdminPaymentPanel = ({ invoiceId, onPaymentUpdated }) => {
                   ) : (
                     <Clock size={12} className="text-[#71717a] shrink-0" />
                   )}
-                  <span className="font-mono font-semibold text-[#09090b]">{ev.eventType}</span>
+                  <span className="font-semibold text-[#09090b]">
+                    {getPaymentEventLabel(ev.eventType)}
+                  </span>
                   {ev.oldStatus && ev.newStatus && (
-                    <span className="font-mono text-[11px] text-[#71717a]">
-                      ({ev.oldStatus} → {ev.newStatus})
+                    <span className="text-[11px] text-[#71717a]">
+                      ({PAYMENT_STATUS_META[ev.oldStatus]?.label || ev.oldStatus} →{" "}
+                      {PAYMENT_STATUS_META[ev.newStatus]?.label || ev.newStatus})
                     </span>
                   )}
                 </div>

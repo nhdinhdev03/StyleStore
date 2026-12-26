@@ -30,6 +30,10 @@ public class EmailUtil {
   private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy");
   private static final int OTP_EXPIRY_MINUTES = 10;
 
+  public static final String STORE_HOTLINE = "1900 6868";
+  public static final String STORE_HOURS = "08:00–21:00";
+  public static final String STORE_ADDRESS = "128 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh";
+
   public enum OtpEmailType {
     REGISTER(
         "ĐĂNG KÝ TÀI KHOẢN",
@@ -1079,10 +1083,10 @@ public class EmailUtil {
                         <tr>
                           <td style="font-size:12px;line-height:1.75;color:#525252;">
                             <strong style="color:#0A0A0A;font-size:12.5px;">StyleStore Vietnam</strong> — Hệ thống bán lẻ Thời trang &amp; Dụng cụ Thể thao Chính hãng<br/>
-                            Hotline CSKH: <strong style="color:#0A0A0A;">1900 6868</strong> (08:00 – 22:00 hàng ngày)<br/>
+                            Hotline CSKH: <strong style="color:#0A0A0A;">%s</strong> (%s hằng ngày)<br/>
                             Email hỗ trợ: <a href="mailto:%s" style="color:#C8102E;text-decoration:none;font-weight:600;">%s</a> &nbsp;|&nbsp;
                             Website: <a href="%s" style="color:#0A0A0A;text-decoration:none;font-weight:600;">StyleStore Vietnam</a><br/>
-                            Địa chỉ: 65 A2, An Sơn, Thống Nhất, Nha Trang, Khánh Hòa
+                            Địa chỉ: %s
                           </td>
                         </tr>
                         <tr>
@@ -1106,9 +1110,12 @@ public class EmailUtil {
         escapeHtml(badge),
         escapeHtml(heading),
         bodyHtml,
+        STORE_HOTLINE,
+        STORE_HOURS,
         supportEmail,
         supportEmail,
         escapeHtml(siteUrl),
+        STORE_ADDRESS,
         safeFooterNote,
         year);
   }

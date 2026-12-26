@@ -11,6 +11,8 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,6 +36,7 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequestMapping("/api/feedback")
 public class FeedbackAPI {
     private static final Logger log = LoggerFactory.getLogger(FeedbackAPI.class);
+    private static final int MAX_GET_ALL_LIMIT = 500;
 
     @Autowired
     private EmailUtil emailUtil;
@@ -48,7 +51,9 @@ public class FeedbackAPI {
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
     public ResponseEntity<List<FeedbackResponse>> findAll() {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-        List<FeedbackResponse> responses = feedbackDAO.findAll().stream()
+        List<FeedbackResponse> responses = feedbackDAO
+                .findAll(PageRequest.of(0, MAX_GET_ALL_LIMIT, Sort.by(Sort.Order.desc("id"))))
+                .getContent().stream()
                 .map(f -> {
                     FeedbackResponse resp = new FeedbackResponse();
                     resp.setId(f.getId());

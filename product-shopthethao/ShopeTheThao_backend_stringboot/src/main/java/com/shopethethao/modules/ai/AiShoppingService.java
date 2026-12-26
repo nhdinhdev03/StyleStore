@@ -34,6 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.shopethethao.auth.otp.util.EmailUtil;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoices;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoicesDAO;
 import com.shopethethao.modules.productSizes.ProductSize;
@@ -100,9 +101,9 @@ public class AiShoppingService {
             - Đổi size / hoàn trả tận nhà miễn phí trong 30 ngày.
             - Cam kết hàng chính hãng 100%.
             - Thanh toán hỗ trợ: Ngân hàng / VietQR / NAPAS QR, Thẻ quốc tế (Visa, Mastercard, JCB) và COD (tiền mặt khi nhận hàng).
-            - Hotline hỗ trợ: 1900 6868 (08:00–21:00) | Email: support@stylestore.vn
-            - Địa chỉ cửa hàng: 128 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh.
-            """;
+            - Hotline hỗ trợ: %s (%s) | Email: support@stylestore.vn
+            - Địa chỉ cửa hàng: %s.
+            """.formatted(EmailUtil.STORE_HOTLINE, EmailUtil.STORE_HOURS, EmailUtil.STORE_ADDRESS);
 
     private final ProductsDAO productsDAO;
     private final DetailedInvoicesDAO detailedInvoicesDAO;
@@ -676,12 +677,12 @@ public class AiShoppingService {
             return "**Chính sách đổi size & bảo hành StyleStore:**\n"
                     + "- Hỗ trợ **đổi size tận nhà miễn phí trong 30 ngày**.\n"
                     + "- Cam kết **chính hãng 100%**.\n"
-                    + "- Nếu cần hỗ trợ nhanh, bạn gọi hotline **1900 6868** (08:00–21:00) hoặc gửi email `support@stylestore.vn`.";
+                    + "- Nếu cần hỗ trợ nhanh, bạn gọi hotline **" + EmailUtil.STORE_HOTLINE + "** (" + EmailUtil.STORE_HOURS + ") hoặc gửi email `support@stylestore.vn`.";
         }
         if (containsAny(norm, "dia chi", "cua hang o dau", "shop o dau", "hotline", "so dien thoai", "lien he")) {
             return "**Thông tin liên hệ StyleStore:**\n"
-                    + "- Địa chỉ: **128 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh**.\n"
-                    + "- Hotline: **1900 6868** (08:00–21:00 hằng ngày).\n"
+                    + "- Địa chỉ: **" + EmailUtil.STORE_ADDRESS + "**.\n"
+                    + "- Hotline: **" + EmailUtil.STORE_HOTLINE + "** (" + EmailUtil.STORE_HOURS + " hằng ngày).\n"
                     + "- Email: **support@stylestore.vn**.";
         }
         if (containsAny(norm, "thanh toan", "chuyen khoan", "cod", "vietqr", "ngan hang", "the visa")) {

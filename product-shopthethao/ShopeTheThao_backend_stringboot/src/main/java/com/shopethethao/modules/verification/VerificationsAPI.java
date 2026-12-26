@@ -29,12 +29,16 @@ import com.shopethethao.utils.VietnameseSearchUtil;
 @PreAuthorize("hasRole('ADMIN')")
 public class VerificationsAPI {
 
+    private static final int MAX_GET_ALL_LIMIT = 500;
+
     @Autowired
     VerificationsDAO verificationsDAO;
 
     @GetMapping("/get/all")
     public ResponseEntity<List<Verifications>> findAll() {
-        List<Verifications> distinctives = verificationsDAO.findAll();
+        List<Verifications> distinctives = verificationsDAO
+                .findAll(PageRequest.of(0, MAX_GET_ALL_LIMIT, Sort.by(Sort.Order.desc("id"))))
+                .getContent();
         return ResponseEntity.ok(distinctives);
     }
 
@@ -48,7 +52,7 @@ public class VerificationsAPI {
             @RequestParam(value = "toDate", required = false) String toDate,
             @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
+            if (pageNo.isPresent() && pageNo.get() < 1) {
                 return new ResponseEntity<>("Trang không tồn tại", HttpStatus.NOT_FOUND);
             }
 

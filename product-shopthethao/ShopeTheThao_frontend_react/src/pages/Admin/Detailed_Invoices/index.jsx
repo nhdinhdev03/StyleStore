@@ -388,7 +388,7 @@ const Detailed_Invoices = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <Button
               size="small"
-              onClick={() => navigate(ADMIN_ROUTES.ORDERS.INVOICES)}
+              onClick={() => navigate(ADMIN_ROUTES.INVOICES.LIST)}
               className="!rounded-md"
             >
               Mở Quản lý đơn hàng

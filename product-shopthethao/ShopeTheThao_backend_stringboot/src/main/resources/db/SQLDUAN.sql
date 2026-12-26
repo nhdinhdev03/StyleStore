@@ -1,7 +1,7 @@
 ﻿/* ============================================================================
    SQLDUAN.sql — Schema hợp nhất hoàn chỉnh cho StyleStore (ProductShop)
    - Gộp toàn bộ schema từ SQLDUAN gốc + migration v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v11 + đồng bộ BE hiện tại (Motion_Showcase_Items & TOP_BAR Site_Announcements).
-   - Bao gồm: 34 bảng, 2 table type, 1 view, 3 stored procedure, 3 trigger.
+   - Bao gồm: 36 bảng, 2 table type, 1 view, 3 stored procedure, 3 trigger.
    - Tương thích: Microsoft SQL Server 2016 SP1+ (Collation: Vietnamese_CI_AS).
    - Thứ tự chạy: SQLDUAN.sql -> DIA_GIOI_VN.sql (địa giới hành chính VN); DULIEU.sql là dữ liệu mẫu tùy chọn.
    - An toàn: Nếu database đã có bảng dbo.Accounts, script tự dừng (không ghi đè).
@@ -316,7 +316,7 @@ CREATE TABLE [dbo].[RefreshToken] (
     [token_hash] VARBINARY(32) NOT NULL,
     [expiry_date] DATETIME2(0) NOT NULL,
     [revoked_at] DATETIME2(0) NULL,
-    [token_family] VARCHAR(64) NULL,
+    [token_family] NVARCHAR(64) NULL,
     [replaced_by_hash] VARBINARY(32) NULL
 );
 GO
@@ -439,7 +439,7 @@ CREATE TABLE [dbo].[UserHistory] (
     [status] INT NOT NULL CONSTRAINT [DF__UserHisto__statu__7B264821] DEFAULT ((1)),
     [read_status] INT NOT NULL CONSTRAINT [DF__UserHisto__read___7C1A6C5A] DEFAULT ((0)),
     [history_datetime] DATETIME2(0) NOT NULL CONSTRAINT [DF__UserHisto__histo__7D0E9093] DEFAULT (sysutcdatetime()),
-    [actor_role_level] TINYINT NULL
+    [actor_role_level] INT NULL
 );
 GO
 
@@ -738,6 +738,8 @@ CREATE NONCLUSTERED INDEX [IX_InventoryTx_Variant] ON [dbo].[Inventory_Transacti
 CREATE NONCLUSTERED INDEX [IX_StatusHistory_Invoice] ON [dbo].[Invoice_Status_History] ([invoice_id], [changed_at]);
 CREATE NONCLUSTERED INDEX [IX_Invoices_Status] ON [dbo].[Invoices] ([status], [order_date] DESC);
 CREATE NONCLUSTERED INDEX [IX_Invoices_User] ON [dbo].[Invoices] ([user_id], [order_date] DESC) INCLUDE ([status], [total_amount]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Invoices_User_Voucher' AND object_id = OBJECT_ID(N'dbo.Invoices'))
+    CREATE NONCLUSTERED INDEX [IX_Invoices_User_Voucher] ON [dbo].[Invoices] ([user_id], [voucher_id], [status]) WHERE ([voucher_id] IS NOT NULL);
 CREATE NONCLUSTERED INDEX [IX_LockReasons_Account] ON [dbo].[lock_reasons] ([account_id], [created_at] DESC);
 CREATE NONCLUSTERED INDEX [IX_AttrMap_Attribute] ON [dbo].[Product_Attribute_Mappings] ([attribute_id], [value]);
 CREATE NONCLUSTERED INDEX [IX_Product_Attributes_DeletedAt] ON [dbo].[Product_Attributes] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
@@ -753,6 +755,10 @@ CREATE NONCLUSTERED INDEX [idx_provinces_code_name] ON [dbo].[provinces] ([code_
 CREATE NONCLUSTERED INDEX [idx_provinces_unit] ON [dbo].[provinces] ([administrative_unit_id]);
 CREATE NONCLUSTERED INDEX [IX_ReceiptProducts_Variant] ON [dbo].[Receipt_Products] ([variant_id]);
 CREATE NONCLUSTERED INDEX [IX_RefreshToken_User] ON [dbo].[RefreshToken] ([user_id]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_RefreshToken_UserId_Revoked' AND object_id = OBJECT_ID(N'dbo.RefreshToken'))
+    CREATE NONCLUSTERED INDEX [IX_RefreshToken_UserId_Revoked] ON [dbo].[RefreshToken] ([user_id], [revoked_at]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_RefreshToken_Family' AND object_id = OBJECT_ID(N'dbo.RefreshToken'))
+    CREATE NONCLUSTERED INDEX [IX_RefreshToken_Family] ON [dbo].[RefreshToken] ([token_family]) WHERE ([token_family] IS NOT NULL);
 CREATE NONCLUSTERED INDEX [IX_Hero_Slides_Active] ON [dbo].[Hero_Slides] ([is_active], [sort_order] ASC, [id] ASC);
 CREATE NONCLUSTERED INDEX [IX_Motion_Showcase_Active] ON [dbo].[Motion_Showcase_Items] ([is_active], [sort_order] ASC, [id] ASC);
 CREATE NONCLUSTERED INDEX [IX_Site_Announcements_Active] ON [dbo].[Site_Announcements] ([is_active], [priority] DESC, [id] DESC);
@@ -764,14 +770,110 @@ CREATE NONCLUSTERED INDEX [IX_Receipts_Supplier] ON [dbo].[Stock_Receipts] ([sup
 CREATE NONCLUSTERED INDEX [IX_Stock_Receipts_DeletedAt] ON [dbo].[Stock_Receipts] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
 CREATE NONCLUSTERED INDEX [IX_Suppliers_DeletedAt] ON [dbo].[Suppliers] ([deleted_at]) WHERE ([deleted_at] IS NOT NULL);
 CREATE NONCLUSTERED INDEX [IX_UserHistory_Unread] ON [dbo].[UserHistory] ([actionType], [history_datetime] DESC) WHERE ([read_status]=(0));
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_UserHistory_Action_Date' AND object_id = OBJECT_ID(N'dbo.UserHistory'))
+    CREATE NONCLUSTERED INDEX [IX_UserHistory_Action_Date] ON [dbo].[UserHistory] ([actionType], [history_datetime] DESC);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_UserHistory_HistoryDate' AND object_id = OBJECT_ID(N'dbo.UserHistory'))
+    CREATE NONCLUSTERED INDEX [IX_UserHistory_HistoryDate] ON [dbo].[UserHistory] ([history_datetime] DESC, [id_history] DESC);
 CREATE NONCLUSTERED INDEX [IX_UserHistory_User] ON [dbo].[UserHistory] ([user_id], [history_datetime] DESC);
 CREATE NONCLUSTERED INDEX [IX_Verification_Account] ON [dbo].[Verification] ([account_id], [purpose], [created_at] DESC);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Verification_Account_Purpose_Used' AND object_id = OBJECT_ID(N'dbo.Verification'))
+    CREATE NONCLUSTERED INDEX [IX_Verification_Account_Purpose_Used] ON [dbo].[Verification] ([account_id], [purpose], [used_at], [created_at] DESC);
 CREATE NONCLUSTERED INDEX [IX_Verification_CodeHash] ON [dbo].[Verification] ([code_hash], [purpose]) WHERE ([used_at] IS NULL);
 CREATE NONCLUSTERED INDEX [IX_Vouchers_ActiveWindow] ON [dbo].[Vouchers] ([starts_at], [ends_at]) INCLUDE ([code], [discount_type], [discount_value], [max_discount], [min_order_amount], [usage_limit], [used_count]);
 CREATE NONCLUSTERED INDEX [idx_wards_postal_code] ON [dbo].[wards] ([postal_code]);
 CREATE NONCLUSTERED INDEX [idx_wards_province] ON [dbo].[wards] ([province_code]);
 CREATE NONCLUSTERED INDEX [idx_wards_province_code_name] ON [dbo].[wards] ([province_code], [code_name]);
 CREATE NONCLUSTERED INDEX [idx_wards_unit] ON [dbo].[wards] ([administrative_unit_id]);
+GO
+
+/* ===================== 6.1 PAYMENT MODULE TABLES (SYNCED WITH migration_payment_v3.sql) ===================== */
+IF OBJECT_ID(N'dbo.Payments', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[Payments] (
+        [id] BIGINT IDENTITY(1, 1) NOT NULL,
+        [invoice_id] INT NOT NULL,
+        [user_id] NVARCHAR(100) NOT NULL,
+        [payment_code] VARCHAR(32) NOT NULL,
+        [provider] VARCHAR(30) NOT NULL,
+        [method] VARCHAR(30) NOT NULL,
+        [amount] DECIMAL(18, 2) NOT NULL,
+        [currency] VARCHAR(10) NOT NULL CONSTRAINT [DF_Payments_Currency] DEFAULT ('VND'),
+        [status] VARCHAR(20) NOT NULL CONSTRAINT [DF_Payments_Status] DEFAULT ('PENDING'),
+        [provider_tx_id] VARCHAR(120) NULL,
+        [provider_reference] VARCHAR(120) NULL,
+        [payment_url] NVARCHAR(1000) NULL,
+        [qr_url] NVARCHAR(1000) NULL,
+        [bank_code] VARCHAR(40) NULL,
+        [account_number] VARCHAR(50) NULL,
+        [account_name] NVARCHAR(120) NULL,
+        [transfer_content] NVARCHAR(200) NULL,
+        [failure_reason] NVARCHAR(300) NULL,
+        [expires_at] DATETIME2(0) NULL,
+        [paid_at] DATETIME2(0) NULL,
+        [raw_payload] NVARCHAR(MAX) NULL,
+        [created_at] DATETIME2(0) NOT NULL CONSTRAINT [DF_Payments_CreatedAt] DEFAULT (SYSUTCDATETIME()),
+        [updated_at] DATETIME2(0) NOT NULL CONSTRAINT [DF_Payments_UpdatedAt] DEFAULT (SYSUTCDATETIME()),
+        [row_version] TIMESTAMP NOT NULL,
+        CONSTRAINT [PK_Payments] PRIMARY KEY CLUSTERED ([id]),
+        CONSTRAINT [UQ_Payments_Code] UNIQUE NONCLUSTERED ([payment_code]),
+        CONSTRAINT [CK_Payments_Amount] CHECK ([amount] >= (0)),
+        CONSTRAINT [CK_Payments_Status] CHECK ([status] IN ('PENDING', 'PROCESSING', 'PAID', 'FAILED', 'EXPIRED', 'CANCELLED', 'REFUNDED')),
+        CONSTRAINT [FK_Payments_Invoice] FOREIGN KEY ([invoice_id]) REFERENCES [dbo].[Invoices] ([id]),
+        CONSTRAINT [FK_Payments_User] FOREIGN KEY ([user_id]) REFERENCES [dbo].[Accounts] ([id])
+    );
+END
+GO
+
+IF OBJECT_ID(N'dbo.Payment_Events', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[Payment_Events] (
+        [id] BIGINT IDENTITY(1, 1) NOT NULL,
+        [payment_id] BIGINT NULL,
+        [invoice_id] INT NULL,
+        [provider] VARCHAR(30) NOT NULL,
+        [provider_event_id] VARCHAR(120) NULL,
+        [event_type] VARCHAR(40) NOT NULL,
+        [old_status] VARCHAR(20) NULL,
+        [new_status] VARCHAR(20) NULL,
+        [amount] DECIMAL(18, 2) NULL,
+        [signature_valid] BIT NULL,
+        [message] NVARCHAR(500) NULL,
+        [actor_id] NVARCHAR(100) NULL,
+        [created_at] DATETIME2(0) NOT NULL CONSTRAINT [DF_PaymentEvents_CreatedAt] DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT [PK_Payment_Events] PRIMARY KEY CLUSTERED ([id]),
+        CONSTRAINT [FK_PaymentEvents_Payment] FOREIGN KEY ([payment_id]) REFERENCES [dbo].[Payments] ([id]),
+        CONSTRAINT [FK_PaymentEvents_Invoice] FOREIGN KEY ([invoice_id]) REFERENCES [dbo].[Invoices] ([id])
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Payments_ProviderTx' AND object_id = OBJECT_ID(N'dbo.Payments'))
+    CREATE UNIQUE NONCLUSTERED INDEX [UX_Payments_ProviderTx]
+        ON [dbo].[Payments] ([provider], [provider_tx_id])
+        WHERE ([provider_tx_id] IS NOT NULL);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_PaymentEvents_ProviderEvent' AND object_id = OBJECT_ID(N'dbo.Payment_Events'))
+    CREATE UNIQUE NONCLUSTERED INDEX [UX_PaymentEvents_ProviderEvent]
+        ON [dbo].[Payment_Events] ([provider], [provider_event_id])
+        WHERE ([provider_event_id] IS NOT NULL);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Payments_InvoiceId' AND object_id = OBJECT_ID(N'dbo.Payments'))
+    CREATE NONCLUSTERED INDEX [IX_Payments_InvoiceId]
+        ON [dbo].[Payments] ([invoice_id], [created_at] DESC);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Payments_Status_Expires' AND object_id = OBJECT_ID(N'dbo.Payments'))
+    CREATE NONCLUSTERED INDEX [IX_Payments_Status_Expires]
+        ON [dbo].[Payments] ([status], [expires_at])
+        WHERE ([status] IN ('PENDING', 'PROCESSING'));
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Payments_Status_Created' AND object_id = OBJECT_ID(N'dbo.Payments'))
+    CREATE NONCLUSTERED INDEX [IX_Payments_Status_Created]
+        ON [dbo].[Payments] ([status], [created_at] DESC, [id] DESC);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Payments_CreatedAt' AND object_id = OBJECT_ID(N'dbo.Payments'))
+    CREATE NONCLUSTERED INDEX [IX_Payments_CreatedAt]
+        ON [dbo].[Payments] ([created_at] DESC, [id] DESC);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PaymentEvents_PaymentId' AND object_id = OBJECT_ID(N'dbo.Payment_Events'))
+    CREATE NONCLUSTERED INDEX [IX_PaymentEvents_PaymentId]
+        ON [dbo].[Payment_Events] ([payment_id], [created_at] DESC);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PaymentEvents_InvoiceId' AND object_id = OBJECT_ID(N'dbo.Payment_Events'))
+    CREATE NONCLUSTERED INDEX [IX_PaymentEvents_InvoiceId]
+        ON [dbo].[Payment_Events] ([invoice_id], [created_at] DESC);
 GO
 
 /* ===================== 7. VIEWS, STORED PROCEDURES & TRIGGERS ===================== */
@@ -817,7 +919,7 @@ GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
--- 4. Sync usp_CancelOrder with current schema (no dbo.Payments)
+-- 4. Sync usp_CancelOrder with current schema
 CREATE   PROCEDURE dbo.usp_CancelOrder
     @invoice_id       INT,
     @actor_id         NVARCHAR (100),
@@ -881,7 +983,7 @@ GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
--- 5. Sync usp_PlaceOrder with current schema (no dbo.Payments / dbo.Cart_Items)
+-- 5. Sync usp_PlaceOrder with current schema (voucher window uses Asia/Ho_Chi_Minh UTC+7 to match VoucherAPI.nowVn())
 CREATE   PROCEDURE dbo.usp_PlaceOrder
     @account_id       NVARCHAR (100),
     @address_id       INT = NULL,
@@ -963,6 +1065,8 @@ BEGIN
 
         IF @voucher_code IS NOT NULL AND LTRIM(RTRIM(@voucher_code)) <> ''
         BEGIN
+            -- Voucher starts_at/ends_at are stored in Vietnam local time (UTC+7, no DST), matching VoucherAPI.nowVn()
+            DECLARE @now_vn DATETIME2(0) = DATEADD(HOUR, 7, CAST(SYSUTCDATETIME() AS DATETIME2(0)));
             DECLARE @type VARCHAR (20), @value DECIMAL (18, 2), @max DECIMAL (18, 2);
             UPDATE dbo.Vouchers
             SET    used_count  = used_count + 1,
@@ -971,8 +1075,8 @@ BEGIN
                    @value      = discount_value,
                    @max        = max_discount
             WHERE  code = UPPER(LTRIM(RTRIM(@voucher_code)))
-                   AND SYSUTCDATETIME() >= starts_at
-                   AND SYSUTCDATETIME() < ends_at
+                   AND @now_vn >= starts_at
+                   AND @now_vn < ends_at
                    AND @subtotal >= min_order_amount
                    AND (usage_limit IS NULL OR used_count < usage_limit);
 
@@ -1180,7 +1284,7 @@ BEGIN
 END
 GO
 
-PRINT N'Hoàn tất khởi tạo schema ProductShop (SQLDUAN.sql - 34 bảng). Tiếp theo chạy DIA_GIOI_VN.sql (và DULIEU.sql nếu cần dữ liệu mẫu).';
+PRINT N'Hoàn tất khởi tạo schema ProductShop (SQLDUAN.sql - 36 bảng). Tiếp theo chạy DIA_GIOI_VN.sql (và DULIEU.sql nếu cần dữ liệu mẫu).';
 GO
 SET NOEXEC OFF;
 GO

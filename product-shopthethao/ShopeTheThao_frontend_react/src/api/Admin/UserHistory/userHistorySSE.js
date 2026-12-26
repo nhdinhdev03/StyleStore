@@ -55,8 +55,14 @@ class UserHistorySSEService {
       clearTimeout(this.closeTimers.auth);
       this.closeTimers.auth = null;
     }
+    let cachedEmitTimer = null;
     if (this.lastAuthData) {
-      setTimeout(() => callback(this.lastAuthData), 0);
+      cachedEmitTimer = setTimeout(() => {
+        cachedEmitTimer = null;
+        if (this.callbacks.auth.includes(callback)) {
+          callback(this.lastAuthData);
+        }
+      }, 0);
     }
     if (!this.authEventSource && !this.isAuthConnecting && !this.connectTimers.auth) {
       // Short debounce avoids duplicate/aborted EventSource opens under React 18 StrictMode
@@ -68,6 +74,10 @@ class UserHistorySSEService {
       }, 120);
     }
     return () => {
+      if (cachedEmitTimer) {
+        clearTimeout(cachedEmitTimer);
+        cachedEmitTimer = null;
+      }
       this.callbacks.auth = this.callbacks.auth.filter((cb) => cb !== callback);
       if (this.callbacks.auth.length === 0) {
         if (this.connectTimers.auth) {
@@ -91,8 +101,14 @@ class UserHistorySSEService {
       clearTimeout(this.closeTimers.admin);
       this.closeTimers.admin = null;
     }
+    let cachedEmitTimer = null;
     if (this.lastAdminData) {
-      setTimeout(() => callback(this.lastAdminData), 0);
+      cachedEmitTimer = setTimeout(() => {
+        cachedEmitTimer = null;
+        if (this.callbacks.admin.includes(callback)) {
+          callback(this.lastAdminData);
+        }
+      }, 0);
     }
     if (!this.adminEventSource && !this.isAdminConnecting && !this.connectTimers.admin) {
       this.connectTimers.admin = setTimeout(() => {
@@ -103,6 +119,10 @@ class UserHistorySSEService {
       }, 120);
     }
     return () => {
+      if (cachedEmitTimer) {
+        clearTimeout(cachedEmitTimer);
+        cachedEmitTimer = null;
+      }
       this.callbacks.admin = this.callbacks.admin.filter((cb) => cb !== callback);
       if (this.callbacks.admin.length === 0) {
         if (this.connectTimers.admin) {

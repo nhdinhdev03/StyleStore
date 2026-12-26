@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -399,9 +400,10 @@ public class ProductsAPI {
             if (product.getImages() != null && !product.getImages().isEmpty()) {
                 int idx = 0;
                 for (ProductImages img : product.getImages()) {
-                    if (img.getImageUrl() == null || img.getImageUrl().trim().isEmpty()) {
+                    if (img == null || !isSafeProductImageUrl(img.getImageUrl())) {
                         return new ResponseEntity<>("URL hình ảnh không hợp lệ!", HttpStatus.BAD_REQUEST);
                     }
+                    img.setId(null);
                     img.setImageUrl(img.getImageUrl().trim());
                     img.setSortOrder(idx);
                     img.setIsPrimary(idx == 0);
@@ -475,6 +477,10 @@ public class ProductsAPI {
                 return new ResponseEntity<>("Sản phẩm không tồn tại!", HttpStatus.NOT_FOUND);
             }
             Product oldProduct = existingProductOpt.get();
+            if (oldProduct.getDeletedAt() != null) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body("Không thể cập nhật sản phẩm đang nằm trong Thùng rác!");
+            }
             List<String> productDiffs = new ArrayList<>();
             String oldName = oldProduct.getName();
             String oldDesc = oldProduct.getDescription();
@@ -512,21 +518,22 @@ public class ProductsAPI {
                     oldProduct.setCategorie(newCat);
                 });
             }
-            if (product.getBrand() != null && product.getBrand().getId() != null) {
+            if (product.getBrand() != null && product.getBrand().getId() != null && product.getBrand().getId() > 0) {
                 brandDAO.findById(product.getBrand().getId()).ifPresent(newBrand -> {
                     if (AuditLogBuilder.differs(oldBrandName, newBrand.getName())) {
                         productDiffs.add(AuditLogBuilder.diff("Thương hiệu", oldBrandName, newBrand.getName()));
                     }
                     oldProduct.setBrand(newBrand);
                 });
-            } else if (product.getBrand() == null) {
-                // Keep existing brand unless explicitly cleared with id = 0
+            } else if (oldProduct.getBrand() != null) {
+                productDiffs.add(AuditLogBuilder.diff("Thương hiệu", oldBrandName, "Không có"));
+                oldProduct.setBrand(null);
             }
 
             // Update images safely respecting UX_ProductImages_Primary (only 1 primary image per product)
             if (product.getImages() != null) {
                 for (ProductImages img : product.getImages()) {
-                    if (img == null || img.getImageUrl() == null || img.getImageUrl().trim().isEmpty()) {
+                    if (img == null || !isSafeProductImageUrl(img.getImageUrl())) {
                         return new ResponseEntity<>("URL hình ảnh không hợp lệ!", HttpStatus.BAD_REQUEST);
                     }
                 }
@@ -801,5 +808,21 @@ public class ProductsAPI {
 
     private String getClientIp() {
         return request != null ? request.getRemoteAddr() : "unknown";
+    }
+
+    static boolean isSafeProductImageUrl(String rawUrl) {
+        if (rawUrl == null) return false;
+        String trimmed = rawUrl.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 1000) return false;
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            if (c < 0x20 || c == 0x7F) return false;
+        }
+        if (trimmed.startsWith("//") || trimmed.contains("\\") || trimmed.contains("..")) return false;
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("http://") || lower.startsWith("https://")) return true;
+        if (trimmed.startsWith("/")) return true;
+        // Existing DB rows store bare upload filenames (e.g. "KQ6512-1.webp"); disallow ':' and whitespace to block schemes
+        return trimmed.matches("^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$");
     }
 }

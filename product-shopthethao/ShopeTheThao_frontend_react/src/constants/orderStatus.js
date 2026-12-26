@@ -14,6 +14,41 @@ export const PAYMENT_METHOD_LABELS = {
   COD: "Tiền mặt (COD)",
 };
 
+const LEGACY_PAYMENT_METHOD_LABELS = {
+  MOMO: "Ví điện tử (ngừng hỗ trợ)",
+};
+
+export const PAYMENT_PROVIDER_LABELS = {
+  SEPAY: "SePay VietQR",
+  SEPAY_PG: "Cổng SePay",
+  MOCK_SANDBOX: "Giả lập nội bộ",
+  BANK_TRANSFER: "Chuyển khoản NH",
+  COD: "Tiền mặt (COD)",
+  MOMO: "Ví điện tử (ngừng hỗ trợ)",
+};
+
+export const PAYMENT_EVENT_LABELS = {
+  CREATED: "Khởi tạo giao dịch",
+  PAID: "Đã thanh toán",
+  CANCELLED: "Đã hủy giao dịch",
+  ORDER_CANCELLED_REVIEW: "Đơn hủy — cần kiểm tra giao dịch",
+  FAILED: "Thanh toán thất bại",
+  FAILED_IGNORED: "Bỏ qua giao dịch thất bại",
+  IGNORED_OUTBOUND: "Bỏ qua giao dịch tiền ra",
+  CURRENCY_MISMATCH: "Sai loại tiền tệ",
+  UNMATCHED_CODE: "Không khớp mã thanh toán",
+  UNKNOWN_PAYMENT: "Mã thanh toán không tồn tại",
+  DUPLICATE_TX_IGNORED: "Bỏ qua mã giao dịch trùng",
+  DUPLICATE_IGNORED: "Bỏ qua callback lặp",
+  AMOUNT_MISMATCH: "Lệch số tiền",
+  LATE_PAYMENT_REVIEW: "Tiền về muộn — cần kiểm tra",
+  SANDBOX_FAILED: "Giả lập thất bại",
+  SANDBOX_EXPIRED: "Giả lập hết hạn",
+  RECONCILED: "Đã đối soát",
+  REFUNDED: "Đã hoàn tiền",
+  EXPIRED: "Hết hạn thanh toán",
+};
+
 export const ORDER_STATUS_META = {
   PENDING: { label: "Chờ xác nhận", color: "gold" },
   CONFIRMED: { label: "Đã xác nhận", color: "cyan" },
@@ -44,7 +79,24 @@ export const isCodMethod = (raw) => {
 export const getPaymentMethodLabel = (raw) => {
   const key = String(raw || "COD").trim().toUpperCase();
   if (isCodMethod(key)) return PAYMENT_METHOD_LABELS.COD;
-  return PAYMENT_METHOD_LABELS[key] || key || "Khác";
+  return (
+    PAYMENT_METHOD_LABELS[key] ||
+    LEGACY_PAYMENT_METHOD_LABELS[key] ||
+    key ||
+    "Khác"
+  );
+};
+
+export const getPaymentProviderLabel = (raw) => {
+  const key = String(raw || "").trim().toUpperCase();
+  if (!key) return "—";
+  return PAYMENT_PROVIDER_LABELS[key] || key;
+};
+
+export const getPaymentEventLabel = (raw) => {
+  const key = String(raw || "").trim().toUpperCase();
+  if (!key) return "—";
+  return PAYMENT_EVENT_LABELS[key] || key;
 };
 
 export const getPaymentStatusMeta = (raw, isCod = false) => {

@@ -117,8 +117,13 @@ const HeroSlideshow = ({
       nextMobile && !failedUrls[nextMobile]
         ? nextMobile
         : resolveHeroImageUrl(nextSlide?.imageUrl);
-    if (resolved) {
+    if (resolved && !failedUrls[resolved]) {
       const preloader = new Image();
+      preloader.onerror = () => {
+        setFailedUrls((prev) =>
+          prev[resolved] ? prev : { ...prev, [resolved]: true }
+        );
+      };
       preloader.src = resolved;
     }
   }, [safeSlides, safeIndex, slideCount, effectiveMobile, failedUrls]);

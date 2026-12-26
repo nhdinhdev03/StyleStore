@@ -4,9 +4,7 @@ export {
   Card,
   CardHeader,
   CardTitle,
-  CardDescription,
   CardContent,
-  CardFooter,
 } from "./card";
 export { Input, TextArea, PasswordInput, SearchInput, InputNumber } from "./input";
 export { Select } from "./select";

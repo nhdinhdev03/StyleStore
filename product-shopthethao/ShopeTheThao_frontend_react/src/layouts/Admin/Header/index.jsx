@@ -20,6 +20,7 @@ import { matchesVietnamese } from "utils/vietnameseSearch";
 import { canAccessAdminRoute, getHighestRole, getStoredRoles, isStrictAdmin } from "utils/roleManager";
 import { getRoleMeta } from "hooks/roles";
 import { networkStatus, useNetworkStatus } from "utils/networkStatus";
+import { lockScroll, unlockScroll } from "utils/scrollLock";
 import NotificationDropdown from "components/Admin/Notifications/NotificationDropdown";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import { Separator } from "components/ui/shadcn";
@@ -91,11 +92,15 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
   }, [cmdOpen]);
 
   useEffect(() => {
-    if (cmdOpen) {
-      setCmdQuery("");
-      setActiveIdx(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
+    if (!cmdOpen) return undefined;
+    setCmdQuery("");
+    setActiveIdx(0);
+    lockScroll();
+    const rafId = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => {
+      cancelAnimationFrame(rafId);
+      unlockScroll();
+    };
   }, [cmdOpen]);
 
   const handleSelectCommand = (item) => {

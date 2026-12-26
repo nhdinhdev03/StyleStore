@@ -29,12 +29,16 @@ import com.shopethethao.utils.VietnameseSearchUtil;
 @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
 public class DetailedInvoicesAPI {
 
+    private static final int MAX_GET_ALL_LIMIT = 500;
+
     @Autowired
     private DetailedInvoicesDAO detailedInvoicesDAO;
 
     @GetMapping("/get/all")
     public ResponseEntity<List<DetailedInvoices>> findAll() {
-        List<DetailedInvoices> detailedInvoices = detailedInvoicesDAO.findAll();
+        List<DetailedInvoices> detailedInvoices = detailedInvoicesDAO
+                .findAll(PageRequest.of(0, MAX_GET_ALL_LIMIT, Sort.by(Sort.Order.desc("id"))))
+                .getContent();
         return ResponseEntity.ok(detailedInvoices);
     }
 
@@ -48,7 +52,7 @@ public class DetailedInvoicesAPI {
             @RequestParam(value = "status", defaultValue = "ALL") String status,
             @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
+            if (pageNo.isPresent() && pageNo.get() < 1) {
                 return new ResponseEntity<>("Không tìm thấy trang", HttpStatus.NOT_FOUND);
             }
 

@@ -93,6 +93,16 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Payments_Status_Expire
         WHERE ([status] IN ('PENDING', 'PROCESSING'));
 GO
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Payments_Status_Created' AND object_id = OBJECT_ID(N'dbo.Payments'))
+    CREATE NONCLUSTERED INDEX [IX_Payments_Status_Created]
+        ON [dbo].[Payments] ([status], [created_at] DESC, [id] DESC);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Payments_CreatedAt' AND object_id = OBJECT_ID(N'dbo.Payments'))
+    CREATE NONCLUSTERED INDEX [IX_Payments_CreatedAt]
+        ON [dbo].[Payments] ([created_at] DESC, [id] DESC);
+GO
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PaymentEvents_PaymentId' AND object_id = OBJECT_ID(N'dbo.Payment_Events'))
     CREATE NONCLUSTERED INDEX [IX_PaymentEvents_PaymentId]
         ON [dbo].[Payment_Events] ([payment_id], [created_at] DESC);

@@ -43,7 +43,7 @@ public interface ProductsDAO extends JpaRepository<Product, Integer> {
             "JOIN pam.attribute a " +
             "JOIN p.sizes ps " +
             "JOIN ps.size s " +
-            "WHERE p.id = :productId")
+            "WHERE p.id = :productId AND p.deletedAt IS NULL AND p.productStatus = 'ACTIVE'")
     List<ProductDetailDTO> findProductDetailsById(@Param("productId") Integer productId);
 
     @Query("SELECT p FROM Product p WHERE LOWER(p.name) = LOWER(?1)")

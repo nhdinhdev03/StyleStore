@@ -627,8 +627,22 @@ public class OrderCheckoutService {
     }
 
     private void restoreStockAndVoucherForReversedInvoice(Invoice invoice, String txReason) {
+        restoreInventoryAndVoucher(
+                invoice, txReason, detailedInvoicesDAO, productSizeDAO, inventoryTransactionDAO, voucherDAO);
+    }
+
+    /**
+     * Restores variant stock (locked in variantId ASC order to avoid deadlocks) and decrements voucher usage.
+     * Caller must hold the parent Invoice lock inside an active transaction.
+     */
+    public static void restoreInventoryAndVoucher(
+            Invoice invoice,
+            String txReason,
+            DetailedInvoicesDAO detailedInvoicesDAO,
+            ProductSizeDAO productSizeDAO,
+            InventoryTransactionDAO inventoryTransactionDAO,
+            VoucherDAO voucherDAO) {
         List<DetailedInvoices> details = new ArrayList<>(detailedInvoicesDAO.findByInvoiceId(invoice.getId()));
-        // Deterministic variantId ASC lock ordering prevents deadlocks against concurrent checkouts
         details.sort(Comparator.comparing(d -> d.getVariant() != null && d.getVariant().getId() != null
                 ? d.getVariant().getId()
                 : Integer.MAX_VALUE));

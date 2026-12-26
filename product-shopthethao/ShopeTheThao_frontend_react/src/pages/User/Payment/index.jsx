@@ -19,7 +19,7 @@ import paymentApi from "api/service/paymentApi";
 import { useAuth } from "hooks/useAuth";
 import { formatVND } from "context/ShopContext";
 import { ROUTES } from "constants/routeConstants";
-import { getPaymentMethodLabel } from "constants/orderStatus";
+import { getPaymentEventLabel, getPaymentMethodLabel } from "constants/orderStatus";
 import { toast } from "components/ui/Toast";
 import {
   Breadcrumb,
@@ -750,8 +750,8 @@ const PaymentPage = () => {
                       className="text-xs border-l-2 border-[#0C0D10]/20 pl-3 py-0.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-[#0C0D10]">
-                          {ev.eventType}
+                        <span className="font-semibold text-[#0C0D10]">
+                          {getPaymentEventLabel(ev.eventType)}
                         </span>
                         <span className="font-mono text-[10.5px] text-[#666A73] tabular-nums">
                           {ev.createdAt
