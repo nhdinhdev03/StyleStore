@@ -928,9 +928,7 @@ const HomeIndex = () => {
                       <ProductImage
                         src={cat.image}
                         alt={cat.name}
-                        className={`absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.06] ${
-                          isWide ? "object-center" : "object-top"
-                        }`}
+                        className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.06]"
                       />
                     ) : (
                       <div className="absolute inset-0 bg-[#1B1F2A]" aria-hidden="true" />
@@ -1138,7 +1136,18 @@ const HomeIndex = () => {
                         className="relative w-24 sm:w-32 shrink-0 bg-[#EFEFF2] overflow-hidden block"
                       >
                         <ProductImage
-                          src={product.thumbnail || product.images?.[0]}
+                          src={
+                            product.thumbnail ||
+                            product.images?.[0]?.imageUrl ||
+                            product.images?.[0]
+                          }
+                          fallbackSrcs={
+                            Array.isArray(product.images)
+                              ? product.images
+                                  .slice(1)
+                                  .map((img) => img?.imageUrl || img)
+                              : []
+                          }
                           alt={product.name}
                           className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.06]"
                         />

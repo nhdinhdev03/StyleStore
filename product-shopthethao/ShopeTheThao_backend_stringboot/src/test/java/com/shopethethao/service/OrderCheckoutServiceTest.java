@@ -36,6 +36,7 @@ import com.shopethethao.modules.cancelReason.CancelReasonDAO;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoices;
 import com.shopethethao.modules.detailed_invoices.DetailedInvoicesDAO;
 import com.shopethethao.modules.invoices.Invoice;
+import com.shopethethao.modules.invoices.InvoiceAPI;
 import com.shopethethao.modules.invoices.InvoiceDAO;
 import com.shopethethao.modules.invoices.InvoiceStatus;
 import com.shopethethao.modules.productSizes.ProductSize;
@@ -334,5 +335,65 @@ class OrderCheckoutServiceTest {
         item.setQuantity(qty);
         req.setItems(List.of(item));
         return req;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void invoiceSummary_handlesEmptyOrdersMixedStatusesAndAscendingDailyRevenue() throws Exception {
+        InvoiceAPI api = new InvoiceAPI();
+        ReflectionTestUtils.setField(api, "invoiceDAO", invoiceDAO);
+
+        // Method-level RBAC check matches /get/all
+        var preAuth = InvoiceAPI.class.getMethod("getInvoiceSummary")
+                .getAnnotation(org.springframework.security.access.prepost.PreAuthorize.class);
+        assertNotNull(preAuth);
+        assertTrue(preAuth.value().contains("ADMIN") && !preAuth.value().contains("USER"));
+
+        // 1) Empty DB: no division by zero
+        when(invoiceDAO.aggregateSummaryByStatus()).thenReturn(Collections.emptyList());
+        when(invoiceDAO.aggregateRecentDailyRevenue()).thenReturn(Collections.emptyList());
+        var empty = api.getInvoiceSummary().getBody();
+        assertNotNull(empty);
+        assertEquals(0L, empty.get("totalOrders"));
+        assertEquals(0L, empty.get("validOrders"));
+        assertEquals(BigDecimal.ZERO, empty.get("totalRevenue"));
+        assertEquals(0L, empty.get("avgOrderValue"));
+        assertEquals(0L, empty.get("successRate"));
+        assertTrue(((List<?>) empty.get("dailyRevenue")).isEmpty());
+
+        // 2) Mixed all 6 statuses + DESC native rows reversed to ASC
+        when(invoiceDAO.aggregateSummaryByStatus()).thenReturn(List.of(
+                new Object[]{InvoiceStatus.PENDING, 2L, new BigDecimal("500000")},
+                new Object[]{InvoiceStatus.CONFIRMED, 1L, new BigDecimal("300000")},
+                new Object[]{InvoiceStatus.SHIPPING, 1L, new BigDecimal("400000")},
+                new Object[]{InvoiceStatus.DELIVERED, 4L, new BigDecimal("2000000")},
+                new Object[]{InvoiceStatus.CANCELLED, 1L, new BigDecimal("999999")},
+                new Object[]{InvoiceStatus.RETURNED, 1L, new BigDecimal("888888")}));
+        when(invoiceDAO.aggregateRecentDailyRevenue()).thenReturn(List.of(
+                new Object[]{"2026-12-26", new BigDecimal("1200000"), 3L},
+                new Object[]{"2026-12-25", new BigDecimal("2000000"), 5L}));
+
+        var body = api.getInvoiceSummary().getBody();
+        assertNotNull(body);
+        assertEquals(10L, body.get("totalOrders"));
+        assertEquals(8L, body.get("validOrders"));
+        assertEquals(new BigDecimal("3200000"), body.get("totalRevenue"));
+        assertEquals(400000L, body.get("avgOrderValue")); // 3,200,000 / 8
+        assertEquals(40L, body.get("successRate")); // 4 / 10 = 40%
+
+        var counts = (java.util.Map<String, Long>) body.get("statusCounts");
+        assertEquals(2L, counts.get("PENDING"));
+        assertEquals(1L, counts.get("CONFIRMED"));
+        assertEquals(1L, counts.get("SHIPPING"));
+        assertEquals(4L, counts.get("DELIVERED"));
+        assertEquals(1L, counts.get("CANCELLED"));
+        assertEquals(1L, counts.get("RETURNED"));
+
+        var daily = (List<java.util.Map<String, Object>>) body.get("dailyRevenue");
+        assertEquals(2, daily.size());
+        assertEquals("2026-12-25", daily.get(0).get("date"));
+        assertEquals("25/12", daily.get(0).get("label"));
+        assertEquals("2026-12-26", daily.get(1).get("date"));
+        assertEquals("26/12", daily.get(1).get("label"));
     }
 }

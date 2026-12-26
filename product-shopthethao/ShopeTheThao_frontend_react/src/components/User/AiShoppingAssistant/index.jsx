@@ -404,6 +404,7 @@ const AiShoppingAssistant = () => {
           <span className="relative inline-flex items-center justify-center">
             <Sparkles className="w-4 h-4 text-[#FF4D5A]" aria-hidden="true" />
             <span
+              data-keep-round="true"
               className="w-1.5 h-1.5 rounded-full bg-emerald-400 absolute -top-1 -right-1 ss-live-dot"
               aria-hidden="true"
             />
@@ -436,7 +437,7 @@ const AiShoppingAssistant = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 16 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className={`fixed z-[105] bg-white rounded-none flex flex-col overflow-hidden transition-[width,height] duration-200 ease-out ${
+              className={`fixed z-[105] bg-white rounded-none flex flex-col overflow-hidden transition-[transform,opacity] duration-200 ease-out ${
                 expanded
                   ? "inset-0 h-[100dvh] w-full border-0 sm:inset-auto sm:right-4 sm:bottom-4 sm:w-[min(740px,calc(100vw-2rem))] sm:h-[min(820px,calc(100dvh-2rem))] sm:border sm:border-[#0B0D12] sm:shadow-[0_28px_72px_-16px_rgba(11,13,18,0.48)]"
                   : "inset-0 h-[100dvh] w-full border-0 sm:inset-auto sm:right-4 lg:right-5 sm:bottom-4 lg:bottom-5 sm:w-[min(468px,calc(100vw-2rem))] sm:h-[min(690px,calc(100dvh-2rem))] [@media(max-height:560px)]:sm:bottom-2 [@media(max-height:560px)]:sm:h-[calc(100dvh-1rem)] sm:border sm:border-[#0B0D12] sm:shadow-[0_24px_64px_-16px_rgba(11,13,18,0.42)]"
@@ -455,6 +456,7 @@ const AiShoppingAssistant = () => {
                       </span>
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] font-mono font-semibold uppercase tracking-[0.06em] border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 whitespace-nowrap shrink-0">
                         <span
+                          data-keep-round="true"
                           className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 ss-live-dot"
                           aria-hidden="true"
                         />

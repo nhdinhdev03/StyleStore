@@ -1,7 +1,9 @@
 package com.shopethethao.modules.invoices;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -193,6 +195,93 @@ public class InvoiceAPI {
         counts.put("delivered", invoiceDAO.findByStatus(InvoiceStatus.DELIVERED, one).getTotalElements());
         counts.put("cancelled", invoiceDAO.findByStatusIn(List.of(InvoiceStatus.CANCELLED, InvoiceStatus.RETURNED), one).getTotalElements());
         return ResponseEntity.ok(counts);
+    }
+
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'STAFF')")
+    @Transactional(readOnly = true)
+    public ResponseEntity<Map<String, Object>> getInvoiceSummary() {
+        Map<String, Long> statusCounts = new LinkedHashMap<>();
+        Map<String, BigDecimal> statusRevenue = new LinkedHashMap<>();
+        for (InvoiceStatus st : InvoiceStatus.values()) {
+            statusCounts.put(st.name(), 0L);
+            statusRevenue.put(st.name(), BigDecimal.ZERO);
+        }
+
+        List<Object[]> rows = invoiceDAO.aggregateSummaryByStatus();
+        if (rows != null) {
+            for (Object[] row : rows) {
+                if (row == null || row.length < 3 || row[0] == null) continue;
+                String statusKey = row[0] instanceof InvoiceStatus st ? st.name() : String.valueOf(row[0]).toUpperCase();
+                long count = row[1] instanceof Number n ? n.longValue() : 0L;
+                BigDecimal revenue = toBigDecimal(row[2]);
+                statusCounts.put(statusKey, count);
+                statusRevenue.put(statusKey, revenue);
+            }
+        }
+
+        long totalOrders = 0L;
+        long validOrders = 0L;
+        BigDecimal totalRevenue = BigDecimal.ZERO;
+        for (Map.Entry<String, Long> entry : statusCounts.entrySet()) {
+            String key = entry.getKey();
+            long count = entry.getValue();
+            totalOrders += count;
+            if (!InvoiceStatus.CANCELLED.name().equals(key) && !InvoiceStatus.RETURNED.name().equals(key)) {
+                validOrders += count;
+                totalRevenue = totalRevenue.add(statusRevenue.getOrDefault(key, BigDecimal.ZERO));
+            }
+        }
+
+        long deliveredOrders = statusCounts.getOrDefault(InvoiceStatus.DELIVERED.name(), 0L);
+        long avgOrderValue = validOrders > 0
+                ? totalRevenue.divide(BigDecimal.valueOf(validOrders), 0, RoundingMode.HALF_UP).longValue()
+                : 0L;
+        long successRate = totalOrders > 0
+                ? Math.round((deliveredOrders * 100.0) / totalOrders)
+                : 0L;
+
+        List<Map<String, Object>> dailyRevenue = new ArrayList<>();
+        List<Object[]> dailyRows = invoiceDAO.aggregateRecentDailyRevenue();
+        if (dailyRows != null) {
+            for (Object[] row : dailyRows) {
+                if (row == null || row.length < 3 || row[0] == null) continue;
+                String dateStr = String.valueOf(row[0]).trim();
+                String label = dateStr.length() >= 10
+                        ? dateStr.substring(8, 10) + "/" + dateStr.substring(5, 7)
+                        : dateStr;
+                Map<String, Object> point = new LinkedHashMap<>();
+                point.put("date", dateStr);
+                point.put("label", label);
+                point.put("revenue", toBigDecimal(row[1]));
+                point.put("orderCount", row[2] instanceof Number n ? n.longValue() : 0L);
+                dailyRevenue.add(point);
+            }
+            // Native SQL orders DESC to fetch the latest 12 active days; reverse for ascending chart display
+            Collections.reverse(dailyRevenue);
+        }
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("totalOrders", totalOrders);
+        summary.put("validOrders", validOrders);
+        summary.put("totalRevenue", totalRevenue);
+        summary.put("avgOrderValue", avgOrderValue);
+        summary.put("successRate", successRate);
+        summary.put("statusCounts", statusCounts);
+        summary.put("statusRevenue", statusRevenue);
+        summary.put("dailyRevenue", dailyRevenue);
+        return ResponseEntity.ok(summary);
+    }
+
+    private BigDecimal toBigDecimal(Object val) {
+        if (val == null) return BigDecimal.ZERO;
+        if (val instanceof BigDecimal bd) return bd;
+        if (val instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
+        try {
+            return new BigDecimal(String.valueOf(val));
+        } catch (NumberFormatException ex) {
+            return BigDecimal.ZERO;
+        }
     }
 
     @Transactional(readOnly = true)

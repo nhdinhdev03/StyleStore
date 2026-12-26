@@ -610,7 +610,7 @@ const Products = () => {
           {/* Desktop Flat Architectural Filter Sidebar */}
           <aside
             aria-label="Bộ lọc sản phẩm"
-            className="hidden lg:block lg:col-span-3 xl:col-span-2 sticky top-[88px] max-h-[calc(100dvh-104px)] overflow-y-auto overscroll-contain ss-scrollbar pr-2"
+            className="hidden lg:block lg:col-span-3 xl:col-span-2 sticky top-[calc(var(--ss-topbar-height,0px)+var(--ss-header-height,65px)+20px)] max-h-[calc(100dvh-var(--ss-topbar-height,0px)-var(--ss-header-height,65px)-36px)] overflow-y-auto overscroll-contain ss-scrollbar pr-2"
           >
             <FilterPanel {...filterPanelProps} />
           </aside>

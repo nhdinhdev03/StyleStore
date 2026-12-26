@@ -69,7 +69,7 @@ public class LockReasonsAPI {
             @RequestParam(value = "lockDate", defaultValue = "all") String lockDate,
             @RequestParam(value = "sortBy", defaultValue = "NEWEST") String sortBy) {
         try {
-            if (pageNo.isPresent() && pageNo.get() == 0) {
+            if (pageNo.isPresent() && pageNo.get() < 1) {
                 return new ResponseEntity<>("Trang không tồn tại", HttpStatus.NOT_FOUND);
             }
 

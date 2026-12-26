@@ -14,6 +14,11 @@ class InvoicesApi extends BaseApi {
     return response.data || { pending: 0, shipping: 0, delivered: 0, cancelled: 0 };
   }
 
+  async getSummary() {
+    const response = await axiosClient.get(`${this.uri}/summary`);
+    return response.data;
+  }
+
   async getByStatusEndpoint(endpoint, page = 1, limit = 10, filters = {}) {
     const params = {
       page,

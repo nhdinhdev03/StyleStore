@@ -362,7 +362,7 @@ const HeroSlideshow = ({
 
     const cardClass = previewMode
       ? "w-full max-w-[200px] bg-white/95 backdrop-blur-md text-[#0C0D10] border border-white/40 rounded-xl p-2 flex items-center gap-2 overflow-hidden no-underline"
-      : "group w-full max-w-[350px] bg-white/95 backdrop-blur-xl text-[#0C0D10] border border-white/60 rounded-2xl p-2.5 sm:p-3 flex items-center gap-3.5 shadow-[0_20px_50px_-16px_rgba(0,0,0,0.45)] hover:bg-white transition-all duration-200 no-underline";
+      : "group w-full max-w-[350px] bg-white/95 text-[#0C0D10] border border-[#0C0D10]/10 rounded-2xl p-2.5 sm:p-3 flex items-center gap-3.5 shadow-[0_20px_50px_-16px_rgba(0,0,0,0.45)] hover:bg-white transition-colors duration-200 no-underline";
 
     if (previewMode) {
       return <div className={cardClass}>{cardInner}</div>;
@@ -407,8 +407,15 @@ const HeroSlideshow = ({
                   src={resolvedImage}
                   alt={slide.imageAlt || slide.headline || "StyleStore Banner"}
                   loading="eager"
+                  decoding="sync"
                   fetchpriority="high"
-                  style={{ objectPosition: focalPosition }}
+                  style={{
+                    objectPosition:
+                      effectiveMobile &&
+                      String(slide.focalPoint || "CENTER").toUpperCase() === "CENTER"
+                        ? "72% center"
+                        : focalPosition,
+                  }}
                   className="w-full h-full object-cover"
                   onError={() => {
                     setFailedUrls((prev) => ({

@@ -21,6 +21,7 @@ import { canAccessAdminRoute, getHighestRole, getStoredRoles, isStrictAdmin } fr
 import { getRoleMeta } from "hooks/roles";
 import { networkStatus, useNetworkStatus } from "utils/networkStatus";
 import { lockScroll, unlockScroll } from "utils/scrollLock";
+import { trapFocus } from "utils/focusTrap";
 import NotificationDropdown from "components/Admin/Notifications/NotificationDropdown";
 import UserAvatar from "components/Admin/Accounts/UserAvatar";
 import { Separator } from "components/ui/shadcn";
@@ -35,6 +36,8 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
   const [cmdQuery, setCmdQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef(null);
+  const cmdDialogRef = useRef(null);
+  const cmdOpenerRef = useRef(null);
 
   const effectiveRoles = useMemo(
     () =>
@@ -93,6 +96,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
 
   useEffect(() => {
     if (!cmdOpen) return undefined;
+    cmdOpenerRef.current = document.activeElement;
     setCmdQuery("");
     setActiveIdx(0);
     lockScroll();
@@ -100,6 +104,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
     return () => {
       cancelAnimationFrame(rafId);
       unlockScroll();
+      cmdOpenerRef.current?.focus?.();
     };
   }, [cmdOpen]);
 
@@ -111,6 +116,10 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
   };
 
   const handleCmdKeyDown = (e) => {
+    if (e.key === "Tab") {
+      trapFocus(cmdDialogRef.current, e);
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActiveIdx((i) =>
@@ -174,7 +183,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
             className="hidden sm:inline-flex items-center justify-between gap-3 lg:ml-auto w-full max-w-[260px] xl:max-w-[300px] h-9 px-3 rounded-md border border-[#e4e4e7] bg-[#fafafa] hover:bg-white hover:border-[#d4d4d8] text-xs text-[#71717a] transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 truncate">
-              <Search className="w-3.5 h-3.5 shrink-0 text-[#a1a1aa]" aria-hidden="true" />
+              <Search className="w-3.5 h-3.5 shrink-0 text-[#71717a]" aria-hidden="true" />
               <span className="truncate">Tìm chức năng...</span>
             </span>
             <kbd className="px-1.5 py-0.5 rounded bg-white border border-[#e4e4e7] font-mono text-[10px] font-medium text-[#71717a] shrink-0">
@@ -314,12 +323,13 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
           onClick={() => setCmdOpen(false)}
         >
           <div
+            ref={cmdDialogRef}
             className="ss-dropdown-enter w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col bg-white border border-[#e4e4e7] rounded-lg shadow-[0_10px_38px_-10px_rgba(0,0,0,0.22),0_10px_20px_-15px_rgba(0,0,0,0.18)] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={handleCmdKeyDown}
           >
-            <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-[#e4e4e7] shrink-0">
-              <Search className="w-4 h-4 text-[#a1a1aa] shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-[#e4e4e7] shrink-0 focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#18181b]/20">
+              <Search className="w-4 h-4 text-[#71717a] shrink-0" aria-hidden="true" />
               <input
                 ref={inputRef}
                 type="text"
@@ -329,7 +339,7 @@ const AdminHeader = ({ collapsed, isMobile, onToggleSidebar }) => {
                   setActiveIdx(0);
                 }}
                 placeholder="Tìm trang quản trị (VD: don hang, san pham)..."
-                className="flex-1 min-w-0 text-sm text-[#09090b] bg-transparent border-0 focus:outline-none placeholder:text-[#a1a1aa]"
+                className="flex-1 min-w-0 text-sm text-[#09090b] bg-transparent border-0 focus:outline-none placeholder:text-[#71717a]"
               />
               <button
                 type="button"

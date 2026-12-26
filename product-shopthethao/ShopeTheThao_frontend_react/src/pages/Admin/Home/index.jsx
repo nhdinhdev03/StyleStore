@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import ReactApexChart from "react-apexcharts";
 import {
   Banknote,
   Receipt,
@@ -19,10 +18,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
+import invoicesApi from "api/Admin/Invoices/InvoicesApi";
 import userHistoryApi from "api/Admin/UserHistory/userHistoryApi";
 import { ADMIN_ROUTES } from "constants/routeConstants";
-import { fetchAllInvoicePages } from "constants/orderStatus";
 import { formatVND } from "context/ShopContext";
+
+const ReactApexChart = React.lazy(() => import("react-apexcharts"));
 import { useAuth } from "hooks/useAuth";
 import { ADMIN_ACTIONS, getRoleMeta } from "hooks/roles";
 import {
@@ -108,25 +109,17 @@ const AdminIndex = () => {
 
     try {
       const [
-        pendingRes,
-        shippingRes,
-        deliveredRes,
-        cancelledRes,
+        summaryRes,
+        recentOrdersRes,
         productsRes,
         accountsRes,
         adminActRes,
       ] = await Promise.allSettled([
         needsOrderData
-          ? fetchAllInvoicePages(axiosClient, "/invoice/pending", 100, 10)
+          ? invoicesApi.getSummary()
           : Promise.resolve(null),
-        needsOrderData
-          ? fetchAllInvoicePages(axiosClient, "/invoice/shipping", 100, 10)
-          : Promise.resolve(null),
-        needsOrderData
-          ? fetchAllInvoicePages(axiosClient, "/invoice/delivered", 100, 10)
-          : Promise.resolve(null),
-        needsOrderData
-          ? fetchAllInvoicePages(axiosClient, "/invoice/cancelled", 100, 10)
+        perms.orders
+          ? axiosClient.get("/invoice?page=1&limit=6")
           : Promise.resolve(null),
         perms.products
           ? axiosClient.get("/products/get/all")
@@ -142,9 +135,8 @@ const AdminIndex = () => {
       ]);
 
       const activeCoreChecks = [];
-      if (needsOrderData) {
-        activeCoreChecks.push(pendingRes, shippingRes, deliveredRes, cancelledRes);
-      }
+      if (needsOrderData) activeCoreChecks.push(summaryRes);
+      if (perms.orders) activeCoreChecks.push(recentOrdersRes);
       if (perms.products) activeCoreChecks.push(productsRes);
       if (perms.accounts) activeCoreChecks.push(accountsRes);
 
@@ -165,11 +157,8 @@ const AdminIndex = () => {
 
       const failedParts = [];
       if (
-        needsOrderData &&
-        (pendingRes.status === "rejected" ||
-          shippingRes.status === "rejected" ||
-          deliveredRes.status === "rejected" ||
-          cancelledRes.status === "rejected")
+        (needsOrderData && summaryRes.status === "rejected") ||
+        (perms.orders && recentOrdersRes.status === "rejected")
       ) {
         failedParts.push("đơn hàng");
       }
@@ -184,27 +173,20 @@ const AdminIndex = () => {
         );
       }
 
-      const extractList = (r) =>
-        r?.status === "fulfilled" && Array.isArray(r.value?.items)
-          ? r.value.items
-          : [];
-      const extractTotal = (r) =>
-        r?.status === "fulfilled" ? Number(r.value?.totalItems ?? 0) : 0;
-
-      const pendingList = needsOrderData ? extractList(pendingRes) : [];
-      const shippingList = needsOrderData ? extractList(shippingRes) : [];
-      const deliveredList = needsOrderData ? extractList(deliveredRes) : [];
-
-      const pendingCount = needsOrderData ? extractTotal(pendingRes) : 0;
-      const shippingCount = needsOrderData ? extractTotal(shippingRes) : 0;
-      const deliveredCount = needsOrderData ? extractTotal(deliveredRes) : 0;
-      const cancelledCount = needsOrderData ? extractTotal(cancelledRes) : 0;
-
-      const revenueOrders = [...deliveredList, ...shippingList, ...pendingList];
-      const totalRevenue = revenueOrders.reduce(
-        (sum, o) => sum + Number(o.totalAmount || 0),
-        0
+      const summary =
+        needsOrderData && summaryRes.status === "fulfilled"
+          ? summaryRes.value || {}
+          : {};
+      const counts = summary.statusCounts || {};
+      const pendingCount = Number(counts.PENDING || 0) + Number(counts.CONFIRMED || 0);
+      const shippingCount = Number(counts.SHIPPING || 0);
+      const deliveredCount = Number(counts.DELIVERED || 0);
+      const cancelledCount = Number(counts.CANCELLED || 0) + Number(counts.RETURNED || 0);
+      const totalOrders = Number(
+        summary.totalOrders ??
+          pendingCount + shippingCount + deliveredCount + cancelledCount
       );
+      const totalRevenue = Number(summary.totalRevenue || 0);
 
       const productList =
         perms.products &&
@@ -244,7 +226,7 @@ const AdminIndex = () => {
 
       setStats({
         totalRevenue,
-        totalOrders: pendingCount + shippingCount + deliveredCount + cancelledCount,
+        totalOrders,
         pendingOrders: pendingCount,
         shippingOrders: shippingCount,
         deliveredOrders: deliveredCount,
@@ -254,16 +236,13 @@ const AdminIndex = () => {
         totalCustomers,
       });
 
-      const mergedOrders = perms.orders
-        ? [...pendingList, ...shippingList, ...deliveredList]
-            .sort(
-              (a, b) =>
-                new Date(b.orderDate || 0).getTime() -
-                new Date(a.orderDate || 0).getTime()
-            )
-            .slice(0, 6)
-        : [];
-      setRecentOrders(mergedOrders);
+      const recentList =
+        perms.orders &&
+        recentOrdersRes.status === "fulfilled" &&
+        Array.isArray(recentOrdersRes.value?.data?.data)
+          ? recentOrdersRes.value.data.data.slice(0, 6)
+          : [];
+      setRecentOrders(recentList);
 
       const rawActivities =
         perms.history && adminActRes.status === "fulfilled"
@@ -604,7 +583,7 @@ const AdminIndex = () => {
                       <span className="text-[11px] text-[#71717a] truncate">{sub}</span>
                     </div>
                     <ArrowUpRight
-                      className="w-3.5 h-3.5 text-[#a1a1aa] group-hover:text-[#09090b] shrink-0 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      className="w-3.5 h-3.5 text-[#71717a] group-hover:text-[#09090b] shrink-0 transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                       aria-hidden="true"
                     />
                   </div>
@@ -664,6 +643,14 @@ const AdminIndex = () => {
                 <div className="xl:col-span-4 flex flex-col items-center justify-center">
                   {stats.totalOrders > 0 ? (
                     <div className="w-full max-w-[200px]">
+                      <React.Suspense
+                        fallback={
+                          <div
+                            className="h-[190px] w-[190px] mx-auto rounded-full bg-[#f4f4f5] animate-pulse"
+                            aria-hidden="true"
+                          />
+                        }
+                      >
                       <ReactApexChart
                         type="donut"
                         height={190}
@@ -706,6 +693,7 @@ const AdminIndex = () => {
                           tooltip: { theme: "dark" },
                         }}
                       />
+                      </React.Suspense>
                     </div>
                   ) : (
                     <div className="py-8 text-xs text-[#71717a]">Chưa có dữ liệu đơn</div>
@@ -980,11 +968,12 @@ const AdminIndex = () => {
                       ? resolveProductImage(act.userAvatar)
                       : null;
                     return (
-                      <li
-                        key={act.idHistory || idx}
-                        onClick={() => setSelectedActivity(act)}
-                        className="relative py-2.5 px-2.5 -mx-2.5 rounded-lg flex items-start gap-3 cursor-pointer hover:bg-[#f4f4f5] transition-colors"
-                      >
+                      <li key={act.idHistory || idx} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedActivity(act)}
+                          className="w-full text-left bg-transparent border-0 py-2.5 px-2.5 -mx-2.5 rounded-lg flex items-start gap-3 cursor-pointer hover:bg-[#f4f4f5] transition-colors"
+                        >
                         <div className="relative z-10 shrink-0 rounded-full ring-2 ring-white bg-white mt-0.5">
                           <Avatar
                             src={avatarSrc}
@@ -1020,6 +1009,7 @@ const AdminIndex = () => {
                             </p>
                           )}
                         </div>
+                        </button>
                       </li>
                     );
                   })}

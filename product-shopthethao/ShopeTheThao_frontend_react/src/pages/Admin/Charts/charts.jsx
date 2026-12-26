@@ -2,31 +2,38 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import ReactApexChart from "react-apexcharts";
 import { RefreshCw, TrendingUp, ShoppingBag, CheckCircle2, Package } from "lucide-react";
 import axiosClient from "api/global/axiosClient";
+import invoicesApi from "api/Admin/Invoices/InvoicesApi";
 import { formatVND } from "context/ShopContext";
-import { fetchAllInvoicePages } from "constants/orderStatus";
 import { ErrorState, TableSkeleton } from "components/ui";
 import { CONNECTING_MESSAGE, getFriendlyApiError } from "utils/networkStatus";
+
+const EMPTY_SUMMARY = {
+  totalOrders: 0,
+  validOrders: 0,
+  totalRevenue: 0,
+  avgOrderValue: 0,
+  successRate: 0,
+  statusCounts: {},
+  statusRevenue: {},
+  dailyRevenue: [],
+};
 
 const Charts = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [invoices, setInvoices] = useState([]);
+  const [summary, setSummary] = useState(EMPTY_SUMMARY);
   const [products, setProducts] = useState([]);
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [pending, shipping, delivered, cancelled, prodRes] =
-        await Promise.allSettled([
-          fetchAllInvoicePages(axiosClient, "/invoice/pending", 100, 10),
-          fetchAllInvoicePages(axiosClient, "/invoice/shipping", 100, 10),
-          fetchAllInvoicePages(axiosClient, "/invoice/delivered", 100, 10),
-          fetchAllInvoicePages(axiosClient, "/invoice/cancelled", 100, 10),
-          axiosClient.get("/products/get/all"),
-        ]);
+      const [summaryRes, prodRes] = await Promise.allSettled([
+        invoicesApi.getSummary(),
+        axiosClient.get("/products/get/all"),
+      ]);
 
-      const results = [pending, shipping, delivered, cancelled, prodRes];
+      const results = [summaryRes, prodRes];
       if (results.every((r) => r.status === "rejected")) {
         const hasNetworkDrop = results.some((r) => r.reason?.isNetworkError);
         setError(
@@ -37,17 +44,9 @@ const Charts = () => {
         return;
       }
 
-      const collect = (r) =>
-        r.status === "fulfilled" && Array.isArray(r.value?.items)
-          ? r.value.items
-          : [];
-
-      setInvoices([
-        ...collect(pending),
-        ...collect(shipping),
-        ...collect(delivered),
-        ...collect(cancelled),
-      ]);
+      if (summaryRes.status === "fulfilled" && summaryRes.value) {
+        setSummary({ ...EMPTY_SUMMARY, ...summaryRes.value });
+      }
 
       if (prodRes.status === "fulfilled" && Array.isArray(prodRes.value?.data)) {
         setProducts(prodRes.value.data);
@@ -66,81 +65,42 @@ const Charts = () => {
     return () => window.removeEventListener("ss:be-reconnected", onReconnected);
   }, [loadAnalytics]);
 
-  // Summary metrics (exclude both CANCELLED and RETURNED from revenue)
+  const totalOrders = Number(summary.totalOrders || 0);
+
   const kpi = useMemo(() => {
-    const valid = invoices.filter((inv) => {
-      const s = String(inv.status).toUpperCase();
-      return s !== "CANCELLED" && s !== "RETURNED";
-    });
-    const totalRevenue = valid.reduce((sum, inv) => sum + Number(inv.totalAmount || 0), 0);
-    const deliveredCount = invoices.filter(
-      (inv) => String(inv.status).toUpperCase() === "DELIVERED"
-    ).length;
-    const avgOrder = valid.length > 0 ? Math.round(totalRevenue / valid.length) : 0;
-    const successRate =
-      invoices.length > 0 ? Math.round((deliveredCount / invoices.length) * 100) : 0;
+    const counts = summary.statusCounts || {};
     return {
-      totalRevenue,
-      validOrders: valid.length,
-      avgOrder,
-      successRate,
-      deliveredCount,
+      totalRevenue: Number(summary.totalRevenue || 0),
+      validOrders: Number(summary.validOrders || 0),
+      avgOrder: Number(summary.avgOrderValue || 0),
+      successRate: Number(summary.successRate || 0),
+      deliveredCount: Number(counts.DELIVERED || 0),
     };
-  }, [invoices]);
+  }, [summary]);
 
-  // Revenue by date — strictly sorted chronologically before slicing last 12 days
   const revenueByDate = useMemo(() => {
-    const map = {};
-    invoices
-      .filter((inv) => {
-        const s = String(inv.status).toUpperCase();
-        return s !== "CANCELLED" && s !== "RETURNED";
-      })
-      .forEach((inv) => {
-        if (!inv.orderDate) return;
-        const d = new Date(inv.orderDate);
-        if (Number.isNaN(d.getTime())) return;
-        const isoKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        map[isoKey] = (map[isoKey] || 0) + Number(inv.totalAmount || 0);
-      });
-    const entries = Object.entries(map)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-12);
+    const list = Array.isArray(summary.dailyRevenue) ? summary.dailyRevenue : [];
     return {
-      labels: entries.map(([iso]) => {
-        const [, m, day] = iso.split("-");
-        return `${day}/${m}`;
-      }),
-      values: entries.map(([, v]) => v),
+      labels: list.map((d) => d.label || d.date),
+      values: list.map((d) => Number(d.revenue || 0)),
     };
-  }, [invoices]);
+  }, [summary.dailyRevenue]);
 
-  // Orders by status (includes CONFIRMED and RETURNED so counts sum to total)
+  // Orders by status (all 6 statuses from SQL aggregate)
   const statusData = useMemo(() => {
-    const counts = {
-      PENDING: 0,
-      CONFIRMED: 0,
-      SHIPPING: 0,
-      DELIVERED: 0,
-      CANCELLED: 0,
-      RETURNED: 0,
-    };
-    invoices.forEach((inv) => {
-      const k = String(inv.status || "").toUpperCase();
-      if (counts[k] !== undefined) counts[k] += 1;
-    });
+    const counts = summary.statusCounts || {};
     return {
       labels: ["Chờ xác nhận", "Đã xác nhận", "Đang giao", "Đã giao", "Đã hủy", "Hoàn trả"],
       values: [
-        counts.PENDING,
-        counts.CONFIRMED,
-        counts.SHIPPING,
-        counts.DELIVERED,
-        counts.CANCELLED,
-        counts.RETURNED,
+        Number(counts.PENDING || 0),
+        Number(counts.CONFIRMED || 0),
+        Number(counts.SHIPPING || 0),
+        Number(counts.DELIVERED || 0),
+        Number(counts.CANCELLED || 0),
+        Number(counts.RETURNED || 0),
       ],
     };
-  }, [invoices]);
+  }, [summary.statusCounts]);
 
   // Products per category
   const categoryData = useMemo(() => {
@@ -181,7 +141,7 @@ const Charts = () => {
               Biểu đồ &amp; Phân tích doanh thu
             </h1>
             <p className="text-xs sm:text-[13px] text-white/65 mt-1 m-0">
-              Tổng hợp trực tiếp từ {invoices.length} đơn hàng và {products.length} sản phẩm trên hệ thống StyleStore.
+              Tổng hợp trực tiếp từ {totalOrders} đơn hàng và {products.length} sản phẩm trên hệ thống StyleStore.
             </p>
           </div>
           <button
@@ -215,7 +175,7 @@ const Charts = () => {
           {
             label: "Tỷ lệ giao thành công",
             value: `${kpi.successRate}%`,
-            sub: `${kpi.deliveredCount}/${invoices.length} đơn đã hoàn tất`,
+            sub: `${kpi.deliveredCount}/${totalOrders} đơn đã hoàn tất`,
             Icon: CheckCircle2,
             iconTone: "bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0]",
           },
@@ -303,10 +263,10 @@ const Charts = () => {
               Tỷ trọng trạng thái đơn hàng
             </h2>
             <p className="text-xs text-ink-muted mt-0.5 m-0">
-              Phân bổ trên {invoices.length} hóa đơn gần nhất
+              Phân bổ trên {totalOrders} hóa đơn
             </p>
           </div>
-          {invoices.length > 0 ? (
+          {totalOrders > 0 ? (
             <div className="w-full overflow-hidden">
               <ReactApexChart
                 type="donut"
@@ -315,7 +275,7 @@ const Charts = () => {
                 series={statusData.values}
                 options={{
                   labels: statusData.labels,
-                  colors: ["#f59e0b", "#2563eb", "#059669", "#e11d48"],
+                  colors: ["#f59e0b", "#0891b2", "#2563eb", "#059669", "#e11d48", "#71717a"],
                   stroke: { width: 3, colors: ["#ffffff"] },
                   chart: { toolbar: { show: false }, fontFamily: "Be Vietnam Pro, sans-serif" },
                   legend: {

@@ -23,7 +23,7 @@ const BackToTop = () => {
       type="button"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       aria-label="Cuộn lên đầu trang"
-      className={`fixed right-3 sm:right-5 z-sticky inline-flex items-center justify-center w-10 h-10 rounded-none bg-[#0B0D12]/90 backdrop-blur-md text-white border border-white/20 hover:bg-[#C81E2B] hover:border-[#C81E2B] shadow-lg transition-colors duration-200 cursor-pointer ${
+      className={`fixed right-3 sm:right-5 z-sticky inline-flex items-center justify-center w-11 h-11 rounded-none bg-[#0B0D12]/90 backdrop-blur-md text-white border border-white/20 hover:bg-[#C81E2B] hover:border-[#C81E2B] shadow-lg transition-colors duration-200 cursor-pointer ${
         hasMobileStickyBar
           ? "bottom-[calc(8.25rem+env(safe-area-inset-bottom,0px))] lg:bottom-[4.5rem]"
           : "bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-[4.5rem]"

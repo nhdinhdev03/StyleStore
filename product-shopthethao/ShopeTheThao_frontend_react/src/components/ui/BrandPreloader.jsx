@@ -29,16 +29,16 @@ export const PRELOADER_CONFIG = {
   introEndMs: 1100,
 
   // Readiness bounds (ms from page load start)
-  minDurationMs: 1200,
+  minDurationMs: 500,
   maxDurationMs: 5000,
   finishSweepMs: 180, // Final smooth glide to 100% once ready
 
   // Exit handoff & hero choreography
-  exitDurationMs: 820,
+  exitDurationMs: 480,
   copyExitMs: 240,
   heroRevealAt: 0.4, // Trigger staggered hero reveal at ~40% curtain open
-  quickMaxWaitMs: 600,
-  quickFadeMs: 240,
+  quickMaxWaitMs: 200,
+  quickFadeMs: 140,
   reducedFadeMs: 180, // <= 200ms fade only
 
   // Brand copy

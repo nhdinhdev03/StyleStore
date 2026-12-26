@@ -38,4 +38,19 @@ public interface InvoiceDAO extends JpaRepository<Invoice, Integer> {
             String userId,
             Integer voucherId,
             Collection<InvoiceStatus> excludedStatuses);
+
+    @Query("SELECT i.status, COUNT(i), COALESCE(SUM(i.totalAmount), 0) FROM Invoice i GROUP BY i.status")
+    List<Object[]> aggregateSummaryByStatus();
+
+    @Query(value = """
+            SELECT TOP (12)
+                CONVERT(varchar(10), CAST(order_date AS date), 23) AS dayKey,
+                COALESCE(SUM(total_amount), 0) AS revenue,
+                COUNT(*) AS orderCount
+            FROM dbo.Invoices
+            WHERE status NOT IN ('CANCELLED', 'RETURNED')
+            GROUP BY CAST(order_date AS date)
+            ORDER BY CAST(order_date AS date) DESC
+            """, nativeQuery = true)
+    List<Object[]> aggregateRecentDailyRevenue();
 }

@@ -359,6 +359,12 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     [galleryItems.length]
   );
 
+  const setCardsWillChange = useCallback((value) => {
+    cardRefs.current.forEach((node) => {
+      if (node) node.style.willChange = value;
+    });
+  }, []);
+
   const handlePointerDown = (e) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     if (touchResumeTimerRef.current) clearTimeout(touchResumeTimerRef.current);
@@ -381,6 +387,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
       if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         isDraggingRef.current = true;
         dragMovedRef.current = true;
+        setCardsWillChange("transform");
       } else {
         return;
       }
@@ -394,6 +401,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
     if (!pointerDownRef.current && !isDraggingRef.current) return;
     pointerDownRef.current = false;
     isDraggingRef.current = false;
+    setCardsWillChange("auto");
     if (touchResumeTimerRef.current) clearTimeout(touchResumeTimerRef.current);
     touchResumeTimerRef.current = setTimeout(() => {
       touchHoldRef.current = false;
@@ -545,7 +553,7 @@ const MotionGallerySection = ({ products = [], catalogLoading = false }) => {
                   cardRefs.current[idx] = node;
                 }}
                 data-active={idx === activeIndex ? "true" : "false"}
-                className="group/card absolute top-1/2 left-1/2 w-[196px] sm:w-[238px] lg:w-[272px] aspect-[3/4] will-change-transform"
+                className="group/card absolute top-1/2 left-1/2 w-[196px] sm:w-[238px] lg:w-[272px] aspect-[3/4]"
               >
                 {item.kind === "editorial-photo" ? (
                   <Link

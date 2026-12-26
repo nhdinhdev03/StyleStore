@@ -379,7 +379,7 @@ const Footer = () => {
 
       {/* Monumental TRIONN Louvered Striped Wordmark */}
       <div
-        className="ss-container pt-2 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-6 overflow-hidden"
+        className="ss-container pt-2 pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))] lg:pb-10 lg:pr-20 overflow-hidden"
         aria-hidden="true"
       >
         <span className="ss-louvered-wordmark">STYLESTORE</span>

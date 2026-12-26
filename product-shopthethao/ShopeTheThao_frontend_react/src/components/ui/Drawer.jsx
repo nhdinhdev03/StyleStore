@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { lockScroll, unlockScroll } from "utils/scrollLock";
+import { trapFocus } from "utils/focusTrap";
 
 export const Drawer = ({
   open,
@@ -30,6 +31,7 @@ export const Drawer = ({
 
     const onKeyDown = (e) => {
       if (e.key === "Escape") onCloseRef.current?.();
+      else trapFocus(panelRef.current, e);
     };
     window.addEventListener("keydown", onKeyDown);
     const frame = requestAnimationFrame(() => panelRef.current?.focus());

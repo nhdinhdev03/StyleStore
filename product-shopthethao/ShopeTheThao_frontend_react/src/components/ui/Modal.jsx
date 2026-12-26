@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, AlertTriangle } from "lucide-react";
 import { lockScroll, unlockScroll } from "utils/scrollLock";
+import { trapFocus } from "utils/focusTrap";
 import Button from "./Button";
 
 const SIZE_MAX = {
@@ -39,6 +40,7 @@ export const Modal = ({
 
     const handleKeyDown = (e) => {
       if (e.key === "Escape") onCloseRef.current?.();
+      else trapFocus(dialogRef.current, e);
     };
     window.addEventListener("keydown", handleKeyDown);
     const frame = requestAnimationFrame(() => {

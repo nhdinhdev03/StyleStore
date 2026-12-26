@@ -774,7 +774,7 @@ const Seefulldetails = () => {
           <div
             role="tablist"
             aria-label="Thông tin chi tiết sản phẩm"
-            className="flex overflow-x-auto ss-no-scrollbar border-b border-[#E5E5E5] gap-6 sm:gap-9"
+            className="flex overflow-x-auto ss-no-scrollbar border-b border-[#E5E5E5] gap-4 sm:gap-9 pr-4"
           >
             {[
               { id: "description", label: "Mô tả sản phẩm" },
@@ -790,7 +790,7 @@ const Seefulldetails = () => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative py-4 text-[13.5px] font-bold uppercase tracking-[0.08em] whitespace-nowrap border-0 bg-transparent cursor-pointer transition-colors ${
+                  className={`relative py-4 text-[11px] sm:text-[13.5px] font-bold uppercase tracking-[0.06em] sm:tracking-[0.08em] whitespace-nowrap shrink-0 border-0 bg-transparent cursor-pointer transition-colors ${
                     active ? "text-[#0A0A0A]" : "text-[#71717A] hover:text-[#0A0A0A]"
                   }`}
                 >

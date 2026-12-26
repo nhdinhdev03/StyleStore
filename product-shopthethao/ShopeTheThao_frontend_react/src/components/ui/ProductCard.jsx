@@ -317,14 +317,12 @@ export const ProductCard = React.memo(({
               isOutOfStock ? "opacity-65 grayscale-[30%]" : "group-hover:scale-[1.03]"
             }`}
           />
-          {hasSecondary && !isOutOfStock && (
+          {hovered && hasSecondary && !isOutOfStock && (
             <ProductImage
               src={secondaryImg}
               alt=""
               aria-hidden="true"
-              className={`hidden md:block absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-slow ease-editorial ${
-                hovered ? "opacity-100" : "opacity-0"
-              }`}
+              className="hidden md:block absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-slow ease-editorial opacity-100"
             />
           )}
         </Link>
@@ -333,9 +331,10 @@ export const ProductCard = React.memo(({
         <button
           type="button"
           onClick={handleToggleWishlist}
+          data-keep-round="true"
           aria-label={liked ? `Bỏ yêu thích ${product.name}` : `Lưu ${product.name} vào yêu thích`}
           aria-pressed={liked}
-          className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 inline-flex items-center justify-center w-10 h-10 md:w-8 md:h-8 rounded-full border-0 transition-all duration-fast active:scale-90 cursor-pointer ${
+          className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 inline-flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-full border-0 transition-transform transition-colors duration-fast active:scale-90 cursor-pointer ${
             justLiked ? "ss-heart-pop" : ""
           } ${
             liked

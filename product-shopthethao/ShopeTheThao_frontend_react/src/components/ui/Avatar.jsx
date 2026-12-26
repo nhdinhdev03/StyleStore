@@ -59,6 +59,7 @@ export const Avatar = ({
   return (
     <span
       style={{ width: dim, height: dim }}
+      data-keep-round={shape === "circle" ? "true" : undefined}
       className={[
         "relative inline-flex items-center justify-center shrink-0 overflow-hidden select-none",
         "font-semibold border border-line",
