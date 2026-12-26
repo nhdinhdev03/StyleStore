@@ -99,7 +99,7 @@ public class AiShoppingService {
             - Miễn phí vận chuyển (Freeship) toàn quốc cho đơn hàng từ 500.000₫.
             - Thời gian giao hàng dự kiến: 1–4 ngày làm việc tùy khu vực.
             - Đổi size / hoàn trả tận nhà miễn phí trong 30 ngày.
-            - Cam kết hàng chính hãng 100%.
+            - Cam kết hàng chính hãng 100%%.
             - Thanh toán hỗ trợ: Ngân hàng / VietQR / NAPAS QR, Thẻ quốc tế (Visa, Mastercard, JCB) và COD (tiền mặt khi nhận hàng).
             - Hotline hỗ trợ: %s (%s) | Email: support@stylestore.vn
             - Địa chỉ cửa hàng: %s.
